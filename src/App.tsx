@@ -109,6 +109,7 @@ import {
   AralCompetency,
   AralRole
 } from "./components/AralData";
+import DTR from "./components/DTR";
 
 const formatGradeSection = (gradeLevel?: string | number, sectionName?: string) => {
   const g = String(gradeLevel || "7").trim();
@@ -3289,7 +3290,7 @@ export default function App() {
   const [activeSchool, setActiveSchool] = useState<School | null>(null);
   const [teacherCount, setTeacherCount] = useState<number>(0);
   
-  const [activeTab, setActiveTab ] = useState<"dashboard" | "gradebook" | "enroll" | "subjects" | "summary" | "individual-record" | "test-analysis" | "guide" | "sys-docs" | "attendance" | "sf2" | "observed-values" | "sf10" | "transfers" | "sf8" | "sf4" | "sf7" | "anecdotes" | "pta" | "tle-dashboard">("dashboard");
+  const [activeTab, setActiveTab ] = useState<"dashboard" | "gradebook" | "enroll" | "subjects" | "summary" | "individual-record" | "test-analysis" | "guide" | "sys-docs" | "attendance" | "sf2" | "observed-values" | "sf10" | "transfers" | "sf8" | "sf4" | "sf7" | "anecdotes" | "pta" | "tle-dashboard" | "aral" | "dtr">("dashboard");
   const [attendanceSubTab, setAttendanceSubTab] = useState<'tracker' | 'summary-present' | 'summary-absent' | 'daily-dashboard'>('tracker');
   const [ptaInitialTab, setPtaInitialTab] = useState<'collection' | 'setup' | 'reports' | 'audit'>('collection');
   const [preselectedStudentForAnecdotal, setPreselectedStudentForAnecdotal] = useState<Student | null>(null);
@@ -6989,6 +6990,7 @@ export default function App() {
                 { id: 'sf2', label: 'School Form 2', shortLabel: 'SF2 Report', icon: <FileText size={14} /> },
                 { id: 'sf10', label: 'Learners Records', shortLabel: 'SF10 Record', icon: <HistoryIcon size={14} /> },
                 { id: 'attendance', label: 'Daily Attendance', shortLabel: 'Attendance', icon: <Calendar size={14} /> },
+                { id: 'dtr', label: 'Daily Time Record', shortLabel: 'DTR', icon: <Clock size={14} /> },
                 { id: 'observed-values', label: 'Teacher Comments/Remarks', shortLabel: 'Remarks', icon: <Heart size={14} /> },
                 { id: 'anecdotes', label: 'Anecdotal Records', shortLabel: 'Anecdotes', icon: <MessageSquare size={14} /> },
                 { id: 'sf8', label: 'School Form 8', shortLabel: 'SF8 Health', icon: <Activity size={14} /> },
@@ -7018,7 +7020,7 @@ export default function App() {
 
                 if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin' || isAuthorizedCashier) {
                   const allowedTabsList = [
-                    'dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'guide', 'sys-docs', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'attendance', 'observed-values', 'sf2', 'transfers', 'sf10', 'sf4', 'sf7', 'anecdotes', 'logs', 'logs-clear', 'aral'
+                    'dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'guide', 'sys-docs', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'attendance', 'observed-values', 'sf2', 'transfers', 'sf10', 'sf4', 'sf7', 'anecdotes', 'logs', 'logs-clear', 'aral', 'dtr'
                   ];
                   if (userProfile?.role === 'system_admin') {
                     return allowedTabsList.filter(id => {
@@ -7032,16 +7034,16 @@ export default function App() {
                   return allowedTabsList.filter(id => id !== 'sf4').includes(tab.id);
                 }
                 if (userProfile?.role === 'school_head') {
-                   return ['sf8', 'sf4', 'sf10', 'anecdotes', 'aral', 'individual-record'].includes(tab.id);
+                   return ['sf8', 'sf4', 'sf10', 'anecdotes', 'aral', 'individual-record', 'dtr'].includes(tab.id);
                 }
                 if (userProfile?.role === 'guidance_designate') {
-                   return ['anecdotes', 'aral'].includes(tab.id);
+                   return ['anecdotes', 'aral', 'dtr'].includes(tab.id);
                 }
                 if (userProfile?.role === 'teacher') {
                   if (isSectionAdviser) {
-                    return ['dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'sf10', 'attendance', 'observed-values', 'sf2', 'transfers', 'anecdotes', 'guide', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'aral'].includes(tab.id);
+                    return ['dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'sf10', 'attendance', 'observed-values', 'sf2', 'transfers', 'anecdotes', 'guide', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'aral', 'dtr'].includes(tab.id);
                   }
-                  return tab.id === 'gradebook' || tab.id === 'individual-record' || tab.id === 'test-analysis' || tab.id === 'dashboard' || tab.id === 'anecdotes' || tab.id === 'pta' || tab.id === 'aral';
+                  return tab.id === 'gradebook' || tab.id === 'individual-record' || tab.id === 'test-analysis' || tab.id === 'dashboard' || tab.id === 'anecdotes' || tab.id === 'pta' || tab.id === 'aral' || tab.id === 'dtr';
                 }
                 return true;
               });
@@ -7068,7 +7070,7 @@ export default function App() {
               );
 
               const mgmtTabs = allowedTabs.filter(t => ['enroll', 'transfers', 'sf8', 'pta'].includes(t.id));
-              const attTabs = allowedTabs.filter(t => ['attendance', 'sf2', 'observed-values', 'anecdotes'].includes(t.id));
+              const attTabs = allowedTabs.filter(t => ['attendance', 'sf2', 'observed-values', 'anecdotes', 'dtr'].includes(t.id));
               const academicTabs = allowedTabs.filter(t => ['subjects', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'sf10', 'sf4', 'sf7'].includes(t.id));
               const supportTabsGroup = allowedTabs.filter(t => ['guide', 'sys-docs'].includes(t.id));
 
@@ -7160,6 +7162,12 @@ export default function App() {
                           <div className="fixed inset-0 z-40" onClick={() => setIsSettingsDropdownOpen(false)} />
                           <div className="absolute block top-full pt-4 left-0 w-56 z-50">
                             <div className="bg-white border border-slate-200 shadow-xl rounded-2xl p-2 flex flex-col gap-1">
+                               <button
+                                  onClick={() => { setActiveTab('dtr'); setIsSettingsDropdownOpen(false); }}
+                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left cursor-pointer"
+                               >
+                                  <Clock size={14} className="text-indigo-600" /> <span className="uppercase tracking-wider">Daily Time Record (DTR)</span>
+                               </button>
                                <button
                                   onClick={() => { setShowAdminUsers(true); setIsSettingsDropdownOpen(false); }}
                                   className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left cursor-pointer"
@@ -7277,6 +7285,7 @@ export default function App() {
             { id: 'transfers', label: 'Transfers', icon: <Share2 size={14} /> },
             { id: 'attendance', label: 'Attendance', icon: <Calendar size={14} /> },
             { id: 'sf2', label: 'SF2 Report', icon: <FileText size={14} /> },
+            { id: 'dtr', label: 'DTR', icon: <Clock size={14} /> },
             { id: 'observed-values', label: 'Remarks', icon: <Heart size={14} /> },
             { id: 'anecdotes', label: 'Anecdotes', icon: <MessageSquare size={14} /> },
             { id: 'sf10', label: 'SF10 Record', icon: <HistoryIcon size={14} /> },
@@ -7296,11 +7305,11 @@ export default function App() {
             if ((tab.id === 'attendance' || tab.id === 'sf2') && !hasCalendarMatch) return false;
 
             if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin') return true;
-            if (userProfile?.role === 'school_head') return ['sf8', 'sf10', 'anecdotes', 'individual-record'].includes(tab.id);
-            if (userProfile?.role === 'guidance_designate') return ['anecdotes'].includes(tab.id);
+            if (userProfile?.role === 'school_head') return ['sf8', 'sf10', 'anecdotes', 'individual-record', 'dtr'].includes(tab.id);
+            if (userProfile?.role === 'guidance_designate') return ['anecdotes', 'dtr'].includes(tab.id);
             if (userProfile?.role === 'teacher') {
               if (isSectionAdviser) return true;
-              return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'pta'].includes(tab.id);
+              return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'pta', 'dtr'].includes(tab.id);
             }
             return true;
           }).map(tab => (
@@ -7394,6 +7403,7 @@ export default function App() {
                       tabs: [
                         { id: 'attendance', label: 'Daily Attendance', desc: 'Track daily attendance', icon: <Calendar size={18} /> },
                         { id: 'sf2', label: 'School Form 2 (SF2)', desc: 'Monthly attendance summary', icon: <FileText size={18} /> },
+                        { id: 'dtr', label: 'Daily Time Record (DTR)', desc: 'Employee attendance & biometric time record', icon: <Clock size={18} /> },
                         { id: 'observed-values', label: 'Teacher Remarks', desc: 'Core values & character', icon: <Heart size={18} /> },
                         { id: 'anecdotes', label: 'Anecdotal Records', desc: 'Behavioral logs & notes', icon: <MessageSquare size={18} /> },
                       ]
@@ -7437,11 +7447,11 @@ export default function App() {
                     if (tabId === 'sf7' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin') return false;
 
                     if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin' || isAuthorizedCashier) return true;
-                    if (userProfile?.role === 'school_head') return ['sf8', 'sf4', 'sf10', 'anecdotes', 'aral', 'individual-record'].includes(tabId);
-                    if (userProfile?.role === 'guidance_designate') return ['anecdotes', 'aral'].includes(tabId);
+                    if (userProfile?.role === 'school_head') return ['sf8', 'sf4', 'sf10', 'anecdotes', 'aral', 'individual-record', 'dtr'].includes(tabId);
+                    if (userProfile?.role === 'guidance_designate') return ['anecdotes', 'aral', 'dtr'].includes(tabId);
                     if (userProfile?.role === 'teacher') {
                       if (isSectionAdviser) return true;
-                      return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'pta', 'aral'].includes(tabId);
+                      return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'pta', 'aral', 'dtr'].includes(tabId);
                     }
                     return true;
                   };
@@ -7506,6 +7516,13 @@ export default function App() {
 
                           <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
                             <button
+                              onClick={() => { setActiveTab('dtr'); setIsMobileNavOpen(false); }}
+                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700 cursor-pointer"
+                            >
+                              <Clock size={14} className="text-indigo-600" />
+                              <span className="truncate">Daily Time Record (DTR)</span>
+                            </button>
+                            <button
                               onClick={() => { setShowAdminUsers(true); setIsMobileNavOpen(false); }}
                               className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700"
                             >
@@ -7562,8 +7579,8 @@ export default function App() {
       </AnimatePresence>
 
       {/* Workspace Area */}
-      <main className={`flex-1 overflow-auto bg-[#fcfdfe] scroll-smooth custom-scrollbar ${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard'].includes(activeTab) ? 'p-0' : 'p-6 md:p-12'}`}>
-        <div className={`${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard'].includes(activeTab) ? 'w-full' : 'max-w-full 2xl:max-w-[1600px] mx-auto w-full'}`}>
+      <main className={`flex-1 overflow-auto bg-[#fcfdfe] scroll-smooth custom-scrollbar ${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr'].includes(activeTab) ? 'p-0' : 'p-6 md:p-12'}`}>
+        <div className={`${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr'].includes(activeTab) ? 'w-full' : 'max-w-full 2xl:max-w-[1600px] mx-auto w-full'}`}>
           <AnimatePresence mode="wait">
             {activeTab === 'tle-dashboard' && (
               <motion.div
@@ -8150,6 +8167,23 @@ export default function App() {
                    onSelectAralClassId={setSelectedAralClassId}
                  />
                </motion.div>
+            )}
+
+            {activeTab === 'dtr' && (
+              <motion.div
+                key="dtr"
+                initial={{ opacity: 0, y: 10 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={{ opacity: 0, y: -10 }}
+                transition={{ duration: 0.2 }}
+              >
+                <DTR 
+                  scanLogs={[...scanLogs, ...pendingLocalScanLogs]}
+                  currentUser={userProfile}
+                  students={enrolledStudents}
+                  school={activeSchool}
+                />
+              </motion.div>
             )}
           </AnimatePresence>
         </div>
