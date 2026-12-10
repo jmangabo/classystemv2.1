@@ -1,13 +1,14 @@
 import React, { useState, useEffect, useMemo, useRef } from 'react';
 import { 
-  CreditCard, Plus, Search, FileText, Calendar, User, BookOpen, Filter, X, 
+  CreditCard, Plus, Search, FileText, Calendar, User, Users, BookOpen, Filter, X, 
   HelpCircle, Trash2, Edit2, ChevronDown, CheckCircle, BarChart2, CheckCircle2,
   ArrowLeft, Download, AlertCircle, Sparkles, AlertTriangle, Printer, Coins,
   Clock, ShieldAlert, ListFilter, FileSpreadsheet, RefreshCw, Layers, Check, UserCheck, Database
 } from 'lucide-react';
-import { 
-  collection, addDoc, updateDoc, deleteDoc, doc, onSnapshot, 
-  query, where, orderBy, writeBatch, serverTimestamp, getDocs, setDoc
+import {
+  collection, collectionGroup, addDoc, updateDoc, deleteDoc, doc, onSnapshot,
+  query, where, orderBy, writeBatch, serverTimestamp, getDocs, getDoc, setDoc,
+  arrayUnion, arrayRemove
 } from 'firebase/firestore';
 import { db, handleFirestoreError } from '../firebase';
 import { Student, Section, UserProfile, PTAFee, PTAPayment, PTAAuditLog } from '../types';
@@ -17,12 +18,24 @@ import * as XLSX from 'xlsx-js-style';
 import { jsPDF } from 'jspdf';
 import html2canvas from 'html2canvas';
 
+type ScopedStudent = Student & { refPath?: string };
+
+interface SiblingTagDeleteTarget {
+  owner: Student;
+  sibling?: Student | null;
+  siblingId: string;
+  siblingLabel: string;
+  reasons: string[];
+  isBrokenId?: boolean;
+  relatedWaivers: PTAPayment[];
+}
+
 interface PTAFeesManagementViewProps {
   currentUser: any;
   userProfile: UserProfile | null;
   selectedSection: Section | null;
   sections: Section[];
-  initialTab?: 'collection' | 'setup' | 'reports' | 'audit';
+  initialTab?: 'collection' | 'setup' | 'reports' | 'audit' | 'siblings';
 }
 
 export function PTAFeesManagementView({
@@ -33,7 +46,9 @@ export function PTAFeesManagementView({
   initialTab = 'collection'
 }: PTAFeesManagementViewProps) {
   // Navigation tabs within PTA module
-  const [ptaTab, setPtaTab] = useState<'collection' | 'setup' | 'reports' | 'audit' | 'all-payments' | 'summary'>(initialTab === 'collection' ? 'reports' : initialTab);
+  const [ptaTab, setPtaTab] = useState<'collection' | 'setup' | 'reports' | 'audit' | 'all-payments' | 'summary' | 'siblings'>(
+    initialTab === 'siblings' ? 'siblings' : initialTab === 'collection' ? 'reports' : initialTab
+  );
 
   // App-wide collections
   const [fees, setFees] = useState<PTAFee[]>([]);
@@ -46,10 +61,16 @@ export function PTAFeesManagementView({
   const [selectedSectionId, setSelectedSectionId] = useState<string>(initialSelectedSection?.id || 'all');
   const [gradeFilter, setGradeFilter] = useState<string>('all');
   const [stdSearchQuery, setStdSearchQuery] = useState('');
+  const [auditSearchQuery, setAuditSearchQuery] = useState('');
   const [selectedYear, setSelectedYear] = useState<string>('all');
 
   // Currently loaded students for the collection list
   const [studentsList, setStudentsList] = useState<Student[]>([]);
+  // Global learner directory used ONLY for sibling resolution. The collection list
+  // stays section-scoped, but manually linked siblings in other sections must still
+  // be detected so "Sibling Allowed" fees render coverage options and write waivers.
+  const [directoryStudents, setDirectoryStudents] = useState<Student[]>([]);
+  const [reportStudentDirectory, setReportStudentDirectory] = useState<Student[]>([]);
   const [studentsLoading, setStudentsLoading] = useState(false);
 
   useEffect(() => {
@@ -92,6 +113,12 @@ export function PTAFeesManagementView({
   const [payCoveredBySibling, setPayCoveredBySibling] = useState(false);
   const [enableSiblingCoverageCheck, setEnableSiblingCoverageCheck] = useState(false);
   const [selectedSiblingIds, setSelectedSiblingIds] = useState<string[]>([]);
+  // Prevents double-submission (double-click / Enter spam) that would create
+  // duplicate Official Receipt payment entries under the same O.R. number.
+  const [recordingPayment, setRecordingPayment] = useState(false);
+  // Synchronous lock (not React state) so the second click/submit cannot slip
+  // through before the component re-renders with the busy flag.
+  const paymentBusyRef = useRef(false);
 
   const getGradeWeight = (g: string | number | undefined | null): number => {
     if (!g) return 0;
@@ -101,81 +128,111 @@ export function PTAFeesManagementView({
     return isNaN(val) ? 0 : val;
   };
 
-  // Helper to find all siblings for a given student in the overall studentsList across sections
+  // Sibling Coverage management states
+  const [siblingSearchQuery, setSiblingSearchQuery] = useState('');
+  const [siblingSourceFilter, setSiblingSourceFilter] = useState<'all' | 'manual' | 'waiver' | 'broken'>('all');
+  const [siblingSectionFilter, setSiblingSectionFilter] = useState<string>(initialSelectedSection?.id || 'all');
+  const [siblingGradeFilter, setSiblingGradeFilter] = useState<string>('all');
+  const [siblingTagToDelete, setSiblingTagToDelete] = useState<SiblingTagDeleteTarget | null>(null);
+  const [removeWaiversOnDelete, setRemoveWaiversOnDelete] = useState(true);
+  const [siblingBulkDeleteTarget, setSiblingBulkDeleteTarget] = useState<{ owner: Student; tags: SiblingTagDeleteTarget[] } | null>(null);
+  const [waiverPaymentToDelete, setWaiverPaymentToDelete] = useState<PTAPayment | null>(null);
+  const [deletingSiblingTag, setDeletingSiblingTag] = useState(false);
+
+  // Manual Sibling Tagging panel state (Advisers & System Admins only)
+  const [manualTagPrimaryQuery, setManualTagPrimaryQuery] = useState('');
+  const [manualTagSecondaryQuery, setManualTagSecondaryQuery] = useState('');
+  const [manualTagPrimaryStudent, setManualTagPrimaryStudent] = useState<ScopedStudent | null>(null);
+  const [manualTagSecondaryStudent, setManualTagSecondaryStudent] = useState<ScopedStudent | null>(null);
+  const [savingManualSiblingTag, setSavingManualSiblingTag] = useState(false);
+  const [manualTagStatus, setManualTagStatus] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  // Pool for sibling matching: the section-scoped collection list merged with the
+  // global directory, so manually linked siblings in other sections are recognized.
+  const siblingPool = useMemo(() => {
+    const map = new Map<string, ScopedStudent>();
+    [...directoryStudents, ...studentsList].forEach(st => {
+      const existing = map.get(st.id);
+      map.set(st.id, { ...(existing || {}), ...st, refPath: (st as ScopedStudent).refPath || existing?.refPath });
+    });
+    return [...map.values()];
+  }, [directoryStudents, studentsList]);
+
+  const isExcludedSibling = (a: Student, b: Student): boolean => {
+    if (!a || !b) return false;
+    return Boolean(
+      (a.excludedSiblingIds && a.excludedSiblingIds.includes(b.id)) ||
+      (b.excludedSiblingIds && b.excludedSiblingIds.includes(a.id))
+    );
+  };
+
+  const getSiblingMatchDetails = (student: Student, other: Student) => {
+    const isManual = Boolean(
+      (student.siblingIds && student.siblingIds.includes(other.id)) ||
+      (other.siblingIds && other.siblingIds.includes(student.id))
+    );
+    const reasons: string[] = [];
+    if (isManual) reasons.push('Manual Tag');
+    return { isManual, matchContact: false, matchNameAddress: false, isAuto: false, reasons };
+  };
+
+  const getRelatedWaiverPayments = (studentAId: string, studentBId: string) => {
+    return payments.filter(p =>
+      p.coveredBySibling === true && (
+        (p.studentId === studentAId && p.coveredBySiblingPayeeId === studentBId) ||
+        (p.studentId === studentBId && p.coveredBySiblingPayeeId === studentAId)
+      )
+    );
+  };
+
+  // Helper to find explicitly tagged lower-grade siblings for a given student.
+  // Automatic matching is disabled: siblings must be manually tagged by section advisers or system admins.
   const getSiblingsForStudent = (student: Student): Student[] => {
     if (!student) return [];
-    
-    // Explicit manual links based on siblingIds
-    const explicitSiblings = studentsList.filter(other => 
-      other.id !== student.id && (
+
+    const explicitSiblings = siblingPool.filter(other =>
+      other.id !== student.id &&
+      !isExcludedSibling(student, other) && (
         (student.siblingIds && student.siblingIds.includes(other.id)) ||
         (other.siblingIds && other.siblingIds.includes(student.id))
       )
     );
 
-    const sLast = (student.lastName || '').trim().toLowerCase();
-    const sContact = (student.contactNumber || '').trim().toLowerCase();
-    const sAddress = (student.address || '').trim().toLowerCase();
-
-    const familySiblings = studentsList.filter(other => {
-      if (other.id === student.id) return false;
-      // Skip if already in explicit siblings
-      if (explicitSiblings.some(s => s.id === other.id) || explicitSiblings.some(s => s.id === other.id + '_' + other.sectionId)) return false;
-      
-      const oLast = (other.lastName || '').trim().toLowerCase();
-      const oContact = (other.contactNumber || '').trim().toLowerCase();
-      const oAddress = (other.address || '').trim().toLowerCase();
-
-      // Ensure that we have actual values to match, to prevent blank/empty field matching
-      const matchContact = sContact && oContact && sContact === oContact;
-      const matchLastNameAndContact = sLast && oLast && sLast === oLast && sContact && oContact && sContact === oContact;
-      const matchLastNameAndAddress = sLast && oLast && sLast === oLast && sAddress && oAddress && sAddress === oAddress;
-
-      return !!(matchContact || matchLastNameAndContact || matchLastNameAndAddress);
-    });
-
     const currentGradeW = getGradeWeight(student.gradeLevel);
-    
-    // Only allow covering siblings that are in a LOWER grade
-    return [...explicitSiblings, ...familySiblings].filter(other => {
+
+    // Only allow covering manually tagged siblings that are in a LOWER grade
+    return explicitSiblings.filter(other => {
       return getGradeWeight(other.gradeLevel) < currentGradeW;
     });
   };
 
-  // Helper to find all siblings for a given student regardless of their grades
+  // Helper to find all manually tagged siblings for a given student regardless of their grades
   const getAllSiblingsForStudent = (student: Student): Student[] => {
     if (!student) return [];
-    
-    // Explicit manual links based on siblingIds
-    const explicitSiblings = studentsList.filter(other => 
-      other.id !== student.id && (
+
+    return siblingPool.filter(other =>
+      other.id !== student.id &&
+      !isExcludedSibling(student, other) && (
         (student.siblingIds && student.siblingIds.includes(other.id)) ||
         (other.siblingIds && other.siblingIds.includes(student.id))
       )
     );
+  };
 
-    const sLast = (student.lastName || '').trim().toLowerCase();
-    const sContact = (student.contactNumber || '').trim().toLowerCase();
-    const sAddress = (student.address || '').trim().toLowerCase();
+  // Family members in a HIGHER grade than the current learner.
+  // When sibling coverage tags are disabled, these higher-grade learners are the
+  // ones expected to pay; lower-grade learners must not be collected individually.
+  const getHigherGradeSiblings = (student: Student): Student[] => {
+    if (!student) return [];
+    const currentW = getGradeWeight(student.gradeLevel);
+    return getAllSiblingsForStudent(student).filter(other => getGradeWeight(other.gradeLevel) > currentW);
+  };
 
-    const familySiblings = studentsList.filter(other => {
-      if (other.id === student.id) return false;
-      // Skip if already in explicit siblings
-      if (explicitSiblings.some(s => s.id === other.id) || explicitSiblings.some(s => s.id === other.id + '_' + other.sectionId)) return false;
-      
-      const oLast = (other.lastName || '').trim().toLowerCase();
-      const oContact = (other.contactNumber || '').trim().toLowerCase();
-      const oAddress = (other.address || '').trim().toLowerCase();
-
-      // Ensure that we have actual values to match, to prevent blank/empty field matching
-      const matchContact = sContact && oContact && sContact === oContact;
-      const matchLastNameAndContact = sLast && oLast && sLast === oLast && sContact && oContact && sContact === oContact;
-      const matchLastNameAndAddress = sLast && oLast && sLast === oLast && sAddress && oAddress && sAddress === oAddress;
-
-      return !!(matchContact || matchLastNameAndContact || matchLastNameAndAddress);
-    });
-
-    return [...explicitSiblings, ...familySiblings];
+  // Highest-grade family member (used to direct collection to the paying learner).
+  const getHighestGradeSibling = (student: Student): Student | null => {
+    const higher = getHigherGradeSiblings(student);
+    if (higher.length === 0) return null;
+    return [...higher].sort((a, b) => getGradeWeight(b.gradeLevel) - getGradeWeight(a.gradeLevel))[0];
   };
 
   // Form states - Cashiers Config
@@ -224,7 +281,17 @@ export function PTAFeesManagementView({
   }, [activeSection, userProfile]);
 
   useEffect(() => {
-    if (isAdviserOfSelectedSection) {
+    if (initialSelectedSection) {
+      setSiblingSectionFilter(initialSelectedSection.id);
+    } else {
+      setSiblingSectionFilter('all');
+    }
+  }, [initialSelectedSection]);
+
+  useEffect(() => {
+    if (initialTab === 'siblings') {
+      setPtaTab('siblings');
+    } else if (isAdviserOfSelectedSection) {
       setPtaTab(initialTab);
     } else {
       setPtaTab('reports');
@@ -233,6 +300,47 @@ export function PTAFeesManagementView({
 
   // Can collect payment? (Has Cashier or is Adviser of selected section)
   const canCollectPayments = isAuthorizedCashier || isAdviserOfSelectedSection;
+
+  // Only system admins / admins and section advisers may manually tag or remove sibling links.
+  const isAnySectionAdviser = useMemo(() => {
+    if (!userProfile?.email) return false;
+    const emailLower = userProfile.email.toLowerCase();
+    return sections.some(s => s.adviserEmail?.toLowerCase() === emailLower);
+  }, [sections, userProfile]);
+
+  const canManageSiblingCoverage = isSuperAdmin || isAdviserOfSelectedSection || isAnySectionAdviser;
+
+  // Load the report directory across the user's authorized section scope. This keeps
+  // school-wide reports complete even when the collection tab is viewing one section.
+  useEffect(() => {
+    let active = true;
+    const loadReportDirectory = async () => {
+      if (!userProfile) return;
+      const permittedSections = isAuthorizedCashier
+        ? sections
+        : sections.filter(sec => sec.adviserEmail?.toLowerCase() === userProfile.email.toLowerCase());
+      try {
+        const records = await Promise.all(permittedSections.map(async sec => {
+          const snap = await getDocs(collection(db, `sections/${sec.id}/students`));
+          return snap.docs.map(d => ({ id: d.id, ...d.data(), sectionId: sec.id, sectionName: sec.name, gradeLevel: sec.gradeLevel, refPath: d.ref.path } as any as ScopedStudent));
+        }));
+        if (active) setReportStudentDirectory(records.flat());
+      } catch (error) {
+        console.error('Error loading PTA report learner directory:', error);
+        if (active) setReportStudentDirectory(studentsList);
+      }
+    };
+    loadReportDirectory();
+    return () => { active = false; };
+  }, [sections, isAuthorizedCashier, userProfile]);
+
+  // Financial Reports scope: system admins/cashiers see every section; section
+  // advisers see only the sections they advise.
+  const reportVisibleSections = useMemo(() => {
+    if (isAuthorizedCashier) return sections;
+    const email = (userProfile?.email || '').toLowerCase();
+    return sections.filter(sec => (sec.adviserEmail || '').toLowerCase() === email);
+  }, [sections, isAuthorizedCashier, userProfile]);
 
   // 1. Fetch PTA configurations, fees list, payments list, audit logs
   useEffect(() => {
@@ -309,8 +417,9 @@ export function PTAFeesManagementView({
               ...d.data(), 
               sectionId: sec.id, 
               sectionName: sec.name,
-              gradeLevel: sec.gradeLevel 
-            } as any as Student));
+              gradeLevel: sec.gradeLevel,
+              refPath: d.ref.path
+            } as any as ScopedStudent));
           });
           const studentArrays = await Promise.all(promises);
           const flatResult = studentArrays.flat();
@@ -334,8 +443,9 @@ export function PTAFeesManagementView({
               ...d.data(), 
               sectionId: selectedSectionId,
               sectionName: sectionRef?.name || '',
-              gradeLevel: sectionRef?.gradeLevel || 0
-            } as any as Student)));
+              gradeLevel: sectionRef?.gradeLevel || 0,
+              refPath: d.ref.path
+            } as any as ScopedStudent)));
             setStudentsLoading(false);
           }
         } catch (error) {
@@ -350,6 +460,44 @@ export function PTAFeesManagementView({
       active = false;
     };
   }, [selectedSectionId, sections]);
+
+  // Global sibling directory: collectionGroup lookup independent of the selected
+  // section. Falls back silently to the visible section students if rules/indexes
+  // do not permit the group query.
+  useEffect(() => {
+    let active = true;
+    const fetchDirectory = async () => {
+      if (!userProfile) return;
+      try {
+        const snap = await getDocs(collectionGroup(db, 'students'));
+        const schoolId = userProfile.schoolId;
+        const enriched = snap.docs.map(d => {
+          const data: any = d.data();
+          const pathParts = d.ref.path.split('/'); // sections/{sectionId}/students/{studentId}
+          const sectionId = pathParts[1];
+          const sec = sections.find(s => s.id === sectionId);
+          return {
+            id: d.id,
+            ...data,
+            sectionId,
+            sectionName: sec?.name ?? data.sectionName ?? '',
+            gradeLevel: sec?.gradeLevel ?? data.gradeLevel ?? 0,
+            refPath: d.ref.path
+          } as ScopedStudent;
+        }).filter(st => {
+          if (!schoolId) return true;
+          return !(st as any).schoolId || (st as any).schoolId === schoolId;
+        });
+        if (active) setDirectoryStudents(enriched);
+      } catch (err) {
+        console.error("Error fetching global sibling directory:", err);
+      }
+    };
+    fetchDirectory();
+    return () => {
+      active = false;
+    };
+  }, [userProfile, sections]);
 
   // Filter students based on role, section scope, search query, grade levels
   const actionableStudents = useMemo(() => {
@@ -736,12 +884,65 @@ export function PTAFeesManagementView({
     return `${prefix}${(maxNum + 1).toString().padStart(4, '0')}`;
   };
 
+  // Reserve a unique MAIN Official Receipt number from server data.
+  // Scans existing main receipts for the current year prefix and returns the next
+  // sequential number, so a stale local snapshot or two concurrent cashier sessions
+  // cannot produce two payments under the same O.R. number.
+  const reserveUniqueOrNumber = async (paymentRef: any, schoolId: string, proposed: string): Promise<string> => {
+    try {
+      const snap = await getDocs(query(paymentRef, where('schoolId', '==', schoolId)));
+      const prefix = new Date().getFullYear().toString().slice(-2);
+      let maxNum = 0;
+      snap.docs.forEach(d => {
+        const data = d.data() as PTAPayment;
+        if (data.coveredBySibling === true) return; // coverage sub-entries share the parent receipt's O.R.
+        let numStr = data.orNumber || '';
+        if (numStr.startsWith('OR-')) numStr = numStr.substring(3);
+        if (!numStr.startsWith(prefix)) return;
+        const parsed = parseInt(numStr.substring(prefix.length).replace(/\D/g, ''), 10);
+        if (!isNaN(parsed) && parsed > maxNum) maxNum = parsed;
+      });
+      const proposedDigits = proposed.startsWith(prefix)
+        ? parseInt(proposed.substring(prefix.length).replace(/\D/g, ''), 10)
+        : NaN;
+      // Prefer the proposed number when it already exceeds the server max; otherwise start after the max.
+      let candidate = (!isNaN(proposedDigits) && proposedDigits > maxNum) ? proposedDigits : maxNum + 1;
+      // Probe each candidate and skip any number already consumed by a MAIN receipt (concurrent retries).
+      let guard = 0;
+      while (guard < 50) {
+        const candidateOr = `${prefix}${String(candidate).padStart(4, '0')}`;
+        const probe = await getDocs(
+          query(paymentRef, where('schoolId', '==', schoolId), where('orNumber', '==', candidateOr))
+        );
+        const mainTaken = probe.docs.some(d => (d.data() as PTAPayment).coveredBySibling !== true);
+        if (!mainTaken) return candidateOr;
+        candidate++;
+        guard++;
+      }
+      return `${prefix}${String(candidate).padStart(4, '0')}`;
+    } catch {
+      return proposed;
+    }
+  };
+
   // 9. Process/Receive PTA Contributions
   const handleOpenReceivePayment = (student: Student, fee: PTAFee) => {
+    if (paymentBusyRef.current) return; // do not open a second form while a receipt is saving
     // Determine how much is already paid
     const record = studentPTALedger[student.id]?.[fee.id];
     const maxDue = record ? record.balance : fee.amount;
-    
+
+    // Sibling-Allowed fee: the higher-grade family member pays; lower-grade learners
+    // are covered through that payer's receipt and must not open their own collection.
+    // Individual-Only (Individual Pay) fees remain payable by every learner directly.
+    if (fee.allowSiblingCoverage !== false) {
+      const topPayer = getHighestGradeSibling(student);
+      if (topPayer && maxDue > 0) {
+        alert(`"${fee.name}" is tagged Sibling Allowed, so Grade ${student.gradeLevel} learners are covered by the higher-grade sibling. Record this under ${formatStudentName(topPayer)} (Grade ${topPayer.gradeLevel || 'N/A'}) and use "Allow Sibling Payment Coverage" for the lower-grade members.`);
+        return;
+      }
+    }
+
     // Auto-generate next O.R. number
     const automaticOr = generateNextOrNumber();
     
@@ -756,10 +957,16 @@ export function PTAFeesManagementView({
     setShowPaymentModal(true);
   };
 
+  // Sanitize a value into a safe Firestore document-id fragment
+  const toDocIdFragment = (value: string) => String(value || '').replace(/[^A-Za-z0-9_-]/g, '_');
+
   const handleRecordPayment = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!paymentTarget || !userProfile) return;
-    
+    // Synchronous lock: a double-click / repeated Enter cannot start a second write
+    // before React re-renders, which previously created two entries under one O.R.
+    if (paymentBusyRef.current) return;
+
     const { student, fee } = paymentTarget;
     const amount = Number(payAmount);
 
@@ -778,13 +985,54 @@ export function PTAFeesManagementView({
       }
     }
 
+    // Sibling-Allowed fee hard rule: a lower-grade family learner cannot save an
+    // individual receipt; the higher-grade member pays and covers the siblings.
+    // Individual-Only fees bypass this rule so each learner pays their own.
+    if (fee.allowSiblingCoverage !== false && !payCoveredBySibling) {
+      const topPayer = getHighestGradeSibling(student);
+      if (topPayer) {
+        alert(`Blocked: "${fee.name}" is Sibling Allowed, so Grade ${student.gradeLevel} learners cannot pay individually. Record this under ${formatStudentName(topPayer)} (Grade ${topPayer.gradeLevel || 'N/A'}) and cover the lower-grade members from that receipt.`);
+        return;
+      }
+    }
+
+    const schoolId = userProfile.schoolId || 'default_school';
+    const paymentRef = collection(db, 'pta_payments');
+    let finalOrNumber = payOrNumber.trim() || 'N/A';
+
     try {
-      const schoolId = userProfile.schoolId || 'default_school';
-      const paymentRef = collection(db, 'pta_payments');
-      
+      paymentBusyRef.current = true;
+      setRecordingPayment(true);
+
+      // ---- Duplicate Official Receipt protection -------------------------------
+      // Server-authoritative collision check: a paid MAIN receipt must never reuse an
+      // O.R. number, and a waived record for the same learner + fee must not repeat.
+      // On collision (stale local counter, concurrent cashier, retry) we reserve the
+      // next free number directly from server data instead of writing a duplicate row.
+      if (finalOrNumber !== 'N/A') {
+        const existingSnap = await getDocs(
+          query(
+            paymentRef,
+            where('schoolId', '==', schoolId),
+            where('orNumber', '==', finalOrNumber)
+          )
+        );
+        const existingMain = existingSnap.docs.find(d => (d.data() as PTAPayment).coveredBySibling !== true);
+        const existingWaived = existingSnap.docs.find(d => {
+          const data = d.data() as PTAPayment;
+          return data.coveredBySibling === true && data.studentId === student.id && data.feeId === fee.id;
+        });
+
+        if (existingMain || existingWaived) {
+          finalOrNumber = await reserveUniqueOrNumber(paymentRef, schoolId, finalOrNumber);
+          setPayOrNumber(finalOrNumber);
+        }
+      }
+      // ---------------------------------------------------------------------------
+
       const siblingObjects = (enableSiblingCoverageCheck && selectedSiblingIds.length > 0)
         ? selectedSiblingIds.map(sid => {
-            const sib = studentsList.find(st => st.id === sid);
+            const sib = siblingPool.find(st => st.id === sid) || studentsList.find(st => st.id === sid);
             return {
               id: sid,
               name: sib ? formatStudentName(sib) : 'Unknown Sibling',
@@ -806,7 +1054,7 @@ export function PTAFeesManagementView({
         feeName: fee.name,
         amountPaid: payCoveredBySibling ? 0 : amount,
         paymentDate: payDate,
-        orNumber: payOrNumber.trim() || 'N/A',
+        orNumber: finalOrNumber,
         collectorName: payCollector.trim(),
         collectorEmail: userProfile.email,
         schoolYear: fee.schoolYear,
@@ -820,12 +1068,18 @@ export function PTAFeesManagementView({
         newPayment.coveredSiblings = siblingObjects;
       }
 
-      const docAdded = await addDoc(paymentRef, newPayment);
+      // Deterministic, idempotent document id for the MAIN receipt: a repeated
+      // submission (double-click / retry) overwrites this same record instead of
+      // inserting a second payment entry. Student + fee are part of the id so two
+      // different learners can never overwrite each other's receipt document.
+      const mainDocId = `pta_main_${toDocIdFragment(schoolId)}_${toDocIdFragment(finalOrNumber)}_${toDocIdFragment(student.id)}_${toDocIdFragment(fee.id)}`;
+      await setDoc(doc(db, 'pta_payments', mainDocId), newPayment);
+      const docAdded = { id: mainDocId };
       
       // Save 0-amount sibling coverages for each selected sibling and mark them as coveredBySibling
       if (enableSiblingCoverageCheck && selectedSiblingIds.length > 0) {
         for (const sid of selectedSiblingIds) {
-          const sib = studentsList.find(st => st.id === sid);
+          const sib = siblingPool.find(st => st.id === sid) || studentsList.find(st => st.id === sid);
           if (sib) {
             const siblingPayment: Omit<PTAPayment, 'id'> = {
               studentId: sib.id,
@@ -838,18 +1092,19 @@ export function PTAFeesManagementView({
               feeName: fee.name,
               amountPaid: 0,
               paymentDate: payDate,
-              orNumber: payOrNumber.trim() || 'N/A',
+              orNumber: finalOrNumber,
               collectorName: payCollector.trim(),
               collectorEmail: userProfile.email,
               schoolYear: fee.schoolYear,
-              remarks: `Waived/Covered by Sibling Payment of "${formatStudentName(student)}" (O.R. #${payOrNumber})`,
+              remarks: `Waived/Covered by Sibling Payment of "${formatStudentName(student)}" (O.R. #${finalOrNumber})`,
               coveredBySibling: true,
               coveredBySiblingPayeeId: student.id,
               coveredBySiblingPayeeName: formatStudentName(student),
               schoolId,
               createdAt: new Date().toISOString()
             };
-            await addDoc(paymentRef, siblingPayment);
+            const sibDocId = `pta_sib_${toDocIdFragment(schoolId)}_${toDocIdFragment(finalOrNumber)}_${toDocIdFragment(sid)}`;
+            await setDoc(doc(db, 'pta_payments', sibDocId), siblingPayment);
           }
         }
       }
@@ -874,6 +1129,9 @@ export function PTAFeesManagementView({
       setPaymentTarget(null);
     } catch(err) {
       handleFirestoreError(err, 'create', 'pta_payments');
+    } finally {
+      paymentBusyRef.current = false;
+      setRecordingPayment(false);
     }
   };
 
@@ -887,6 +1145,23 @@ export function PTAFeesManagementView({
     if (!orNum || orNum === 'N/A') return [];
     return payments.filter(p => p.orNumber === orNum);
   };
+
+  // Audit log full-text search: action type, details, performer name/email, and timestamp
+  const filteredAuditLogs = useMemo(() => {
+    const q = auditSearchQuery.trim().toLowerCase();
+    if (!q) return auditLogs;
+    return auditLogs.filter(log => {
+      const haystack = [
+        log.actionType || '',
+        (log.actionType || '').replace(/_/g, ' '),
+        log.details || '',
+        log.performedByName || '',
+        log.performedByEmail || '',
+        new Date(log.timestamp).toLocaleString()
+      ].join(' ').toLowerCase();
+      return haystack.includes(q);
+    });
+  }, [auditLogs, auditSearchQuery]);
 
   const handleVoidPaymentsFromAudit = (associatedPayments: PTAPayment[], log: PTAAuditLog) => {
     if (!isSuperAdmin) {
@@ -944,9 +1219,664 @@ export function PTAFeesManagementView({
     }
   };
 
+  // Sibling Coverage Deletion & Manual Tagging Helpers
+  const applyLocalSiblingAdd = (learnerAId: string, learnerBId: string) => {
+    const updater = (list: Student[]) =>
+      list.map(st => {
+        if (st.id === learnerAId) {
+          return {
+            ...st,
+            siblingIds: Array.from(new Set([...(st.siblingIds || []), learnerBId])),
+            excludedSiblingIds: (st.excludedSiblingIds || []).filter(id => id !== learnerBId)
+          };
+        }
+        if (st.id === learnerBId) {
+          return {
+            ...st,
+            siblingIds: Array.from(new Set([...(st.siblingIds || []), learnerAId])),
+            excludedSiblingIds: (st.excludedSiblingIds || []).filter(id => id !== learnerAId)
+          };
+        }
+        return st;
+      });
+    setStudentsList(updater);
+    setDirectoryStudents(updater);
+    setReportStudentDirectory(updater);
+  };
+
+  const applyLocalSiblingRemoval = (ownerId: string, siblingId: string) => {
+    const updater = (list: Student[]) =>
+      list.map(st => {
+        if (st.id === ownerId) {
+          return {
+            ...st,
+            siblingIds: (st.siblingIds || []).filter(id => id !== siblingId),
+            excludedSiblingIds: Array.from(new Set([...(st.excludedSiblingIds || []), siblingId]))
+          };
+        }
+        if (st.id === siblingId) {
+          return {
+            ...st,
+            siblingIds: (st.siblingIds || []).filter(id => id !== ownerId),
+            excludedSiblingIds: Array.from(new Set([...(st.excludedSiblingIds || []), ownerId]))
+          };
+        }
+        return st;
+      });
+    setStudentsList(updater);
+    setDirectoryStudents(updater);
+    setReportStudentDirectory(updater);
+  };
+
+  const resolveStudentPath = (student: Student | null | undefined, studentId: string): string | null => {
+    const scoped = student as ScopedStudent | null | undefined;
+    if (scoped?.refPath) return scoped.refPath;
+    if (student?.sectionId && studentId) return `sections/${student.sectionId}/students/${studentId}`;
+    const poolHit = siblingPool.find(s => s.id === studentId);
+    if (poolHit?.refPath) return poolHit.refPath;
+    if (poolHit?.sectionId) return `sections/${poolHit.sectionId}/students/${studentId}`;
+    return null;
+  };
+
+  const handleAddManualSiblingTag = async () => {
+    if (!canManageSiblingCoverage) return;
+    setManualTagStatus(null);
+    if (!manualTagPrimaryStudent || !manualTagSecondaryStudent) {
+      setManualTagStatus({ type: 'error', text: 'Please select both learners before adding a sibling tag.' });
+      return;
+    }
+    if (manualTagPrimaryStudent.id === manualTagSecondaryStudent.id) {
+      setManualTagStatus({ type: 'error', text: 'You cannot tag a learner as their own sibling.' });
+      return;
+    }
+    const alreadyTagged =
+      (manualTagPrimaryStudent.siblingIds || []).includes(manualTagSecondaryStudent.id) ||
+      (manualTagSecondaryStudent.siblingIds || []).includes(manualTagPrimaryStudent.id);
+    if (alreadyTagged) {
+      setManualTagStatus({ type: 'error', text: 'These two learners are already manually tagged as siblings.' });
+      return;
+    }
+
+    const pathA = resolveStudentPath(manualTagPrimaryStudent, manualTagPrimaryStudent.id);
+    const pathB = resolveStudentPath(manualTagSecondaryStudent, manualTagSecondaryStudent.id);
+    if (!pathA || !pathB) {
+      setManualTagStatus({ type: 'error', text: 'Unable to resolve Firestore record paths for one or both learners.' });
+      return;
+    }
+
+    setSavingManualSiblingTag(true);
+    try {
+      await updateDoc(doc(db, pathA), {
+        siblingIds: arrayUnion(manualTagSecondaryStudent.id),
+        excludedSiblingIds: arrayRemove(manualTagSecondaryStudent.id)
+      });
+      await updateDoc(doc(db, pathB), {
+        siblingIds: arrayUnion(manualTagPrimaryStudent.id),
+        excludedSiblingIds: arrayRemove(manualTagPrimaryStudent.id)
+      });
+
+      applyLocalSiblingAdd(manualTagPrimaryStudent.id, manualTagSecondaryStudent.id);
+      setManualTagPrimaryStudent(prev =>
+        prev
+          ? {
+              ...prev,
+              siblingIds: Array.from(new Set([...(prev.siblingIds || []), manualTagSecondaryStudent.id])),
+              excludedSiblingIds: (prev.excludedSiblingIds || []).filter(id => id !== manualTagSecondaryStudent.id)
+            }
+          : prev
+      );
+
+      await writeAuditLog(
+        'system_action',
+        `Manually tagged Sibling Coverage pair: "${formatStudentName(manualTagPrimaryStudent)}" (Grade ${manualTagPrimaryStudent.gradeLevel || 'N/A'}) <-> "${formatStudentName(manualTagSecondaryStudent)}" (Grade ${manualTagSecondaryStudent.gradeLevel || 'N/A'}).`
+      );
+
+      setManualTagStatus({
+        type: 'success',
+        text: `Manually tagged "${formatStudentName(manualTagPrimaryStudent)}" and "${formatStudentName(manualTagSecondaryStudent)}" as siblings.`
+      });
+      setManualTagSecondaryStudent(null);
+      setManualTagSecondaryQuery('');
+    } catch (err) {
+      handleFirestoreError(err, 'update', 'sections/students');
+      setManualTagStatus({ type: 'error', text: 'Could not save manual sibling tag. Check permissions and try again.' });
+    } finally {
+      setSavingManualSiblingTag(false);
+    }
+  };
+
+  const removeSiblingLinkInFirestore = async (owner: Student, siblingId: string, sibling?: Student | null) => {
+    const ownerPath = resolveStudentPath(owner, owner.id);
+    if (ownerPath) {
+      await updateDoc(doc(db, ownerPath), {
+        siblingIds: arrayRemove(siblingId),
+        excludedSiblingIds: arrayUnion(siblingId)
+      });
+    }
+    const sibPath = resolveStudentPath(sibling, siblingId);
+    if (sibPath) {
+      try {
+        await updateDoc(doc(db, sibPath), {
+          siblingIds: arrayRemove(owner.id),
+          excludedSiblingIds: arrayUnion(owner.id)
+        });
+      } catch (err) {
+        console.warn('Reciprocal sibling unlink update skipped or inaccessible:', err);
+      }
+    }
+    applyLocalSiblingRemoval(owner.id, siblingId);
+  };
+
+  const removeWaiverPaymentRecord = async (waiver: PTAPayment) => {
+    await deleteDoc(doc(db, 'pta_payments', waiver.id));
+    const parentReceipts = payments.filter(
+      p => !p.coveredBySibling &&
+        p.orNumber === waiver.orNumber &&
+        p.feeId === waiver.feeId &&
+        p.coveredSiblings?.some(cs => cs.id === waiver.studentId)
+    );
+    for (const parent of parentReceipts) {
+      const updatedCovered = (parent.coveredSiblings || []).filter(cs => cs.id !== waiver.studentId);
+      await updateDoc(doc(db, 'pta_payments', parent.id), {
+        coveredSiblings: updatedCovered
+      });
+    }
+  };
+
+  const openDeleteSiblingTagModal = (owner: Student, sibling: Student | null, siblingId: string, reasons?: string[], isBrokenId = false) => {
+    const sibLabel = sibling ? formatStudentName(sibling) : `Unresolved ID (${String(siblingId).slice(0, 10)})`;
+    const computedReasons = reasons && reasons.length > 0
+      ? reasons
+      : sibling
+        ? getSiblingMatchDetails(owner, sibling).reasons
+        : ['Manual Tag (Record Missing)'];
+    const relatedWaivers = getRelatedWaiverPayments(owner.id, siblingId);
+    setRemoveWaiversOnDelete(relatedWaivers.length > 0);
+    setSiblingTagToDelete({
+      owner,
+      sibling,
+      siblingId,
+      siblingLabel: sibLabel,
+      reasons: computedReasons,
+      isBrokenId,
+      relatedWaivers
+    });
+  };
+
+  const executeDeleteSiblingTag = async () => {
+    if (!siblingTagToDelete) return;
+    setDeletingSiblingTag(true);
+    try {
+      const { owner, sibling, siblingId, siblingLabel, relatedWaivers } = siblingTagToDelete;
+      await removeSiblingLinkInFirestore(owner, siblingId, sibling);
+      let clearedWaivers = 0;
+      if (removeWaiversOnDelete && relatedWaivers.length > 0 && (canCollectPayments || isSuperAdmin)) {
+        for (const waiver of relatedWaivers) {
+          await removeWaiverPaymentRecord(waiver);
+          clearedWaivers++;
+        }
+      }
+      await writeAuditLog(
+        'system_action',
+        `Deleted Sibling Coverage tag between "${formatStudentName(owner)}" and "${siblingLabel}"${clearedWaivers > 0 ? ` (and removed ${clearedWaivers} sibling waiver receipt record(s))` : ''}.`
+      );
+      setSiblingTagToDelete(null);
+    } catch (err) {
+      handleFirestoreError(err, 'update', 'sections/students');
+    } finally {
+      setDeletingSiblingTag(false);
+    }
+  };
+
+  const executeDeleteAllTagsForStudent = async () => {
+    if (!siblingBulkDeleteTarget) return;
+    setDeletingSiblingTag(true);
+    try {
+      const { owner, tags } = siblingBulkDeleteTarget;
+      for (const t of tags) {
+        await removeSiblingLinkInFirestore(owner, t.siblingId, t.sibling);
+        if (t.relatedWaivers.length > 0 && (canCollectPayments || isSuperAdmin)) {
+          for (const waiver of t.relatedWaivers) {
+            await removeWaiverPaymentRecord(waiver);
+          }
+        }
+      }
+      await writeAuditLog(
+        'system_action',
+        `Deleted ALL (${tags.length}) Sibling Coverage tags for "${formatStudentName(owner)}".`
+      );
+      setSiblingBulkDeleteTarget(null);
+    } catch (err) {
+      handleFirestoreError(err, 'update', 'sections/students');
+    } finally {
+      setDeletingSiblingTag(false);
+    }
+  };
+
+  const executeDeleteWaiverPayment = async () => {
+    if (!waiverPaymentToDelete) return;
+    setDeletingSiblingTag(true);
+    try {
+      const waiver = waiverPaymentToDelete;
+      await removeWaiverPaymentRecord(waiver);
+      await writeAuditLog(
+        'payment_void',
+        `Removed Sibling Coverage PTA waiver for "${waiver.studentName}" on "${waiver.feeName}" (OR-${waiver.orNumber}).`
+      );
+      setWaiverPaymentToDelete(null);
+    } catch (err) {
+      handleFirestoreError(err, 'delete', 'pta_payments');
+    } finally {
+      setDeletingSiblingTag(false);
+    }
+  };
+
+  // All Sibling Coverage rows in authorized scope for the Sibling Coverage management page
+  const siblingCoverageBaseStudents = useMemo(() => {
+    const sourcePool = (isAuthorizedCashier || isSuperAdmin) && !initialSelectedSection
+      ? siblingPool
+      : studentsList;
+    const map = new Map<string, ScopedStudent>();
+    sourcePool.forEach(st => {
+      if (!st?.id) return;
+      if (!isAuthorizedCashier && !isSuperAdmin) {
+        const studentSec = sections.find(s => s.id === st.sectionId);
+        const isActiveAdviser = studentSec?.adviserEmail?.toLowerCase() === userProfile?.email?.toLowerCase();
+        if (!isActiveAdviser) return;
+      }
+      if (initialSelectedSection && st.sectionId !== initialSelectedSection.id) return;
+      map.set(st.id, st as ScopedStudent);
+    });
+    return [...map.values()];
+  }, [siblingPool, studentsList, isAuthorizedCashier, isSuperAdmin, initialSelectedSection, sections, userProfile]);
+
+  const siblingCoverageRows = useMemo(() => {
+    const rows: {
+      student: Student;
+      tags: SiblingTagDeleteTarget[];
+    }[] = [];
+
+    siblingCoverageBaseStudents.forEach(student => {
+      if (siblingSectionFilter !== 'all' && student.sectionId !== siblingSectionFilter) return;
+      if (siblingGradeFilter !== 'all' && String(student.gradeLevel || '') !== siblingGradeFilter) return;
+
+      const resolved = getAllSiblingsForStudent(student);
+      const excludedSet = new Set(student.excludedSiblingIds || []);
+      const resolvedIds = new Set(resolved.map(r => r.id));
+
+      const tags: SiblingTagDeleteTarget[] = resolved.map(sib => {
+        const details = getSiblingMatchDetails(student, sib);
+        return {
+          owner: student,
+          sibling: sib,
+          siblingId: sib.id,
+          siblingLabel: formatStudentName(sib),
+          reasons: details.reasons.length > 0 ? details.reasons : ['Manual Tag'],
+          isBrokenId: false,
+          relatedWaivers: getRelatedWaiverPayments(student.id, sib.id)
+        };
+      });
+
+      // Also include any broken/stale IDs in siblingIds that don't resolve to an active directory student
+      (student.siblingIds || []).forEach(rawId => {
+        if (!rawId || rawId === student.id || resolvedIds.has(rawId) || excludedSet.has(rawId)) return;
+        tags.push({
+          owner: student,
+          sibling: null,
+          siblingId: rawId,
+          siblingLabel: `Unresolved Learner ID (${String(rawId).slice(0, 12)})`,
+          reasons: ['Manual Tag (Missing Record)'],
+          isBrokenId: true,
+          relatedWaivers: getRelatedWaiverPayments(student.id, rawId)
+        });
+      });
+
+      if (tags.length === 0) return;
+
+      const filteredTags = tags.filter(t => {
+        if (siblingSourceFilter === 'manual') return t.reasons.some(r => r.startsWith('Manual'));
+        if (siblingSourceFilter === 'waiver') return t.relatedWaivers.length > 0;
+        if (siblingSourceFilter === 'broken') return Boolean(t.isBrokenId);
+        return true;
+      });
+
+      if (filteredTags.length === 0) return;
+
+      const q = siblingSearchQuery.trim().toLowerCase();
+      if (q) {
+        const ownerHaystack = `${formatStudentName(student)} ${student.lrn || ''} ${student.sectionName || ''} ${student.contactNumber || ''} ${student.address || ''}`.toLowerCase();
+        const tagMatches = filteredTags.some(t =>
+          `${t.siblingLabel} ${t.sibling?.lrn || ''} ${t.sibling?.sectionName || ''} ${t.sibling?.contactNumber || ''} ${t.sibling?.address || ''} ${t.reasons.join(' ')}`.toLowerCase().includes(q)
+        );
+        if (!ownerHaystack.includes(q) && !tagMatches) return;
+      }
+
+      rows.push({ student, tags: filteredTags });
+    });
+
+    return rows.sort((a, b) => formatStudentName(a.student).localeCompare(formatStudentName(b.student)));
+  }, [siblingCoverageBaseStudents, siblingPool, payments, siblingSectionFilter, siblingGradeFilter, siblingSourceFilter, siblingSearchQuery]);
+
+  const siblingCoverageWaiverRecords = useMemo(() => {
+    const scopeIds = new Set(siblingCoverageBaseStudents.map(s => s.id));
+    return payments.filter(p => {
+      if (p.coveredBySibling !== true) return false;
+      if (initialSelectedSection && p.sectionId !== initialSelectedSection.id && !scopeIds.has(p.studentId)) return false;
+      if (!isAuthorizedCashier && !isSuperAdmin && !scopeIds.has(p.studentId) && !(p.coveredBySiblingPayeeId && scopeIds.has(p.coveredBySiblingPayeeId))) return false;
+      const q = siblingSearchQuery.trim().toLowerCase();
+      if (!q) return true;
+      return `${p.studentName} ${p.coveredBySiblingPayeeName || ''} ${p.feeName} ${p.orNumber}`.toLowerCase().includes(q);
+    });
+  }, [payments, siblingCoverageBaseStudents, initialSelectedSection, isAuthorizedCashier, isSuperAdmin, siblingSearchQuery]);
+
+  const totalSiblingTagsCount = useMemo(() => {
+    return siblingCoverageRows.reduce((sum, r) => sum + r.tags.length, 0);
+  }, [siblingCoverageRows]);
+
   // 11. Reports & Financial Insights formulas
   // Active selected year filter inside reports (fallback to activeSY)
   const [repSchoolYear, setRepSchoolYear] = useState(activeSchoolYear);
+  const [repGradeLevel, setRepGradeLevel] = useState('all');
+  const [repSectionId, setRepSectionId] = useState('all');
+  const [repFeeId, setRepFeeId] = useState('all');
+  const [repLearnerId, setRepLearnerId] = useState('');
+  const [repReportType, setRepReportType] = useState<'individual' | 'section' | 'school'>('individual');
+
+  // Advisers are locked to their own section(s); default the section filter there
+  // instead of exposing an "All Sections" view of other classes.
+  useEffect(() => {
+    if (isAuthorizedCashier) return;
+    if (reportVisibleSections.length === 0) return;
+    if (!reportVisibleSections.some(s => s.id === repSectionId)) {
+      setRepSectionId(reportVisibleSections[0].id);
+    }
+  }, [isAuthorizedCashier, reportVisibleSections, repSectionId]);
+
+  // Report dataset is independent of the collection-list search box.
+  const reportFees = useMemo(() => fees.filter(f => f.schoolYear === repSchoolYear && (repFeeId === 'all' || f.id === repFeeId)), [fees, repSchoolYear, repFeeId]);
+  const reportStudents = useMemo(() => (reportStudentDirectory.length ? reportStudentDirectory : studentsList).filter(st => {
+    if (st.status === 'Dropped Out' || st.status === 'Transferred Out') return false;
+    if (repGradeLevel !== 'all' && String(st.gradeLevel) !== repGradeLevel) return false;
+    if (repSectionId !== 'all' && st.sectionId !== repSectionId) return false;
+    if (!isAuthorizedCashier) {
+      if (!reportVisibleSections.some(x => x.id === st.sectionId)) return false;
+    }
+    return true;
+  }), [reportStudentDirectory, studentsList, repGradeLevel, repSectionId, isAuthorizedCashier, reportVisibleSections]);
+  const reportLedger = useMemo(() => reportStudents.map(student => {
+    const rows = reportFees.map(fee => {
+      const history = payments.filter(p => p.studentId === student.id && p.feeId === fee.id && p.schoolYear === repSchoolYear).sort((a, b) => String(a.paymentDate || '').localeCompare(String(b.paymentDate || '')));
+      const recordedCoverage = history.some(p => p.coveredBySibling);
+      // Sibling Allowed fees are paid by the highest-grade sibling; lower-grade
+      // siblings carry no required balance in Financial Reports even before a
+      // waiver record is entered. Individual Pay fees remain self-pay for everyone.
+      const siblingAllowed = fee.allowSiblingCoverage !== false;
+      const hasHigherGradePayer = getHigherGradeSiblings(student).length > 0;
+      const covered = recordedCoverage || (siblingAllowed && hasHigherGradePayer);
+      const required = covered ? 0 : Number(fee.amount || 0);
+      const paid = history.reduce((sum, p) => sum + Number(p.amountPaid || 0), 0);
+      return { fee, history, required, paid, balance: Math.max(0, required - paid), covered };
+    });
+    const required = rows.reduce((sum, r) => sum + r.required, 0);
+    const paid = rows.reduce((sum, r) => sum + r.paid, 0);
+    const balance = rows.reduce((sum, r) => sum + r.balance, 0);
+    return { student, rows, required, paid, balance, status: balance <= 0 ? 'Fully Paid' : paid > 0 ? 'Partial Payment' : 'Unpaid' };
+  }), [reportStudents, reportFees, payments, repSchoolYear, siblingPool]);
+  const reportSectionRows = useMemo(() => reportVisibleSections.filter(sec => (repSectionId === 'all' || sec.id === repSectionId) && (repGradeLevel === 'all' || String(sec.gradeLevel) === repGradeLevel)).map(sec => {
+    const learners = reportLedger.filter(row => row.student.sectionId === sec.id);
+    const fullyPaid = learners.filter(row => row.status === 'Fully Paid').length;
+    const partial = learners.filter(row => row.status === 'Partial Payment').length;
+    const unpaid = learners.filter(row => row.status === 'Unpaid').length;
+    const expected = learners.reduce((sum, row) => sum + row.required, 0);
+    const collected = learners.reduce((sum, row) => sum + row.paid, 0);
+    const outstanding = learners.reduce((sum, row) => sum + row.balance, 0);
+    return { sec, learners: learners.length, fullyPaid, partial, unpaid, expected, collected, outstanding, percentage: expected > 0 ? collected / expected * 100 : 0 };
+  }).filter(row => isAuthorizedCashier || row.learners > 0), [reportVisibleSections, reportLedger, repSectionId, repGradeLevel, isAuthorizedCashier]);
+  // Detailed PTA fee breakdown for every section and every configured contribution item.
+  const reportSectionFeeRows = useMemo(() => reportSectionRows.flatMap(sectionRow => reportFees.map(fee => {
+    const learners = reportLedger.filter(row => row.student.sectionId === sectionRow.sec.id);
+    const feeRows = learners.map(learner => learner.rows.find(row => row.fee.id === fee.id)).filter(Boolean) as NonNullable<(typeof reportLedger)[number]['rows'][number]>[];
+    const expected = feeRows.reduce((sum, row) => sum + row.required, 0);
+    const collected = feeRows.reduce((sum, row) => sum + row.paid, 0);
+    const outstanding = feeRows.reduce((sum, row) => sum + row.balance, 0);
+    return { sec: sectionRow.sec, fee, learners: learners.length, expected, collected, outstanding, percentage: expected > 0 ? collected / expected * 100 : 0 };
+  })), [reportSectionRows, reportFees, reportLedger]);
+
+  const reportTotals = useMemo(() => {
+    const expected = reportLedger.reduce((sum, row) => sum + row.required, 0);
+    const collected = reportLedger.reduce((sum, row) => sum + row.paid, 0);
+    return { learners: reportLedger.length, fullyPaid: reportLedger.filter(row => row.status === 'Fully Paid').length, partial: reportLedger.filter(row => row.status === 'Partial Payment').length, unpaid: reportLedger.filter(row => row.status === 'Unpaid').length, expected, collected, outstanding: reportLedger.reduce((sum, row) => sum + row.balance, 0), percentage: expected > 0 ? collected / expected * 100 : 0 };
+  }, [reportLedger]);
+  const reportMoney = (value: number) => `PHP ${Number(value || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+  const reportTitle = repReportType === 'individual' ? 'Individual Learner Financial Standing' : repReportType === 'section' ? 'Per-Section Financial Standing' : 'School-Wide PTA Financial Summary';
+
+  const buildReportRows = () => {
+    if (repReportType === 'individual') {
+      const learner = reportLedger.find(row => row.student.id === repLearnerId) || reportLedger[0];
+      if (!learner) return [['No learner records found for the selected filters.']];
+      const result: any[][] = [['Learner', formatStudentName(learner.student)], ['LRN', learner.student.lrn || 'N/A'], ['Grade / Section', `Grade ${learner.student.gradeLevel || 'N/A'} - ${learner.student.sectionName || 'N/A'}`], ['School Year', repSchoolYear], ['Total Required Contributions', learner.required], ['Total Amount Paid', learner.paid], ['Outstanding Balance', learner.balance], ['Payment Status', learner.status], [], ['Contribution Program', 'Required', 'Paid', 'Balance', 'Payment Date', 'OR Number']];
+      learner.rows.forEach(r => { if (r.history.length) r.history.forEach(pay => result.push([r.fee.name, r.required, pay.amountPaid, r.balance, pay.paymentDate || '', pay.orNumber || 'N/A'])); else result.push([r.fee.name, r.required, 0, r.balance, r.covered ? 'Covered by higher-grade sibling' : '', r.covered ? 'Sibling Coverage' : '']); });
+      return result;
+    }
+    if (repReportType === 'section') return [
+      ['SECTION SUMMARY'], ['Grade / Section', 'Learners', 'Fully Paid', 'Partial', 'Unpaid', 'Expected PTA Fees', 'PTA Fees Collected', 'Outstanding PTA Fees', 'Collection %'],
+      ...reportSectionRows.map(r => [`Grade ${r.sec.gradeLevel} - ${r.sec.name}`, r.learners, r.fullyPaid, r.partial, r.unpaid, r.expected, r.collected, r.outstanding, Number(r.percentage.toFixed(2))]),
+      [], ['PTA FEES BREAKDOWN PER SECTION'],
+      ['Grade / Section', 'Learners', ...reportFees.map(fee => `${fee.name} (Collected / Expected)`), 'Total Collected', 'Total Expected', 'Outstanding', 'Collection %'],
+      ...reportSectionRows.map(sectionRow => {
+        const feeCells = reportFees.map(fee => {
+          const feeRow = reportSectionFeeRows.find(row => row.sec.id === sectionRow.sec.id && row.fee.id === fee.id);
+          return feeRow ? `${feeRow.collected} / ${feeRow.expected}` : '0 / 0';
+        });
+        return [`Grade ${sectionRow.sec.gradeLevel} - ${sectionRow.sec.name}`, sectionRow.learners, ...feeCells, sectionRow.collected, sectionRow.expected, sectionRow.outstanding, Number(sectionRow.percentage.toFixed(2))];
+      })
+    ];
+    return [['School Year', repSchoolYear], ['Contribution Program', repFeeId === 'all' ? 'All Programs' : reportFees[0]?.name || 'Selected Program'], ['Total Learners', reportTotals.learners], ['Fully Paid', reportTotals.fullyPaid], ['Partially Paid', reportTotals.partial], ['Unpaid', reportTotals.unpaid], ['Expected Contributions', reportTotals.expected], ['Total Collections', reportTotals.collected], ['Outstanding Balances', reportTotals.outstanding], ['Collection Percentage', Number(reportTotals.percentage.toFixed(2))]];
+  };
+
+  const handleExportFinancialExcel = () => {
+    const wb = XLSX.utils.book_new();
+    const rows = buildReportRows();
+    const sheetRows = [['PTA FEES & CONTRIBUTIONS'], [reportTitle], [`School Year: ${repSchoolYear}`], [`Generated: ${new Date().toLocaleString()}`], ['PTA contributions are voluntary. This report is for financial transparency.'], [], ...rows];
+    const ws = XLSX.utils.aoa_to_sheet(sheetRows);
+    const columnCount = Math.max(1, ...sheetRows.map(row => row.length));
+    const thinBorder = {
+      top: { style: 'thin', color: { rgb: '9CA3AF' } },
+      bottom: { style: 'thin', color: { rgb: '9CA3AF' } },
+      left: { style: 'thin', color: { rgb: '9CA3AF' } },
+      right: { style: 'thin', color: { rgb: '9CA3AF' } },
+    };
+    const applyRowStyle = (rowIndex: number, style: any, startColumn = 0, endColumn = columnCount - 1) => {
+      for (let column = startColumn; column <= endColumn; column += 1) {
+        const address = XLSX.utils.encode_cell({ r: rowIndex, c: column });
+        if (!ws[address]) ws[address] = { t: 's', v: '' };
+        ws[address].s = { ...(ws[address].s || {}), ...style };
+      }
+    };
+    const tableCellStyle = { border: thinBorder, alignment: { vertical: 'center', wrapText: true } };
+    const tableHeaderStyle = {
+      border: thinBorder,
+      fill: { fgColor: { rgb: 'DCE6F1' } },
+      font: { bold: true, color: { rgb: '1F2937' } },
+      alignment: { horizontal: 'center', vertical: 'center', wrapText: true },
+    };
+    const sectionHeadingStyle = {
+      font: { bold: true, sz: 12, color: { rgb: '1F2937' } },
+      alignment: { horizontal: 'center', vertical: 'center' },
+    };
+
+    // Main report heading and metadata layout.
+    ws['!merges'] = [
+      { s: { r: 0, c: 0 }, e: { r: 0, c: columnCount - 1 } },
+      { s: { r: 1, c: 0 }, e: { r: 1, c: columnCount - 1 } },
+    ];
+    applyRowStyle(0, { font: { bold: true, sz: 16, color: { rgb: 'FFFFFF' } }, fill: { fgColor: { rgb: '17365D' } }, alignment: { horizontal: 'center', vertical: 'center' } });
+    applyRowStyle(1, { font: { bold: true, sz: 13, color: { rgb: '17365D' } }, alignment: { horizontal: 'center', vertical: 'center' } });
+    applyRowStyle(2, { font: { bold: true }, alignment: { horizontal: 'center' } });
+    applyRowStyle(3, { font: { italic: true, color: { rgb: '6B7280' }, sz: 9 }, alignment: { horizontal: 'center' } });
+    applyRowStyle(4, { font: { italic: true, color: { rgb: '6B7280' }, sz: 9 }, alignment: { horizontal: 'center', wrapText: true } });
+    ws['!rows'] = [{ hpt: 28 }, { hpt: 23 }, { hpt: 19 }, { hpt: 17 }, { hpt: 20 }, { hpt: 10 }];
+
+    if (repReportType === 'section') {
+      // SECTION SUMMARY and PTA fee breakdown are separate, fully bordered tables.
+      const sectionSummaryHeadingRow = 6;
+      const sectionSummaryHeaderRow = 7;
+      const sectionSummaryLastRow = sectionSummaryHeaderRow + reportSectionRows.length;
+      const breakdownHeadingRow = 6 + rows.findIndex(row => row[0] === 'PTA FEES BREAKDOWN PER SECTION');
+      const breakdownHeaderRow = breakdownHeadingRow + 1;
+      const breakdownLastRow = breakdownHeaderRow + reportSectionRows.length;
+
+      // Heading rows are centered and deliberately have no border.
+      ws['!merges'].push(
+        { s: { r: sectionSummaryHeadingRow, c: 0 }, e: { r: sectionSummaryHeadingRow, c: columnCount - 1 } },
+        { s: { r: breakdownHeadingRow, c: 0 }, e: { r: breakdownHeadingRow, c: columnCount - 1 } },
+      );
+      applyRowStyle(sectionSummaryHeadingRow, sectionHeadingStyle);
+      applyRowStyle(breakdownHeadingRow, sectionHeadingStyle);
+      ws['!rows'][sectionSummaryHeadingRow] = { hpt: 23 };
+      ws['!rows'][breakdownHeadingRow] = { hpt: 25 };
+
+      for (let row = sectionSummaryHeaderRow; row <= sectionSummaryLastRow; row += 1) applyRowStyle(row, tableCellStyle);
+      applyRowStyle(sectionSummaryHeaderRow, tableHeaderStyle);
+      for (let row = breakdownHeaderRow; row <= breakdownLastRow; row += 1) applyRowStyle(row, tableCellStyle);
+      applyRowStyle(breakdownHeaderRow, tableHeaderStyle);
+      ws['!rows'][sectionSummaryHeaderRow] = { hpt: 34 };
+      ws['!rows'][breakdownHeaderRow] = { hpt: 48 };
+      ws['!autofilter'] = { ref: XLSX.utils.encode_range({ s: { r: breakdownHeaderRow, c: 0 }, e: { r: breakdownLastRow, c: columnCount - 1 } }) };
+      ws['!freeze'] = { xSplit: 2, ySplit: breakdownHeaderRow + 1 };
+    } else {
+      // Give the individual learner detail and school-wide summary a clear bordered layout too.
+      rows.forEach((row, index) => {
+        const sheetRow = index + 6;
+        if (row.length > 2 && row.some(value => ['Contribution Program', 'Required', 'Paid', 'Balance'].includes(String(value)))) {
+          applyRowStyle(sheetRow, tableHeaderStyle);
+        } else if (row.length > 1) {
+          applyRowStyle(sheetRow, tableCellStyle, 0, row.length - 1);
+        }
+      });
+    }
+
+    // Set practical widths; the fee columns remain readable and the section label gets extra room.
+    ws['!cols'] = Array.from({ length: columnCount }, (_, index) => ({ wch: index === 0 ? 30 : index === 1 ? 12 : 21 }));
+    if (repReportType === 'section') {
+      ws['!cols'] = ws['!cols'].map((column, index) => ({ wch: index === 0 ? 30 : index === 1 ? 12 : index >= 2 && index < columnCount - 4 ? 24 : 19 }));
+    }
+    ws['!pageSetup'] = { orientation: repReportType === 'section' ? 'landscape' : 'portrait', fitToWidth: 1, fitToHeight: 0 };
+    ws['!margins'] = { left: 0.25, right: 0.25, top: 0.5, bottom: 0.5, header: 0.2, footer: 0.2 };
+
+    XLSX.utils.book_append_sheet(wb, ws, 'Financial Standing');
+    XLSX.writeFile(wb, `PTA_${repReportType}_Financial_Standing_${repSchoolYear}.xlsx`);
+  };
+
+  const handleExportFinancialPDF = () => {
+    const pdf = new jsPDF({ orientation: repReportType === 'section' ? 'landscape' : 'portrait', unit: 'mm', format: 'a4' });
+    const rows = buildReportRows();
+    const pageWidth = pdf.internal.pageSize.getWidth();
+    const pageHeight = pdf.internal.pageSize.getHeight();
+    const left = 12;
+    const right = 12;
+    const usableWidth = pageWidth - left - right;
+    let y = 16;
+
+    pdf.setFont('helvetica', 'bold'); pdf.setFontSize(15);
+    pdf.text('PTA FEES & CONTRIBUTIONS', pageWidth / 2, y, { align: 'center' }); y += 7;
+    pdf.setFontSize(11); pdf.text(reportTitle, pageWidth / 2, y, { align: 'center' }); y += 6;
+    pdf.setFont('helvetica', 'normal'); pdf.setFontSize(8.5);
+    pdf.text(`School Year: ${repSchoolYear}   |   Generated: ${new Date().toLocaleDateString()}`, pageWidth / 2, y, { align: 'center' }); y += 8;
+
+    if (repReportType === 'section') {
+      const summaryHeadingIndex = rows.findIndex(row => row[0] === 'SECTION SUMMARY');
+      const breakdownHeadingIndex = rows.findIndex(row => String(row[0] || '').startsWith('PTA FEES BREAKDOWN PER SECTION'));
+      const summaryHeaderIndex = summaryHeadingIndex + 1;
+      const breakdownHeaderIndex = breakdownHeadingIndex + 1;
+      const summaryRows = rows.slice(summaryHeaderIndex + 1, breakdownHeadingIndex);
+      const breakdownRows = rows.slice(breakdownHeaderIndex + 1);
+
+      const drawSectionHeading = (heading: string) => {
+        if (y + 10 > pageHeight - 12) { pdf.addPage(); y = 16; }
+        pdf.setFont('helvetica', 'bold'); pdf.setFontSize(11);
+        pdf.text(heading, pageWidth / 2, y, { align: 'center' });
+        y += 6;
+      };
+      const drawTable = (tableRows: any[][], widths: number[], headerFontSize: number, bodyFontSize: number) => {
+        const drawRow = (cells: any[], isHeader: boolean) => {
+          pdf.setFont('helvetica', isHeader ? 'bold' : 'normal');
+          pdf.setFontSize(isHeader ? headerFontSize : bodyFontSize);
+          const wrapped = cells.map((cell, index) => pdf.splitTextToSize(String(cell ?? ''), Math.max(8, widths[index] - 2.2)));
+          const lineCount = Math.max(1, ...wrapped.map(lines => lines.length));
+          const rowHeight = Math.max(isHeader ? 11 : 8, lineCount * (isHeader ? 3.1 : 3.2) + 3);
+          if (y + rowHeight > pageHeight - 12) { pdf.addPage(); y = 16; }
+          let x = left;
+          cells.forEach((cell, index) => {
+            pdf.setDrawColor(120, 120, 120); pdf.setLineWidth(0.2);
+            if (isHeader) { pdf.setFillColor(220, 230, 241); pdf.rect(x, y, widths[index], rowHeight, 'FD'); }
+            else pdf.rect(x, y, widths[index], rowHeight, 'S');
+            const lines = wrapped[index];
+            const alignCenter = isHeader || index > 0;
+            pdf.setTextColor(25, 35, 50);
+            pdf.text(lines, alignCenter ? x + widths[index] / 2 : x + 1.2, y + 3.4, { align: alignCenter ? 'center' : 'left' });
+            x += widths[index];
+          });
+          y += rowHeight;
+        };
+        tableRows.forEach((row, index) => drawRow(row, index === 0));
+      };
+
+      drawSectionHeading('SECTION SUMMARY');
+      const summaryHeaders = rows[summaryHeaderIndex] || [];
+      const summaryData = [summaryHeaders, ...summaryRows];
+      const summaryWidths = [38, 16, 18, 17, 15, 29, 29, 29, 18];
+      drawTable(summaryData, summaryWidths, 7, 7);
+      y += 9;
+
+      drawSectionHeading('PTA FEES BREAKDOWN PER SECTION ');
+      const breakdownHeaders = rows[breakdownHeaderIndex] || [];
+      const breakdownData = [breakdownHeaders, ...breakdownRows];
+      const fixedWidths = [35, 13];
+      const trailingWidths = [25, 25, 24, 17];
+      const feeColumnCount = Math.max(0, breakdownHeaders.length - fixedWidths.length - trailingWidths.length);
+      const remainingForFees = Math.max(feeColumnCount * 13, usableWidth - fixedWidths.reduce((a, b) => a + b, 0) - trailingWidths.reduce((a, b) => a + b, 0));
+      const feeWidth = feeColumnCount ? remainingForFees / feeColumnCount : 0;
+      const breakdownWidths = [...fixedWidths, ...Array(feeColumnCount).fill(feeWidth), ...trailingWidths];
+      drawTable(breakdownData, breakdownWidths, feeColumnCount > 6 ? 5.5 : 6.5, feeColumnCount > 6 ? 5.5 : 6.5);
+    } else {
+      rows.forEach((row, index) => {
+        const wrapped = pdf.splitTextToSize(row.map(value => String(value ?? '')).join('   |   '), usableWidth);
+        const lineHeight = 4.5;
+        if (y + wrapped.length * lineHeight > pageHeight - 14) { pdf.addPage(); y = 16; }
+        pdf.setFont('helvetica', index === 0 && repReportType === 'individual' ? 'bold' : 'normal');
+        pdf.setFontSize(8.5); pdf.text(wrapped, left, y); y += wrapped.length * lineHeight + 2;
+      });
+    }
+    pdf.save(`PTA_${repReportType}_Financial_Standing_${repSchoolYear}.pdf`);
+  };
+
+  const handlePrintFinancialReport = () => {
+    const rows = buildReportRows();
+    const escapeHtml = (value: any) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const makeTable = (tableRows: any[][], className = '') => `<table class="${className}"><thead><tr>${(tableRows[0] || []).map(cell => `<th>${escapeHtml(cell)}</th>`).join('')}</tr></thead><tbody>${tableRows.slice(1).map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+    let reportBody = '';
+    if (repReportType === 'section') {
+      const summaryHeadingIndex = rows.findIndex(row => row[0] === 'SECTION SUMMARY');
+      const breakdownHeadingIndex = rows.findIndex(row => String(row[0] || '').startsWith('PTA FEES BREAKDOWN PER SECTION'));
+      const summaryHeaderIndex = summaryHeadingIndex + 1;
+      const breakdownHeaderIndex = breakdownHeadingIndex + 1;
+      const summaryTableRows = [rows[summaryHeaderIndex], ...rows.slice(summaryHeaderIndex + 1, breakdownHeadingIndex)];
+      const breakdownTableRows = [rows[breakdownHeaderIndex], ...rows.slice(breakdownHeaderIndex + 1)];
+      reportBody = `<h3 class="section-heading">SECTION SUMMARY</h3>${makeTable(summaryTableRows, 'summary-table')}<h3 class="section-heading breakdown-heading">PTA FEES BREAKDOWN PER SECTION</h3>${makeTable(breakdownTableRows, 'breakdown-table')}`;
+    } else {
+      reportBody = makeTable(rows, 'general-table');
+    }
+    const win = window.open('', '_blank', 'width=1200,height=850');
+    if (!win) { alert('Please allow pop-ups to print the report.'); return; }
+    win.document.write(`<!doctype html><html><head><title>${escapeHtml(reportTitle)}</title><style>
+      *{box-sizing:border-box}body{font-family:Arial,sans-serif;padding:24px;color:#111;margin:0}h1,h2,p{text-align:center;margin:5px 0}h1{font-size:19px}h2{font-size:15px}.section-heading{text-align:center;font-size:14px;font-weight:700;border:0!important;margin:22px 0 8px;padding:0}.breakdown-heading{margin-top:34px}
+      table{width:100%;border-collapse:collapse;table-layout:auto;font-size:10px;margin:0 0 12px}th,td{border:1px solid #777;padding:6px 5px;vertical-align:middle}th{background:#dce6f1;font-weight:700;text-align:center}td:first-child{text-align:left}td:not(:first-child){text-align:center}.notice{font-size:10px;margin-top:18px;font-style:italic}
+      .breakdown-table{font-size:9px}.breakdown-table th,.breakdown-table td{padding:5px 3px;overflow-wrap:anywhere}.summary-table tr{break-inside:avoid}.breakdown-table tr{break-inside:avoid}
+      @page{size:${repReportType === 'section' ? 'landscape' : 'portrait'};margin:12mm}@media print{body{padding:0}table{break-inside:auto}thead{display:table-header-group}tr{break-inside:avoid;break-after:auto}}
+    </style></head><body><h1>PTA FEES & CONTRIBUTIONS</h1><h2>${escapeHtml(reportTitle)}</h2><p>School Year: ${escapeHtml(repSchoolYear)} | Generated: ${escapeHtml(new Date().toLocaleDateString())}</p>${reportBody}<p class="notice">PTA contributions are voluntary. This report is for financial transparency and recordkeeping.</p><script>window.onload=function(){window.focus();setTimeout(function(){window.print();},350);};</script></body></html>`);
+    win.document.close();
+  };
 
   // Grouped payments by fee
   const analysisReport = useMemo(() => {
@@ -1701,6 +2631,18 @@ export function PTAFeesManagementView({
             <BarChart2 size={13} />
             Financial Reports
           </button>
+          <button 
+            onClick={() => setPtaTab('siblings')}
+            className={`px-3.5 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap ${ptaTab === 'siblings' ? 'bg-white text-purple-700 shadow-sm border border-purple-200/60' : 'text-slate-500 hover:text-slate-900'}`}
+          >
+            <Users size={13} />
+            Sibling Coverage
+            {totalSiblingTagsCount > 0 && (
+              <span className={`px-1.5 py-0.2 rounded-full text-[9px] font-black ${ptaTab === 'siblings' ? 'bg-purple-100 text-purple-800' : 'bg-slate-200 text-slate-700'}`}>
+                {totalSiblingTagsCount}
+              </span>
+            )}
+          </button>
           {isSystemAdmin && (
             <>
               <button 
@@ -1862,7 +2804,7 @@ export function PTAFeesManagementView({
                             <span className="block font-black text-slate-700">{fee.name}</span>
                             <span className="text-[10px] text-slate-400 block font-bold">₱{fee.amount} ({fee.semester === 'Full Year' ? 'Year' : 'Sem'})</span>
                             <span className={`inline-block text-[8px] font-extrabold uppercase tracking-widest px-1.5 py-0.5 rounded mt-1 border ${fee.allowSiblingCoverage !== false ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-slate-50 text-slate-400 border-slate-200'}`}>
-                              {fee.allowSiblingCoverage !== false ? '• Sibling Allowed' : '• Individual Only'}
+                              {fee.allowSiblingCoverage !== false ? '• Sibling Allowed' : '• Individual Pay'}
                             </span>
                           </th>
                         ))}
@@ -1915,9 +2857,26 @@ export function PTAFeesManagementView({
                                       const siblings = getSiblingsForStudent(student);
                                       if (siblings.length > 0) {
                                         return (
-                                          <div className="text-[9px] text-purple-600 font-heavy mt-1 max-w-xs truncate flex items-center gap-1">
-                                            <span className="shrink-0 bg-purple-100 px-1 py-0.2 rounded font-black text-[8px] tracking-wide">SIBLINGS:</span>
-                                            <span className="truncate">{siblings.map(sib => formatStudentName(sib)).join(', ')}</span>
+                                          <div className="text-[9px] text-purple-700 font-heavy mt-1.5 max-w-sm flex flex-wrap items-center gap-1">
+                                            <span className="shrink-0 bg-purple-100 px-1 py-0.5 rounded font-black text-[8px] tracking-wide">SIBLINGS:</span>
+                                            {siblings.map(sib => (
+                                              <span
+                                                key={sib.id}
+                                                className="inline-flex items-center gap-1 bg-purple-50 border border-purple-200 rounded px-1.5 py-0.5 text-[9px] font-bold text-purple-800"
+                                              >
+                                                <span className="truncate max-w-[140px]">{formatStudentName(sib)}</span>
+                                                {canManageSiblingCoverage && (
+                                                  <button
+                                                    type="button"
+                                                    onClick={() => openDeleteSiblingTagModal(student, sib, sib.id)}
+                                                    className="p-0.5 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded transition-colors"
+                                                    title={`Delete sibling tag for ${formatStudentName(sib)}`}
+                                                  >
+                                                    <X size={10} />
+                                                  </button>
+                                                )}
+                                              </span>
+                                            ))}
                                           </div>
                                         );
                                       }
@@ -1973,12 +2932,29 @@ export function PTAFeesManagementView({
                                       {/* Cashier process payment action */}
                                       <div className="mt-1.5">
                                         {canCollectPayments && ledg.status !== 'Paid' ? (
-                                          <button 
-                                            onClick={() => handleOpenReceivePayment(student, fee)}
-                                            className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded text-[10px] font-black text-indigo-700 uppercase tracking-widest transition-colors flex items-center gap-0.5"
-                                          >
-                                            <Coins size={10} /> Collect
-                                          </button>
+                                          (() => {
+                                            // Sibling-Allowed fee: lower-grade members are paid by the
+                                            // higher-grade sibling. Individual-Only fees are self-pay.
+                                            const blockedLowerGrade = fee.allowSiblingCoverage !== false && getHigherGradeSiblings(student).length > 0;
+                                            if (blockedLowerGrade) {
+                                              return (
+                                                <span
+                                                  className="text-[8.5px] font-black uppercase tracking-wider text-amber-700 bg-amber-50 border border-amber-200 px-1.5 py-0.5 rounded"
+                                                  title="Tagged Sibling Allowed: collect this family fee under the higher-grade sibling and use Allow Sibling Payment Coverage."
+                                                >
+                                                  Higher Grade Pays
+                                                </span>
+                                              );
+                                            }
+                                            return (
+                                              <button
+                                                onClick={() => handleOpenReceivePayment(student, fee)}
+                                                className="px-2 py-1 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 rounded text-[10px] font-black text-indigo-700 uppercase tracking-widest transition-colors flex items-center gap-0.5"
+                                              >
+                                                <Coins size={10} /> Collect
+                                              </button>
+                                            );
+                                          })()
                                         ) : ledg.status !== 'Paid' && (
                                           <span className="text-[9px] font-bold text-slate-400 italic">Adviser Only</span>
                                         )}
@@ -2194,7 +3170,7 @@ export function PTAFeesManagementView({
                             <span className="block font-black text-black">{fee.name}</span>
                             <span className="text-[10px] text-black block font-bold">₱{fee.amount} ({fee.semester === 'Full Year' ? 'Year' : 'Sem'})</span>
                             <span className="inline-block text-[8px] font-extrabold uppercase tracking-widest px-1 py-0.2 bg-slate-100 text-slate-700 rounded mt-1 border border-slate-300">
-                              {fee.allowSiblingCoverage !== false ? '• Sibling Exception Yes' : '• Individual Only'}
+                              {fee.allowSiblingCoverage !== false ? '• Sibling Exception Yes' : '• Individual Pay'}
                             </span>
                           </th>
                         ))}
@@ -2256,9 +3232,26 @@ export function PTAFeesManagementView({
                                         const siblings = getSiblingsForStudent(student);
                                         if (siblings.length > 0) {
                                           return (
-                                            <div className="text-[9px] text-purple-600 font-heavy mt-1 max-w-xs truncate flex items-center gap-1">
-                                              <span className="shrink-0 bg-purple-100 px-1 py-0.2 rounded font-black text-[8px] tracking-wide">SIBLINGS:</span>
-                                              <span className="truncate">{siblings.map(sib => formatStudentName(sib)).join(', ')}</span>
+                                            <div className="text-[9px] text-purple-700 font-heavy mt-1.5 max-w-sm flex flex-wrap items-center gap-1">
+                                              <span className="shrink-0 bg-purple-100 px-1 py-0.5 rounded font-black text-[8px] tracking-wide">SIBLINGS:</span>
+                                              {siblings.map(sib => (
+                                                <span
+                                                  key={sib.id}
+                                                  className="inline-flex items-center gap-1 bg-purple-50 border border-purple-200 rounded px-1.5 py-0.5 text-[9px] font-bold text-purple-800"
+                                                >
+                                                  <span className="truncate max-w-[140px]">{formatStudentName(sib)}</span>
+                                                  {canManageSiblingCoverage && (
+                                                    <button
+                                                      type="button"
+                                                      onClick={() => openDeleteSiblingTagModal(student, sib, sib.id)}
+                                                      className="p-0.5 text-rose-500 hover:text-rose-700 hover:bg-rose-100 rounded transition-colors"
+                                                      title={`Delete sibling tag for ${formatStudentName(sib)}`}
+                                                    >
+                                                      <X size={10} />
+                                                    </button>
+                                                  )}
+                                                </span>
+                                              ))}
                                             </div>
                                           );
                                         }
@@ -2626,184 +3619,25 @@ export function PTAFeesManagementView({
         {/* ---------------- VIEW C: COMPREHENSIVE TRANSPARENCY REPORTS ---------------- */}
         {ptaTab === 'reports' && (
           <div className="space-y-6">
-
-            {/* School year chooser for reports segment */}
-            <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex items-center justify-between flex-wrap gap-4">
-              <div>
-                <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">Reports & Analytics Scope</h3>
-                <p className="text-[11px] font-semibold text-slate-500">Pick academic cycle to evaluate school contributions progress</p>
+            <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-black uppercase tracking-wider text-slate-900">Financial Reports Generator</h2><p className="text-xs text-slate-500 mt-1">Generate learner, section, and school-wide PTA financial standing reports.</p></div>
+                <div className="flex flex-wrap gap-2"><button onClick={handlePrintFinancialReport} className="px-3 py-2 rounded-lg bg-slate-800 text-white text-xs font-bold flex items-center gap-2"><Printer size={14}/> Print</button><button onClick={handleExportFinancialExcel} className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold flex items-center gap-2"><FileSpreadsheet size={14}/> Export XLSX</button><button onClick={handleExportFinancialPDF} className="px-3 py-2 rounded-lg bg-indigo-700 text-white text-xs font-bold flex items-center gap-2"><Download size={14}/> Export PDF</button></div>
               </div>
-
-              <div className="flex items-center space-x-3">
-                <span className="text-xs font-bold text-slate-500 uppercase tracking-wider">Select Year:</span>
-                <select 
-                  value={repSchoolYear}
-                  onChange={(e) => setRepSchoolYear(e.target.value)}
-                  className="px-3 py-1.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
-                >
-                  {schoolYears.map(yr => (
-                    <option key={yr} value={yr}>{yr}</option>
-                  ))}
-                </select>
+              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+                <label className="text-[11px] font-bold text-slate-600">Report Type<select value={repReportType} onChange={e => setRepReportType(e.target.value as any)} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="individual">Individual Learner</option><option value="section">Per-Section</option><option value="school">School-Wide Summary</option></select></label>
+                <label className="text-[11px] font-bold text-slate-600">School Year<select value={repSchoolYear} onChange={e => {setRepSchoolYear(e.target.value); setRepFeeId('all');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs">{schoolYears.map(yr => <option key={yr} value={yr}>{yr}</option>)}</select></label>
+                <label className="text-[11px] font-bold text-slate-600">Grade Level<select value={repGradeLevel} onChange={e => {setRepGradeLevel(e.target.value); setRepSectionId(isAuthorizedCashier ? 'all' : reportVisibleSections[0]?.id || 'all'); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Grade Levels</option>{Array.from(new Set(reportVisibleSections.map(sec => String(sec.gradeLevel)))).sort((a,b) => Number(a)-Number(b)).map(g => <option key={g} value={g}>Grade {g}</option>)}</select></label>
+                <label className="text-[11px] font-bold text-slate-600">Section<select value={repSectionId} onChange={e => {setRepSectionId(e.target.value); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs">{isAuthorizedCashier && <option value="all">All Sections</option>}{reportVisibleSections.filter(sec => repGradeLevel === 'all' || String(sec.gradeLevel) === repGradeLevel).map(sec => <option key={sec.id} value={sec.id}>Grade {sec.gradeLevel} - {sec.name}</option>)}</select></label>
+                <label className="text-[11px] font-bold text-slate-600">Contribution Program<select value={repFeeId} onChange={e => setRepFeeId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Programs</option>{fees.filter(f => f.schoolYear === repSchoolYear).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
               </div>
-            </div>
-
-            {/* Stats Dashboard Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-              
-              {/* Stat Card 1: Total voluntary fund collections */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-2 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Total Collected</span>
-                    <div className="p-1.5 bg-emerald-50 rounded text-emerald-600"><Coins size={16} /></div>
-                  </div>
-                  <h2 className="text-3xl font-black text-slate-900 mt-2">₱{analysisReport.totalCollected.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</h2>
-                </div>
-                <p className="text-[10px] text-slate-500 font-semibold italic mt-2">Strictly voluntary, non-coercive school level fund size.</p>
-              </div>
-
-              {/* Stat Card 2: Estimated School Wide Standing */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-2 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Est. Collection Progress</span>
-                    <div className="p-1.5 bg-indigo-50 rounded text-indigo-600"><BarChart2 size={16} /></div>
-                  </div>
-                  <h2 className="text-3xl font-black text-slate-900 mt-2">
-                    {analysisReport.totalBilled > 0 
-                      ? `${Math.round((analysisReport.totalCollected / analysisReport.totalBilled) * 100)}%`
-                      : '0%'
-                    }
-                  </h2>
-                </div>
-                {/* Progress bar */}
-                <div className="w-full bg-slate-100 rounded-full h-2 mt-2">
-                  <div 
-                    className="bg-indigo-600 h-2 rounded-full transition-all"
-                    style={{ width: `${analysisReport.totalBilled > 0 ? Math.min((analysisReport.totalCollected / analysisReport.totalBilled) * 100, 100) : 0}%` }}
-                  />
-                </div>
-              </div>
-
-              {/* Stat Card 3: Active contributions item setups */}
-              <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm space-y-2 flex flex-col justify-between">
-                <div>
-                  <div className="flex items-center justify-between">
-                    <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest">Active Contribution Templates</span>
-                    <div className="p-1.5 bg-amber-50 rounded text-amber-600"><Layers size={16} /></div>
-                  </div>
-                  <h2 className="text-3xl font-black text-slate-900 mt-2">{Object.keys(analysisReport.feeCollectedBreakdown).length} Items</h2>
-                </div>
-                <p className="text-[10px] text-indigo-600 font-semibold mt-2">Evaluated for <span className="font-bold underline">{analysisReport.totalStudentsCount} registered learners</span></p>
-              </div>
-            </div>
-
-            {/* In-depth Breakdown Table: Collections by Fee Template */}
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-5 py-4 bg-slate-50/50 border-b border-slate-200">
-                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">Collections Standing per PTA Approved Item</h3>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-5 py-3 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Fee Name</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Amount / Lrn</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Estimated Yield</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Collected Stand</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Fully Paid Counts</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Actual Status</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-slate-100 font-medium">
-                    {Object.keys(analysisReport.feeCollectedBreakdown).length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-400 font-bold">
-                          No active templates recorded in database for chosen period.
-                        </td>
-                      </tr>
-                    ) : (
-                      Object.entries(analysisReport.feeCollectedBreakdown).map(([feeId, statsObj]) => {
-                        const stats = statsObj as any;
-                        const estYield = stats.amount * stats.totalUsers;
-                        const fillRate = estYield > 0 ? (stats.collected / estYield) * 105 : 0;
-                        
-                        return (
-                          <tr key={feeId}>
-                            <td className="px-5 py-4 text-xs font-black text-slate-800">{stats.name}</td>
-                            <td className="px-5 py-4 text-center font-mono text-xs font-bold">₱{stats.amount}</td>
-                            <td className="px-5 py-4 text-center font-mono text-xs font-bold">₱{estYield.toLocaleString()}</td>
-                            <td className="px-5 py-4 text-center font-mono text-xs font-black text-indigo-700">₱{stats.collected.toLocaleString()}</td>
-                            <td className="px-5 py-4 text-center text-xs text-slate-600 font-bold">{stats.paidUsers} / {stats.totalUsers} Students</td>
-                            <td className="px-5 py-4 text-center whitespace-nowrap">
-                              <span className="text-[10px] bg-indigo-50 border border-indigo-100 text-indigo-700 px-2.5 py-0.5 rounded-full font-bold">
-                                {Math.round(fillRate)}% Collection Ratio
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {/* Section level breakdown list */}
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-              <div className="px-5 py-4 bg-slate-50/50 border-b border-slate-200 flex justify-between items-center">
-                <h3 className="text-xs font-black text-slate-800 uppercase tracking-wider">Class-by-Class Enrollment PTA Standing</h3>
-                <span className="text-[10px] font-black underline text-indigo-700 uppercase tracking-widest">Audit Transparency Map</span>
-              </div>
-
-              <div className="overflow-x-auto">
-                <table className="min-w-full divide-y divide-slate-200">
-                  <thead className="bg-slate-50">
-                    <tr>
-                      <th className="px-5 py-3 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Grade / Section</th>
-                      <th className="px-5 py-3 text-left text-xs font-bold text-slate-400 uppercase tracking-widest">Class Adviser</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest font-mono">Learner Base</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest font-mono">Target Standing due</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest font-mono">Collected Stand</th>
-                      <th className="px-5 py-3 text-center text-xs font-bold text-slate-400 uppercase tracking-widest">Collection Rate</th>
-                    </tr>
-                  </thead>
-                  <tbody className="bg-white divide-y divide-slate-100 font-semibold text-slate-700">
-                    {Object.keys(analysisReport.classLedgerBreakdown).length === 0 ? (
-                      <tr>
-                        <td colSpan={6} className="px-5 py-10 text-center text-xs text-slate-400 font-bold">
-                          No sections configured in database yet.
-                        </td>
-                      </tr>
-                    ) : (
-                      Object.entries(analysisReport.classLedgerBreakdown).map(([secId, secStatsObj]) => {
-                        const secStats = secStatsObj as any;
-                        const classProgress = secStats.totalDue > 0 ? (secStats.totalPaid / secStats.totalDue) * 100 : 0;
-                        
-                        return (
-                          <tr key={secId} className="hover:bg-slate-50/20 text-xs">
-                            <td className="px-5 py-4 whitespace-nowrap">
-                              <span className="px-2 py-0.5 bg-slate-100 text-slate-800 rounded font-bold uppercase tracking-wider">Gr. {secStats.gradeLevel} - {secStats.sectionName}</span>
-                            </td>
-                            <td className="px-5 py-4 whitespace-nowrap text-slate-600 font-bold">{secStats.adviser}</td>
-                            <td className="px-5 py-4 text-center font-mono">{secStats.studentsCount} Learners</td>
-                            <td className="px-5 py-4 text-center font-mono">₱{secStats.totalDue.toLocaleString()}</td>
-                            <td className="px-5 py-4 text-center font-mono text-emerald-700">₱{secStats.totalPaid.toLocaleString()}</td>
-                            <td className="px-5 py-4 text-center whitespace-nowrap">
-                              <span className={`px-2 py-0.5 rounded-full text-[10px] font-black ${classProgress >= 80 ? 'bg-emerald-100 text-emerald-800' : classProgress >= 40 ? 'bg-amber-100 text-amber-800' : 'bg-rose-100 text-rose-800'}`}>
-                                {Math.round(classProgress)}% Received
-                              </span>
-                            </td>
-                          </tr>
-                        );
-                      })
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
+              {repReportType === 'individual' && <label className="block text-[11px] font-bold text-slate-600 max-w-xl">Select Learner<select value={repLearnerId} onChange={e => setRepLearnerId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-xs"><option value="">Select learner...</option>{reportLedger.map(row => <option key={row.student.id} value={row.student.id}>{formatStudentName(row.student)} — {row.student.lrn || 'No LRN'}</option>)}</select></label>}
+              <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[['Learners', reportTotals.learners], ['Fully Paid', reportTotals.fullyPaid], ['Partial Payment', reportTotals.partial], ['Unpaid', reportTotals.unpaid]].map(([label, value]) => <div key={String(label)} className="rounded-xl bg-slate-50 border border-slate-100 p-3"><p className="text-[10px] uppercase font-bold text-slate-500">{label}</p><p className="text-xl font-black text-slate-900">{value}</p></div>)}</div>
+              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"><div><span className="text-slate-500">Expected</span><p className="font-black text-slate-900">{reportMoney(reportTotals.expected)}</p></div><div><span className="text-slate-500">Collections</span><p className="font-black text-emerald-700">{reportMoney(reportTotals.collected)}</p></div><div><span className="text-slate-500">Outstanding</span><p className="font-black text-rose-700">{reportMoney(reportTotals.outstanding)}</p></div><div><span className="text-slate-500">Collection Rate</span><p className="font-black text-indigo-700">{reportTotals.percentage.toFixed(2)}%</p></div></div>
+            </section>
+            {repReportType === 'individual' && (() => { const selected = reportLedger.find(row => row.student.id === repLearnerId) || reportLedger[0]; return selected ? <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4"><div className="border-b border-slate-100 pb-3"><h3 className="text-base font-black text-slate-900">{formatStudentName(selected.student)}</h3><p className="text-xs text-slate-500">LRN: {selected.student.lrn || 'N/A'} · Grade {selected.student.gradeLevel} - {selected.student.sectionName} · SY {repSchoolYear}</p></div><div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs"><div><span className="text-slate-500">Required</span><p className="font-black">{reportMoney(selected.required)}</p></div><div><span className="text-slate-500">Paid</span><p className="font-black text-emerald-700">{reportMoney(selected.paid)}</p></div><div><span className="text-slate-500">Balance</span><p className="font-black text-rose-700">{reportMoney(selected.balance)}</p></div><div><span className="text-slate-500">Status</span><p className="font-black">{selected.status}</p></div></div><div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-50"><tr>{['Contribution Program','Required','Paid','Balance','Payment Date','OR Number'].map(h => <th key={h} className="p-3 text-left font-bold text-slate-500">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{selected.rows.flatMap(r => r.history.length ? r.history.map((pay, i) => <tr key={`${pay.id}-${i}`}><td className="p-3 font-semibold">{r.fee.name}</td><td className="p-3">{reportMoney(r.required)}</td><td className="p-3 text-emerald-700">{reportMoney(pay.amountPaid)}</td><td className="p-3">{reportMoney(r.balance)}</td><td className="p-3">{pay.paymentDate || '—'}</td><td className="p-3 font-mono">{pay.orNumber || 'N/A'}</td></tr>) : [<tr key={r.fee.id}><td className="p-3 font-semibold">{r.fee.name}{r.covered ? <span className="ml-1 text-[9px] font-bold text-purple-600 uppercase">Sibling Covered</span> : null}</td><td className="p-3">{reportMoney(r.required)}</td><td className="p-3">{reportMoney(0)}</td><td className={r.covered ? 'p-3 text-emerald-700' : 'p-3 text-rose-700'}>{reportMoney(r.balance)}</td><td className="p-3">{r.covered ? 'Covered by higher-grade sibling' : '—'}</td><td className="p-3">{r.covered ? 'Sibling Coverage' : '—'}</td></tr>])}</tbody></table></div></section> : <p className="p-8 text-center text-sm text-slate-500 bg-white rounded-xl">No learner records found for the selected filters.</p>; })()}
+            {repReportType === 'section' && <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-10 overflow-x-auto"><div className="pb-8"><h3 className="text-sm font-black mb-1 text-center">SECTION SUMMARY</h3><p className="text-xs text-slate-500 mb-4">{isAuthorizedCashier ? <>Showing {repGradeLevel === 'all' ? 'all grade levels' : `Grade ${repGradeLevel}`} {repSectionId === 'all' ? 'by section' : 'for the selected section'}, including sections with no currently enrolled learners.</> : <>Showing only your assigned section{reportVisibleSections.length === 1 ? '' : 's'} for {repGradeLevel === 'all' ? 'all grade levels' : `Grade ${repGradeLevel}`}; other sections are not visible.</>}</p><table className="w-full text-xs"><thead className="bg-slate-50"><tr>{['Grade / Section','Learners','Fully Paid','Partial','Unpaid','Expected PTA Fees','PTA Fees Collected','Outstanding PTA Fees','Collection %'].map(h => <th key={h} className="p-3 text-left font-bold text-slate-500">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(r => <tr key={r.sec.id}><td className="p-3 font-bold">Grade {r.sec.gradeLevel} - {r.sec.name}</td><td className="p-3">{r.learners}</td><td className="p-3">{r.fullyPaid}</td><td className="p-3">{r.partial}</td><td className="p-3">{r.unpaid}</td><td className="p-3">{reportMoney(r.expected)}</td><td className="p-3 text-emerald-700">{reportMoney(r.collected)}</td><td className="p-3 text-rose-700">{reportMoney(r.outstanding)}</td><td className="p-3 font-bold">{r.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div><div className="pt-2"><h4 className="text-xs font-black uppercase tracking-wide mb-4 text-center">PTA FEES BREAKDOWN PER SECTION</h4><p className="text-[11px] text-slate-500 mb-3">Each PTA fee is displayed in its own column. Each cell shows collected amount / expected amount.</p><table className="min-w-full w-full text-xs"><thead className="bg-slate-50"><tr><th className="p-3 text-left font-bold text-slate-500">Grade / Section</th><th className="p-3 text-left font-bold text-slate-500">Learners</th>{reportFees.map(fee => <th key={fee.id} className="p-3 text-right font-bold text-slate-600 min-w-[150px]">{fee.name}<span className="block text-[9px] font-medium text-slate-400">Collected / Expected</span></th>)}<th className="p-3 text-right font-bold text-slate-500">Total Collected</th><th className="p-3 text-right font-bold text-slate-500">Total Expected</th><th className="p-3 text-right font-bold text-slate-500">Outstanding</th><th className="p-3 text-right font-bold text-slate-500">Collection %</th></tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(sectionRow => <tr key={sectionRow.sec.id}><td className="p-3 font-semibold whitespace-nowrap">Grade {sectionRow.sec.gradeLevel} - {sectionRow.sec.name}</td><td className="p-3">{sectionRow.learners}</td>{reportFees.map(fee => { const feeRow = reportSectionFeeRows.find(row => row.sec.id === sectionRow.sec.id && row.fee.id === fee.id); return <td key={`${sectionRow.sec.id}-${fee.id}`} className="p-3 text-right whitespace-nowrap"><span className="font-semibold text-emerald-700">{reportMoney(feeRow?.collected || 0)}</span><span className="text-slate-400"> / {reportMoney(feeRow?.expected || 0)}</span></td>; })}<td className="p-3 text-right font-bold text-emerald-700">{reportMoney(sectionRow.collected)}</td><td className="p-3 text-right">{reportMoney(sectionRow.expected)}</td><td className="p-3 text-right font-semibold text-rose-700">{reportMoney(sectionRow.outstanding)}</td><td className="p-3 text-right font-bold">{sectionRow.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div></section>}
+            {repReportType === 'school' && <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-10"><div className="pb-8"><h3 className="text-sm font-black mb-1 text-center">SECTION SUMMARY</h3><p className="text-xs text-slate-600">Summary of {reportTotals.learners} learners across the authorized report scope for {repSchoolYear}.</p><div className="overflow-x-auto mt-4"><table className="w-full text-xs"><thead className="bg-slate-50"><tr>{['Grade / Section','Learners','Fully Paid','Partial','Unpaid','Expected','Collections','Outstanding','Collection %'].map(h => <th key={h} className="p-3 text-left font-bold text-slate-500">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(r => <tr key={r.sec.id}><td className="p-3 font-bold">Grade {r.sec.gradeLevel} - {r.sec.name}</td><td className="p-3">{r.learners}</td><td className="p-3">{r.fullyPaid}</td><td className="p-3">{r.partial}</td><td className="p-3">{r.unpaid}</td><td className="p-3">{reportMoney(r.expected)}</td><td className="p-3 text-emerald-700">{reportMoney(r.collected)}</td><td className="p-3 text-rose-700">{reportMoney(r.outstanding)}</td><td className="p-3 font-bold">{r.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div></div><div className="pt-2 overflow-x-auto"><h4 className="text-xs font-black uppercase tracking-wide mb-3 text-center">PTA FEES BREAKDOWN PER SECTION</h4><p className="text-[11px] text-slate-500 mb-3">Each PTA fee is displayed in its own column. Each cell shows collected amount / expected amount.</p><table className="min-w-full w-full text-xs"><thead className="bg-slate-50"><tr><th className="p-3 text-left font-bold text-slate-500">Grade / Section</th><th className="p-3 text-left font-bold text-slate-500">Learners</th>{reportFees.map(fee => <th key={fee.id} className="p-3 text-right font-bold text-slate-600 min-w-[150px]">{fee.name}<span className="block text-[9px] font-medium text-slate-400">Collected / Expected</span></th>)}<th className="p-3 text-right font-bold text-slate-500">Total Collected</th><th className="p-3 text-right font-bold text-slate-500">Total Expected</th><th className="p-3 text-right font-bold text-slate-500">Outstanding</th><th className="p-3 text-right font-bold text-slate-500">Collection %</th></tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(sectionRow => <tr key={sectionRow.sec.id}><td className="p-3 font-semibold whitespace-nowrap">Grade {sectionRow.sec.gradeLevel} - {sectionRow.sec.name}</td><td className="p-3">{sectionRow.learners}</td>{reportFees.map(fee => { const feeRow = reportSectionFeeRows.find(row => row.sec.id === sectionRow.sec.id && row.fee.id === fee.id); return <td key={`${sectionRow.sec.id}-${fee.id}`} className="p-3 text-right whitespace-nowrap"><span className="font-semibold text-emerald-700">{reportMoney(feeRow?.collected || 0)}</span><span className="text-slate-400"> / {reportMoney(feeRow?.expected || 0)}</span></td>; })}<td className="p-3 text-right font-bold text-emerald-700">{reportMoney(sectionRow.collected)}</td><td className="p-3 text-right">{reportMoney(sectionRow.expected)}</td><td className="p-3 text-right font-semibold text-rose-700">{reportMoney(sectionRow.outstanding)}</td><td className="p-3 text-right font-bold">{sectionRow.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div></section>}
+            <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">PTA contributions are voluntary. Financial standing is provided for transparency and must not be used to restrict enrollment, attendance, school records, or learner services.</div>
           </div>
         )}
 
@@ -2907,15 +3741,46 @@ export function PTAFeesManagementView({
                 </div>
               </div>
 
+              {/* Audit Log Search */}
+              <div className="relative">
+                <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 pointer-events-none" />
+                <input
+                  type="text"
+                  value={auditSearchQuery}
+                  onChange={(e) => setAuditSearchQuery(e.target.value)}
+                  placeholder="Search audit logs by action, details, name, email, O.R. number, or date…"
+                  className="w-full pl-8 pr-8 py-2 rounded-xl border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700 placeholder:text-slate-400 placeholder:font-semibold focus:outline-none focus:ring-2 focus:ring-indigo-200 focus:border-indigo-300"
+                />
+                {auditSearchQuery && (
+                  <button
+                    type="button"
+                    onClick={() => setAuditSearchQuery('')}
+                    className="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 transition-colors"
+                    title="Clear search"
+                  >
+                    <X size={13} />
+                  </button>
+                )}
+              </div>
+              <p className="text-[10px] font-semibold text-slate-400 -mt-2">
+                {auditSearchQuery.trim()
+                  ? `${filteredAuditLogs.length} of ${auditLogs.length} log(s) match "${auditSearchQuery.trim()}"`
+                  : `${auditLogs.length} log(s) recorded`}
+              </p>
+
               {/* Log Timeline Container */}
               <div className="space-y-4 max-h-[500px] overflow-y-auto pr-2 divide-y divide-slate-100">
-                {auditLogs.length === 0 ? (
+                {filteredAuditLogs.length === 0 ? (
                   <div className="p-10 text-center text-slate-400 space-y-1">
                     <Clock size={32} className="mx-auto text-slate-300" />
-                    <p className="text-xs font-bold">No transactions or modifications have been captured yet.</p>
+                    <p className="text-xs font-bold">
+                      {auditLogs.length === 0
+                        ? 'No transactions or modifications have been captured yet.'
+                        : `No audit entries match "${auditSearchQuery.trim()}". Try a different keyword.`}
+                    </p>
                   </div>
                 ) : (
-                  auditLogs.map(log => {
+                  filteredAuditLogs.map(log => {
                     const associatedPayments = log.actionType === 'payment_record' ? getPaymentsForLog(log.details) : [];
                     return (
                       <div key={log.id} className="pt-4 flex items-start space-x-3 text-xs">
@@ -2961,6 +3826,560 @@ export function PTAFeesManagementView({
             </div>
           </div>
         )}
+
+        {/* ---------------- VIEW E: ALL SIBLING COVERAGE TAGS PAGE ---------------- */}
+        {ptaTab === 'siblings' && (
+          <div className="space-y-6">
+            {/* Header & KPI Metrics */}
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Learners with Sibling Tags</span>
+                  <p className="text-2xl font-black text-slate-900 mt-1">{siblingCoverageRows.length}</p>
+                </div>
+                <div className="w-10 h-10 bg-purple-50 text-purple-600 rounded-xl flex items-center justify-center border border-purple-100">
+                  <Users size={20} />
+                </div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Active Sibling Coverage Tags</span>
+                  <p className="text-2xl font-black text-purple-700 mt-1">{totalSiblingTagsCount}</p>
+                </div>
+                <div className="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center border border-indigo-100">
+                  <CheckCircle2 size={20} />
+                </div>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex items-center justify-between">
+                <div>
+                  <span className="text-[10px] font-bold text-slate-400 uppercase tracking-widest block">Recorded Sibling Waivers</span>
+                  <p className="text-2xl font-black text-emerald-700 mt-1">{siblingCoverageWaiverRecords.length}</p>
+                </div>
+                <div className="w-10 h-10 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center border border-emerald-100">
+                  <CreditCard size={20} />
+                </div>
+              </div>
+            </div>
+
+            {/* Manual Sibling Tagging Card — Advisers & System Admins ONLY */}
+            {canManageSiblingCoverage && (
+              <div className="bg-white border border-purple-200/80 rounded-2xl p-5 shadow-sm space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 border-b border-purple-100 pb-3">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                      <Plus size={16} className="text-purple-600" />
+                      Manually Tag Sibling Pair
+                    </h3>
+                    <p className="text-xs text-slate-500 mt-0.5">
+                      Only <strong className="text-slate-700">Section Advisers</strong> and <strong className="text-slate-700">System Administrators</strong> can tag siblings. Automatic matching by contact number or address is turned off.
+                    </p>
+                  </div>
+                  <span className="px-2.5 py-1 bg-purple-50 text-purple-700 border border-purple-200 rounded-lg text-[10px] font-black uppercase tracking-wider shrink-0">
+                    {isSuperAdmin ? 'System Admin Scope' : 'Section Adviser Scope'}
+                  </span>
+                </div>
+
+                {manualTagStatus && (
+                  <div className={`px-4 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+                    manualTagStatus.type === 'success'
+                      ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                      : 'bg-rose-50 border-rose-200 text-rose-800'
+                  }`}>
+                    <span>{manualTagStatus.text}</span>
+                    <button
+                      type="button"
+                      onClick={() => setManualTagStatus(null)}
+                      className="p-0.5 opacity-60 hover:opacity-100"
+                    >
+                      <X size={14} />
+                    </button>
+                  </div>
+                )}
+
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 items-start">
+                  {/* Learner 1 Picker */}
+                  <div className="lg:col-span-5 space-y-2 relative">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">
+                      1. Select Learner {isSuperAdmin ? '(School-Wide)' : '(Your Advised Section)'}
+                    </label>
+                    {manualTagPrimaryStudent ? (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-purple-50 border border-purple-200 rounded-xl">
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-purple-950 truncate">{formatStudentName(manualTagPrimaryStudent)}</p>
+                          <p className="text-[10px] font-bold text-purple-700">
+                            Grade {manualTagPrimaryStudent.gradeLevel || 'N/A'} - {manualTagPrimaryStudent.sectionName || 'N/A'} • LRN: {manualTagPrimaryStudent.lrn || 'Missing'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualTagPrimaryStudent(null);
+                            setManualTagPrimaryQuery('');
+                          }}
+                          className="p-1 text-purple-600 hover:bg-purple-100 rounded-lg shrink-0"
+                          title="Change learner"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <Search size={14} className="absolute left-3 top-3 text-slate-400" />
+                        <input
+                          type="text"
+                          value={manualTagPrimaryQuery}
+                          onChange={(e) => setManualTagPrimaryQuery(e.target.value)}
+                          placeholder="Type learner name or LRN..."
+                          className="pl-9 pr-3 py-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:bg-white focus:border-purple-500 outline-none"
+                        />
+                        {manualTagPrimaryQuery.trim() !== '' && (
+                          <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-slate-100">
+                            {(() => {
+                              const q = manualTagPrimaryQuery.trim().toLowerCase();
+                              const basePool = isSuperAdmin
+                                ? siblingPool
+                                : siblingPool.filter(st => {
+                                    if (initialSelectedSection && st.sectionId !== initialSelectedSection.id) return false;
+                                    const sec = sections.find(s => s.id === st.sectionId);
+                                    return sec?.adviserEmail?.toLowerCase() === userProfile?.email?.toLowerCase();
+                                  });
+                              const matches = basePool
+                                .filter(st => {
+                                  if (st.status === 'Dropped Out' || st.status === 'Transferred Out') return false;
+                                  if (manualTagSecondaryStudent && st.id === manualTagSecondaryStudent.id) return false;
+                                  const hay = `${formatStudentName(st)} ${st.lrn || ''} ${st.sectionName || ''}`.toLowerCase();
+                                  return hay.includes(q);
+                                })
+                                .slice(0, 15);
+                              if (matches.length === 0) {
+                                return <div className="px-4 py-3 text-xs text-slate-400 text-center font-semibold">No matching learners found</div>;
+                              }
+                              return matches.map(st => (
+                                <button
+                                  key={st.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setManualTagPrimaryStudent(st);
+                                    setManualTagPrimaryQuery('');
+                                    setManualTagStatus(null);
+                                  }}
+                                  className="w-full text-left px-3.5 py-2.5 hover:bg-purple-50/70 transition-colors flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-black text-slate-800 truncate">{formatStudentName(st)}</p>
+                                    <p className="text-[10px] font-semibold text-slate-500">
+                                      Grade {st.gradeLevel || 'N/A'} - {st.sectionName || 'N/A'} • LRN: {st.lrn || 'Missing'}
+                                    </p>
+                                  </div>
+                                  <Plus size={14} className="text-purple-600 shrink-0" />
+                                </button>
+                              ));
+                            })()}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Learner 2 Picker */}
+                  <div className="lg:col-span-5 space-y-2 relative">
+                    <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">
+                      2. Select Sibling Learner (School-Wide Registry)
+                    </label>
+                    {manualTagSecondaryStudent ? (
+                      <div className="flex items-center justify-between gap-2 px-3 py-2.5 bg-indigo-50 border border-indigo-200 rounded-xl">
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-indigo-950 truncate">{formatStudentName(manualTagSecondaryStudent)}</p>
+                          <p className="text-[10px] font-bold text-indigo-700">
+                            Grade {manualTagSecondaryStudent.gradeLevel || 'N/A'} - {manualTagSecondaryStudent.sectionName || 'N/A'} • LRN: {manualTagSecondaryStudent.lrn || 'Missing'}
+                          </p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setManualTagSecondaryStudent(null);
+                            setManualTagSecondaryQuery('');
+                          }}
+                          className="p-1 text-indigo-600 hover:bg-indigo-100 rounded-lg shrink-0"
+                          title="Change sibling"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="relative">
+                        <Search size={14} className="absolute left-3 top-3 text-slate-400" />
+                        <input
+                          type="text"
+                          value={manualTagSecondaryQuery}
+                          onChange={(e) => setManualTagSecondaryQuery(e.target.value)}
+                          placeholder="Search sibling name or LRN across sections..."
+                          className="pl-9 pr-3 py-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:bg-white focus:border-indigo-500 outline-none"
+                        />
+                        {manualTagSecondaryQuery.trim() !== '' && (
+                          <div className="absolute z-40 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-xl max-h-52 overflow-y-auto divide-y divide-slate-100">
+                            {(() => {
+                              const q = manualTagSecondaryQuery.trim().toLowerCase();
+                              const matches = siblingPool
+                                .filter(st => {
+                                  if (st.status === 'Dropped Out' || st.status === 'Transferred Out') return false;
+                                  if (manualTagPrimaryStudent && st.id === manualTagPrimaryStudent.id) return false;
+                                  if (manualTagPrimaryStudent) {
+                                    const alreadyLinked =
+                                      (manualTagPrimaryStudent.siblingIds || []).includes(st.id) ||
+                                      (st.siblingIds || []).includes(manualTagPrimaryStudent.id);
+                                    if (alreadyLinked) return false;
+                                  }
+                                  const hay = `${formatStudentName(st)} ${st.lrn || ''} ${st.sectionName || ''}`.toLowerCase();
+                                  return hay.includes(q);
+                                })
+                                .slice(0, 15);
+                              if (matches.length === 0) {
+                                return <div className="px-4 py-3 text-xs text-slate-400 text-center font-semibold">No matching learners found</div>;
+                              }
+                              return matches.map(st => (
+                                <button
+                                  key={st.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setManualTagSecondaryStudent(st);
+                                    setManualTagSecondaryQuery('');
+                                    setManualTagStatus(null);
+                                  }}
+                                  className="w-full text-left px-3.5 py-2.5 hover:bg-indigo-50/70 transition-colors flex items-center justify-between gap-2"
+                                >
+                                  <div className="min-w-0">
+                                    <p className="text-xs font-black text-slate-800 truncate">{formatStudentName(st)}</p>
+                                    <p className="text-[10px] font-semibold text-slate-500">
+                                      Grade {st.gradeLevel || 'N/A'} - {st.sectionName || 'N/A'} • LRN: {st.lrn || 'Missing'}
+                                    </p>
+                                  </div>
+                                  <Plus size={14} className="text-indigo-600 shrink-0" />
+                                </button>
+                              ));
+                            })()}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Submit Button */}
+                  <div className="lg:col-span-2 lg:pt-5">
+                    <button
+                      type="button"
+                      disabled={!manualTagPrimaryStudent || !manualTagSecondaryStudent || savingManualSiblingTag}
+                      onClick={handleAddManualSiblingTag}
+                      className="w-full py-2.5 px-4 bg-purple-600 hover:bg-purple-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm"
+                    >
+                      <Plus size={14} />
+                      {savingManualSiblingTag ? 'Saving...' : 'Tag Sibling'}
+                    </button>
+                  </div>
+                </div>
+
+                {manualTagPrimaryStudent && manualTagSecondaryStudent && (
+                  <div className="bg-slate-50 border border-slate-200/80 rounded-xl px-3.5 py-2 text-[11px] font-semibold text-slate-700">
+                    {(() => {
+                      const w1 = getGradeWeight(manualTagPrimaryStudent.gradeLevel);
+                      const w2 = getGradeWeight(manualTagSecondaryStudent.gradeLevel);
+                      if (w1 > w2) {
+                        return (
+                          <span>
+                            Higher-grade payer: <strong className="text-indigo-700">{formatStudentName(manualTagPrimaryStudent)} (Grade {manualTagPrimaryStudent.gradeLevel})</strong> can cover <strong className="text-purple-700">{formatStudentName(manualTagSecondaryStudent)} (Grade {manualTagSecondaryStudent.gradeLevel})</strong>.
+                          </span>
+                        );
+                      }
+                      if (w2 > w1) {
+                        return (
+                          <span>
+                            Higher-grade payer: <strong className="text-indigo-700">{formatStudentName(manualTagSecondaryStudent)} (Grade {manualTagSecondaryStudent.gradeLevel})</strong> can cover <strong className="text-purple-700">{formatStudentName(manualTagPrimaryStudent)} (Grade {manualTagPrimaryStudent.gradeLevel})</strong>.
+                          </span>
+                        );
+                      }
+                      return (
+                        <span>
+                          Both learners are in Grade {manualTagPrimaryStudent.gradeLevel || 'N/A'}. They will be manually tagged reciprocally in Sibling Coverage.
+                        </span>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Info & Filter Bar */}
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+              <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 border-b border-slate-100 pb-4">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                    <Users size={16} className="text-purple-600" />
+                    All Sibling Coverage Tags Management
+                  </h3>
+                  <p className="text-xs text-slate-500 mt-1">
+                    Automatic sibling tagging is disabled. Only sibling pairings manually tagged by section advisers or system administrators appear here. Click <strong className="text-rose-600">Delete Tag</strong> to remove any incorrect pairing.
+                  </p>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div className="md:col-span-2 relative">
+                  <Search size={15} className="absolute left-3 top-3 text-slate-400" />
+                  <input
+                    type="text"
+                    value={siblingSearchQuery}
+                    onChange={(e) => setSiblingSearchQuery(e.target.value)}
+                    placeholder="Search by learner name, sibling name, LRN, contact no., or address..."
+                    className="pl-9 pr-8 py-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 placeholder-slate-400 focus:bg-white focus:border-purple-500 outline-none"
+                  />
+                  {siblingSearchQuery && (
+                    <button
+                      type="button"
+                      onClick={() => setSiblingSearchQuery('')}
+                      className="absolute right-2.5 top-2.5 text-slate-400 hover:text-slate-700"
+                    >
+                      <X size={15} />
+                    </button>
+                  )}
+                </div>
+
+                <select
+                  value={siblingSourceFilter}
+                  onChange={(e) => setSiblingSourceFilter(e.target.value as any)}
+                  className="px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
+                >
+                  <option value="all">All Manual Tags</option>
+                  <option value="manual">Verified Manual Tags</option>
+                  <option value="waiver">With PTA Payment Waiver</option>
+                  <option value="broken">Unresolved / Broken IDs</option>
+                </select>
+
+                <div className="flex gap-2">
+                  <select
+                    value={initialSelectedSection ? initialSelectedSection.id : siblingSectionFilter}
+                    onChange={(e) => setSiblingSectionFilter(e.target.value)}
+                    disabled={!!initialSelectedSection}
+                    className="flex-1 px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 disabled:opacity-60"
+                  >
+                    {initialSelectedSection ? (
+                      <option value={initialSelectedSection.id}>{initialSelectedSection.name}</option>
+                    ) : (
+                      <>
+                        <option value="all">All Sections</option>
+                        {sections.map(sec => (
+                          <option key={sec.id} value={sec.id}>{sec.name} (Gr. {sec.gradeLevel})</option>
+                        ))}
+                      </>
+                    )}
+                  </select>
+                  <select
+                    value={siblingGradeFilter}
+                    onChange={(e) => setSiblingGradeFilter(e.target.value)}
+                    className="w-28 px-2.5 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700"
+                  >
+                    <option value="all">All Grades</option>
+                    {[7, 8, 9, 10, 11, 12].map(g => (
+                      <option key={g} value={String(g)}>Gr. {g}</option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            {/* All Tagged Learners List */}
+            <div className="space-y-4">
+              {studentsLoading ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-10 flex flex-col items-center justify-center space-y-2">
+                  <RefreshCw className="animate-spin text-purple-500" size={28} />
+                  <p className="text-xs font-bold text-slate-500">Loading all sibling coverage tags...</p>
+                </div>
+              ) : siblingCoverageRows.length === 0 ? (
+                <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center space-y-2">
+                  <Users size={36} className="mx-auto text-slate-300" />
+                  <p className="text-sm font-black text-slate-700">No Sibling Coverage Tags Found</p>
+                  <p className="text-xs text-slate-400 max-w-md mx-auto">
+                    {siblingSearchQuery || siblingSourceFilter !== 'all'
+                      ? 'No tagged sibling links matched your current filters.'
+                      : 'No manual sibling tags are assigned in this scope yet. Section advisers or system administrators can manually tag siblings above or inside a learner’s profile.'}
+                  </p>
+                </div>
+              ) : (
+                siblingCoverageRows.map(({ student, tags }) => {
+                  const ownerGradeW = getGradeWeight(student.gradeLevel);
+                  return (
+                    <div key={student.id} className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                      {/* Learner Card Header */}
+                      <div className="px-5 py-3.5 bg-slate-50/80 border-b border-slate-200 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 rounded-full bg-purple-100 text-purple-700 flex items-center justify-center text-xs font-black shrink-0">
+                            {student.lastName?.[0] || ''}{student.firstName?.[0] || ''}
+                          </div>
+                          <div className="min-w-0">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <h4 className="text-sm font-black text-slate-900 truncate">{formatStudentName(student)}</h4>
+                              <span className="px-2 py-0.5 bg-slate-200/70 text-slate-700 rounded text-[10px] font-bold uppercase">
+                                Grade {student.gradeLevel || 'N/A'} - {student.sectionName || 'N/A'}
+                              </span>
+                              <span className="px-2 py-0.5 bg-purple-100 text-purple-800 rounded-full text-[10px] font-black">
+                                {tags.length} Tag{tags.length > 1 ? 's' : ''}
+                              </span>
+                            </div>
+                            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-[10px] text-slate-500 font-semibold mt-1">
+                              <span className="font-mono">LRN: {student.lrn || 'Missing'}</span>
+                              {student.contactNumber && <span>Contact: {student.contactNumber}</span>}
+                              {student.address && <span className="truncate max-w-xs">Address: {student.address}</span>}
+                            </div>
+                          </div>
+                        </div>
+
+                        {canManageSiblingCoverage && tags.length > 1 && (
+                          <button
+                            type="button"
+                            onClick={() => setSiblingBulkDeleteTarget({ owner: student, tags })}
+                            className="px-3 py-1.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 rounded-xl text-[10px] font-black uppercase tracking-wider flex items-center gap-1.5 shrink-0 transition-colors"
+                          >
+                            <Trash2 size={12} />
+                            Delete All ({tags.length})
+                          </button>
+                        )}
+                      </div>
+
+                      {/* Assigned Sibling Tags List — every tag has a Delete button */}
+                      <div className="divide-y divide-slate-100">
+                        {tags.map(tag => {
+                          const sibGradeW = tag.sibling ? getGradeWeight(tag.sibling.gradeLevel) : null;
+                          const coverageRole = sibGradeW === null
+                            ? 'Broken Record'
+                            : sibGradeW < ownerGradeW
+                              ? 'Covered Lower-Grade Sibling'
+                              : sibGradeW > ownerGradeW
+                                ? 'Higher-Grade Payer Sibling'
+                                : 'Same Grade Level';
+                          return (
+                            <div key={`${student.id}_${tag.siblingId}`} className="px-5 py-3 flex flex-col md:flex-row md:items-center justify-between gap-3 hover:bg-slate-50/70 transition-colors">
+                              <div className="space-y-1 min-w-0 flex-1">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  <span className="text-xs font-black text-slate-800">{tag.siblingLabel}</span>
+                                  {tag.sibling && (
+                                    <span className="px-2 py-0.5 bg-slate-100 text-slate-600 rounded text-[10px] font-bold uppercase">
+                                      Grade {tag.sibling.gradeLevel || 'N/A'} - {tag.sibling.sectionName || 'N/A'}
+                                    </span>
+                                  )}
+                                  <span className={`px-2 py-0.5 rounded-full text-[9px] font-black uppercase ${
+                                    sibGradeW === null
+                                      ? 'bg-amber-100 text-amber-800'
+                                      : sibGradeW < ownerGradeW
+                                        ? 'bg-purple-100 text-purple-700'
+                                        : sibGradeW > ownerGradeW
+                                          ? 'bg-indigo-100 text-indigo-700'
+                                          : 'bg-slate-100 text-slate-600'
+                                  }`}>
+                                    {coverageRole}
+                                  </span>
+                                  {tag.reasons.map((reason, rIdx) => (
+                                    <span
+                                      key={rIdx}
+                                      className={`px-2 py-0.5 rounded text-[9px] font-extrabold uppercase tracking-wider border ${
+                                        reason.startsWith('Manual')
+                                          ? 'bg-indigo-50 text-indigo-700 border-indigo-200'
+                                          : 'bg-amber-50 text-amber-800 border-amber-200'
+                                      }`}
+                                    >
+                                      {reason}
+                                    </span>
+                                  ))}
+                                  {tag.relatedWaivers.length > 0 && (
+                                    <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 border border-emerald-200 rounded text-[9px] font-black uppercase">
+                                      {tag.relatedWaivers.length} PTA Waiver Receipt{tag.relatedWaivers.length > 1 ? 's' : ''}
+                                    </span>
+                                  )}
+                                </div>
+
+                                {tag.sibling && (
+                                  <div className="flex flex-wrap items-center gap-x-4 gap-y-0.5 text-[10px] text-slate-500 font-medium">
+                                    <span className="font-mono">LRN: {tag.sibling.lrn || 'Missing'}</span>
+                                    {tag.sibling.contactNumber && <span>Contact: {tag.sibling.contactNumber}</span>}
+                                    {tag.sibling.address && <span className="truncate max-w-md">Address: {tag.sibling.address}</span>}
+                                  </div>
+                                )}
+                              </div>
+
+                              {canManageSiblingCoverage && (
+                                <div className="flex items-center gap-2 shrink-0">
+                                  <button
+                                    type="button"
+                                    onClick={() => openDeleteSiblingTagModal(student, tag.sibling || null, tag.siblingId, tag.reasons, tag.isBrokenId)}
+                                    className="px-3 py-1.5 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 shadow-sm"
+                                    title={`Delete sibling tag between ${formatStudentName(student)} and ${tag.siblingLabel}`}
+                                  >
+                                    <Trash2 size={13} />
+                                    Delete Tag
+                                  </button>
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  );
+                })
+              )}
+            </div>
+
+            {/* Recorded PTA Payment Sibling Waivers Section */}
+            {siblingCoverageWaiverRecords.length > 0 && (
+              <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+                <div className="px-5 py-4 bg-purple-50/60 border-b border-purple-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                  <div>
+                    <h3 className="text-xs font-black text-purple-900 uppercase tracking-wider">Recorded PTA Sibling Waiver Receipts</h3>
+                    <p className="text-[11px] text-purple-700/80 font-medium">
+                      Delete an individual waiver record below if a non-sibling learner was mistakenly marked as covered on a PTA receipt.
+                    </p>
+                  </div>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-slate-200 text-xs">
+                    <thead className="bg-slate-50">
+                      <tr>
+                        <th className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase text-[10px]">O.R. No.</th>
+                        <th className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase text-[10px]">Covered Learner</th>
+                        <th className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase text-[10px]">Covered By (Payee)</th>
+                        <th className="px-4 py-2.5 text-left font-bold text-slate-500 uppercase text-[10px]">PTA Contribution</th>
+                        <th className="px-4 py-2.5 text-center font-bold text-slate-500 uppercase text-[10px]">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {siblingCoverageWaiverRecords.map(w => (
+                        <tr key={w.id} className="hover:bg-slate-50">
+                          <td className="px-4 py-3 font-mono font-bold text-slate-700">{w.orNumber}</td>
+                          <td className="px-4 py-3">
+                            <span className="font-black text-slate-800 block">{w.studentName}</span>
+                            <span className="text-[10px] text-slate-400 font-semibold">Grade {w.gradeLevel} - {w.sectionName}</span>
+                          </td>
+                          <td className="px-4 py-3 font-bold text-purple-700">{w.coveredBySiblingPayeeName || 'Sibling Payee'}</td>
+                          <td className="px-4 py-3 font-semibold text-slate-700">{w.feeName} ({w.schoolYear})</td>
+                          <td className="px-4 py-3 text-center">
+                            {(canCollectPayments || isSuperAdmin) && (
+                              <button
+                                type="button"
+                                onClick={() => setWaiverPaymentToDelete(w)}
+                                className="inline-flex items-center gap-1 px-2.5 py-1 bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 hover:border-rose-600 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all"
+                              >
+                                <Trash2 size={12} />
+                                Delete
+                              </button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* ---------------- MODAL OVERLAY A: RECEIVE PAYMENT DIALOG ---------------- */}
@@ -2972,12 +4391,13 @@ export function PTAFeesManagementView({
                 <span className="text-[9px] font-heavy tracking-widest text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded uppercase font-black">Record Collection</span>
                 <h3 className="text-sm font-black text-slate-900 mt-1">Receive voluntary contribution</h3>
               </div>
-              <button 
+              <button
+                disabled={recordingPayment}
                 onClick={() => {
                   setShowPaymentModal(false);
                   setPaymentTarget(null);
                 }}
-                className="p-1 hover:bg-slate-100 text-slate-400 hover:text-slate-900 rounded-lg transition-all"
+                className="p-1 hover:bg-slate-100 text-slate-400 hover:text-slate-900 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
               >
                 <X size={16} />
               </button>
@@ -3019,8 +4439,8 @@ export function PTAFeesManagementView({
                 />
               </div>
 
-              {/* Sibling Coverage Checkbox */}
-              {paymentTarget.fee.allowSiblingCoverage !== false && getAllSiblingsForStudent(paymentTarget.student).length > 0 && (
+              {/* Sibling Coverage Checkbox — only lower-grade learners (with a higher-grade sibling) can be marked covered */}
+              {paymentTarget.fee.allowSiblingCoverage !== false && getHigherGradeSiblings(paymentTarget.student).length > 0 && (
                 <div className="flex items-start space-x-2.5 bg-indigo-50/50 p-3 border border-indigo-100/60 rounded-xl">
                   <input 
                     type="checkbox" 
@@ -3056,14 +4476,25 @@ export function PTAFeesManagementView({
                   const siblings = getSiblingsForStudent(paymentTarget.student);
                   if (siblings.length === 0) {
                     return (
-                      <div className="bg-purple-50/30 p-3.5 border border-purple-100/60 rounded-xl space-y-1.5 text-xs animate-in fade-in duration-150">
-                        <span className="text-[10px] font-black text-purple-700 uppercase tracking-widest block">No Linked Siblings Found</span>
+                      <div className="bg-purple-50/30 p-3.5 border border-purple-100/60 rounded-xl space-y-2 text-xs animate-in fade-in duration-150">
+                        <span className="text-[10px] font-black text-purple-700 uppercase tracking-widest block">No Manual Sibling Tags Found</span>
                         <p className="text-[10px] text-slate-500 leading-normal">
-                          Siblings are automatically recognized when learners share a matching <strong className="text-slate-700">Contact Number</strong> or matching <strong className="text-slate-700">Last Name &amp; Address</strong>. You can also manually link siblings!
+                          Automatic sibling matching is turned off. Only siblings manually tagged by a <strong className="text-slate-700">Section Adviser</strong> or <strong className="text-slate-700">System Administrator</strong> qualify for Sibling Coverage.
                         </p>
-                        <p className="text-[9.5px] text-indigo-600 font-bold">
-                          💡 You can also link individual siblings manually by editing each student's profile on the main Learner/Student directories and adding their siblings!
-                        </p>
+                        {canManageSiblingCoverage && (
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setShowPaymentModal(false);
+                              setPaymentTarget(null);
+                              setPtaTab('siblings');
+                            }}
+                            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors"
+                          >
+                            <Users size={11} />
+                            Tag Siblings in Sibling Coverage
+                          </button>
+                        )}
                       </div>
                     );
                   }
@@ -3099,26 +4530,42 @@ export function PTAFeesManagementView({
                             {siblings.map(sib => {
                               const isChecked = selectedSiblingIds.includes(sib.id);
                               return (
-                                <label key={sib.id} className="flex items-center space-x-2.5 p-1.5 hover:bg-slate-50 rounded cursor-pointer transition-colors">
-                                  <input 
-                                    type="checkbox"
-                                    checked={isChecked}
-                                    onChange={() => {
-                                      if (isChecked) {
-                                        setSelectedSiblingIds(selectedSiblingIds.filter(id => id !== sib.id));
-                                      } else {
-                                        setSelectedSiblingIds([...selectedSiblingIds, sib.id]);
-                                      }
-                                    }}
-                                    className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 focus:ring-purple-500"
-                                  />
-                                  <div className="flex-1 min-w-0">
-                                    <p className="font-extrabold text-slate-700 truncate">{sib.name}</p>
-                                    <p className="text-[9px] text-slate-400 font-semibold">
-                                      {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0} {sib.lrn ? `• LRN: ${sib.lrn}` : ''}
-                                    </p>
-                                  </div>
-                                </label>
+                                <div key={sib.id} className="flex items-center justify-between gap-2 p-1.5 hover:bg-slate-50 rounded transition-colors">
+                                  <label className="flex items-center space-x-2.5 flex-1 min-w-0 cursor-pointer">
+                                    <input 
+                                      type="checkbox"
+                                      checked={isChecked}
+                                      onChange={() => {
+                                        if (isChecked) {
+                                          setSelectedSiblingIds(selectedSiblingIds.filter(id => id !== sib.id));
+                                        } else {
+                                          setSelectedSiblingIds([...selectedSiblingIds, sib.id]);
+                                        }
+                                      }}
+                                      className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 focus:ring-purple-500 shrink-0"
+                                    />
+                                    <div className="flex-1 min-w-0">
+                                      <p className="font-extrabold text-slate-700 truncate">{sib.name}</p>
+                                      <p className="text-[9px] text-slate-400 font-semibold">
+                                        {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0} {sib.lrn ? `• LRN: ${sib.lrn}` : ''}
+                                      </p>
+                                    </div>
+                                  </label>
+                                  {canManageSiblingCoverage && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedSiblingIds(prev => prev.filter(id => id !== sib.id));
+                                        openDeleteSiblingTagModal(paymentTarget.student, sib, sib.id);
+                                      }}
+                                      className="px-2 py-1 text-[9px] font-black uppercase bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-md flex items-center gap-1 shrink-0 transition-colors"
+                                      title="Not a sibling? Delete tag"
+                                    >
+                                      <Trash2 size={10} />
+                                      Delete
+                                    </button>
+                                  )}
+                                </div>
                               );
                             })}
                           </div>
@@ -3183,22 +4630,33 @@ export function PTAFeesManagementView({
               </div>
 
               <div className="pt-2 flex space-x-2">
-                <button 
-                  type="button" 
+                <button
+                  type="button"
+                  disabled={recordingPayment}
                   onClick={() => {
                     setShowPaymentModal(false);
                     setPaymentTarget(null);
                   }}
-                  className="w-1/3 py-2.5 border border-slate-200 text-slate-500 text-xs font-black uppercase rounded-xl hover:bg-slate-50"
+                  className="w-1/3 py-2.5 border border-slate-200 text-slate-500 text-xs font-black uppercase rounded-xl hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
                 >
                   Cancel
                 </button>
-                <button 
-                  type="submit" 
-                  className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl tracking-widest shadow-md transition-all flex items-center justify-center gap-1.5"
+                <button
+                  type="submit"
+                  disabled={recordingPayment}
+                  className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl tracking-widest shadow-md transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
                 >
-                  <CheckCircle size={14} />
-                  Record Collection
+                  {recordingPayment ? (
+                    <>
+                      <RefreshCw size={14} className="animate-spin" />
+                      Recording…
+                    </>
+                  ) : (
+                    <>
+                      <CheckCircle size={14} />
+                      Record Collection
+                    </>
+                  )}
                 </button>
               </div>
             </form>
@@ -3840,6 +5298,179 @@ export function PTAFeesManagementView({
                   >
                     <Trash2 size={13} />
                     Confirm & Void
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Sibling Tag Delete Confirmation Modal */}
+      <AnimatePresence>
+        {siblingTagToDelete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[320] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-100"
+            >
+              <div className="p-6 space-y-4">
+                <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center">
+                  <Trash2 size={22} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Delete Sibling Coverage Tag?</h3>
+                  <p className="text-xs text-slate-500 font-semibold leading-relaxed mt-2">
+                    Remove sibling tag between <strong className="text-slate-900">{formatStudentName(siblingTagToDelete.owner)}</strong> and <strong className="text-slate-900">{siblingTagToDelete.siblingLabel}</strong>? Learner records will NOT be deleted, and their manual sibling coverage linkage will be removed.
+                  </p>
+                </div>
+
+                <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-[11px] space-y-1">
+                  <div className="flex justify-between gap-2">
+                    <span className="text-slate-400 font-bold">Tag Reason:</span>
+                    <span className="text-slate-700 font-bold text-right">{siblingTagToDelete.reasons.join(', ')}</span>
+                  </div>
+                </div>
+
+                {siblingTagToDelete.relatedWaivers.length > 0 && (canCollectPayments || isSuperAdmin) && (
+                  <label className="flex items-start gap-2.5 bg-amber-50 border border-amber-200 rounded-xl p-3 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={removeWaiversOnDelete}
+                      onChange={(e) => setRemoveWaiversOnDelete(e.target.checked)}
+                      className="w-4 h-4 text-rose-600 rounded border-amber-300 mt-0.5"
+                    />
+                    <span className="text-[11px] text-amber-900 font-bold leading-snug">
+                      Also remove {siblingTagToDelete.relatedWaivers.length} active PTA sibling waiver record(s) between these learners.
+                    </span>
+                  </label>
+                )}
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={deletingSiblingTag}
+                    onClick={() => setSiblingTagToDelete(null)}
+                    className="flex-1 py-3 bg-white border border-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingSiblingTag}
+                    onClick={executeDeleteSiblingTag}
+                    className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-sm flex justify-center items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Trash2 size={13} />
+                    {deletingSiblingTag ? 'Deleting...' : 'Delete Tag'}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Bulk Sibling Tags Delete Modal */}
+      <AnimatePresence>
+        {siblingBulkDeleteTarget && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[320] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-white rounded-3xl w-full max-w-md overflow-hidden shadow-2xl border border-slate-100"
+            >
+              <div className="p-6 space-y-4">
+                <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center">
+                  <Trash2 size={22} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Delete All Sibling Tags?</h3>
+                  <p className="text-xs text-slate-500 font-semibold leading-relaxed mt-2">
+                    Remove all <strong className="text-slate-900">{siblingBulkDeleteTarget.tags.length}</strong> Sibling Coverage tags assigned to <strong className="text-slate-900">{formatStudentName(siblingBulkDeleteTarget.owner)}</strong>? Learner records will not be deleted.
+                  </p>
+                </div>
+
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={deletingSiblingTag}
+                    onClick={() => setSiblingBulkDeleteTarget(null)}
+                    className="flex-1 py-3 bg-white border border-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingSiblingTag}
+                    onClick={executeDeleteAllTagsForStudent}
+                    className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-sm flex justify-center items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Trash2 size={13} />
+                    {deletingSiblingTag ? 'Deleting...' : 'Delete All Tags'}
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Waiver Receipt Delete Modal */}
+      <AnimatePresence>
+        {waiverPaymentToDelete && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[320] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl border border-slate-100"
+            >
+              <div className="p-6 space-y-4">
+                <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center">
+                  <Trash2 size={22} />
+                </div>
+                <div>
+                  <h3 className="text-lg font-black text-slate-900">Delete Sibling Waiver?</h3>
+                  <p className="text-xs text-slate-500 font-semibold leading-relaxed mt-2">
+                    Remove the Sibling Coverage waiver for <strong className="text-slate-900">{waiverPaymentToDelete.studentName}</strong> on <strong className="text-indigo-700">{waiverPaymentToDelete.feeName}</strong> (OR-{waiverPaymentToDelete.orNumber})?
+                  </p>
+                </div>
+                <div className="flex gap-3 pt-2">
+                  <button
+                    type="button"
+                    disabled={deletingSiblingTag}
+                    onClick={() => setWaiverPaymentToDelete(null)}
+                    className="flex-1 py-3 bg-white border border-slate-200 text-slate-700 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-50 disabled:opacity-50"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    disabled={deletingSiblingTag}
+                    onClick={executeDeleteWaiverPayment}
+                    className="flex-1 py-3 bg-rose-600 hover:bg-rose-700 text-white font-black text-xs uppercase tracking-wider rounded-xl shadow-sm flex justify-center items-center gap-1.5 disabled:opacity-50"
+                  >
+                    <Trash2 size={13} />
+                    {deletingSiblingTag ? 'Deleting...' : 'Delete Waiver'}
                   </button>
                 </div>
               </div>

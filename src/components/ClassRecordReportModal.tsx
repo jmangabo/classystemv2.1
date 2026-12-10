@@ -5,6 +5,7 @@ import { FileSpreadsheet, Printer, Download, X } from 'lucide-react';
 import * as XLSX from 'xlsx-js-style';
 import { db, safeGetDocs as getDocs } from '../firebase';
 import { query, collection, where } from 'firebase/firestore';
+import { getSubjectRecordConfig, getComponentItemInfo } from '../lib/calculations';
 
 interface ClassRecordReportModalProps {
   isOpen: boolean;
@@ -123,10 +124,12 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
     };
   }, [students]);
 
+  const recordConfig = useMemo(() => getSubjectRecordConfig(selectedSubject), [selectedSubject]);
+
   // Determine active columns (do NOT include blank/unused columns from Written Works & Performance Tasks)
   const activeWWIndices = useMemo(() => {
     const indices: number[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < recordConfig.wwCount; i++) {
       const maxScore = Number(refData?.writtenWorks?.maxScores?.[i]) || 0;
       const name = refData?.writtenWorks?.names?.[i]?.trim();
       const hasAnyScore = students.some(s => {
@@ -138,11 +141,11 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
       }
     }
     return indices;
-  }, [refData, students, selectedSubject, activeTerm]);
+  }, [refData, students, selectedSubject, activeTerm, recordConfig.wwCount]);
 
   const activePTIndices = useMemo(() => {
     const indices: number[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < recordConfig.ptCount; i++) {
       const maxScore = Number(refData?.performanceTasks?.maxScores?.[i]) || 0;
       const name = refData?.performanceTasks?.names?.[i]?.trim();
       const hasAnyScore = students.some(s => {
@@ -154,7 +157,33 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
       }
     }
     return indices;
-  }, [refData, students, selectedSubject, activeTerm]);
+  }, [refData, students, selectedSubject, activeTerm, recordConfig.ptCount]);
+
+  const activeWWDomainGroups = useMemo(() => {
+    if (!recordConfig.isGmrc) return [];
+    return recordConfig.wwDomains
+      .map(domain => ({
+        ...domain,
+        indices: activeWWIndices.filter(
+          idx => idx >= domain.startIndex && idx < domain.startIndex + domain.count
+        ),
+      }))
+      .filter(d => d.indices.length > 0);
+  }, [recordConfig, activeWWIndices]);
+
+  const activePTDomainGroups = useMemo(() => {
+    if (!recordConfig.isGmrc) return [];
+    return recordConfig.ptDomains
+      .map(domain => ({
+        ...domain,
+        indices: activePTIndices.filter(
+          idx => idx >= domain.startIndex && idx < domain.startIndex + domain.count
+        ),
+      }))
+      .filter(d => d.indices.length > 0);
+  }, [recordConfig, activePTIndices]);
+
+  const hasDomainHeaderRow = recordConfig.isGmrc && (activeWWIndices.length > 0 || activePTIndices.length > 0);
 
   const activeSTIndices = useMemo(() => {
     const indices: number[] = [];
@@ -373,7 +402,7 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
   const sectionName = safeText(selectedSection?.name);
   const clusterName = safeText(subjectAny?.cluster || subjectAny?.clusterName || sectionAny?.cluster, "CORE");
   const unitsPerTerm = safeText(subjectAny?.unitsPerTerm ?? subjectAny?.units ?? subjectAny?.unit, "");
-  const unitsPerYear = safeText(Number(subjectAny?.unit || 0) * Number(subjectAny?.offeredTerms.length || 1));
+  const unitsPerYear = safeText(Number(subjectAny?.unit || 0) * Number(subjectAny?.offeredTerms?.length || 1));
   const schoolYearText = safeText(selectedSection?.schoolYear, "No School Year");
   const termLabel = getTermLabel(activeTerm);
 
@@ -1147,7 +1176,7 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
     ...(activeWWIndices.length > 0
       ? [
           createCell(
-            `WRITTEN WORKS (${selectedSubject.wwWeight}%)`,
+            `${recordConfig.wwLabel.toUpperCase()} (${selectedSubject.wwWeight}%)`,
             {
               bold: true,
               bg: "DBEAFE",
@@ -1181,7 +1210,7 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
     ...(activePTIndices.length > 0
       ? [
           createCell(
-            `PERFORMANCE TASKS (${selectedSubject.ptWeight}%)`,
+            `${recordConfig.ptLabel.toUpperCase()} (${selectedSubject.ptWeight}%)`,
             {
               bold: true,
               bg: "DCFCE7",
@@ -1241,7 +1270,50 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
     })
   ];
 
+  const h1RowIndex = rows.length;
   rows.push(h1);
+
+  if (hasDomainHeaderRow) {
+    const hDomain: any[] = [
+      emptyCell(),
+      emptyCell(),
+      emptyCell(),
+      ...activeWWDomainGroups.flatMap(domain => [
+        createCell(domain.label.toUpperCase(), {
+          bold: true,
+          bg: "EFF6FF",
+          align: "center"
+        }),
+        ...new Array(Math.max(0, domain.indices.length - 1)).fill(emptyCell())
+      ]),
+      createCell("TOTAL", { bold: true, bg: "BFDBFE" }),
+      createCell("PS", { bold: true, bg: "BFDBFE" }),
+      createCell("WS", { bold: true, bg: "BFDBFE" }),
+      ...activePTDomainGroups.flatMap(domain => [
+        createCell(domain.label.toUpperCase(), {
+          bold: true,
+          bg: "ECFDF5",
+          align: "center"
+        }),
+        ...new Array(Math.max(0, domain.indices.length - 1)).fill(emptyCell())
+      ]),
+      createCell("TOTAL", { bold: true, bg: "BBF7D0" }),
+      createCell("PS", { bold: true, bg: "BBF7D0" }),
+      createCell("WS", { bold: true, bg: "BBF7D0" }),
+      createCell("ST 1", { bold: true, bg: "FEF3C7" }),
+      createCell("ST 2", { bold: true, bg: "FEF3C7" }),
+      createCell("TE", { bold: true, bg: "FEF3C7" }),
+      createCell("WS ST1", { bold: true, bg: "FDE68A" }),
+      createCell("WS ST2", { bold: true, bg: "FDE68A" }),
+      createCell("WS TE", { bold: true, bg: "FDE68A" }),
+      createCell("PS", { bold: true, bg: "FDE68A" }),
+      createCell("WS", { bold: true, bg: "FDE68A" }),
+      emptyCell(),
+      emptyCell(),
+      emptyCell()
+    ];
+    rows.push(hDomain);
+  }
 
   /*
    * ============================================================
@@ -1258,7 +1330,7 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
      * WW
      */
     ...activeWWIndices.map(idx =>
-      createCell(idx + 1, {
+      createCell(recordConfig.isGmrc ? getComponentItemInfo(recordConfig, 'ww', idx).code : idx + 1, {
         bold: true,
         bg: "DBEAFE"
       })
@@ -1283,7 +1355,7 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
      * PT
      */
     ...activePTIndices.map(idx =>
-      createCell(idx + 1, {
+      createCell(recordConfig.isGmrc ? getComponentItemInfo(recordConfig, 'pt', idx).code : idx + 1, {
         bold: true,
         bg: "DCFCE7"
       })
@@ -2007,6 +2079,51 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
    * ============================================================
    */
 
+  const tableHeaderMerges: XLSX.Range[] = [];
+  const wwStartCol = 3;
+  const ptStartCol = 3 + wwColSpan;
+  const examStartCol = ptStartCol + ptColSpan;
+  if (activeWWIndices.length > 1) {
+    tableHeaderMerges.push({
+      s: { r: h1RowIndex, c: wwStartCol },
+      e: { r: h1RowIndex, c: wwStartCol + activeWWIndices.length - 1 }
+    });
+  }
+  if (activePTIndices.length > 1) {
+    tableHeaderMerges.push({
+      s: { r: h1RowIndex, c: ptStartCol },
+      e: { r: h1RowIndex, c: ptStartCol + activePTIndices.length - 1 }
+    });
+  }
+  tableHeaderMerges.push({
+    s: { r: h1RowIndex, c: examStartCol },
+    e: { r: h1RowIndex, c: examStartCol + examColSpan - 1 }
+  });
+
+  if (hasDomainHeaderRow) {
+    const domainRowIdx = h1RowIndex + 1;
+    let wwColCursor = wwStartCol;
+    activeWWDomainGroups.forEach(domain => {
+      if (domain.indices.length > 1) {
+        tableHeaderMerges.push({
+          s: { r: domainRowIdx, c: wwColCursor },
+          e: { r: domainRowIdx, c: wwColCursor + domain.indices.length - 1 }
+        });
+      }
+      wwColCursor += domain.indices.length;
+    });
+    let ptColCursor = ptStartCol;
+    activePTDomainGroups.forEach(domain => {
+      if (domain.indices.length > 1) {
+        tableHeaderMerges.push({
+          s: { r: domainRowIdx, c: ptColCursor },
+          e: { r: domainRowIdx, c: ptColCursor + domain.indices.length - 1 }
+        });
+      }
+      ptColCursor += domain.indices.length;
+    });
+  }
+
   ws["!merges"] = [
     /*
      * Main title
@@ -2082,7 +2199,9 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
         r: 5,
         c: 8
       }
-    }
+    },
+
+    ...tableHeaderMerges
   ];
 
   /*
@@ -2128,7 +2247,7 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
 
   ws["!freeze"] = {
     xSplit: 3,
-    ySplit: 9
+    ySplit: hasDomainHeaderRow ? 10 : 9
   };
 
   /*
@@ -2399,16 +2518,16 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
               <thead>
                 {/* Level 1 Headers */}
                 <tr className="bg-slate-100 text-slate-800 uppercase font-bold text-center">
-                  <th colSpan={3} rowSpan={2} className="border border-slate-900 p-1 text-center text-[13px] font-black align-middle">{termLabel}</th>
+                  <th colSpan={3} rowSpan={hasDomainHeaderRow ? 3 : 2} className="border border-slate-900 p-1 text-center text-[13px] font-black align-middle">{termLabel}</th>
                   
                   {/* WW */}
                   <th colSpan={wwColSpan} className="border border-slate-900 p-1 bg-blue-50 text-blue-900">
-                    Written Works ({selectedSubject.wwWeight}%)
+                    {recordConfig.wwLabel} ({selectedSubject.wwWeight}%)
                   </th>
 
                   {/* PT */}
                   <th colSpan={ptColSpan} className="border border-slate-900 p-1 bg-emerald-50 text-emerald-900">
-                    Performance Tasks ({selectedSubject.ptWeight}%)
+                    {recordConfig.ptLabel} ({selectedSubject.ptWeight}%)
                   </th>
 
                   {/* EXAMINATIONS (EXs) */}
@@ -2417,42 +2536,90 @@ export const ClassRecordReportModal: React.FC<ClassRecordReportModalProps> = ({
                   </th>
 
                   {/* Final Columns */}
-                  <th rowSpan={2} className="border border-slate-900 p-1 w-12 bg-slate-200">Initial Grade</th>
-                  <th rowSpan={2} className="border border-slate-900 p-1 w-12 bg-slate-200">Quarter Grade</th>
-                  <th rowSpan={2} className="border border-slate-900 p-1 w-14 bg-slate-200">Remarks</th>
+                  <th rowSpan={hasDomainHeaderRow ? 3 : 2} className="border border-slate-900 p-1 w-12 bg-slate-200">Initial Grade</th>
+                  <th rowSpan={hasDomainHeaderRow ? 3 : 2} className="border border-slate-900 p-1 w-12 bg-slate-200">Quarter Grade</th>
+                  <th rowSpan={hasDomainHeaderRow ? 3 : 2} className="border border-slate-900 p-1 w-14 bg-slate-200">Remarks</th>
                 </tr>
+
+                {/* Domain Grouping Row for GMRC / Values Education */}
+                {hasDomainHeaderRow && (
+                  <tr className="bg-slate-50 text-[7.5px] font-extrabold text-center uppercase">
+                    {activeWWDomainGroups.map(domain => (
+                      <th
+                        key={`dom-ww-${domain.key}`}
+                        colSpan={domain.indices.length}
+                        className="border border-slate-900 p-1 bg-blue-50/80 text-blue-900"
+                      >
+                        {domain.label}
+                      </th>
+                    ))}
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">Total</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">PS</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">WS</th>
+
+                    {activePTDomainGroups.map(domain => (
+                      <th
+                        key={`dom-pt-${domain.key}`}
+                        colSpan={domain.indices.length}
+                        className="border border-slate-900 p-1 bg-emerald-50/80 text-emerald-900"
+                      >
+                        {domain.label}
+                      </th>
+                    ))}
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">Total</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">PS</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">WS</th>
+
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-amber-50/50">ST 1</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-amber-50/50">ST 2</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-amber-50/50">TE</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS ST1</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS ST2</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS TE</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-amber-100 font-extrabold">PS</th>
+                    <th rowSpan={2} className="border border-slate-900 p-1 w-8 bg-amber-100 font-extrabold">WS</th>
+                  </tr>
+                )}
 
                 {/* Level 2 Sub-Headers for Active Columns */}
                 <tr className="bg-slate-50 text-[7.5px] font-bold text-center">
                   {/* WW sub-headers */}
                   {activeWWIndices.map(idx => (
                     <th key={`head-ww-${idx}`} className="border border-slate-900 p-1 w-7 bg-blue-50/50">
-                      {idx + 1}
+                      {recordConfig.isGmrc ? getComponentItemInfo(recordConfig, 'ww', idx).code : idx + 1}
                     </th>
                   ))}
-                  <th className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">Total</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">PS</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">WS</th>
+                  {!hasDomainHeaderRow && (
+                    <>
+                      <th className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">Total</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">PS</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-blue-100 font-extrabold">WS</th>
+                    </>
+                  )}
 
                   {/* PT sub-headers */}
                   {activePTIndices.map(idx => (
                     <th key={`head-pt-${idx}`} className="border border-slate-900 p-1 w-7 bg-emerald-50/50">
-                      {idx + 1}
+                      {recordConfig.isGmrc ? getComponentItemInfo(recordConfig, 'pt', idx).code : idx + 1}
                     </th>
                   ))}
-                  <th className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">Total</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">PS</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">WS</th>
+                  {!hasDomainHeaderRow && (
+                    <>
+                      <th className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">Total</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">PS</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-emerald-100 font-extrabold">WS</th>
 
-                  {/* EXAMINATIONS (EXs) sub-headers */}
-                  <th className="border border-slate-900 p-1 w-8 bg-amber-50/50">ST 1</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-amber-50/50">ST 2</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-amber-50/50">TE</th>
-                  <th className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS ST1</th>
-                  <th className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS ST2</th>
-                  <th className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS TE</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-amber-100 font-extrabold">PS</th>
-                  <th className="border border-slate-900 p-1 w-8 bg-amber-100 font-extrabold">WS</th>
+                      {/* EXAMINATIONS (EXs) sub-headers */}
+                      <th className="border border-slate-900 p-1 w-8 bg-amber-50/50">ST 1</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-amber-50/50">ST 2</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-amber-50/50">TE</th>
+                      <th className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS ST1</th>
+                      <th className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS ST2</th>
+                      <th className="border border-slate-900 p-1 w-9 bg-amber-100 font-extrabold">WS TE</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-amber-100 font-extrabold">PS</th>
+                      <th className="border border-slate-900 p-1 w-8 bg-amber-100 font-extrabold">WS</th>
+                    </>
+                  )}
                 </tr>
 
 

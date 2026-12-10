@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect } from "react";
+import React, { useMemo, useRef, useState, useEffect } from "react";
 import * as XLSX from "xlsx-js-style";
 import {
   Upload,
@@ -11,12 +11,14 @@ import {
   Trash2,
   CheckCircle2,
   AlertCircle,
-  Sparkles,
   RefreshCw,
+  Save,
   FileCheck2,
   CalendarCheck
 } from "lucide-react";
 import { AttendanceScanLog } from "../types";
+import { collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch } from "firebase/firestore";
+import { db } from "../firebase";
 
 // ==========================================
 // TYPES
@@ -40,11 +42,26 @@ export interface DTRRecord {
   remarks: string;
 }
 
+// Official (prescribed) office hours used as the undertime/tardiness basis.
+// amIn/amOut = official AM arrival (time in) / departure (time out);
+// pmIn/pmOut = official PM arrival (time in) / departure (time out). "HH:mm".
+export interface OfficialSchedule {
+  amIn: string;
+  amOut: string;
+  pmIn: string;
+  pmOut: string;
+}
+
 export interface TemplateInfo {
   fileName: string;
   sheetNames: string[];
   selectedSheet: string;
   extractedRecordsCount?: number;
+}
+
+interface ImportedStaffRecord {
+  employee: Employee;
+  records: DTRRecord[];
 }
 
 export interface DTRProps {
@@ -64,6 +81,10 @@ const MONTHS = [
   "September", "October", "November", "December"
 ];
 
+// Roles allowed to upload Excel files and generate/download official DTR reports.
+// Teachers do not see the Excel tools — they only edit their own daily time entries.
+const ADMIN_ROLE_TOKENS = ["admin", "systemadmin", "administrator", "superadmin", "superuser", "sysadmin"];
+
 const pad = (n: number) => String(n).padStart(2, "0");
 
 const createDate = (year: number, month: number, day: number) =>
@@ -77,6 +98,46 @@ const createRecord = (date: string): DTRRecord => ({
   afternoonOut: "",
   remarks: ""
 });
+
+// DepEd/Civil Service standard: 8:00 AM – 12:00 NN / 1:00 PM – 5:00 PM (8 hrs/day).
+const DEFAULT_OFFICIAL_SCHEDULE: OfficialSchedule = {
+  amIn: "08:00",
+  amOut: "12:00",
+  pmIn: "13:00",
+  pmOut: "17:00"
+};
+
+// Resolve a schedule "HH:mm" value to minutes from midnight, with a fallback.
+function scheduleMinutes(time: string, fallback: number): number {
+  const mins = getMinutes(time);
+  return mins === null ? fallback : mins;
+}
+
+// Required (prescribed) minutes per working day from the configured schedule.
+function getRequiredScheduleMinutes(schedule: OfficialSchedule): number {
+  const amLen = Math.max(0, scheduleMinutes(schedule.amOut, 720) - scheduleMinutes(schedule.amIn, 480));
+  const pmLen = Math.max(0, scheduleMinutes(schedule.pmOut, 1020) - scheduleMinutes(schedule.pmIn, 780));
+  return amLen + pmLen;
+}
+
+// Format a schedule "HH:mm" value for the official Form 48 (e.g. "13:00" -> "1:00 P.M.",
+// "12:00" -> "12:00 NN").
+function formatOfficialTime(time: string): string {
+  const mins = getMinutes(time);
+  if (mins === null) return time || "";
+  const h24 = Math.floor(mins / 60);
+  const m = mins % 60;
+  let h12 = h24 % 12;
+  if (h12 === 0) h12 = 12;
+  const label = h24 === 12 && m === 0 ? "NN" : h24 < 12 ? "A.M." : "P.M.";
+  return `${h12}:${pad(m)} ${label}`;
+}
+
+// Single-line official hours label, e.g. "8:00 A.M. – 12:00 NN / 1:00 P.M. – 5:00 P.M."
+function officialScheduleText(schedule: OfficialSchedule): string {
+  return `${formatOfficialTime(schedule.amIn)} – ${formatOfficialTime(schedule.amOut)} / ` +
+    `${formatOfficialTime(schedule.pmIn)} – ${formatOfficialTime(schedule.pmOut)}`;
+}
 
 // Parse diverse time inputs: Excel fractional day numbers (e.g. 0.3333), "07:30 AM", "13:45", etc.
 function parseTimeInput(val: any): string {
@@ -143,44 +204,49 @@ function calculateDailyHours(record: DTRRecord): number {
   );
 }
 
-// Calculate undertime/tardiness in minutes based on DepEd standard 8:00 AM - 12:00 PM / 1:00 PM - 5:00 PM
-function calculateDailyUndertime(record: DTRRecord): { hours: number; minutes: number; totalMinutes: number } {
-  let undertime = 0;
+// Calculate undertime strictly against the SAVED Configure Schedule.
+// Each AM/PM segment is checked independently. If EITHER the Time In or
+// Time Out is blank, the entire configured segment is counted as undertime,
+// even when the other punch is present. When both punches exist, only late
+// arrival and early departure are counted. Extra time in another segment
+// cannot cancel a missing punch or undertime in this segment.
+function calculateDailyUndertime(
+  record: DTRRecord,
+  schedule: OfficialSchedule = DEFAULT_OFFICIAL_SCHEDULE
+): { hours: number; minutes: number; totalMinutes: number } {
   const amIn = getMinutes(record.morningIn);
   const amOut = getMinutes(record.morningOut);
   const pmIn = getMinutes(record.afternoonIn);
   const pmOut = getMinutes(record.afternoonOut);
 
-  // If completely empty (e.g. weekend or absent), undertime is 0 unless marked
-  if (amIn === null && amOut === null && pmIn === null && pmOut === null) {
-    return { hours: 0, minutes: 0, totalMinutes: 0 };
-  }
+  const amStart = scheduleMinutes(schedule.amIn, 480);
+  const amEnd = scheduleMinutes(schedule.amOut, 720);
+  const pmStart = scheduleMinutes(schedule.pmIn, 780);
+  const pmEnd = scheduleMinutes(schedule.pmOut, 1020);
 
-  const standardAmIn = 8 * 60; // 08:00
-  const standardAmOut = 12 * 60; // 12:00
-  const standardPmIn = 13 * 60; // 13:00
-  const standardPmOut = 17 * 60; // 17:00
+  const amRequired = Math.max(0, amEnd - amStart);
+  const pmRequired = Math.max(0, pmEnd - pmStart);
 
-  // AM Late
-  if (amIn !== null && amIn > standardAmIn) {
-    undertime += (amIn - standardAmIn);
-  }
-  // AM Early Departure
-  if (amOut !== null && amOut < standardAmOut) {
-    undertime += (standardAmOut - amOut);
-  }
-  // PM Late
-  if (pmIn !== null && pmIn > standardPmIn) {
-    undertime += (pmIn - standardPmIn);
-  }
-  // PM Early Departure
-  if (pmOut !== null && pmOut < standardPmOut) {
-    undertime += (standardPmOut - pmOut);
-  }
+  // Any missing AM punch (arrival OR departure) means the full AM segment
+  // is unverified and is counted as undertime.
+  const amUndertime =
+    amIn === null || amOut === null
+      ? amRequired
+      : Math.max(0, amIn - amStart) + Math.max(0, amEnd - amOut);
 
-  const hours = Math.floor(undertime / 60);
-  const minutes = undertime % 60;
-  return { hours, minutes, totalMinutes: undertime };
+  // Any missing PM punch (arrival OR departure) means the full PM segment
+  // is unverified and is counted as undertime.
+  const pmUndertime =
+    pmIn === null || pmOut === null
+      ? pmRequired
+      : Math.max(0, pmIn - pmStart) + Math.max(0, pmEnd - pmOut);
+
+  const totalMinutes = amUndertime + pmUndertime;
+  return {
+    hours: Math.floor(totalMinutes / 60),
+    minutes: totalMinutes % 60,
+    totalMinutes
+  };
 }
 
 function formatHours(hours: number): string {
@@ -200,6 +266,236 @@ function formatDisplayTime(time: string): string {
   return `${h}:${mStr}`;
 }
 
+
+// ==========================================
+// SHARED OFFICIAL CS FORM NO. 48 SLIP STYLES
+// Used both by the isolated print window (handlePrintDTR) and the on-screen
+// print preview modal, so what you preview is exactly what prints. The layout
+// mirrors the exported Excel workbook (createOfficialDepEdCSCForm48):
+// header block, Day / A.M. / P.M. / Undertime table, TOTAL row, certification
+// statement and the two-column signature block.
+// ==========================================
+
+const PRINT_SLIP_CSS = `
+.print-slip {
+  display: block; width: 100%; margin: 0; padding: 0;
+  font-family: Arial, Helvetica, sans-serif; color: #000;
+  font-size: 7pt; line-height: 1.2;
+}
+.print-slip .print-slip-copy { display: none !important; }
+.print-slip .ps-form-no { margin: 0; text-align: center; font-size: 7.5pt; line-height: 1.25; }
+.print-slip .ps-title { margin: 0.6mm 0 0; text-align: center; font-size: 10pt; font-weight: 700; letter-spacing: 1.4px; }
+.print-slip .ps-ornament { margin: 0.6mm 0 1.6mm; text-align: center; font-size: 7pt; }
+.print-slip .ps-name-row { text-align: center; }
+.print-slip .ps-name-line {
+  display: block; width: 82%; margin: 0 auto; padding: 0 2mm 0.8mm;
+  border-bottom: 0.6pt solid #000;
+  font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
+}
+.print-slip .ps-caption { margin: 0.5mm 0 0; text-align: center; font-size: 6.3pt; font-style: italic; }
+.print-slip .ps-period { margin: 1.8mm 0 1.2mm; text-align: center; font-size: 7.5pt; font-weight: 700; }
+.print-slip .ps-hours-note { margin: 0.4mm 0; font-size: 6pt; line-height: 1.35; text-align: left; }
+.print-slip table {
+  display: table !important; width: 100% !important; max-width: 100%;
+  margin: 1.6mm 0 0; border-collapse: collapse !important;
+  border-spacing: 0 !important; table-layout: fixed !important;
+  font-size: 7.2pt; line-height: 1.1;
+}
+.print-slip table col { display: table-column; }
+.print-slip table thead { display: table-header-group; }
+.print-slip table tbody { display: table-row-group; }
+.print-slip table tr { display: table-row; }
+.print-slip table th, .print-slip table td { box-sizing: border-box; }
+.print-slip th, .print-slip td {
+  border: 0.5pt solid #000; padding: 0.4mm 0.6mm;
+  text-align: center; vertical-align: middle; overflow: hidden;
+}
+.print-slip thead th { font-weight: 700; font-size: 6.6pt; }
+.print-slip thead tr { height: 4.5mm; }
+.print-slip tbody tr { height: 4.0mm; }
+.print-slip .ps-day-num { font-weight: 700; font-size: 7pt; line-height: 1.1; }
+.print-slip .ps-day-sub { font-weight: 400; font-size: 5.8pt; line-height: 1.05; white-space: nowrap; }
+.print-slip .ps-holiday { font-style: italic; font-size: 6.3pt; }
+.print-slip .ps-total-label { font-weight: 700; font-size: 7pt; }
+.print-slip .ps-certify { margin: 2mm 0 0; font-size: 6.5pt; line-height: 1.35; text-align: left; }
+.print-slip .ps-certify-next { margin-top: 0; }
+.print-slip .ps-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 5mm; }
+.print-slip .ps-sign-col { text-align: center; }
+.print-slip .ps-sign-verified { margin: 0 0 1mm; min-height: 2.8mm; font-size: 6.3pt; font-style: italic; }
+.print-slip .ps-sign-line {
+  display: block; width: 88%; min-height: 3.6mm; margin: 0 auto;
+  padding: 0 2mm 0.8mm; border-bottom: 0.6pt solid #000;
+  font-size: 7.5pt; font-weight: 700; text-transform: uppercase;
+}
+.print-slip .ps-sign-caption { margin: 0.9mm 0 0; font-size: 6.3pt; }
+`;
+
+// ==========================================
+// NON-WORKING DAYS: WEEKENDS & PHILIPPINE HOLIDAYS
+// Default official workday = 8 hours: 8:00 AM - 12:00 NN / 1:00 PM - 5:00 PM,
+// configurable per school through the Official Office Hours panel.
+// Time entries are DISABLED (no office hours) on Saturdays, Sundays and holidays.
+// ==========================================
+
+// Fixed-date Philippine public holidays (month is 0-based)
+const FIXED_HOLIDAYS: Array<{ month: number; day: number; name: string }> = [
+  { month: 0, day: 1, name: "New Year's Day" },
+  { month: 3, day: 9, name: "Araw ng Kagitingan" },
+  { month: 4, day: 1, name: "Labor Day" },
+  { month: 5, day: 12, name: "Independence Day" },
+  { month: 10, day: 1, name: "All Saints' Day" },
+  { month: 10, day: 30, name: "Bonifacio Day" },
+  { month: 11, day: 25, name: "Christmas Day" },
+  { month: 11, day: 30, name: "Rizal Day" },
+  { month: 11, day: 31, name: "Last Day of the Year" }
+];
+
+// Gregorian computus -> Easter Sunday; drives Maundy Thursday & Good Friday
+function getEasterSunday(year: number): Date {
+  const a = year % 19;
+  const b = Math.floor(year / 100);
+  const c = year % 100;
+  const d = Math.floor(b / 4);
+  const e = b % 4;
+  const f = Math.floor((b + 8) / 25);
+  const g = Math.floor((b - f + 1) / 3);
+  const h = (19 * a + b - d - g + 15) % 30;
+  const i = Math.floor(c / 4);
+  const k = c % 4;
+  const l = (32 + 2 * e + 2 * i - h - k) % 7;
+  const m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const month = Math.floor((h + l - 7 * m + 114) / 31) - 1;
+  const day = ((h + l - 7 * m + 114) % 31) + 1;
+  return new Date(year, month, day);
+}
+
+// Admin-defined school calendar entries: Regular Holidays and Special /
+// customized non-working days (e.g., foundation day, INSET, parent-teacher day).
+export interface CustomHoliday {
+  date: string; // YYYY-MM-DD
+  name: string;
+  kind: "regular" | "special";
+}
+
+function getHolidayName(
+  year: number,
+  month: number,
+  day: number,
+  extras: CustomHoliday[] = []
+): { name: string; kind: "regular" | "special" } | null {
+  const fixed = FIXED_HOLIDAYS.find(h => h.month === month && h.day === day);
+  if (fixed) return { name: fixed.name, kind: "regular" };
+
+  const easter = getEasterSunday(year);
+  const maundy = new Date(easter);
+  maundy.setDate(easter.getDate() - 3);
+  const goodFriday = new Date(easter);
+  goodFriday.setDate(easter.getDate() - 2);
+  if (month === maundy.getMonth() && day === maundy.getDate()) {
+    return { name: "Maundy Thursday", kind: "regular" };
+  }
+  if (month === goodFriday.getMonth() && day === goodFriday.getDate()) {
+    return { name: "Good Friday", kind: "regular" };
+  }
+
+  const key = `${year}-${pad(month + 1)}-${pad(day)}`;
+  const custom = extras.find(item => item.date === key);
+  if (custom) return { name: custom.name, kind: custom.kind };
+  return null;
+}
+
+interface DayStatus {
+  dayOfWeek: number;
+  isWeekend: boolean;
+  holidayName: string | null;
+  holidayKind: "regular" | "special" | null;
+  isNonWorking: boolean;
+  label: string;
+}
+
+function getDayStatus(dateStr: string, extras: CustomHoliday[] = []): DayStatus {
+  const d = new Date(dateStr + "T12:00:00");
+  const dayOfWeek = d.getDay();
+  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+  const holiday = getHolidayName(d.getFullYear(), d.getMonth(), d.getDate(), extras);
+  const holidayName = holiday?.name ?? null;
+  const holidayKind = holiday?.kind ?? null;
+  const label = holidayName || (dayOfWeek === 6 ? "Saturday" : dayOfWeek === 0 ? "Sunday" : "");
+  return {
+    dayOfWeek,
+    isWeekend,
+    holidayName,
+    holidayKind,
+    isNonWorking: isWeekend || Boolean(holidayName),
+    label
+  };
+}
+
+// ==========================================
+// FIRESTORE PERSISTENCE
+// ==========================================
+
+const staffKey = (staff: ImportedStaffRecord) =>
+  `${staff.employee.employeeId}|${staff.employee.employeeName}`;
+
+const monthlyKey = (emp: Employee, year: number, month: number) =>
+  `${(emp.employeeId || "NO_ID").trim()}|${emp.employeeName.trim().toUpperCase()}|${year}-${pad(month + 1)}`;
+
+const getSchoolId = (school: any, currentUser: any) => String(
+  currentUser?.schoolId ||
+  currentUser?.school_id ||
+  currentUser?.school?.schoolId ||
+  currentUser?.school?.school_id ||
+  school?.schoolId ||
+  school?.school_id ||
+  school?.id ||
+  currentUser?.school?.id ||
+  ""
+).trim();
+
+const safeDocId = (value: string) => encodeURIComponent(value).replace(/%/g, "_");
+const staffDocId = (schoolId: string, staff: ImportedStaffRecord) =>
+  `${safeDocId(schoolId)}__${safeDocId(staff.employee.employeeId || staff.employee.employeeName)}`;
+const monthlyDocId = (schoolId: string, emp: Employee) =>
+  `${safeDocId(schoolId)}__${safeDocId(monthlyKey(emp, emp.year, emp.month))}`;
+
+const normalizePersonName = (value: any): string =>
+  String(value || "").toUpperCase().replace(/[^A-Z0-9]/g, "");
+
+const normalizePersonId = (value: any): string =>
+  String(value || "").trim().toUpperCase().replace(/\s+/g, "");
+
+function matchStaffByIdentity(
+  staff: ImportedStaffRecord[],
+  currentUser: any,
+  fallbackName: string
+): ImportedStaffRecord | undefined {
+  // A DTR ID is an employee/biometric identifier, not the Firebase Auth UID.
+  const currentIds = [
+    currentUser?.dtrId,
+    currentUser?.DTR_ID,
+    currentUser?.employeeId,
+    currentUser?.employeeID,
+    currentUser?.employeeNo,
+    currentUser?.biometricId,
+    currentUser?.acNo
+  ]
+    .map(normalizePersonId)
+    .filter(Boolean);
+
+  const byId = staff.find(item => {
+    const empId = normalizePersonId(item.employee.employeeId);
+    return Boolean(empId) && currentIds.includes(empId);
+  });
+  if (byId) return byId;
+
+  const me = normalizePersonName(fallbackName);
+  if (me) {
+    return staff.find(item => normalizePersonName(item.employee.employeeName) === me);
+  }
+  return undefined;
+}
+
 // ==========================================
 // OFFICIAL DEPED CS FORM 48 BUILDER
 // ==========================================
@@ -207,7 +503,11 @@ function formatDisplayTime(time: string): string {
 function createOfficialDepEdCSCForm48(
   employee: Employee,
   records: DTRRecord[],
-  totals: { total: number; daysPresent: number; formatted: string; totalUndertimeMinutes: number }
+  totals: { total: number; daysPresent: number; formatted: string; totalUndertimeMinutes: number },
+  extras: CustomHoliday[] = [],
+  schedule: OfficialSchedule = DEFAULT_OFFICIAL_SCHEDULE,
+  schoolHeadName: string = "",
+  schoolHeadTitle: string = "In Charge / School Head"
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   const ws: XLSX.WorkSheet = {};
@@ -216,7 +516,6 @@ function createOfficialDepEdCSCForm48(
   const totalUndertimeHours = Math.floor(totals.totalUndertimeMinutes / 60);
   const totalUndertimeMins = totals.totalUndertimeMinutes % 60;
 
-  // Base style helpers
   const fontRegular = { name: "Arial", sz: 8.5 };
   const fontBold = { name: "Arial", sz: 8.5, bold: true };
   const fontTitle = { name: "Arial", sz: 11, bold: true };
@@ -236,30 +535,26 @@ function createOfficialDepEdCSCForm48(
     };
   };
 
-  // DepEd CS Form 48 typically has TWO identical copies side-by-side on an A4/Letter sheet (Left = Copy 1, Right = Copy 2)
-  const slipOffsets = [0, 8]; // Slip 1 starts col 0 (A), Slip 2 starts col 8 (I)
+  const nonWorkingRowMerges: XLSX.Range[] = [];
+  const slipOffsets = [0, 8];
 
   slipOffsets.forEach(baseCol => {
     const colLetter = (c: number) => XLSX.utils.encode_col(baseCol + c);
 
-    // Title Block
     setC(`${colLetter(0)}1`, "Civil Service Form No. 48", { font: fontRegular, alignment: { horizontal: "center" } });
     setC(`${colLetter(0)}2`, "DAILY TIME RECORD", { font: fontTitle, alignment: { horizontal: "center" } });
     setC(`${colLetter(0)}3`, "-----o0o-----", { font: fontRegular, alignment: { horizontal: "center" } });
 
-    // Employee Name
     setC(`${colLetter(0)}4`, employee.employeeName.toUpperCase(), {
       font: { name: "Arial", sz: 10, bold: true, underline: true },
       alignment: { horizontal: "center" }
     });
     setC(`${colLetter(0)}5`, "(Name)", { font: { name: "Arial", sz: 8, italic: true }, alignment: { horizontal: "center" } });
 
-    // Period
     setC(`${colLetter(0)}6`, `For the month of ${periodText}`, { font: fontBold, alignment: { horizontal: "center" } });
-    setC(`${colLetter(0)}7`, "Official hours for arrival   { Regular days: 8:00 AM - 12:00 PM / 1:00 PM - 5:00 PM", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
-    setC(`${colLetter(0)}8`, "and departure              { Saturdays:   -----------------------------------", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
+    setC(`${colLetter(0)}7`, `Official hours for arrival and departure — Regular days: ${officialScheduleText(schedule)}`, { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
+    setC(`${colLetter(0)}8`, "Saturdays, Sundays & Holidays: No office hours (entries disabled)", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
 
-    // Table Header Row 9 (Major Groupings)
     setC(`${colLetter(0)}9`, "Day", { font: fontHeader, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
     setC(`${colLetter(1)}9`, "A. M.", { font: fontHeader, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
     setC(`${colLetter(2)}9`, "", { border: borderThin });
@@ -268,7 +563,6 @@ function createOfficialDepEdCSCForm48(
     setC(`${colLetter(5)}9`, "UNDERTIME", { font: fontHeader, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
     setC(`${colLetter(6)}9`, "", { border: borderThin });
 
-    // Table Header Row 10 (Sub-columns)
     setC(`${colLetter(0)}10`, "", { border: borderThin });
     setC(`${colLetter(1)}10`, "Arrival", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
     setC(`${colLetter(2)}10`, "Departure", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
@@ -277,7 +571,6 @@ function createOfficialDepEdCSCForm48(
     setC(`${colLetter(5)}10`, "Hours", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
     setC(`${colLetter(6)}10`, "Minutes", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
 
-    // Attendance Data Rows (Row 11 to 41 for days 1 to 31)
     for (let dayNum = 1; dayNum <= 31; dayNum++) {
       const rowIdx = 10 + dayNum;
       const rec = records[dayNum - 1];
@@ -285,13 +578,13 @@ function createOfficialDepEdCSCForm48(
       setC(`${colLetter(0)}${rowIdx}`, dayNum, { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
 
       if (rec) {
-        const undertime = calculateDailyUndertime(rec);
-        const dayOfWeek = new Date(rec.date + "T12:00:00").getDay();
-        const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+        const undertime = calculateDailyUndertime(rec, schedule);
+        const status = getDayStatus(rec.date, extras);
+        const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
 
-        if (isWeekend && !rec.morningIn && !rec.morningOut && !rec.afternoonIn && !rec.afternoonOut) {
-          const weekendLabel = dayOfWeek === 6 ? "Saturday" : "Sunday";
-          setC(`${colLetter(1)}${rowIdx}`, weekendLabel, {
+        if (status.isNonWorking && !hasTimes) {
+          const nonWorkingLabel = rec.remarks || status.label;
+          setC(`${colLetter(1)}${rowIdx}`, nonWorkingLabel, {
             font: { name: "Arial", sz: 8, italic: true },
             alignment: { horizontal: "center" },
             border: borderThin
@@ -301,6 +594,12 @@ function createOfficialDepEdCSCForm48(
           setC(`${colLetter(4)}${rowIdx}`, "", { border: borderThin });
           setC(`${colLetter(5)}${rowIdx}`, "", { border: borderThin });
           setC(`${colLetter(6)}${rowIdx}`, "", { border: borderThin });
+          // Merge the full attendance/undertime area so the Saturday, Sunday,
+          // Regular Holiday, or Special Holiday label is centered across the row.
+          nonWorkingRowMerges.push({
+            s: { r: rowIdx - 1, c: baseCol + 1 },
+            e: { r: rowIdx - 1, c: baseCol + 6 }
+          });
         } else {
           setC(`${colLetter(1)}${rowIdx}`, formatDisplayTime(rec.morningIn), { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
           setC(`${colLetter(2)}${rowIdx}`, formatDisplayTime(rec.morningOut), { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
@@ -310,7 +609,6 @@ function createOfficialDepEdCSCForm48(
           setC(`${colLetter(6)}${rowIdx}`, undertime.minutes > 0 ? undertime.minutes : "", { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
         }
       } else {
-        // Empty days beyond month length (e.g. 29, 30, 31 in Feb)
         setC(`${colLetter(1)}${rowIdx}`, "", { border: borderThin });
         setC(`${colLetter(2)}${rowIdx}`, "", { border: borderThin });
         setC(`${colLetter(3)}${rowIdx}`, "", { border: borderThin });
@@ -320,7 +618,6 @@ function createOfficialDepEdCSCForm48(
       }
     }
 
-    // Total Row (Row 42)
     setC(`${colLetter(0)}42`, "TOTAL", { font: fontHeader, alignment: { horizontal: "center" }, border: borderThin });
     setC(`${colLetter(1)}42`, "", { border: borderThin });
     setC(`${colLetter(2)}42`, "", { border: borderThin });
@@ -329,7 +626,6 @@ function createOfficialDepEdCSCForm48(
     setC(`${colLetter(5)}42`, totalUndertimeHours > 0 ? totalUndertimeHours : 0, { font: fontHeader, alignment: { horizontal: "center" }, border: borderThin });
     setC(`${colLetter(6)}42`, totalUndertimeMins > 0 ? totalUndertimeMins : 0, { font: fontHeader, alignment: { horizontal: "center" }, border: borderThin });
 
-    // Certification Block
     setC(`${colLetter(0)}44`, "I certify on my honor that the above is a true and correct report of the hours of work", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
     setC(`${colLetter(0)}45`, "performed, record of which was made daily at the time of arrival and departure from office.", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
 
@@ -339,31 +635,37 @@ function createOfficialDepEdCSCForm48(
     });
     setC(`${colLetter(0)}49`, "Verified as to the prescribed office hours:", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "center" } });
 
-    setC(`${colLetter(0)}52`, "____________________________________", { font: fontRegular, alignment: { horizontal: "center" } });
-    setC(`${colLetter(0)}53`, "In Charge / School Head", { font: fontBold, alignment: { horizontal: "center" } });
+    setC(`${colLetter(0)}52`, schoolHeadName.trim() || "____________________________________", {
+      font: { name: "Arial", sz: 9, bold: true, underline: true },
+      alignment: { horizontal: "center" }
+    });
+    setC(`${colLetter(0)}53`, schoolHeadTitle.trim() || "In Charge / School Head", {
+      font: fontBold,
+      alignment: { horizontal: "center" }
+    });
   });
 
-  // Setup merges for both slips
   ws["!merges"] = [
+    ...nonWorkingRowMerges,
     // Slip 1
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } }, // Title 1
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } }, // Title 2
-    { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } }, // o0o
-    { s: { r: 3, c: 0 }, e: { r: 3, c: 6 } }, // Name
-    { s: { r: 4, c: 0 }, e: { r: 4, c: 6 } }, // (Name)
-    { s: { r: 5, c: 0 }, e: { r: 5, c: 6 } }, // Month
-    { s: { r: 6, c: 0 }, e: { r: 6, c: 6 } }, // Official hours 1
-    { s: { r: 7, c: 0 }, e: { r: 7, c: 6 } }, // Official hours 2
-    { s: { r: 8, c: 0 }, e: { r: 9, c: 0 } }, // Day header
-    { s: { r: 8, c: 1 }, e: { r: 8, c: 2 } }, // A.M.
-    { s: { r: 8, c: 3 }, e: { r: 8, c: 4 } }, // P.M.
-    { s: { r: 8, c: 5 }, e: { r: 8, c: 6 } }, // Undertime
-    { s: { r: 43, c: 0 }, e: { r: 43, c: 6 } }, // Cert 1
-    { s: { r: 44, c: 0 }, e: { r: 44, c: 6 } }, // Cert 2
-    { s: { r: 47, c: 0 }, e: { r: 47, c: 6 } }, // Sig line 1
-    { s: { r: 48, c: 0 }, e: { r: 48, c: 6 } }, // Verified
-    { s: { r: 51, c: 0 }, e: { r: 51, c: 6 } }, // Sig line 2
-    { s: { r: 52, c: 0 }, e: { r: 52, c: 6 } }, // In charge
+    { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
+    { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
+    { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } },
+    { s: { r: 3, c: 0 }, e: { r: 3, c: 6 } },
+    { s: { r: 4, c: 0 }, e: { r: 4, c: 6 } },
+    { s: { r: 5, c: 0 }, e: { r: 5, c: 6 } },
+    { s: { r: 6, c: 0 }, e: { r: 6, c: 6 } },
+    { s: { r: 7, c: 0 }, e: { r: 7, c: 6 } },
+    { s: { r: 8, c: 0 }, e: { r: 9, c: 0 } },
+    { s: { r: 8, c: 1 }, e: { r: 8, c: 2 } },
+    { s: { r: 8, c: 3 }, e: { r: 8, c: 4 } },
+    { s: { r: 8, c: 5 }, e: { r: 8, c: 6 } },
+    { s: { r: 43, c: 0 }, e: { r: 43, c: 6 } },
+    { s: { r: 44, c: 0 }, e: { r: 44, c: 6 } },
+    { s: { r: 47, c: 0 }, e: { r: 47, c: 6 } },
+    { s: { r: 48, c: 0 }, e: { r: 48, c: 6 } },
+    { s: { r: 51, c: 0 }, e: { r: 51, c: 6 } },
+    { s: { r: 52, c: 0 }, e: { r: 52, c: 6 } },
 
     // Slip 2
     { s: { r: 0, c: 8 }, e: { r: 0, c: 14 } },
@@ -386,11 +688,10 @@ function createOfficialDepEdCSCForm48(
     { s: { r: 52, c: 8 }, e: { r: 52, c: 14 } }
   ];
 
-  // Set column widths
   ws["!cols"] = [
-    { wch: 5 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 6 }, { wch: 7 }, // Slip 1
-    { wch: 3 }, // Divider col H
-    { wch: 5 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 6 }, { wch: 7 }  // Slip 2
+    { wch: 5 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 6 }, { wch: 7 },
+    { wch: 3 },
+    { wch: 5 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 6 }, { wch: 7 }
   ];
 
   ws["!ref"] = "A1:O55";
@@ -407,7 +708,11 @@ function fillUploadedExcelTemplate(
   sheetName: string,
   employee: Employee,
   records: DTRRecord[],
-  totals: { total: number; daysPresent: number; formatted: string; totalUndertimeMinutes: number }
+  totals: { total: number; daysPresent: number; formatted: string; totalUndertimeMinutes: number },
+  extras: CustomHoliday[] = [],
+  schedule: OfficialSchedule = DEFAULT_OFFICIAL_SCHEDULE,
+  schoolHeadName: string = "",
+  schoolHeadTitle: string = "In Charge / School Head"
 ): XLSX.WorkBook {
   const wb = XLSX.read(templateBuffer, { type: "array", cellStyles: true });
   const ws = wb.Sheets[sheetName] || wb.Sheets[wb.SheetNames[0]];
@@ -429,8 +734,8 @@ function fillUploadedExcelTemplate(
       v: val
     };
   };
+  const nonWorkingMerges: XLSX.Range[] = [];
 
-  // 1. Fill Employee Info & Period across the sheet wherever labels are found
   for (let r = range.s.r; r <= Math.min(range.e.r, 20); r++) {
     for (let c = range.s.c; c <= range.e.c; c++) {
       const addr = XLSX.utils.encode_cell({ r, c });
@@ -438,20 +743,16 @@ function fillUploadedExcelTemplate(
       if (!cell || typeof cell.v !== "string") continue;
       const text = cell.v.trim();
 
-      // Name label detection
       if (/^(name|employee\s*name|name\s*of\s*employee)[\s:_-]*$/i.test(text) || /\(name\)/i.test(text)) {
-        // If it's a label like "(Name)", often the actual name goes into the row directly above or on the cell itself
         if (/\(name\)/i.test(text) && r > 0) {
           const aboveAddr = XLSX.utils.encode_cell({ r: r - 1, c });
           setCellVal(aboveAddr, employee.employeeName.toUpperCase());
         } else {
-          // Look to the right
           const nextAddr = XLSX.utils.encode_cell({ r, c: c + 1 });
           setCellVal(nextAddr, employee.employeeName.toUpperCase());
         }
       }
 
-      // Period / Month label detection
       if (/for\s*the\s*month\s*of|period\s*covered|month\s*:/i.test(text)) {
         const nextAddr = XLSX.utils.encode_cell({ r, c: c + 1 });
         const nextCell = ws[nextAddr];
@@ -462,7 +763,6 @@ function fillUploadedExcelTemplate(
         }
       }
 
-      // ID label detection
       if (/^(employee\s*id|id\s*no|ac-no)[\s:_-]*$/i.test(text)) {
         const nextAddr = XLSX.utils.encode_cell({ r, c: c + 1 });
         setCellVal(nextAddr, employee.employeeId);
@@ -470,7 +770,6 @@ function fillUploadedExcelTemplate(
     }
   }
 
-  // 2. Identify Day Column(s) (1 to 31 pre-numbered columns, e.g. Col A, Col I, etc.)
   const dayColumns: number[] = [];
   for (let c = range.s.c; c <= range.e.c; c++) {
     let matchCount = 0;
@@ -485,30 +784,31 @@ function fillUploadedExcelTemplate(
     }
   }
 
-  let filledRowsCount = 0;
-
-  // If pre-numbered day columns exist (Standard CS Form 48 or biometric report)
   if (dayColumns.length > 0) {
     dayColumns.forEach(dayCol => {
-      // Find rows for days 1 to records.length
       for (let dayNum = 1; dayNum <= records.length; dayNum++) {
         const rec = records[dayNum - 1];
         if (!rec) continue;
 
-        // Locate row where cell value == dayNum in dayCol
         for (let r = range.s.r; r <= range.e.r; r++) {
           const cell = ws[XLSX.utils.encode_cell({ r, c: dayCol })];
           if (cell && (cell.v === dayNum || String(cell.v).trim() === String(dayNum))) {
-            const undertime = calculateDailyUndertime(rec);
-            const dayOfWeek = new Date(rec.date + "T12:00:00").getDay();
-            const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
+            const undertime = calculateDailyUndertime(rec, schedule);
+            const status = getDayStatus(rec.date, extras);
+            const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
 
-            if (isWeekend && !rec.morningIn && !rec.morningOut && !rec.afternoonIn && !rec.afternoonOut) {
-              const weekendLabel = rec.remarks || (dayOfWeek === 6 ? "Saturday" : "Sunday");
-              setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 1 }), weekendLabel);
+            if (status.isNonWorking && !hasTimes) {
+              const nonWorkingLabel = rec.remarks || status.label;
+              setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 1 }), nonWorkingLabel);
               setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 2 }), "");
               setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 3 }), "");
               setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 4 }), "");
+              setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 5 }), "");
+              setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 6 }), "");
+              nonWorkingMerges.push({
+                s: { r, c: dayCol + 1 },
+                e: { r, c: dayCol + 6 }
+              });
             } else {
               setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 1 }), formatDisplayTime(rec.morningIn));
               setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 2 }), formatDisplayTime(rec.morningOut));
@@ -516,18 +816,14 @@ function fillUploadedExcelTemplate(
               setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 4 }), formatDisplayTime(rec.afternoonOut));
             }
 
-            // Undertime hours & minutes
             setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 5 }), undertime.hours > 0 ? undertime.hours : "");
             setCellVal(XLSX.utils.encode_cell({ r, c: dayCol + 6 }), undertime.minutes > 0 ? undertime.minutes : "");
-
-            filledRowsCount++;
             break;
           }
         }
       }
     });
   } else {
-    // Header detection fallback (look for header with "Day" or "Date")
     let headerRow = -1;
     let dayCol = 0;
     for (let r = range.s.r; r <= Math.min(range.e.r, 25); r++) {
@@ -547,29 +843,53 @@ function fillUploadedExcelTemplate(
 
     records.forEach((rec, idx) => {
       const r = startRow + idx;
-      const undertime = calculateDailyUndertime(rec);
+      const undertime = calculateDailyUndertime(rec, schedule);
+      const status = getDayStatus(rec.date, extras);
+      const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
 
       setCellVal(XLSX.utils.encode_cell({ r, c: startCol }), idx + 1);
-      setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 1 }), formatDisplayTime(rec.morningIn));
-      setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 2 }), formatDisplayTime(rec.morningOut));
-      setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 3 }), formatDisplayTime(rec.afternoonIn));
-      setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 4 }), formatDisplayTime(rec.afternoonOut));
-      setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 5 }), undertime.hours > 0 ? undertime.hours : "");
-      setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 6 }), undertime.minutes > 0 ? undertime.minutes : "");
+      if (status.isNonWorking && !hasTimes) {
+        setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 1 }), rec.remarks || status.label);
+        for (let offset = 2; offset <= 6; offset++) {
+          setCellVal(XLSX.utils.encode_cell({ r, c: startCol + offset }), "");
+        }
+        nonWorkingMerges.push({ s: { r, c: startCol + 1 }, e: { r, c: startCol + 6 } });
+      } else {
+        setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 1 }), formatDisplayTime(rec.morningIn));
+        setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 2 }), formatDisplayTime(rec.morningOut));
+        setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 3 }), formatDisplayTime(rec.afternoonIn));
+        setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 4 }), formatDisplayTime(rec.afternoonOut));
+        setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 5 }), undertime.hours > 0 ? undertime.hours : "");
+        setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 6 }), undertime.minutes > 0 ? undertime.minutes : "");
+      }
       if (rec.remarks) {
         setCellVal(XLSX.utils.encode_cell({ r, c: startCol + 7 }), rec.remarks);
       }
-      filledRowsCount++;
     });
   }
 
-  // 3. Fill Total Undertime / Total Hours
+  // Populate the school-head signature area in uploaded templates. The name is
+  // written immediately above the matching designation/signature label.
+  if (schoolHeadName.trim()) {
+    for (let r = range.s.r; r <= range.e.r; r++) {
+      for (let c = range.s.c; c <= range.e.c; c++) {
+        const cell = ws[XLSX.utils.encode_cell({ r, c })];
+        const label = String(cell?.v ?? "").trim();
+        if (/^(in\s*charge\s*\/?\s*school\s*head|school\s*head|head\s*of\s*school|school\s*principal)$/i.test(label)) {
+          if (r > range.s.r) {
+            setCellVal(XLSX.utils.encode_cell({ r: r - 1, c }), schoolHeadName.trim());
+          }
+          if (schoolHeadTitle.trim()) setCellVal(XLSX.utils.encode_cell({ r, c }), schoolHeadTitle.trim());
+        }
+      }
+    }
+  }
+
   for (let r = range.s.r; r <= range.e.r; r++) {
     for (let c = range.s.c; c <= range.e.c; c++) {
       const addr = XLSX.utils.encode_cell({ r, c });
       const cell = ws[addr];
       if (cell && /^(total|total\s*hours|total\s*undertime)$/i.test(String(cell.v).trim())) {
-        // Set adjacent cells with undertime or total working hours
         const nextAddr1 = XLSX.utils.encode_cell({ r, c: c + 5 });
         const nextAddr2 = XLSX.utils.encode_cell({ r, c: c + 6 });
         if (ws[nextAddr1]) setCellVal(nextAddr1, totalUndertimeHours);
@@ -578,7 +898,185 @@ function fillUploadedExcelTemplate(
     }
   }
 
+  if (nonWorkingMerges.length) {
+    const existingMerges = ws["!merges"] || [];
+    // Remove merges that overlap a non-working attendance row before adding
+    // the full-width holiday/weekend merge, avoiding invalid overlapping ranges.
+    const overlaps = (a: XLSX.Range, b: XLSX.Range) =>
+      a.s.r <= b.e.r && a.e.r >= b.s.r && a.s.c <= b.e.c && a.e.c >= b.s.c;
+    ws["!merges"] = existingMerges.filter((existing: XLSX.Range) =>
+      !nonWorkingMerges.some(added => overlaps(existing, added))
+    ).concat(nonWorkingMerges);
+  }
+
   return wb;
+}
+
+// ==========================================
+// PARSE THE BIOMETRIC "STANDARD REPORT" WORKBOOK
+// ==========================================
+
+function parseStandardReportPeriod(worksheet: XLSX.WorkSheet, fallbackMonth: number, fallbackYear: number) {
+  const candidates = ["C3", "B3", "C2", "B2", "C1"];
+  for (const address of candidates) {
+    const raw = String(worksheet[address]?.v ?? worksheet[address]?.w ?? "");
+    const match = raw.match(/(20\d{2})-(\d{1,2})-\d{1,2}\s*~\s*(20\d{2})-(\d{1,2})-\d{1,2}/);
+    if (match) {
+      return { year: Number(match[1]), month: Number(match[2]) - 1 };
+    }
+  }
+  return { year: fallbackYear, month: fallbackMonth };
+}
+
+function parsePunchesFromStandardReportCell(value: any): Pick<DTRRecord, "morningIn" | "morningOut" | "afternoonIn" | "afternoonOut"> {
+  const raw = String(value ?? "").trim();
+  const punches = (raw.match(/\d{1,2}:\d{2}(?::\d{2})?/g) || [])
+    .map(parseTimeInput)
+    .filter(Boolean)
+    .filter((time, index, list) => index === 0 || time !== list[index - 1]);
+
+  const result = {
+    morningIn: "",
+    morningOut: "",
+    afternoonIn: "",
+    afternoonOut: ""
+  };
+
+  if (!punches.length) return result;
+
+  if (punches.length >= 4) {
+    result.morningIn = punches[0];
+    result.morningOut = punches[1];
+    result.afternoonIn = punches[2];
+    result.afternoonOut = punches[punches.length - 1];
+  } else if (punches.length === 3) {
+    result.morningIn = punches[0];
+    result.morningOut = punches[1];
+    result.afternoonIn = punches[2];
+  } else if (punches.length === 2) {
+    const firstMinutes = getMinutes(punches[0]);
+    const secondMinutes = getMinutes(punches[1]);
+    if (firstMinutes !== null && secondMinutes !== null && firstMinutes >= 12 * 60) {
+      result.afternoonIn = punches[0];
+      result.afternoonOut = punches[1];
+    } else if (secondMinutes !== null && secondMinutes >= 12 * 60) {
+      result.morningIn = punches[0];
+      result.afternoonOut = punches[1];
+    } else {
+      result.morningIn = punches[0];
+      result.morningOut = punches[1];
+    }
+  } else {
+    const onlyMinutes = getMinutes(punches[0]);
+    if (onlyMinutes !== null && onlyMinutes >= 12 * 60) {
+      result.afternoonIn = punches[0];
+    } else {
+      result.morningIn = punches[0];
+    }
+  }
+
+  return result;
+}
+
+function extractStandardReportEmployees(
+  worksheet: XLSX.WorkSheet,
+  schoolName: string,
+  fallbackMonth: number,
+  fallbackYear: number
+): ImportedStaffRecord[] {
+  const jsonRows = XLSX.utils.sheet_to_json<any[]>(worksheet, { header: 1, defval: "" });
+  const period = parseStandardReportPeriod(worksheet, fallbackMonth, fallbackYear);
+
+  let dayHeaderRow = -1;
+  const dayColumns: Array<{ day: number; column: number }> = [];
+  for (let r = 0; r < Math.min(jsonRows.length, 12); r++) {
+    const found: Array<{ day: number; column: number }> = [];
+    (jsonRows[r] || []).forEach((value: any, column: number) => {
+      const day = Number(value);
+      if (Number.isInteger(day) && day >= 1 && day <= 31) found.push({ day, column });
+    });
+    const sequential = found.filter((item, index) =>
+      index === 0 || item.day === found[index - 1].day + 1
+    );
+    if (sequential.length >= 20) {
+      dayHeaderRow = r;
+      dayColumns.push(...sequential);
+      break;
+    }
+  }
+
+  if (dayHeaderRow < 0 || !dayColumns.length) {
+    throw new Error('The "Att.log report" worksheet does not contain a recognizable day-number header.');
+  }
+
+  const ID_LABEL_RE = /^(ID|ID\s*No\.?|Employee\s*ID|Emp(?:loyee)?\.?\s*ID|LRN|AC-?No\.?)\s*:?/i;
+
+  const readLabelValue = (row: any[], label: RegExp): string => {
+    const labelIndex = row.findIndex((value: any) => label.test(String(value ?? "").trim()));
+    if (labelIndex < 0) return "";
+    const inline = String(row[labelIndex] ?? "").split(/:\s*/)[1];
+    if (inline && inline.trim()) return inline.trim();
+    for (let c = labelIndex + 1; c < Math.min(row.length, labelIndex + 5); c++) {
+      const value = String(row[c] ?? "").trim();
+      if (value) return value;
+    }
+    return "";
+  };
+
+  const imported: ImportedStaffRecord[] = [];
+  for (let r = dayHeaderRow + 1; r < jsonRows.length - 1; r++) {
+    const metaRow = jsonRows[r] || [];
+    const hasIdLabel = metaRow.some(cell => ID_LABEL_RE.test(String(cell ?? "").trim()));
+    const hasNameLabel = metaRow.some(cell => /^Name\s*:?/i.test(String(cell ?? "").trim()));
+    if (!hasIdLabel && !hasNameLabel) continue;
+
+    const employeeId = readLabelValue(metaRow, ID_LABEL_RE);
+    const employeeName = readLabelValue(metaRow, /^Name\s*:?/i);
+    const department = readLabelValue(metaRow, /^(Dept\.?|Department)\s*:?/i);
+    if (!employeeName) continue;
+
+    const punchRow = jsonRows[r + 1] || [];
+    const daysInMonth = new Date(period.year, period.month + 1, 0).getDate();
+    const records = Array.from({ length: daysInMonth }, (_, index) =>
+      createRecord(createDate(period.year, period.month, index + 1))
+    );
+
+    dayColumns.forEach(({ day, column }) => {
+      if (day < 1 || day > daysInMonth) return;
+      const rawValue = punchRow[column];
+      const rawText = String(rawValue ?? "").trim();
+      const punches = parsePunchesFromStandardReportCell(rawValue);
+      const hasPunch = Boolean(
+        punches.morningIn || punches.morningOut ||
+        punches.afternoonIn || punches.afternoonOut
+      );
+
+      records[day - 1] = {
+        ...records[day - 1],
+        ...punches,
+        remarks: hasPunch
+          ? ""
+          : rawText && !/^(?:-|—|null)$/i.test(rawText)
+            ? rawText
+            : ""
+      };
+    });
+
+    imported.push({
+      employee: {
+        employeeId,
+        employeeName,
+        position: department || "TEACHER / EMPLOYEE",
+        office: schoolName || "DEPARTMENT OF EDUCATION",
+        month: period.month,
+        year: period.year
+      },
+      records
+    });
+    r += 1;
+  }
+
+  return imported;
 }
 
 // ==========================================
@@ -596,10 +1094,8 @@ function extractRecordsFromUploadedSheet(
     createRecord(createDate(currentYear, currentMonth, index + 1))
   );
 
-  let extractedCount = 0;
   const employeeInfo: Partial<Employee> = {};
 
-  // Scan top 20 rows for employee name, ID, etc.
   for (let r = 0; r < Math.min(jsonRows.length, 20); r++) {
     const row = jsonRows[r] || [];
     for (let c = 0; c < row.length; c++) {
@@ -608,9 +1104,11 @@ function extractRecordsFromUploadedSheet(
         const nextVal = String(row[c + 1] || row[c + 2] || "").trim();
         if (nextVal) employeeInfo.employeeName = nextVal;
       }
-      if (/^(id|employee\s*id|ac-no)[\s:_-]*$/i.test(val)) {
-        const nextVal = String(row[c + 1] || "").trim();
-        if (nextVal) employeeInfo.employeeId = nextVal;
+      if (/^(id|id\s*no\.?|employee\s*id|emp(?:loyee)?\.?\s*id|lrn|ac-?no\.?)\s*:?/i.test(val)) {
+        const inline = val.split(/:\s*/)[1];
+        const nextVal = String(row[c + 1] || row[c + 2] || "").trim();
+        const resolved = (inline && inline.trim()) || nextVal;
+        if (resolved) employeeInfo.employeeId = resolved;
       }
       if (/^(office|department)[\s:_-]*$/i.test(val)) {
         const nextVal = String(row[c + 1] || "").trim();
@@ -623,12 +1121,10 @@ function extractRecordsFromUploadedSheet(
     }
   }
 
-  // Scan for daily attendance table rows
   for (let r = 0; r < jsonRows.length; r++) {
     const row = jsonRows[r] || [];
     if (!row || row.length < 2) continue;
 
-    // Check if any column contains day number 1..31 or date in current month
     for (let c = 0; c < Math.min(row.length, 4); c++) {
       const rawVal = row[c];
       let dayNum = -1;
@@ -649,7 +1145,6 @@ function extractRecordsFromUploadedSheet(
       }
 
       if (dayNum >= 1 && dayNum <= daysInMonth) {
-        // Collect following values on that row
         const amIn = parseTimeInput(row[c + 1]);
         const amOut = parseTimeInput(row[c + 2]);
         const pmIn = parseTimeInput(row[c + 3]);
@@ -665,7 +1160,6 @@ function extractRecordsFromUploadedSheet(
             afternoonOut: pmOut,
             remarks: rem
           };
-          extractedCount++;
         }
         break;
       }
@@ -683,7 +1177,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
   const today = new Date();
 
   const [employee, setEmployee] = useState<Employee>(() => ({
-    employeeId: currentUser?.uid ? String(currentUser.uid).slice(0, 8).toUpperCase() : "",
+    employeeId: currentUser?.dtrId || currentUser?.employeeId || currentUser?.employeeNo || "",
     employeeName: currentUser?.displayName || currentUser?.name || "",
     position: currentUser?.role ? String(currentUser.role).replace("_", " ").toUpperCase() : "TEACHER / EMPLOYEE",
     office: school?.name || "DEPARTMENT OF EDUCATION",
@@ -701,22 +1195,423 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
   const [template, setTemplate] = useState<ArrayBuffer | null>(null);
   const [templateInfo, setTemplateInfo] = useState<TemplateInfo | null>(null);
   const [selectedSheet, setSelectedSheet] = useState("");
+  const [isStandardAttendanceReport, setIsStandardAttendanceReport] = useState(false);
+  const [importedStaff, setImportedStaff] = useState<ImportedStaffRecord[]>([]);
+  const [selectedImportedStaff, setSelectedImportedStaff] = useState("");
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [showUpload, setShowUpload] = useState(false);
+  const [isPrinting, setIsPrinting] = useState(false);
+  const [isSavingDtr, setIsSavingDtr] = useState(false);
+  const [isSavingSchedule, setIsSavingSchedule] = useState(false);
+  const [showPrintPreview, setShowPrintPreview] = useState(false);
+  const [biometricYears, setBiometricYears] = useState<Array<{ year: number; employeeCount: number; monthCount: number }>>([]);
+  const [yearToDelete, setYearToDelete] = useState<number | null>(null);
+  const [isDeletingYear, setIsDeletingYear] = useState(false);
 
-  // Sync initial user details if available
+  const [customHolidays, setCustomHolidays] = useState<CustomHoliday[]>([]);
+  const [schoolCalendarHolidays, setSchoolCalendarHolidays] = useState<CustomHoliday[]>([]);
+  const [firestoreReady, setFirestoreReady] = useState(false);
+  // Editable official office hours; the saved Firestore schedule is the undertime basis.
+  // Defaults to 8:00 AM–12:00 NN / 1:00 PM–5:00 PM when no saved schedule exists.
+  const [officialSchedule, setOfficialSchedule] = useState<OfficialSchedule>(DEFAULT_OFFICIAL_SCHEDULE);
+  // Schedule currently persisted in Firestore; undertime always uses this saved value,
+  // never an unsaved edit in the settings panel.
+  const [savedOfficialSchedule, setSavedOfficialSchedule] = useState<OfficialSchedule>(DEFAULT_OFFICIAL_SCHEDULE);
+  const schoolId = getSchoolId(school, currentUser);
+  // Accept the common school-record field names used by different school profiles.
+  // The resolved value is shared by Excel generation and the print preview.
+  const resolvedSchoolHeadName = String(
+    school?.headName ||
+    school?.schoolHeadName ||
+    school?.schoolHeadFullName ||
+    school?.schoolHead ||
+    school?.principalName ||
+    school?.schoolPrincipal ||
+    school?.headOfSchool ||
+    currentUser?.schoolHeadName ||
+    currentUser?.schoolHead ||
+    ""
+  ).trim();
+  const resolvedSchoolHeadTitle = String(
+    school?.headTitle || school?.schoolHeadTitle || school?.principalTitle || "In Charge / School Head"
+  ).trim();
+
+  // Role detection lives here (not in a later block) so the save handlers below
+  // can gate writes on admin status. Multiple providers spell the admin flag
+  // differently, so check the common field names and custom claims.
+  const normalizedRole = String(currentUser?.role || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const normalizedUserType = String(currentUser?.userType || "").toLowerCase().replace(/[^a-z0-9]/g, "");
+  const adminClaims = currentUser?.claims || currentUser?.token?.claims || {};
+  const isSystemAdmin = Boolean(
+    currentUser?.isAdmin ||
+    currentUser?.isSystemAdmin ||
+    currentUser?.admin === true ||
+    currentUser?.userType === "admin" ||
+    normalizedUserType === "admin" ||
+    ADMIN_ROLE_TOKENS.includes(normalizedRole) ||
+    ADMIN_ROLE_TOKENS.includes(normalizedUserType) ||
+    adminClaims?.isAdmin === true ||
+    adminClaims?.admin === true
+  );
+
+  // Last values actually stored in Firestore. Used to mark the Save button dirty
+  // and to avoid rewriting values that were only loaded from the database.
+  const lastSavedScheduleRef = useRef(JSON.stringify(DEFAULT_OFFICIAL_SCHEDULE));
+  const lastSavedHolidaysRef = useRef("");
+
+  const updateScheduleField = (field: keyof OfficialSchedule, value: string) => {
+    setOfficialSchedule((prev: OfficialSchedule) => ({ ...prev, [field]: value }));
+  };
+
+  // Explicit Save: persist the official office hours (undertime basis) for this
+  // school to dtrSchoolSettings. Admin-only, mirroring the admin-only panel.
+  const handleSaveOfficialSchedule = async () => {
+    if (!isSystemAdmin) {
+      setError("Only the System Admin can save the official office hours. Confirm this account's admin role in the user profile, or sign in as the administrator.");
+      return;
+    }
+    if (!db) {
+      setError("Firestore is not ready yet. Wait for the database connection, then save again.");
+      return;
+    }
+    if (!schoolId) {
+      setError("The school ID is missing. Official hours cannot be saved to Firestore. Check the signed-in user's school assignment.");
+      return;
+    }
+
+    // Fill any blank/unparsable time field with the default so the document
+    // never stores an empty or invalid "HH:mm" value.
+    const normalizeTime = (value: string, fallback: string) =>
+      typeof value === "string" && getMinutes(value) !== null ? value : fallback;
+    const normalizedSchedule: OfficialSchedule = {
+      amIn: normalizeTime(officialSchedule.amIn, DEFAULT_OFFICIAL_SCHEDULE.amIn),
+      amOut: normalizeTime(officialSchedule.amOut, DEFAULT_OFFICIAL_SCHEDULE.amOut),
+      pmIn: normalizeTime(officialSchedule.pmIn, DEFAULT_OFFICIAL_SCHEDULE.pmIn),
+      pmOut: normalizeTime(officialSchedule.pmOut, DEFAULT_OFFICIAL_SCHEDULE.pmOut)
+    };
+
+    const invalid =
+      (getMinutes(normalizedSchedule.amOut) ?? 0) <= (getMinutes(normalizedSchedule.amIn) ?? 0) ||
+      (getMinutes(normalizedSchedule.pmOut) ?? 0) <= (getMinutes(normalizedSchedule.pmIn) ?? 0);
+    if (invalid) {
+      setError("Correct the schedule before saving: each Time Out must be later than its Time In.");
+      return;
+    }
+
+    const docRef = doc(db, "dtrSchoolSettings", safeDocId(schoolId));
+    setIsSavingSchedule(true);
+    setError("");
+    setMessage("");
+    try {
+      await setDoc(docRef, {
+        schoolId,
+        officialHours: normalizedSchedule,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser?.uid || ""
+      }, { merge: true });
+
+      // Read the document back so a rejected/blocked write surfaces here instead
+      // of appearing as a successful save on screen.
+      const verify = await getDoc(docRef);
+      const saved = verify.exists() ? (verify.data() as any)?.officialHours : null;
+      if (!saved || typeof saved !== "object") {
+        throw new Error(`Write reported success but ${docRef.path} has no officialHours field. Check the Firestore console and security rules.`);
+      }
+
+      lastSavedScheduleRef.current = JSON.stringify(normalizedSchedule);
+      setOfficialSchedule(normalizedSchedule);
+      setSavedOfficialSchedule(normalizedSchedule);
+      setMessage(`Official office hours saved to Firestore (${docRef.path}): ${officialScheduleText(normalizedSchedule)}.`);
+    } catch (err: any) {
+      console.error("Unable to save school official hours:", {
+        code: err?.code,
+        message: err?.message,
+        schoolId,
+        doc: docRef.path,
+        uid: currentUser?.uid
+      });
+      setError(`The official hours could not be saved to Firestore (${err?.code || "unknown"}): ${err?.message || "Check the dtrSchoolSettings Firestore security rules and the signed-in user's admin role."}`);
+    } finally {
+      setIsSavingSchedule(false);
+    }
+  };
+
+  // Build the year list from the actual Firestore biometric/DTR records.
+  const refreshBiometricYears = async () => {
+    if (!db || !schoolId) {
+      setBiometricYears([]);
+      return;
+    }
+    const [staffSnapshot, monthlySnapshot] = await Promise.all([
+      getDocs(query(collection(db, "dtrImportedStaff"), where("schoolId", "==", schoolId))),
+      getDocs(query(collection(db, "dtrMonthlyRecords"), where("schoolId", "==", schoolId)))
+    ]);
+
+    const yearMap = new Map<number, { year: number; employeeIds: Set<string>; months: Set<string> }>();
+    staffSnapshot.docs.forEach(snapshot => {
+      const data: any = snapshot.data();
+      const year = Number(data.employee?.year ?? data.year);
+      if (!Number.isInteger(year) || year < 1900) return;
+      if (!yearMap.has(year)) yearMap.set(year, { year, employeeIds: new Set(), months: new Set() });
+      const item = yearMap.get(year)!;
+      item.employeeIds.add(String(data.employeeId || data.employee?.employeeId || snapshot.id));
+    });
+    monthlySnapshot.docs.forEach(snapshot => {
+      const data: any = snapshot.data();
+      const year = Number(data.year);
+      if (!Number.isInteger(year) || year < 1900) return;
+      if (!yearMap.has(year)) yearMap.set(year, { year, employeeIds: new Set(), months: new Set() });
+      const item = yearMap.get(year)!;
+      item.employeeIds.add(String(data.employeeId || snapshot.id));
+      item.months.add(`${year}-${pad(Number(data.month) + 1)}`);
+    });
+    setBiometricYears(
+      Array.from(yearMap.values())
+        .map(item => ({ year: item.year, employeeCount: item.employeeIds.size, monthCount: item.months.size }))
+        .sort((a, b) => b.year - a.year)
+    );
+  };
+
+  const deleteBiometricYear = async (year: number) => {
+    if (!isSystemAdmin) {
+      setError("Only the System Admin can delete biometric records.");
+      return;
+    }
+    if (!db || !schoolId) {
+      setError("School ID is required before deleting biometric records.");
+      return;
+    }
+
+    setIsDeletingYear(true);
+    setError("");
+    setMessage("");
+    try {
+      const [staffSnapshot, monthlySnapshot] = await Promise.all([
+        getDocs(query(collection(db, "dtrImportedStaff"), where("schoolId", "==", schoolId))),
+        getDocs(query(collection(db, "dtrMonthlyRecords"), where("schoolId", "==", schoolId)))
+      ]);
+
+      // Imported staff documents store their year inside employee.year.
+      const staffToDelete = staffSnapshot.docs.filter(snapshot => {
+        const data: any = snapshot.data();
+        return Number(data.employee?.year ?? data.year) === year;
+      });
+      const monthlyToDelete = monthlySnapshot.docs.filter(snapshot =>
+        Number(snapshot.data().year) === year
+      );
+
+      const refs = [...staffToDelete, ...monthlyToDelete].map(snapshot => snapshot.ref);
+      // Firestore batches are limited to 500 writes.
+      for (let offset = 0; offset < refs.length; offset += 450) {
+        const batch = writeBatch(db);
+        refs.slice(offset, offset + 450).forEach(ref => batch.delete(ref));
+        await batch.commit();
+      }
+
+      setImportedStaff(prev => prev.filter(item => Number(item.employee?.year) !== year));
+      if (Number(employee.year) === year) {
+        setSelectedImportedStaff("");
+        setRecords(Array.from(
+          { length: new Date(employee.year, employee.month + 1, 0).getDate() },
+          (_, index) => createRecord(createDate(employee.year, employee.month, index + 1))
+        ));
+      }
+      await refreshBiometricYears();
+      setYearToDelete(null);
+      setMessage(`Deleted all ${year} biometric attendance data for this school (${staffToDelete.length} imported staff record(s), ${monthlyToDelete.length} monthly record(s)).`);
+    } catch (err: any) {
+      console.error("Unable to delete biometric yea:", err);
+      setError(`Unable to delete ${year} biometric data (${err?.code || "unknown"}): ${err?.message || "Check Firestore permissions."}`);
+    } finally {
+      setIsDeletingYear(false);
+    }
+  };
+  const [holidayForm, setHolidayForm] = useState<{ date: string; name: string; kind: "regular" | "special" }>({
+    date: "",
+    name: "",
+    kind: "regular"
+  });
+
+  useEffect(() => {
+    refreshBiometricYears().catch(err => {
+      console.error("Unable to load biometric year list:", err);
+      setError(err?.message || "Unable to load uploaded biometric years.");
+    });
+  }, [schoolId]);
+
   useEffect(() => {
     if (currentUser?.displayName && !employee.employeeName) {
       setEmployee(prev => ({
         ...prev,
         employeeName: currentUser.displayName,
-        employeeId: prev.employeeId || (currentUser.uid ? String(currentUser.uid).slice(0, 8).toUpperCase() : "")
+        employeeId: prev.employeeId || currentUser.dtrId || currentUser.employeeId || currentUser.employeeNo || ""
       }));
     }
   }, [currentUser]);
 
-  // Compute active month's available scan logs count
+  useEffect(() => {
+    let cancelled = false;
+    const loadDtrData = async () => {
+      if (!db || !schoolId) {
+        setError("The school ID is missing. DTR records cannot be loaded.");
+        return;
+      }
+      try {
+        const rosterQuery = query(collection(db, "dtrImportedStaff"), where("schoolId", "==", schoolId));
+        const [rosterSnapshot, holidaySnapshot] = await Promise.all([
+          getDocs(rosterQuery),
+          getDoc(doc(db, "dtrSchoolCalendars", safeDocId(schoolId)))
+        ]);
+        if (cancelled) return;
+        const roster = rosterSnapshot.docs.map(item => item.data() as ImportedStaffRecord);
+        setImportedStaff(roster);
+        const mine = matchStaffByIdentity(roster, currentUser, currentUser?.displayName || currentUser?.name || "");
+        // Do not load roster[0] as a fallback: it may belong to another teacher.
+        if (mine) {
+          let latestRecords = mine.records || [];
+          const monthlySnapshot = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, mine.employee)));
+          if (monthlySnapshot.exists() && Array.isArray(monthlySnapshot.data().records)) {
+            latestRecords = monthlySnapshot.data().records as DTRRecord[];
+          }
+          setSelectedImportedStaff(staffKey(mine));
+          setEmployee(prev => ({ ...prev, ...mine.employee }));
+          setRecords(latestRecords);
+          setMessage(`Loaded DTR for ${mine.employee.employeeName}.`);
+        } else {
+          setSelectedImportedStaff("");
+          setMessage(roster.length
+            ? `Loaded ${roster.length} imported teacher record(s). Enter your DTR ID and press Enter to find your record.`
+            : "No imported teacher records are currently available for this school.");
+        }
+        const holidayData = holidaySnapshot.exists() ? holidaySnapshot.data() : null;
+        if (Array.isArray(holidayData?.holidays)) {
+          setCustomHolidays(holidayData.holidays);
+          lastSavedHolidaysRef.current = JSON.stringify(holidayData.holidays);
+        }
+        setFirestoreReady(true);
+      } catch (err: any) {
+        console.error("Unable to load DTR data:", err);
+        if (!cancelled) setError(err?.message || "Unable to load DTR records from the database. Check Firestore permissions.");
+      }
+    };
+    loadDtrData();
+    return () => { cancelled = true; };
+  }, [schoolId, currentUser?.uid]);
+
+  // Use the exact School Calendar source used by AdminSchoolCalendarView.
+  // Each school_calendar document stores: schoolYear, year, month and
+  // localHolidays (an array of day numbers selected in that month's calendar).
+  useEffect(() => {
+    let cancelled = false;
+    const loadSchoolCalendar = async () => {
+      if (!db || !schoolId) return;
+      try {
+        const [settingsSnapshot, calendarSnapshot] = await Promise.all([
+          getDoc(doc(db, "settings", "general")),
+          getDocs(collection(db, "school_calendar"))
+        ]);
+        if (cancelled) return;
+
+        const settings = settingsSnapshot.exists() ? settingsSnapshot.data() : {};
+        const now = new Date();
+        const currentSchoolYearStart = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
+        const currentSchoolYear = `${currentSchoolYearStart}-${currentSchoolYearStart + 1}`;
+        const activeSchoolYear = String(settings.activeSchoolYear || currentSchoolYear).trim();
+
+        const calendarHolidays: CustomHoliday[] = [];
+        calendarSnapshot.docs.forEach(calendarDoc => {
+          const data: any = calendarDoc.data();
+          if (String(data.schoolYear || "").trim() !== activeSchoolYear) return;
+
+          const year = Number(data.year);
+          const monthIndex = MONTHS.findIndex(
+            monthName => monthName.toLowerCase() === String(data.month || "").trim().toLowerCase()
+          );
+          if (!Number.isInteger(year) || year < 1900 || monthIndex < 0) return;
+
+          const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+          const holidayDays = Array.isArray(data.localHolidays) ? data.localHolidays : [];
+          holidayDays.forEach((rawDay: any) => {
+            const day = Number(rawDay);
+            if (!Number.isInteger(day) || day < 1 || day > daysInMonth) return;
+            calendarHolidays.push({
+              date: createDate(year, monthIndex, day),
+              name: "HOLIDAY",
+              kind: "special"
+            });
+          });
+        });
+
+        setSchoolCalendarHolidays(
+          Array.from(new Map(calendarHolidays.map(item => [item.date, item])).values())
+            .sort((a, b) => a.date.localeCompare(b.date))
+        );
+      } catch (calendarError: any) {
+        console.error("Unable to load the active School Calendar holidays for DTR:", calendarError);
+        if (!cancelled) {
+          setSchoolCalendarHolidays([]);
+          setError(calendarError?.message || "Unable to load holidays from the active School Calendar.");
+        }
+      }
+    };
+
+    loadSchoolCalendar();
+    return () => { cancelled = true; };
+  }, [schoolId]);
+
+  // Load the school's configured official hours (undertime basis) from Firestore.
+  // Depends on currentUser?.uid so the read retries after authentication resolves
+  // on refresh: an early pre-auth read can be denied, and without a retry the
+  // screen stays on the default schedule even though a saved document exists.
+  useEffect(() => {
+    let cancelled = false;
+    const loadOfficialSchedule = async () => {
+      if (!db || !schoolId) {
+        lastSavedScheduleRef.current = JSON.stringify(DEFAULT_OFFICIAL_SCHEDULE);
+        return;
+      }
+      try {
+        const snapshot = await getDoc(doc(db, "dtrSchoolSettings", safeDocId(schoolId)));
+        if (cancelled) return;
+        const data = snapshot.exists() ? snapshot.data() : null;
+        const officialHours = data?.officialHours;
+        const loaded: OfficialSchedule = {
+          amIn: typeof officialHours?.amIn === "string" && officialHours.amIn ? officialHours.amIn : DEFAULT_OFFICIAL_SCHEDULE.amIn,
+          amOut: typeof officialHours?.amOut === "string" && officialHours.amOut ? officialHours.amOut : DEFAULT_OFFICIAL_SCHEDULE.amOut,
+          pmIn: typeof officialHours?.pmIn === "string" && officialHours.pmIn ? officialHours.pmIn : DEFAULT_OFFICIAL_SCHEDULE.pmIn,
+          pmOut: typeof officialHours?.pmOut === "string" && officialHours.pmOut ? officialHours.pmOut : DEFAULT_OFFICIAL_SCHEDULE.pmOut
+        };
+        if (cancelled) return;
+        setOfficialSchedule(loaded);
+        setSavedOfficialSchedule(loaded);
+        // Mark the loaded value as already saved so the Save button stays
+        // disabled until the admin actually changes a time.
+        lastSavedScheduleRef.current = JSON.stringify(loaded);
+      } catch (scheduleError: any) {
+        console.error("Unable to load the school official hours:", {
+          code: scheduleError?.code,
+          message: scheduleError?.message,
+          schoolId
+        });
+        // Pre-auth attempts on refresh may be denied; stay quiet until a user
+        // is signed in, then surface the real code/message instead of silently
+        // falling back to the default 8-hour schedule.
+        if (!cancelled && currentUser?.uid) {
+          setError(`Official hours could not be loaded from Firestore (${scheduleError?.code || "unknown"}): ${scheduleError?.message || "Check the dtrSchoolSettings read rules and this user's access."} Showing the default schedule until it loads.`);
+        }
+      }
+    };
+    loadOfficialSchedule();
+    return () => { cancelled = true; };
+  }, [schoolId, currentUser?.uid, db]);
+
+  const effectiveHolidays = useMemo(() => {
+    const merged = [...schoolCalendarHolidays, ...customHolidays];
+    return Array.from(new Map(merged.map(item => [`${item.date}|${item.name}`, item])).values())
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [schoolCalendarHolidays, customHolidays]);
+
   const matchingScanLogsCount = useMemo(() => {
     const targetMonthStr = pad(employee.month + 1);
     const targetYearStr = String(employee.year);
@@ -732,40 +1627,40 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
     }).length;
   }, [scanLogs, employee.month, employee.year, employee.employeeName, employee.employeeId]);
 
-  // Employee Information updater
   const updateEmployee = (field: keyof Employee, value: string | number) => {
+    // Changing the DTR ID invalidates the previously selected record until the
+    // newly typed ID is successfully found in Firestore.
+    if (field === "employeeId" && normalizePersonId(value) !== normalizePersonId(employee.employeeId)) {
+      setSelectedImportedStaff("");
+    }
     setEmployee(prev => ({
       ...prev,
       [field]: value
     }));
   };
 
-  // Change Month / Year
-  const changePeriod = (month: number, year: number) => {
+  const changePeriod = async (month: number, year: number) => {
     if (!Number.isInteger(year) || year < 1900 || year > 2200) {
       setError("Please enter a valid year.");
       return;
     }
     setError("");
-
+    const targetEmployee = { ...employee, month, year };
     const days = new Date(year, month + 1, 0).getDate();
-
-    setRecords(prev => {
-      const existing = new Map(prev.map(record => [record.date, record]));
-      return Array.from({ length: days }, (_, index) => {
-        const date = createDate(year, month, index + 1);
-        return existing.get(date) ?? createRecord(date);
-      });
-    });
-
-    setEmployee(prev => ({
-      ...prev,
-      month,
-      year
-    }));
+    let nextRecords = Array.from({ length: days }, (_, index) => createRecord(createDate(year, month, index + 1)));
+    if (db && schoolId) {
+      try {
+        const snapshot = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, targetEmployee)));
+        if (snapshot.exists() && Array.isArray(snapshot.data().records)) nextRecords = snapshot.data().records;
+      } catch (err) {
+        console.error(err);
+        setError("Unable to load this month's DTR records.");
+      }
+    }
+    setEmployee(prev => ({ ...prev, month, year }));
+    setRecords(nextRecords);
   };
 
-  // Update a single record
   const updateRecord = (index: number, field: keyof DTRRecord, value: string) => {
     setRecords(prev =>
       prev.map((record, i) =>
@@ -774,7 +1669,6 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
     );
   };
 
-  // Clear a single record
   const clearRecord = (index: number) => {
     setRecords(prev =>
       prev.map((record, i) =>
@@ -789,21 +1683,19 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
 
   const handleFillFromDailyAttendanceLogs = () => {
     if (!scanLogs.length) {
-      setError("No attendance scan logs found in the system yet. You can scan QR IDs or auto-fill standard hours.");
+      setError("No attendance scan logs found in the system yet.");
       return;
     }
 
     const targetMonthStr = pad(employee.month + 1);
     const targetYearStr = String(employee.year);
 
-    // Filter scan logs for current month and year
     let monthLogs = scanLogs.filter(log => {
       if (!log.scanDate) return false;
       const [y, m] = log.scanDate.split("-");
       return y === targetYearStr && m === targetMonthStr;
     });
 
-    // If employee name or ID is specified, filter for that person
     if (employee.employeeName.trim()) {
       const empLower = employee.employeeName.toLowerCase();
       const filtered = monthLogs.filter(log => {
@@ -817,11 +1709,10 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
     }
 
     if (monthLogs.length === 0) {
-      setError(`No attendance logs found matching "${employee.employeeName || 'selected period'}" for ${MONTHS[employee.month]} ${employee.year}.`);
+      setError(`No attendance logs found matching "${employee.employeeName || "selected period"}" for ${MONTHS[employee.month]} ${employee.year}.`);
       return;
     }
 
-    // Group logs by date
     const logsByDate = new Map<string, AttendanceScanLog[]>();
     monthLogs.forEach(log => {
       const list = logsByDate.get(log.scanDate) || [];
@@ -833,12 +1724,13 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
 
     setRecords(prev =>
       prev.map(record => {
+        if (statusFor(record.date).isNonWorking) return record;
+
         const dayLogs = logsByDate.get(record.date);
         if (!dayLogs || dayLogs.length === 0) {
           return record;
         }
 
-        // Sort chronologically by timestamp or scanTime
         dayLogs.sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
         let amIn = "";
@@ -846,20 +1738,17 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
         let pmIn = "";
         let pmOut = "";
 
-        // Separate morning (< 12:30 PM) and afternoon (>= 12:00 PM) scans
         dayLogs.forEach(log => {
           const timeMins = getMinutes(log.scanTime) ?? 480;
           const parsed = parseTimeInput(log.scanTime);
 
           if (timeMins < 720) {
-            // Before 12:00 PM
             if (log.scanType === "IN" && !amIn) {
               amIn = parsed;
             } else if (log.scanType === "OUT") {
               amOut = parsed;
             }
           } else {
-            // 12:00 PM or later
             if (log.scanType === "IN" && !pmIn) {
               pmIn = parsed;
             } else if (log.scanType === "OUT") {
@@ -868,7 +1757,6 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
           }
         });
 
-        // If only 1 IN and 1 OUT exists on the day (standard single punch-out)
         if (dayLogs.length === 2 && !amOut && !pmIn) {
           const first = dayLogs[0];
           const last = dayLogs[1];
@@ -877,8 +1765,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
 
           if (firstMins < 720 && lastMins >= 720) {
             amIn = parseTimeInput(first.scanTime);
-            amOut = "12:00";
-            pmIn = "13:00";
+            amOut = officialSchedule.amOut;
+            pmIn = officialSchedule.pmIn;
             pmOut = parseTimeInput(last.scanTime);
           }
         }
@@ -903,57 +1791,96 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
   // AUTO-FILL STANDARD WORKING HOURS
   // ========================================
 
-  const handleAutoFillOfficialWorkingHours = () => {
-    setRecords(prev =>
-      prev.map(record => {
-        const dayOfWeek = new Date(record.date + "T12:00:00").getDay();
-        const isSaturday = dayOfWeek === 6;
-        const isSunday = dayOfWeek === 0;
+  const handleAutoFillOfficialWorkingHours = async () => {
+    if (!isSystemAdmin) {
+      setError("Only the System Admin can run Auto-Fill Official Working Hours.");
+      return;
+    }
+    if (!db || !schoolId) {
+      setError("The school ID is missing. Auto-Fill cannot be saved to Firestore.");
+      return;
+    }
+    if (!employee.employeeId.trim() || !employee.employeeName.trim()) {
+      setError("Select or load a teacher's DTR record before running Auto-Fill.");
+      return;
+    }
 
-        if (isSaturday) {
+    setIsSavingDtr(true);
+    setError("");
+    setMessage("");
+    try {
+      let workingDays = 0;
+      let disabledDays = 0;
+      const updatedRecords = printRows.map(record => {
+        const status = statusFor(record.date);
+        if (status.isNonWorking) {
+          disabledDays++;
           return {
             ...record,
             morningIn: "",
             morningOut: "",
             afternoonIn: "",
             afternoonOut: "",
-            remarks: "Saturday"
+            remarks: status.label
           };
         }
-
-        if (isSunday) {
-          return {
-            ...record,
-            morningIn: "",
-            morningOut: "",
-            afternoonIn: "",
-            afternoonOut: "",
-            remarks: "Sunday"
-          };
-        }
-
+        workingDays++;
+        const staleNonWorkingRemarks =
+          record.remarks === "Saturday" || record.remarks === "Sunday" ||
+          FIXED_HOLIDAYS.some(h => record.remarks === h.name) ||
+          effectiveHolidays.some(h => record.remarks === h.name);
         return {
           ...record,
-          morningIn: "08:00",
-          morningOut: "12:00",
-          afternoonIn: "13:00",
-          afternoonOut: "17:00",
-          remarks: record.remarks === "Saturday" || record.remarks === "Sunday" ? "" : record.remarks
+          morningIn: officialSchedule.amIn,
+          morningOut: officialSchedule.amOut,
+          afternoonIn: officialSchedule.pmIn,
+          afternoonOut: officialSchedule.pmOut,
+          remarks: staleNonWorkingRemarks ? "" : record.remarks
         };
-      })
-    );
+      });
 
-    setMessage("Auto-filled standard working hours (8:00 AM - 12:00 PM / 1:00 PM - 5:00 PM) for all weekdays!");
-    setError("");
+      // Update the screen and persist the generated attendance in the same action.
+      setRecords(updatedRecords);
+      const payload = {
+        schoolId,
+        employeeId: employee.employeeId.trim(),
+        employeeName: employee.employeeName.trim(),
+        position: employee.position || "",
+        office: employee.office || "",
+        year: employee.year,
+        month: employee.month,
+        records: updatedRecords,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser?.uid || "",
+        autoFilled8HourSchedule: true
+      };
+      await setDoc(
+        doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, employee)),
+        payload,
+        { merge: true }
+      );
+
+      setMessage(
+        `Auto-filled and saved to Firestore: ${workingDays} working day(s) set to the official schedule ` +
+        `(${officialScheduleText(officialSchedule)}). ` +
+        `${disabledDays} Saturday/Sunday/holiday(s) were left blank with merged attendance cells.`
+      );
+    } catch (err: any) {
+      console.error("DTR Auto-Fill Firestore save failed:", err);
+      setError(`Auto-Fill was applied on screen but could not be saved to Firestore (${err?.code || "unknown"}): ${err?.message || "Check Firestore permissions."}`);
+    } finally {
+      setIsSavingDtr(false);
+    }
   };
 
-  // Clear all time entries
   const handleClearAllTimes = () => {
     setRecords(prev =>
       prev.map(record => createRecord(record.date))
     );
     setMessage("Cleared all attendance times from the table.");
   };
+
+
 
   // ========================================
   // UPLOAD EXCEL TEMPLATE / ATTENDANCE FILE
@@ -981,13 +1908,84 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
         throw new Error("No worksheets found in the file.");
       }
 
+      const attendanceLogSheetName = workbook.SheetNames.find(
+        name => name.trim().toLowerCase() === "att.log report"
+      );
+      if (attendanceLogSheetName) {
+        const attendanceSheet = workbook.Sheets[attendanceLogSheetName];
+        const staff = extractStandardReportEmployees(
+          attendanceSheet,
+          school?.name || employee.office,
+          employee.month,
+          employee.year
+        );
+
+        if (!staff.length) {
+          throw new Error('The "Att.log report" worksheet was found, but no employee attendance rows could be read.');
+        }
+
+        const matchedStaff = matchStaffByIdentity(
+          staff,
+          currentUser,
+          currentUser?.displayName || currentUser?.name || employee.employeeName
+        );
+        const initialStaff = matchedStaff || staff[0];
+        const selectedId = `${initialStaff.employee.employeeId}|${initialStaff.employee.employeeName}`;
+
+        if (!db || !schoolId) throw new Error("School ID is required before importing attendance into the database.");
+        await Promise.all(staff.map(async item => {
+          const payload = {
+            ...item,
+            schoolId,
+            employeeId: item.employee.employeeId || "",
+            employeeName: item.employee.employeeName || "",
+            importedAt: new Date().toISOString(),
+            importedBy: currentUser?.uid || ""
+          };
+          await setDoc(doc(db, "dtrImportedStaff", staffDocId(schoolId, item)), payload, { merge: true });
+          await setDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, item.employee)), {
+            schoolId, employeeId: item.employee.employeeId, employeeName: item.employee.employeeName,
+            year: item.employee.year, month: item.employee.month, records: item.records, updatedAt: new Date().toISOString()
+          }, { merge: true });
+        }));
+        await refreshBiometricYears();
+
+        setTemplate(null);
+        setIsStandardAttendanceReport(true);
+        setImportedStaff(prev => {
+          const merged = [...staff];
+          prev.forEach(existing => { if (!merged.some(item => staffKey(item) === staffKey(existing))) merged.push(existing); });
+          return merged;
+        });
+        setSelectedImportedStaff(selectedId);
+        setRecords(initialStaff.records);
+        setEmployee(initialStaff.employee);
+        setTemplateInfo({
+          fileName: file.name,
+          sheetNames: workbook.SheetNames,
+          selectedSheet: attendanceLogSheetName,
+          extractedRecordsCount: initialStaff.records.filter(record =>
+            record.morningIn || record.morningOut || record.afternoonIn || record.afternoonOut
+          ).length
+        });
+        setSelectedSheet(attendanceLogSheetName);
+        setMessage(
+          `Loaded ${staff.length} employees from "${attendanceLogSheetName}". ` +
+          `${matchedStaff ? "Your record was matched by ID/name and populated automatically." : "Select your name from the imported staff list to load your DTR."}`
+        );
+        setShowUpload(false);
+        event.target.value = "";
+        return;
+      }
+
       const firstSheet = workbook.SheetNames[0];
       const activeWorksheet = workbook.Sheets[firstSheet];
-
-      // Automatically inspect and extract daily attendance records if the file contains attendance data
       const extracted = extractRecordsFromUploadedSheet(activeWorksheet, employee.month, employee.year);
-      const extractedCount = extracted.records.filter(r => r.morningIn || r.morningOut || r.afternoonIn || r.afternoonOut).length;
+      const extractedCount = extracted.records.filter(record =>
+        record.morningIn || record.morningOut || record.afternoonIn || record.afternoonOut
+      ).length;
 
+      setIsStandardAttendanceReport(false);
       if (extractedCount > 0) {
         setRecords(extracted.records);
         if (extracted.employee?.employeeName) {
@@ -1010,12 +2008,11 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
       });
       setSelectedSheet(firstSheet);
 
-      if (extractedCount > 0) {
-        setMessage(`Successfully loaded "${file.name}" and auto-filled ${extractedCount} daily attendance records from the sheet!`);
-      } else {
-        setMessage(`Excel template "${file.name}" loaded successfully! Ready to generate your DTR report.`);
-      }
-
+      setMessage(
+        extractedCount > 0
+          ? `Successfully loaded "${file.name}" and auto-filled ${extractedCount} daily attendance records from the sheet!`
+          : `Excel template "${file.name}" loaded successfully! Ready to generate your DTR report.`
+      );
       setShowUpload(false);
     } catch (err: any) {
       console.error(err);
@@ -1025,22 +2022,215 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
     event.target.value = "";
   };
 
+  const handleImportedStaffChange = async (value: string) => {
+    const staffRecord = importedStaff.find(item => staffKey(item) === value);
+    if (!staffRecord) return;
+    let nextRecords = staffRecord.records || [];
+    if (db && schoolId) {
+      try {
+        const saved = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, staffRecord.employee)));
+        if (saved.exists() && Array.isArray(saved.data().records)) nextRecords = saved.data().records;
+      } catch (err) { console.error(err); setError("Unable to retrieve this employee's saved monthly DTR."); return; }
+    }
+    setSelectedImportedStaff(value);
+    setEmployee(staffRecord.employee);
+    setRecords(nextRecords);
+    setTemplateInfo(prev => prev ? {
+      ...prev,
+      extractedRecordsCount: nextRecords.filter(record =>
+        record.morningIn || record.morningOut || record.afternoonIn || record.afternoonOut
+      ).length
+    } : prev);
+    setMessage(`Loaded attendance records for ${staffRecord.employee.employeeName}.`);
+    setError("");
+  };
+
+  const handleLookupByDtrId = async (event: React.KeyboardEvent<HTMLInputElement>) => {
+    if (event.key !== "Enter") return;
+    event.preventDefault();
+
+    const typedDtrId = employee.employeeId.trim();
+    if (!typedDtrId) {
+      setError("Enter your DTR ID number, then press Enter to search the Firestore records.");
+      return;
+    }
+    if (!db || !schoolId) {
+      setError("Your school ID is not available. Please ask the administrator to verify your school assignment before searching DTR records.");
+      return;
+    }
+
+    const normalizedQuery = normalizePersonId(typedDtrId);
+    setError("");
+    setMessage("Searching the school's imported DTR records...");
+
+    try {
+      // Query Firestore every time, so this works on a different device/browser.
+      const rosterSnapshot = await getDocs(query(
+        collection(db, "dtrImportedStaff"),
+        where("schoolId", "==", schoolId)
+      ));
+      const roster: ImportedStaffRecord[] = rosterSnapshot.docs
+        .map(snapshot => {
+          const data: any = snapshot.data();
+          const employeeData = data.employee || data;
+          if (!employeeData?.employeeId || !employeeData?.employeeName) return null;
+          return {
+            employee: {
+              employeeId: String(employeeData.employeeId),
+              employeeName: String(employeeData.employeeName),
+              position: String(employeeData.position || "TEACHER / EMPLOYEE"),
+              office: String(employeeData.office || school?.name || "DEPARTMENT OF EDUCATION"),
+              month: Number(employeeData.month ?? employee.month),
+              year: Number(employeeData.year ?? employee.year)
+            },
+            records: Array.isArray(data.records) ? data.records : []
+          } as ImportedStaffRecord;
+        })
+        .filter((item): item is ImportedStaffRecord => Boolean(item));
+
+      let match = roster.find(item => normalizePersonId(item.employee.employeeId) === normalizedQuery);
+      let matchedEmployee: Employee | null = match ? match.employee : null;
+      let nextRecords: DTRRecord[] = match?.records || [];
+
+      if (!match) {
+        // Backward-compatible search for monthly DTR documents from older imports.
+        const monthlySnapshot = await getDocs(query(
+          collection(db, "dtrMonthlyRecords"),
+          where("schoolId", "==", schoolId)
+        ));
+        const monthlyDoc = monthlySnapshot.docs.find(snapshot => {
+          const data: any = snapshot.data();
+          return normalizePersonId(data.employeeId) === normalizedQuery;
+        });
+        if (monthlyDoc) {
+          const data: any = monthlyDoc.data();
+          matchedEmployee = {
+            employeeId: String(data.employeeId || typedDtrId),
+            employeeName: String(data.employeeName || ""),
+            position: String(data.position || "TEACHER / EMPLOYEE"),
+            office: String(data.office || school?.name || "DEPARTMENT OF EDUCATION"),
+            month: Number(data.month ?? employee.month),
+            year: Number(data.year ?? employee.year)
+          };
+          nextRecords = Array.isArray(data.records) ? data.records : [];
+          match = { employee: matchedEmployee, records: nextRecords };
+        }
+      }
+
+      if (!match || !matchedEmployee) {
+        setImportedStaff(roster);
+        setMessage("");
+        setError(`DTR ID "${typedDtrId}" was not found in this school's Firestore records. Check the number or ask the System Admin to re-import the biometric attendance using the correct school assignment.`);
+        return;
+      }
+
+      // Prefer the latest saved monthly DTR over the original imported copy.
+      const savedMonth = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, matchedEmployee)));
+      if (savedMonth.exists() && Array.isArray(savedMonth.data().records)) {
+        nextRecords = savedMonth.data().records as DTRRecord[];
+      }
+
+      const matchKey = staffKey(match);
+      setImportedStaff(prev => {
+        const merged = [...roster];
+        if (!merged.some(item => staffKey(item) === matchKey)) merged.push(match!);
+        return merged;
+      });
+      setSelectedImportedStaff(matchKey);
+      setEmployee(prev => ({ ...prev, ...matchedEmployee! }));
+      setRecords(nextRecords);
+      setMessage(`DTR ID verified. Loaded ${nextRecords.length} daily record(s) for ${matchedEmployee.employeeName}.`);
+      setError("");
+    } catch (err: any) {
+      console.error("DTR ID Firestore lookup failed:", {
+        code: err?.code,
+        message: err?.message,
+        schoolId,
+        dtrId: typedDtrId,
+        uid: currentUser?.uid
+      });
+      setMessage("");
+      setError(`DTR ID search failed (${err?.code || "unknown"}): ${err?.message || "Check Firestore permissions and the teacher's school assignment."}`);
+    }
+  };
+
   // ========================================
   // TOTALS COMPUTATION
   // ========================================
 
+  const statusFor = (dateStr: string) => getDayStatus(dateStr, effectiveHolidays);
+
+  // Persist DTR-specific school holidays. Admin-only: the holiday editor panel
+  // itself is admin-only, and teacher accounts are denied these writes.
+  useEffect(() => {
+    if (!isSystemAdmin || !firestoreReady || !db || !schoolId) return;
+    const serialized = JSON.stringify(customHolidays);
+    if (serialized === lastSavedHolidaysRef.current) return;
+    setDoc(doc(db, "dtrSchoolCalendars", safeDocId(schoolId)), {
+      schoolId, holidays: customHolidays, updatedAt: new Date().toISOString()
+    }, { merge: true }).then(() => {
+      lastSavedHolidaysRef.current = serialized;
+    }).catch(err => {
+      console.error("Unable to save school holidays:", err);
+      setError(`Unable to save school holidays to Firestore (${err?.code || "unknown"}): ${err?.message || "Check the dtrSchoolCalendars Firestore security rules and the signed-in user's admin role."}`);
+    });
+  }, [customHolidays, firestoreReady, schoolId, isSystemAdmin]);
+
+  // Official office hours are persisted on demand through
+  // handleSaveOfficialSchedule (the panel's Save button), not automatically
+  // on every change. Teachers only read these values; writes stay admin-only.
+
+  const addCustomHoliday = () => {
+    const date = holidayForm.date;
+    const name = holidayForm.name.trim();
+    if (!date || !name) {
+      setError("Enter both the holiday date and name before saving it to the school calendar.");
+      return;
+    }
+    setCustomHolidays(prev =>
+      [
+        ...prev.filter(h => h.date !== date),
+        { date, name, kind: holidayForm.kind }
+      ].sort((a, b) => a.date.localeCompare(b.date))
+    );
+    setHolidayForm({ date: "", name: "", kind: "regular" });
+    setMessage(
+      `${name} saved as a ${holidayForm.kind === "regular" ? "Regular Holiday" : "Special / customized non-working day"}. Time entries are disabled on that date.`
+    );
+    setError("");
+  };
+
+  const removeCustomHoliday = (date: string) => {
+    setCustomHolidays(prev => prev.filter(h => h.date !== date));
+    setMessage("Holiday removed from the school calendar.");
+  };
+
+  const printRows = useMemo(() => {
+    const days = new Date(employee.year, employee.month + 1, 0).getDate();
+    const byDate = new Map(records.map(record => [record.date, record]));
+    return Array.from({ length: days }, (_, index) => {
+      const date = createDate(employee.year, employee.month, index + 1);
+      return byDate.get(date) ?? createRecord(date);
+    });
+  }, [records, employee.year, employee.month]);
+
   const totals = useMemo(() => {
-    const total = records.reduce(
+    const total = printRows.reduce(
       (sum, record) => sum + calculateDailyHours(record),
       0
     );
 
-    const daysPresent = records.filter(
+    const daysPresent = printRows.filter(
       record => calculateDailyHours(record) > 0 || (record.morningIn && record.afternoonOut)
     ).length;
 
-    const totalUndertimeMinutes = records.reduce(
-      (sum, record) => sum + calculateDailyUndertime(record).totalMinutes,
+    const totalUndertimeMinutes = printRows.reduce(
+      (sum, record) => {
+        // Count a fully blank day as a full scheduled-day undertime only on
+        // regular working days. Saturdays, Sundays, and holidays are excluded.
+        if (statusFor(record.date).isNonWorking) return sum;
+        return sum + calculateDailyUndertime(record, savedOfficialSchedule).totalMinutes;
+      },
       0
     );
 
@@ -1050,7 +2240,65 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
       formatted: formatHours(total),
       totalUndertimeMinutes
     };
-  }, [records]);
+  }, [printRows, savedOfficialSchedule]);
+
+  // ========================================
+  // EXPLICIT FIRESTORE SAVE
+  // Teachers save changes only when they click Update.
+  // ========================================
+  const handleUpdateDtr = async () => {
+    if (!db || !schoolId) {
+      setError("The school ID is missing. DTR cannot be saved to Firestore.");
+      return;
+    }
+    if (!selectedImportedStaff) {
+      setError("Please enter your DTR ID and press Enter to load your own record before updating.");
+      return;
+    }
+    if (!employee.employeeId.trim() || !employee.employeeName.trim()) {
+      setError("Employee name and DTR ID are required before saving.");
+      return;
+    }
+
+    setIsSavingDtr(true);
+    setError("");
+    setMessage("");
+    try {
+      const payload = {
+        schoolId,
+        employeeId: employee.employeeId.trim(),
+        employeeName: employee.employeeName.trim(),
+        position: employee.position || "",
+        office: employee.office || "",
+        year: employee.year,
+        month: employee.month,
+        records: printRows,
+        updatedAt: new Date().toISOString(),
+        updatedBy: currentUser?.uid || ""
+      };
+
+      await setDoc(
+        doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, employee)),
+        payload,
+        { merge: true }
+      );
+
+      setMessage(`DTR for ${employee.employeeName} (${MONTHS[employee.month]} ${employee.year}) was successfully updated in Firestore.`);
+    } catch (err: any) {
+      console.error("DTR Firestore update failed:", {
+        code: err?.code,
+        message: err?.message,
+        schoolId,
+        uid: currentUser?.uid,
+        employeeId: employee.employeeId,
+        year: employee.year,
+        month: employee.month
+      });
+      setError(`Firestore update failed (${err?.code || "unknown"}): ${err?.message || "Check the DTR Firestore security rules and the signed-in user's schoolId."}`);
+    } finally {
+      setIsSavingDtr(false);
+    }
+  };
 
   // ========================================
   // GENERATE DTR REPORT USING UPLOADED FILE
@@ -1066,17 +2314,27 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
       let finalWorkbook: XLSX.WorkBook;
 
       if (template) {
-        // USE THE UPLOADED FILE: Fill it based on the daily attendance records
         finalWorkbook = fillUploadedExcelTemplate(
           template,
           selectedSheet || templateInfo?.selectedSheet || "Sheet1",
           employee,
           records,
-          totals
+          totals,
+          effectiveHolidays,
+          savedOfficialSchedule,
+          resolvedSchoolHeadName,
+          resolvedSchoolHeadTitle
         );
       } else {
-        // Built-in pristine DepEd CS Form 48 template
-        finalWorkbook = createOfficialDepEdCSCForm48(employee, records, totals);
+        finalWorkbook = createOfficialDepEdCSCForm48(
+          employee,
+          records,
+          totals,
+          effectiveHolidays,
+          savedOfficialSchedule,
+          resolvedSchoolHeadName,
+          resolvedSchoolHeadTitle
+        );
       }
 
       const fileName = `DTR_${employee.employeeName.replace(/\s+/g, "_")}_${employee.year}_${pad(employee.month + 1)}.xlsx`;
@@ -1090,7 +2348,6 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
     }
   };
 
-  // Download clean DepEd CS Form 48 template
   const downloadBlankCSCForm48Template = () => {
     try {
       const blankRecords = Array.from({ length: 31 }, (_, i) =>
@@ -1099,7 +2356,9 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
       const blankWb = createOfficialDepEdCSCForm48(
         { ...employee, employeeName: "JUAN DELA CRUZ" },
         blankRecords,
-        { total: 0, daysPresent: 0, formatted: "00:00", totalUndertimeMinutes: 0 }
+        { total: 0, daysPresent: 0, formatted: "00:00", totalUndertimeMinutes: 0 },
+        [],
+        savedOfficialSchedule
       );
       XLSX.writeFile(blankWb, "DepEd_CS_Form_48_Template.xlsx");
       setMessage("Downloaded blank DepEd CS Form 48 template! You can upload it anytime.");
@@ -1109,60 +2368,305 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
     }
   };
 
-  const printReport = () => {
-    window.print();
+  // ========================================
+  // PRINT FORM FUNCTION (Daily Time Record / CS Form No. 48)
+  // ========================================
+  const handlePrintDTR = () => {
+    if (!employee.employeeName.trim()) {
+      setError("Please enter the Employee Name before printing the Daily Time Record.");
+      return;
+    }
+
+    const printNode = document.getElementById("dtr-print-content");
+    const slips = printNode ? Array.from(printNode.querySelectorAll<HTMLElement>(".print-slip")) : [];
+    if (slips.length !== 2) {
+      // Fallback: the always-mounted print source could not be read; open the
+      // preview modal instead of attempting to print an empty document.
+      setShowPrintPreview(true);
+      setMessage("Print preview opened. Review the two side-by-side copies, then choose Print / Save PDF.");
+      return;
+    }
+
+    // Open synchronously from the click event so popup blockers do not block printing.
+    const printWindow = window.open("", "_blank", "width=1000,height=900");
+    if (!printWindow) {
+      setError("Your browser blocked the print window. Allow pop-ups for this site and try again.");
+      return;
+    }
+
+    const safeName = employee.employeeName.trim().replace(/[^\w-]+/g, "_");
+    const copies = slips.map(slip => `<div class="print-copy">${slip.innerHTML}</div>`).join("");
+    const printCss = `
+      @page { size: A4 landscape; margin: 5mm; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0 !important; padding: 0 !important; width: 100%; background: #fff; color: #000; }
+      body { font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-sheet {
+        width: 287mm; max-width: 287mm; margin: 0 auto;
+        display: grid; grid-template-columns: 142.5mm 142.5mm; column-gap: 2mm;
+        align-items: start; break-inside: avoid; page-break-inside: avoid;
+      }
+      .print-copy {
+        display: block; width: 142.5mm; min-width: 142.5mm; max-width: 142.5mm;
+        padding: .6mm; margin: 0; overflow: visible;
+        break-inside: avoid; page-break-inside: avoid;
+      }
+      ${PRINT_SLIP_CSS}
+      .print-slip tr { break-inside: avoid; page-break-inside: avoid; }
+      @media screen {
+        body { background: #e5e7eb; padding: 8mm 0 !important; }
+        .print-sheet { background: #fff; padding: 3mm; box-shadow: 0 1px 8px #999; }
+      }
+      @media print {
+        html, body { width: 287mm; margin: 0 !important; padding: 0 !important; }
+        .print-sheet { margin: 0 auto; }
+        .print-copy { overflow: visible; }
+      }
+    `;
+
+    printWindow.document.open();
+    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8" />
+      <meta name="viewport" content="width=device-width, initial-scale=1" />
+      <title>DTR_${safeName}_${employee.year}_${pad(employee.month + 1)}</title>
+      <style>${printCss}</style></head><body><main class="print-sheet">${copies}</main></body></html>`);
+    printWindow.document.close();
+    setError("");
+    setMessage("DTR prepared in A4 Landscape with two identical copies side-by-side on one page.");
+
+    let printed = false;
+    const doPrint = () => {
+      if (printed || printWindow.closed) return;
+      printed = true;
+      printWindow.focus();
+      printWindow.print();
+    };
+    printWindow.onload = () => printWindow.requestAnimationFrame(() => printWindow.setTimeout(doPrint, 300));
+    printWindow.setTimeout(doPrint, 1200);
   };
 
-  return (
-    <div className="min-h-screen bg-slate-100 p-4 md:p-8">
-      <div className="mx-auto max-w-7xl space-y-6">
+  // Detect recorded AM/PM clock-outs earlier than the saved official schedule.
+  // This is derived from saved Firestore hours, so unsaved schedule edits never
+  // change the warning or the undertime basis.
+  const earlyClockOutAlerts = records.flatMap(record => {
+    const alerts: Array<{ date: string; period: string; actual: string; expected: string }> = [];
+    const amActual = getMinutes(record.morningOut);
+    const amExpected = getMinutes(savedOfficialSchedule.amOut);
+    if (amActual !== null && amExpected !== null && amActual < amExpected) {
+      alerts.push({ date: record.date, period: "AM", actual: record.morningOut, expected: savedOfficialSchedule.amOut });
+    }
+    const pmActual = getMinutes(record.afternoonOut);
+    const pmExpected = getMinutes(savedOfficialSchedule.pmOut);
+    if (pmActual !== null && pmExpected !== null && pmActual < pmExpected) {
+      alerts.push({ date: record.date, period: "PM", actual: record.afternoonOut, expected: savedOfficialSchedule.pmOut });
+    }
+    return alerts;
+  });
 
-        {/* HEADER */}
-        <header className="flex flex-wrap items-center justify-between gap-4 print:hidden">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-sm">
-                <Clock size={22} />
-              </div>
-              <div>
-                <h1 className="text-2xl md:text-3xl font-extrabold text-slate-800 tracking-tight">
-                  Daily Time Record (DTR)
-                </h1>
-                <p className="text-xs md:text-sm text-slate-500 font-medium">
-                  Official DepEd / Civil Service Form 48 Generator & Attendance Synchronizer
-                </p>
-              </div>
+  const requiredScheduleMinutes = getRequiredScheduleMinutes(savedOfficialSchedule);
+  const requiredScheduleLabel =
+    `${Math.floor(requiredScheduleMinutes / 60)} hr` +
+    (requiredScheduleMinutes % 60 ? ` ${requiredScheduleMinutes % 60} min` : "");
+  const scheduleSegmentInvalid =
+    (getMinutes(officialSchedule.amOut) ?? 0) <= (getMinutes(officialSchedule.amIn) ?? 0) ||
+    (getMinutes(officialSchedule.pmOut) ?? 0) <= (getMinutes(officialSchedule.pmIn) ?? 0);
+  // True when the on-screen hours differ from the last values stored in Firestore.
+  const scheduleDirty = JSON.stringify(officialSchedule) !== lastSavedScheduleRef.current;
+
+  // One Civil Service Form No. 48 slip. The A4 portrait sheet carries
+  // two identical copies side-by-side, both filled from Daily Attendance Records.
+  // Layout mirrors the exported CS Form 48 workbook: centered header block,
+  // Day / A.M. / P.M. / Undertime table, TOTAL row, certification, signatures.
+  const renderPrintSlip = (copyNo: number) => (
+    <div className="print-slip">
+      {/* Internal copy label — hidden in the printed PDF (shared slip CSS) */}
+      <p className="print-slip-copy">Copy {copyNo} of 2</p>
+
+      <p className="ps-form-no">Civil Service Form No. 48</p>
+      <p className="ps-title">DAILY TIME RECORD</p>
+      <p className="ps-ornament">-----o0o-----</p>
+
+      <div className="ps-name-row">
+        <span className="ps-name-line">
+          {employee.employeeName?.trim() || "________________________________"}
+        </span>
+        <p className="ps-caption">(Name)</p>
+      </div>
+
+      <p className="ps-period">
+        For the month of {MONTHS[employee.month] || ""} 1–{printRows.length}, {employee.year}
+      </p>
+
+      <p className="ps-hours-note">Official hours for arrival and departure:</p>
+      <p className="ps-hours-note">
+        Regular days: {officialScheduleText(officialSchedule)}
+      </p>
+      <p className="ps-hours-note">Saturdays, Sundays and Holidays: No office hours.</p>
+
+      <table>
+        <colgroup>
+          <col style={{ width: "9%" }} />
+          <col style={{ width: "15.5%" }} />
+          <col style={{ width: "15.5%" }} />
+          <col style={{ width: "15.5%" }} />
+          <col style={{ width: "15.5%" }} />
+          <col style={{ width: "14.5%" }} />
+          <col style={{ width: "14.5%" }} />
+        </colgroup>
+        <thead>
+          <tr>
+            <th rowSpan={2}>Day</th>
+            <th colSpan={2}>A. M.</th>
+            <th colSpan={2}>P. M.</th>
+            <th colSpan={2}>UNDERTIME</th>
+          </tr>
+          <tr>
+            <th>Arrival</th>
+            <th>Departure</th>
+            <th>Arrival</th>
+            <th>Departure</th>
+            <th>Hours</th>
+            <th>Minutes</th>
+          </tr>
+        </thead>
+        <tbody>
+          {printRows.map((record, index) => {
+            const status = statusFor(record.date);
+            const undertime = calculateDailyUndertime(record, savedOfficialSchedule);
+            const hasTimes = Boolean(
+              record.morningIn || record.morningOut || record.afternoonIn || record.afternoonOut
+            );
+            const weekday = new Date(record.date + "T12:00:00")
+              .toLocaleDateString("en-US", { weekday: "short" });
+            return (
+              <tr key={record.date}>
+                <td>
+                  <div className="ps-day-num">{index + 1}</div>
+                  {!status.isNonWorking && <div className="ps-day-sub">{weekday}</div>}
+                </td>
+                {status.isNonWorking && !hasTimes ? (
+                  <>
+                    <td colSpan={4} className="ps-holiday">
+                      {record.remarks || status.label || weekday}
+                    </td>
+                    <td />
+                    <td />
+                  </>
+                ) : (
+                  <>
+                    <td>{formatDisplayTime(record.morningIn)}</td>
+                    <td>{formatDisplayTime(record.morningOut)}</td>
+                    <td>{formatDisplayTime(record.afternoonIn)}</td>
+                    <td>{formatDisplayTime(record.afternoonOut)}</td>
+                    <td>{undertime.hours > 0 ? undertime.hours : ""}</td>
+                    <td>{undertime.minutes > 0 ? undertime.minutes : ""}</td>
+                  </>
+                )}
+              </tr>
+            );
+          })}
+          <tr>
+            <td colSpan={5} className="ps-total-label">TOTAL</td>
+            <td className="ps-total-label">{Math.floor(totals.totalUndertimeMinutes / 60)}</td>
+            <td className="ps-total-label">{totals.totalUndertimeMinutes % 60}</td>
+          </tr>
+        </tbody>
+      </table>
+
+      <p className="ps-certify">
+        I certify on my honor that the above is a true and correct report of the hours of work
+      </p>
+      <p className="ps-certify ps-certify-next">
+        performed, record of which was made daily at the time of arrival and departure from office.
+      </p>
+
+      <div className="ps-sign-grid">
+        <div className="ps-sign-col">
+          <p className="ps-sign-verified" style={{ visibility: "hidden" }}>
+            Verified as to the prescribed office hours:
+          </p>
+          <span className="ps-sign-line">
+            {employee.employeeName?.trim() || "____________________________"}
+          </span>
+          <p className="ps-sign-caption">Signature of Employee</p>
+        </div>
+        <div className="ps-sign-col">
+          <p className="ps-sign-verified">Verified as to the prescribed office hours:</p>
+          <span className="ps-sign-line">
+            {resolvedSchoolHeadName || "____________________________"}
+          </span>
+          <p className="ps-sign-caption">{resolvedSchoolHeadTitle}</p>
+        </div>
+      </div>
+    </div>
+  );
+
+  return (
+    <div className="min-h-screen bg-slate-100">
+      <div className="mx-auto max-w-7xl space-y-6 px-4 md:px-8 pb-8 print:hidden">
+
+        {/* OFFICIAL PAGE HEADER — styled to match PTA Fees Management */}
+        <header className="relative isolate overflow-hidden bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 border-b-4 border-indigo-500 px-6 md:px-10 py-6 flex flex-col md:flex-row justify-between items-center gap-5 shrink-0 shadow-xl shadow-slate-300/40 -mx-4 md:-mx-8 print:hidden">
+          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-indigo-500/15 blur-3xl" />
+          <div className="pointer-events-none absolute right-1/3 -bottom-28 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
+          <div className="relative z-10 flex items-center gap-4 min-w-0">
+            <div className="w-14 h-14 bg-white/10 ring-1 ring-white/20 backdrop-blur-sm text-white rounded-2xl flex items-center justify-center shadow-lg shadow-black/20 shrink-0">
+              <Clock size={27} className="stroke-[2.25]" />
+            </div>
+            <div className="min-w-0">
+              <h1 className="text-xl md:text-2xl font-extrabold text-white tracking-[0.08em] flex flex-wrap items-center gap-3">
+                DAILY TIME RECORD
+                <span className="text-[9px] bg-emerald-400/15 text-emerald-200 border border-emerald-300/25 px-2.5 py-1 rounded-full uppercase tracking-[0.18em] font-extrabold">Official</span>
+              </h1>
+              <p className="text-slate-300 text-[10px] md:text-xs font-semibold uppercase tracking-[0.2em] mt-1">
+                DTR Workspace{school?.name ? ` · ${school.name}` : ""}
+              </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            <button
-              onClick={printReport}
-              className="flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs md:text-sm font-bold text-slate-700 hover:bg-slate-50 shadow-xs cursor-pointer transition-all"
-              title="Print DTR Form 48"
-            >
-              <Printer size={16} />
-              <span>Print Form</span>
-            </button>
+          <div className="relative z-10 bg-white/10 backdrop-blur-md p-1.5 rounded-2xl flex flex-wrap items-center justify-end gap-1.5 border border-white/15 shadow-inner w-full md:w-auto shrink-0">
+            {isSystemAdmin && (
+              <>
+                <button
+                  onClick={downloadBlankCSCForm48Template}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
+                  title="Download clean official DepEd Form 48 Excel template (System Admin)"
+                >
+                  <FileCheck2 size={16} />
+                  <span>Form 48 Template</span>
+                </button>
+                <button
+                  onClick={generateReport}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
+                  title="Generate and download filled DTR report (System Admin)"
+                >
+                  <Download size={16} />
+                  <span>Generate Report</span>
+                </button>
+              </>
+            )}
 
-            <button
-              onClick={downloadBlankCSCForm48Template}
-              className="flex items-center gap-2 rounded-xl border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs md:text-sm font-bold text-indigo-700 hover:bg-indigo-100 cursor-pointer transition-all"
-              title="Download clean official DepEd Form 48 Excel template"
-            >
-              <FileCheck2 size={16} />
-              <span className="hidden sm:inline">Download Form 48 Template</span>
-              <span className="sm:hidden">Template</span>
-            </button>
-
-            <button
-              onClick={generateReport}
-              className="flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs md:text-sm font-bold text-white hover:bg-indigo-700 shadow-sm cursor-pointer transition-all"
-              title="Generate and download filled DTR report"
-            >
-              <Download size={16} />
-              <span>Generate Report</span>
-            </button>
+            {!isSystemAdmin && (
+              <>
+                <button
+                  onClick={handleUpdateDtr}
+                  disabled={isSavingDtr || !selectedImportedStaff || !employee.employeeName.trim() || !employee.employeeId.trim()}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  title="Save your current DTR attendance entries to Firestore"
+                >
+                  <CheckCircle2 size={16} className={isSavingDtr ? "animate-pulse" : ""} />
+                  <span>{isSavingDtr ? "Updating…" : "Update"}</span>
+                </button>
+                <button
+                  onClick={generateReport}
+                  disabled={!selectedImportedStaff || !employee.employeeName.trim()}
+                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
+                  title="Generate and download your own filled DTR report"
+                >
+                  <Download size={16} />
+                  <span>Generate Report</span>
+                </button>
+              </>
+            )}
           </div>
         </header>
 
@@ -1180,6 +2684,24 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
           </div>
         )}
 
+        {earlyClockOutAlerts.length > 0 && (
+          <div role="alert" className="flex items-start gap-3 rounded-2xl bg-red-50 border border-red-300 p-4 text-xs md:text-sm text-red-900 shadow-xs print:hidden animate-in fade-in">
+            <AlertCircle size={18} className="text-red-600 shrink-0 mt-0.5" />
+            <div className="flex-1">
+              <p className="font-bold">Early clock-out detected ({earlyClockOutAlerts.length})</p>
+              <p className="mt-1">The recorded Time Out is earlier than the official schedule saved in the database:</p>
+              <ul className="mt-2 list-disc pl-5 space-y-1">
+                {earlyClockOutAlerts.slice(0, 8).map((alert, i) => (
+                  <li key={`${alert.date}-${alert.period}-${i}`}>
+                    {new Date(`${alert.date}T12:00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })} — {alert.period} Time Out {formatDisplayTime(alert.actual)} (official: {formatDisplayTime(alert.expected)})
+                  </li>
+                ))}
+              </ul>
+              {earlyClockOutAlerts.length > 8 && <p className="mt-1">And {earlyClockOutAlerts.length - 8} more early clock-out record(s).</p>}
+            </div>
+          </div>
+        )}
+
         {error && (
           <div className="flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs md:text-sm text-rose-800 shadow-xs print:hidden animate-in fade-in">
             <AlertCircle size={18} className="text-rose-600 shrink-0" />
@@ -1193,107 +2715,454 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
           </div>
         )}
 
-        {/* UPLOAD TEMPLATE / ATTENDANCE FILE */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 md:p-6 shadow-sm print:hidden">
-          <div className="flex flex-wrap items-center justify-between gap-4">
-            <div>
+        {/* UPLOAD TEMPLATE / ATTENDANCE FILE — SYSTEM ADMIN ONLY */}
+        {isSystemAdmin && (
+          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 md:p-6 shadow-sm print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-4">
+              <div>
+                <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
+                  <FileSpreadsheet className="text-emerald-600" size={20} />
+                  Excel DTR Template & Standard Report
+                  <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
+                    Admin only
+                  </span>
+                </h2>
+                <p className="mt-1 text-xs md:text-sm text-slate-500">
+                  Upload the DepEd CS Form 48 template or Biometric Standard Report to auto-fill and generate reports.
+                </p>
+                {importedStaff.length > 0 && (
+                  <p className="mt-1 text-[11px] font-semibold text-emerald-700">
+                    {importedStaff.length} teacher{importedStaff.length === 1 ? "" : "s"} stored in Firestore — teachers can search their records using their DTR ID.
+                  </p>
+                )}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  onClick={() => setShowUpload(!showUpload)}
+                  className="flex items-center gap-2 rounded-xl border border-indigo-600/80 bg-indigo-50/50 px-3.5 py-2 text-xs md:text-sm font-bold text-indigo-700 hover:bg-indigo-100/70 cursor-pointer transition-all"
+                >
+                  <Upload size={16} />
+                  <span>{templateInfo ? "Replace Uploaded File" : "Upload Excel File"}</span>
+                </button>
+
+                <button
+                  onClick={generateReport}
+                  className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs md:text-sm font-bold text-white shadow-xs cursor-pointer transition-all"
+                >
+                  <Download size={16} />
+                  <span>Generate Filled Report</span>
+                </button>
+
+              </div>
+            </div>
+
+            {showUpload && (
+              <div className="mt-5 rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 p-6 md:p-8 text-center transition-all">
+                <Upload size={36} className="mx-auto mb-3 text-indigo-600" />
+                <h3 className="font-bold text-slate-800 text-sm md:text-base">
+                  Upload DTR Excel Template or Standard Report
+                </h3>
+                <p className="mb-4 text-xs md:text-sm text-slate-500">
+                  Select your .xls or .xlsx template. Both blank forms and pre-filled biometric logs are supported.
+                </p>
+                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs md:text-sm font-bold text-white hover:bg-indigo-700 shadow-sm transition-all active:scale-95">
+                  <Upload size={16} />
+                  Browse File
+                  <input
+                    type="file"
+                    accept=".xls,.xlsx"
+                    onChange={handleUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            )}
+
+            {templateInfo && (
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
+                <div className="flex items-center gap-3">
+                  <div className="p-2 bg-emerald-600 text-white rounded-xl">
+                    <FileSpreadsheet size={20} />
+                  </div>
+                  <div>
+                    <p className="font-bold text-xs md:text-sm text-emerald-900">
+                      {templateInfo.fileName}
+                    </p>
+                    <p className="text-[11px] text-emerald-700">
+                      {templateInfo.sheetNames.length} sheet(s) detected
+                      {templateInfo.extractedRecordsCount ? ` • ${templateInfo.extractedRecordsCount} records parsed from file` : " • Ready for generation"}
+                    </p>
+                  </div>
+                </div>
+
+                <div className="flex items-center gap-2">
+                  {isStandardAttendanceReport ? (
+                    <span className="text-xs font-semibold text-emerald-800">
+                      Source worksheet: Att.log report
+                    </span>
+                  ) : (
+                    <>
+                      <span className="text-xs font-semibold text-slate-600">Worksheet:</span>
+                      <select
+                        className="rounded-lg border border-slate-300 bg-white p-1.5 text-xs font-semibold"
+                        value={selectedSheet}
+                        onChange={e => setSelectedSheet(e.target.value)}
+                      >
+                        {templateInfo.sheetNames.map(sheet => (
+                          <option key={sheet} value={sheet}>
+                            {sheet}
+                          </option>
+                        ))}
+                      </select>
+                    </>
+                  )}
+
+                  <button
+                    onClick={() => {
+                      setTemplate(null);
+                      setTemplateInfo(null);
+                      setSelectedSheet("");
+                      setIsStandardAttendanceReport(false);
+                      setMessage("Removed the uploaded file binding. Stored teachers remain available in the selector.");
+                    }}
+                    className="rounded-lg p-2 text-rose-600 hover:bg-rose-100/70 transition-colors cursor-pointer"
+                    title="Remove template"
+                  >
+                    <Trash2 size={16} />
+                  </button>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* UPLOADED BIOMETRIC DATA BY YEAR — SYSTEM ADMIN ONLY */}
+        {isSystemAdmin && (
+          <section className="rounded-2xl border border-indigo-200 bg-white p-5 md:p-6 shadow-sm print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
+              <div>
+                <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
+                  <CalendarDays className="text-indigo-600" size={20} />
+                  Uploaded Biometric Records by Year
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  View the years with biometric attendance data stored in this school's Firestore database.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowUpload(true)}
+                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-700"
+              >
+                <Upload size={15} /> Add Biometric
+              </button>
+            </div>
+
+            {biometricYears.length > 0 ? (
+              <div className="overflow-x-auto rounded-xl border border-slate-200">
+                <table className="w-full min-w-[520px] text-left text-xs">
+                  <thead className="bg-slate-50 text-slate-600">
+                    <tr>
+                      <th className="px-4 py-3 font-bold">Year</th>
+                      <th className="px-4 py-3 font-bold">Employees</th>
+                      <th className="px-4 py-3 font-bold">Months with Records</th>
+                      <th className="px-4 py-3 text-right font-bold">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {biometricYears.map(item => (
+                      <tr key={item.year} className="border-t border-slate-100">
+                        <td className="px-4 py-3 font-extrabold text-slate-800">{item.year}</td>
+                        <td className="px-4 py-3 text-slate-600">{item.employeeCount}</td>
+                        <td className="px-4 py-3 text-slate-600">{item.monthCount || "—"}</td>
+                        <td className="px-4 py-3 text-right">
+                          <button
+                            type="button"
+                            onClick={() => setYearToDelete(item.year)}
+                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 font-bold text-rose-700 hover:bg-rose-100"
+                          >
+                            <Trash2 size={14} /> Delete {item.year}
+                          </button>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-xs text-slate-500">
+                No uploaded biometric year records were found in Firestore for this school.
+              </div>
+            )}
+
+            {yearToDelete !== null && (
+              <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4">
+                <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
+                  <div className="mb-3 flex items-center gap-2 text-rose-700">
+                    <AlertCircle size={22} />
+                    <h3 className="text-base font-extrabold">Delete entire biometric year?</h3>
+                  </div>
+                  <p className="text-sm leading-6 text-slate-600">
+                    This will permanently delete all imported biometric staff records and monthly DTR records for <strong>{yearToDelete}</strong> from this school's Firestore database. This action cannot be undone.
+                  </p>
+                  <div className="mt-6 flex justify-end gap-2">
+                    <button
+                      type="button"
+                      disabled={isDeletingYear}
+                      onClick={() => setYearToDelete(null)}
+                      className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={isDeletingYear}
+                      onClick={() => deleteBiometricYear(yearToDelete)}
+                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
+                    >
+                      <Trash2 size={14} />
+                      {isDeletingYear ? "Deleting..." : `Delete ${yearToDelete} Data`}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* SCHOOL CALENDAR — database calendar plus DTR-specific overrides */}
+        {isSystemAdmin && (
+          <section className="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-5 md:p-6 shadow-sm print:hidden">
+            <div className="mb-4">
               <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
-                <FileSpreadsheet className="text-emerald-600" size={20} />
-                Excel DTR Template & Standard Report
+                <CalendarCheck className="text-amber-600" size={20} />
+                School Calendar & Holidays
+                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                  Admin only
+                </span>
               </h2>
               <p className="mt-1 text-xs md:text-sm text-slate-500">
-                Upload your DepEd CS Form 48 template or Biometric Standard Report to auto-fill and generate reports.
+                Holidays and non-working events are automatically loaded from the school calendar database for this school. Saturdays, Sundays and built-in Philippine holidays are also disabled. You can add a DTR-specific holiday below; all calendar entries disable time inputs and appear on the printed DTR.
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => setShowUpload(!showUpload)}
-                className="flex items-center gap-2 rounded-xl border border-indigo-600/80 bg-indigo-50/50 px-3.5 py-2 text-xs md:text-sm font-bold text-indigo-700 hover:bg-indigo-100/70 cursor-pointer transition-all"
-              >
-                <Upload size={16} />
-                <span>{template ? "Replace Uploaded File" : "Upload Excel File"}</span>
-              </button>
-
-              <button
-                onClick={generateReport}
-                className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs md:text-sm font-bold text-white shadow-xs cursor-pointer transition-all"
-              >
-                <Download size={16} />
-                <span>Generate Filled Report</span>
-              </button>
-            </div>
-          </div>
-
-          {showUpload && (
-            <div className="mt-5 rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 p-6 md:p-8 text-center transition-all">
-              <Upload size={36} className="mx-auto mb-3 text-indigo-600" />
-              <h3 className="font-bold text-slate-800 text-sm md:text-base">
-                Upload DTR Excel Template or Standard Report
-              </h3>
-              <p className="mb-4 text-xs md:text-sm text-slate-500">
-                Select your .xls or .xlsx template. Both blank forms and pre-filled biometric logs are supported.
-              </p>
-              <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs md:text-sm font-bold text-white hover:bg-indigo-700 shadow-sm transition-all active:scale-95">
-                <Upload size={16} />
-                Browse File
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                Date
                 <input
-                  type="file"
-                  accept=".xls,.xlsx"
-                  onChange={handleUpload}
-                  className="hidden"
+                  type="date"
+                  value={holidayForm.date}
+                  onChange={e => setHolidayForm(prev => ({ ...prev, date: e.target.value }))}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                Holiday Name
+                <input
+                  value={holidayForm.name}
+                  onChange={e => setHolidayForm(prev => ({ ...prev, name: e.target.value }))}
+                  placeholder="e.g. Foundation Day / INSET Day"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                Holiday Type
+                <select
+                  value={holidayForm.kind}
+                  onChange={e => setHolidayForm(prev => ({ ...prev, kind: e.target.value as "regular" | "special" }))}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden bg-white"
+                >
+                  <option value="regular">Regular Holiday</option>
+                  <option value="special">Special / Custom Non-Working</option>
+                </select>
+              </label>
+              <button
+                onClick={addCustomHoliday}
+                className="flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-xs md:text-sm font-bold text-white hover:bg-amber-700 shadow-xs cursor-pointer transition-all"
+              >
+                <CalendarCheck size={16} />
+                Add to Calendar
+              </button>
+            </div>
+
+            {effectiveHolidays.length > 0 ? (
+              <div className="mt-4 overflow-hidden rounded-xl border border-amber-200">
+                <table className="w-full text-xs">
+                  <thead>
+                    <tr className="bg-amber-100/70 text-left text-slate-700">
+                      <th className="p-2 font-bold">Date</th>
+                      <th className="p-2 font-bold">Holiday</th>
+                      <th className="p-2 font-bold">Type</th>
+                      <th className="p-2 font-bold">Source</th>
+                      <th className="p-2 w-10" />
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {effectiveHolidays.map(h => (
+                      <tr key={h.date} className="border-t border-amber-100">
+                        <td className="p-2 font-semibold text-slate-700">{h.date}</td>
+                        <td className="p-2 text-slate-700">{h.name}</td>
+                        <td className="p-2">
+                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                            h.kind === "regular"
+                              ? "bg-rose-100 text-rose-700"
+                              : "bg-sky-100 text-sky-700"
+                          }`}>
+                            {h.kind === "regular" ? "Regular Holiday" : "Special Non-Working"}
+                          </span>
+                        </td>
+                        <td className="p-2 text-slate-600">
+                          {schoolCalendarHolidays.some(source => source.date === h.date && source.name === h.name)
+                            ? "School Calendar DB"
+                            : "DTR entry"}
+                        </td>
+                        <td className="p-2 text-right">
+                          {!schoolCalendarHolidays.some(source => source.date === h.date && source.name === h.name) && (
+                            <button
+                              onClick={() => removeCustomHoliday(h.date)}
+                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
+                              title="Remove DTR holiday"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            ) : (
+              <p className="mt-3 text-[11px] italic text-slate-500">
+No calendar holidays were found for this school. Built-in Philippine Regular Holidays, Lenten dates and weekends are still applied automatically.
+              </p>
+            )}
+          </section>
+        )}
+
+        {/* OFFICIAL OFFICE HOURS (UNDERTIME BASIS) — SYSTEM ADMIN ONLY */}
+        {isSystemAdmin && (
+          <section className="rounded-2xl border border-sky-200/80 bg-sky-50/40 p-5 md:p-6 shadow-sm print:hidden">
+            <div className="mb-4">
+              <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
+                <Clock className="text-sky-600" size={20} />
+                Official Office Hours (Undertime Basis)
+                <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">
+                  Admin only
+                </span>
+              </h2>
+              <p className="mt-1 text-xs md:text-sm text-slate-500">
+                These prescribed hours are the basis for late-arrival and early-departure undertime.
+                Arrival after an official <strong>Time In (Start)</strong> and departure before an official{" "}
+                <strong>Time Out (End)</strong> are counted as undertime. If either the arrival or departure
+                punch is blank in an AM or PM segment, the entire segment is counted as undertime—even when
+                the other punch is entered. Days whose complete punches meet the official schedule show no undertime.
+                Edit the four times, then click <strong>Save Official Hours</strong> to store them in Firestore;
+                changes are applied to the table, print preview and Excel report only after saving.
+              </p>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                AM Time In — Start
+                <input
+                  type="time"
+                  value={officialSchedule.amIn}
+                  onChange={e => updateScheduleField("amIn", e.target.value)}
+                  title="Official morning arrival (time in)"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                AM Time Out — End
+                <input
+                  type="time"
+                  value={officialSchedule.amOut}
+                  onChange={e => updateScheduleField("amOut", e.target.value)}
+                  title="Official morning departure (time out)"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                PM Time In — Start
+                <input
+                  type="time"
+                  value={officialSchedule.pmIn}
+                  onChange={e => updateScheduleField("pmIn", e.target.value)}
+                  title="Official afternoon arrival (time in)"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
+                />
+              </label>
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                PM Time Out — End
+                <input
+                  type="time"
+                  value={officialSchedule.pmOut}
+                  onChange={e => updateScheduleField("pmOut", e.target.value)}
+                  title="Official afternoon departure (time out)"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
                 />
               </label>
             </div>
-          )}
 
-          {templateInfo && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-emerald-600 text-white rounded-xl">
-                  <FileSpreadsheet size={20} />
-                </div>
-                <div>
-                  <p className="font-bold text-xs md:text-sm text-emerald-900">
-                    {templateInfo.fileName}
-                  </p>
-                  <p className="text-[11px] text-emerald-700">
-                    {templateInfo.sheetNames.length} sheet(s) detected
-                    {templateInfo.extractedRecordsCount ? ` • ${templateInfo.extractedRecordsCount} records parsed from file` : " • Ready for generation"}
-                  </p>
-                </div>
-              </div>
-
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-600">Worksheet:</span>
-                <select
-                  className="rounded-lg border border-slate-300 bg-white p-1.5 text-xs font-semibold"
-                  value={selectedSheet}
-                  onChange={e => setSelectedSheet(e.target.value)}
-                >
-                  {templateInfo.sheetNames.map(sheet => (
-                    <option key={sheet} value={sheet}>
-                      {sheet}
-                    </option>
-                  ))}
-                </select>
-
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+              <p className="text-xs font-semibold text-slate-600">
+                Required service per working day: <span className="text-sky-700">{requiredScheduleLabel}</span>
+                <span className="mx-2 text-slate-300">•</span>
+                Official schedule: <span className="text-sky-700">{officialScheduleText(officialSchedule)}</span>
+                {scheduleDirty && (
+                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
+                    Unsaved changes
+                  </span>
+                )}
+              </p>
+              <div className="flex flex-wrap items-center gap-2">
                 <button
-                  onClick={() => {
-                    setTemplate(null);
-                    setTemplateInfo(null);
-                    setSelectedSheet("");
-                    setMessage("Removed uploaded template. The generator will use the official built-in CS Form 48.");
-                  }}
-                  className="rounded-lg p-2 text-rose-600 hover:bg-rose-100/70 transition-colors cursor-pointer"
-                  title="Remove template"
+                  type="button"
+                  onClick={handleSaveOfficialSchedule}
+                  disabled={!scheduleDirty || isSavingSchedule || scheduleSegmentInvalid}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  title="Save the official office hours to Firestore (dtrSchoolSettings)"
                 >
-                  <Trash2 size={16} />
+                  <Save size={14} />
+                  <span>{isSavingSchedule ? "Saving…" : "Save Official Hours"}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setOfficialSchedule(DEFAULT_OFFICIAL_SCHEDULE)}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3.5 py-2 text-xs font-bold text-sky-700 hover:bg-sky-100 transition-colors"
+                  title="Restore the standard DepEd schedule: 8:00 AM–12:00 NN / 1:00 PM–5:00 PM"
+                >
+                  <RefreshCw size={14} />
+                  <span>Reset to Standard (8 hrs)</span>
                 </button>
               </div>
             </div>
-          )}
-        </section>
+
+            {scheduleSegmentInvalid && (
+              <p className="mt-2 text-xs font-semibold text-amber-700">
+                Warning: each Time Out should be later than its Time In. Undertime may be computed incorrectly until this is corrected.
+              </p>
+            )}
+          </section>
+        )}
+
+        {/* TEACHER NOTICE */}
+        {!isSystemAdmin && (
+          <section className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 md:p-5 print:hidden">
+            <div className="flex items-start gap-3">
+              <User size={18} className="mt-0.5 text-indigo-500 shrink-0" />
+              <div className="text-xs md:text-sm text-indigo-900">
+                <p className="font-bold">Teacher access</p>
+                <p className="mt-0.5 text-indigo-800/80">
+                  Verify and edit your daily morning and afternoon time entries below, then click
+                  <strong> Update </strong> to save your changes to Firestore. Use <strong> Generate Report </strong> to download your own filled DTR in Excel format, or <strong> Print Form </strong> to produce two copies side-by-side on A4. Excel upload and template management remain restricted to the System Admin.
+                </p>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* EMPLOYEE INFORMATION */}
         <section className="rounded-2xl border border-slate-200/80 bg-white p-5 md:p-6 shadow-sm">
@@ -1303,7 +3172,28 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
               Employee Information & Reporting Period
             </h2>
 
-            {/* Quick Selector if people are in the system */}
+            {isSystemAdmin && importedStaff.length > 0 && (
+              <div className="flex items-center gap-2">
+                <span className="text-xs font-semibold text-emerald-700">
+                  Stored Teachers ({importedStaff.length}):
+                </span>
+                <select
+                  value={selectedImportedStaff}
+                  onChange={e => handleImportedStaffChange(e.target.value)}
+                  className="max-w-[260px] text-xs border border-emerald-300 rounded-lg p-1.5 font-semibold bg-emerald-50"
+                >
+                  {importedStaff.map(item => {
+                    const value = `${item.employee.employeeId}|${item.employee.employeeName}`;
+                    return (
+                      <option key={value} value={value}>
+                        {item.employee.employeeName} ({item.employee.employeeId || "No ID"})
+                      </option>
+                    );
+                  })}
+                </select>
+              </div>
+            )}
+
             {(students.length > 0 || scanLogs.length > 0) && (
               <div className="flex items-center gap-2">
                 <span className="text-xs font-semibold text-slate-500">Quick Select:</span>
@@ -1313,7 +3203,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
                     if (!selectedVal) return;
                     if (selectedVal === "CURRENT_USER" && currentUser) {
                       updateEmployee("employeeName", currentUser.displayName || currentUser.name || "");
-                      updateEmployee("employeeId", currentUser.uid ? String(currentUser.uid).slice(0, 8).toUpperCase() : "");
+                      updateEmployee("employeeId", currentUser.dtrId || currentUser.employeeId || currentUser.employeeNo || "");
                       return;
                     }
                     const foundStudent = students.find(s => s.id === selectedVal || s.lrn === selectedVal);
@@ -1337,10 +3227,9 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
                   )}
                   {students.map(s => (
                     <option key={s.id} value={s.id}>
-                      {s.name} ({s.lrn || 'No LRN'})
+                      {s.name} ({s.lrn || "No LRN"})
                     </option>
                   ))}
-                  {/* Unique names from scan logs */}
                   {Array.from(new Set(scanLogs.map(l => l.studentName))).filter(Boolean).map(name => (
                     <option key={name} value={name}>
                       Scan Log: {name}
@@ -1363,13 +3252,18 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
             </label>
 
             <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Employee / DepEd ID
+              DTR ID
               <input
                 value={employee.employeeId}
                 onChange={e => updateEmployee("employeeId", e.target.value)}
+                onKeyDown={handleLookupByDtrId}
                 placeholder="e.g. 1029384"
+                title="Enter your DTR ID and press Enter to search Firestore attendance records"
                 className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
               />
+              <span className="mt-1 block text-[10px] font-medium normal-case tracking-normal text-slate-400">
+                Press Enter to search Firestore by your DTR ID and load your saved attendance.
+              </span>
             </label>
 
             <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
@@ -1435,7 +3329,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Undertime</p>
-            <h3 className={`mt-1 text-2xl font-black ${totals.totalUndertimeMinutes > 0 ? 'text-amber-600' : 'text-slate-800'}`}>
+            <h3 className={`mt-1 text-2xl font-black ${totals.totalUndertimeMinutes > 0 ? "text-amber-600" : "text-slate-800"}`}>
               {Math.floor(totals.totalUndertimeMinutes / 60)}h {totals.totalUndertimeMinutes % 60}m
             </h3>
             <p className="text-[11px] text-slate-400">Late / early departures</p>
@@ -1451,42 +3345,31 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
         </section>
 
         {/* ATTENDANCE TABLE */}
-        <section className="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between border-b border-slate-100 p-4 md:p-5 gap-3">
+        <section className="overflow-hidden rounded-2xl border border-rose-300 bg-white shadow-sm">
+          <div className="flex flex-wrap items-center justify-between border-b border-rose-200 bg-rose-600 p-4 md:p-5 gap-3">
             <div>
-              <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
-                <CalendarDays size={20} className="text-indigo-600" />
+              <h2 className="flex items-center gap-2 text-base md:text-lg font-extrabold text-white">
+                <CalendarDays size={20} className="text-white" />
                 Daily Attendance Records
               </h2>
-              <p className="text-xs text-slate-500">
+              <p className="text-xs text-rose-50">
                 Verify and edit your daily morning and afternoon punch times.
               </p>
             </div>
 
-            {/* ACTION TOOLBAR TO FILL FROM RECORDS */}
             <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <button
-                onClick={handleFillFromDailyAttendanceLogs}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-xs cursor-pointer transition-all"
-                title="Populate table with actual QR scans from attendance_scan_logs"
-              >
-                <RefreshCw size={14} />
-                <span>Fill from Scan Logs</span>
-                {matchingScanLogsCount > 0 && (
-                  <span className="ml-1 bg-white/20 text-white rounded-md px-1.5 py-0.2 text-[10px] font-black">
-                    {matchingScanLogsCount}
-                  </span>
-                )}
-              </button>
 
-              <button
-                onClick={handleAutoFillOfficialWorkingHours}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer transition-all"
-                title="Fill 8:00 AM - 12:00 PM and 1:00 PM - 5:00 PM for all Monday to Friday days"
-              >
-                <CalendarCheck size={14} className="text-emerald-600" />
-                <span>Auto-Fill 8-5 Weekdays</span>
-              </button>
+              {isSystemAdmin && (
+                <button
+                  onClick={handleAutoFillOfficialWorkingHours}
+                  disabled={isSavingDtr}
+                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer transition-all disabled:opacity-50"
+                  title="System Admin only: fill the configured official hours on working days and save the generated DTR to Firestore"
+                >
+                  <CalendarCheck size={14} className="text-emerald-600" />
+                  <span>{isSavingDtr ? "Saving…" : "Auto-Fill Official Hours"}</span>
+                </button>
+              )}
 
               <button
                 onClick={handleClearAllTimes}
@@ -1499,118 +3382,114 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
             </div>
           </div>
 
-          <div className="overflow-x-auto">
-            <table className="w-full min-w-[900px] border-collapse text-xs md:text-sm">
-              <thead className="bg-slate-50 text-slate-700 font-bold border-b border-slate-200">
+          {/* SCHOOL CONFIGURED SCHEDULE — visible to every teacher and admin */}
+          <div className="mx-4 mt-4 mb-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 md:mx-5 print:hidden">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div className="flex items-center gap-2">
+                <Clock size={18} className="shrink-0 text-sky-700" />
+                <div>
+                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-sky-800">Configured Time Schedule</p>
+                  <p className="mt-0.5 text-sm font-bold text-slate-800">
+                    AM: {formatOfficialTime(savedOfficialSchedule.amIn)} – {formatOfficialTime(savedOfficialSchedule.amOut)}
+                    <span className="mx-2 text-sky-400">|</span>
+                    PM: {formatOfficialTime(savedOfficialSchedule.pmIn)} – {formatOfficialTime(savedOfficialSchedule.pmOut)}
+                  </p>
+                </div>
+              </div>
+              <span className="rounded-full bg-sky-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-sky-800">
+                School Official Hours
+              </span>
+            </div>
+            <p className="mt-1.5 pl-6 text-[11px] text-slate-600">This schedule applies to all teachers in this school and is used as the basis for daily undertime calculations.</p>
+          </div>
+
+          <div className="dtr-view-paper overflow-x-auto">
+            <div className="dtr-view-heading">
+              <div className="dtr-form-caption">Civil Service Form No. 48</div>
+              <div className="dtr-form-title">DAILY TIME RECORD</div>
+              <div className="dtr-form-ornament">-----o0o-----</div>
+              <div className="dtr-employee-name">{employee.employeeName?.trim() || '________________________________'}</div>
+              <div className="dtr-form-note">(Name)</div>
+              <div className="dtr-employee-position">{employee.position?.trim() || '________________________________'}</div>
+              <div className="dtr-form-note">(Position / Designation)</div>
+              <div className="dtr-period">For the month of {MONTHS[employee.month] || ''} {employee.year}</div>
+              <div className="dtr-office-hours">Official hours for arrival and departure — Regular days: {officialScheduleText(savedOfficialSchedule)}</div>
+              <div className="dtr-office-hours">Saturdays, Sundays and Holidays: No office hours.</div>
+            </div>
+            <table className="dtr-view-table">
+              <colgroup>
+                <col style={{ width: '9%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} />
+                <col style={{ width: '13%' }} /><col style={{ width: '13%' }} /><col style={{ width: '19.5%' }} /><col style={{ width: '19.5%' }} />
+              </colgroup>
+              <thead>
                 <tr>
-                  <th className="border-r border-slate-200 p-2.5 text-center" rowSpan={2}>Day / Date</th>
-                  <th className="border-r border-slate-200 p-2.5 text-center bg-blue-50/50 text-blue-900" colSpan={2}>Morning (A.M.)</th>
-                  <th className="border-r border-slate-200 p-2.5 text-center bg-amber-50/50 text-amber-900" colSpan={2}>Afternoon (P.M.)</th>
-                  <th className="border-r border-slate-200 p-2.5 text-center" rowSpan={2}>Daily Hours</th>
-                  <th className="border-r border-slate-200 p-2.5 text-center" rowSpan={2}>Undertime</th>
-                  <th className="border-r border-slate-200 p-2.5 text-center" rowSpan={2}>Remarks</th>
-                  <th className="p-2.5 text-center print:hidden" rowSpan={2}>Action</th>
+                  <th rowSpan={2}>Day</th>
+                  <th colSpan={2}>A. M.</th>
+                  <th colSpan={2}>P. M.</th>
+                  <th colSpan={2}>UNDERTIME</th>
                 </tr>
-                <tr className="border-t border-slate-200 bg-slate-100/60 text-[11px]">
-                  <th className="border-r border-slate-200 p-1.5 text-center">Arrival (In)</th>
-                  <th className="border-r border-slate-200 p-1.5 text-center">Departure (Out)</th>
-                  <th className="border-r border-slate-200 p-1.5 text-center">Arrival (In)</th>
-                  <th className="border-r border-slate-200 p-1.5 text-center">Departure (Out)</th>
+                <tr>
+                  <th>Arrival</th><th>Departure</th><th>Arrival</th><th>Departure</th><th>Hours</th><th>Minutes</th>
                 </tr>
               </thead>
 
               <tbody className="divide-y divide-slate-100">
                 {records.map((record, index) => {
-                  const dayOfWeek = new Date(record.date + "T12:00:00").getDay();
-                  const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-                  const dailyHours = calculateDailyHours(record);
-                  const undertime = calculateDailyUndertime(record);
+                  const status = statusFor(record.date);
+                  const amClockedOutEarly = !status.isNonWorking && !!record.morningOut &&
+                    (getMinutes(record.morningOut) ?? Infinity) < (getMinutes(savedOfficialSchedule.amOut) ?? -Infinity);
+                  const pmClockedOutEarly = !status.isNonWorking && !!record.afternoonOut &&
+                    (getMinutes(record.afternoonOut) ?? Infinity) < (getMinutes(savedOfficialSchedule.pmOut) ?? -Infinity);
+                  // Calculate undertime from each configured AM/PM time segment.
+                  // Do not suppress early-out undertime merely because total daily
+                  // hours reach eight through extra time in another segment.
+                  const undertime = calculateDailyUndertime(record, savedOfficialSchedule);
+                  const disabledInputClass = status.isNonWorking
+                    ? "disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed disabled:italic"
+                    : "";
 
                   return (
                     <tr
                       key={record.date}
-                      className={`transition-colors ${isWeekend ? 'bg-slate-50/70' : 'hover:bg-slate-50/50'}`}
+                      className={`transition-colors ${status.isNonWorking ? "bg-slate-100/80" : "hover:bg-slate-50/50"}`}
                     >
-                      <td className="border-r border-slate-100 p-2 text-center font-bold text-slate-700">
-                        <div className="flex items-center justify-center gap-1.5">
-                          <span className="w-5 text-right">{index + 1}</span>
-                          <span className={`text-[10px] font-semibold uppercase px-1.5 py-0.5 rounded-sm ${isWeekend ? 'bg-slate-200 text-slate-600' : 'text-slate-400'}`}>
-                            {new Date(record.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}
-                          </span>
-                        </div>
+                      <td className="dtr-view-day">
+                        <div className="dtr-day-number">{index + 1}</div>
+                        <div className="dtr-day-name">{status.isNonWorking ? status.label : new Date(record.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}</div>
+                        <button onClick={() => clearRecord(index)} disabled={status.isNonWorking} className="dtr-clear-day print:hidden" title="Clear day">×</button>
                       </td>
 
-                      {/* Morning In */}
-                      <td className="border-r border-slate-100 p-1">
-                        <input
-                          type="time"
-                          value={record.morningIn}
-                          onChange={e => updateRecord(index, "morningIn", e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 p-1.5 text-center text-xs font-medium focus:border-indigo-500 focus:outline-hidden"
-                        />
-                      </td>
+                      {status.isNonWorking ? (
+                        <td colSpan={4} className="dtr-view-holiday">
+                          {status.holidayKind === "special" ? "" : status.holidayKind === "regular" ? "Holiday: " : ""}
+                          {record.remarks || status.label}
+                        </td>
+                      ) : (
+                        <>
+                          <td className="dtr-view-cell">
+                            <input type="time" value={record.morningIn} onChange={e => updateRecord(index, "morningIn", e.target.value)} />
+                          </td>
+                          <td className={`dtr-view-cell ${amClockedOutEarly ? "bg-red-50" : ""}`}>
+                            <input type="time" value={record.morningOut} onChange={e => updateRecord(index, "morningOut", e.target.value)}
+                              className={amClockedOutEarly ? "!border-red-500 !bg-red-50 !text-red-700 !font-bold ring-1 ring-red-300" : ""}
+                              title={amClockedOutEarly ? `Early AM clock-out. Official time: ${formatDisplayTime(savedOfficialSchedule.amOut)}` : "AM Time Out"} />
+                            {amClockedOutEarly && <span className="block text-[9px] font-bold text-red-600">EARLY OUT</span>}
+                          </td>
+                          <td className="dtr-view-cell">
+                            <input type="time" value={record.afternoonIn} onChange={e => updateRecord(index, "afternoonIn", e.target.value)} />
+                          </td>
+                          <td className={`dtr-view-cell ${pmClockedOutEarly ? "bg-red-50" : ""}`}>
+                            <input type="time" value={record.afternoonOut} onChange={e => updateRecord(index, "afternoonOut", e.target.value)}
+                              className={pmClockedOutEarly ? "!border-red-500 !bg-red-50 !text-red-700 !font-bold ring-1 ring-red-300" : ""}
+                              title={pmClockedOutEarly ? `Early PM clock-out. Official time: ${formatDisplayTime(savedOfficialSchedule.pmOut)}` : "PM Time Out"} />
+                            {pmClockedOutEarly && <span className="block text-[9px] font-bold text-red-600">EARLY OUT</span>}
+                          </td>
+                        </>
+                      )}
 
-                      {/* Morning Out */}
-                      <td className="border-r border-slate-100 p-1">
-                        <input
-                          type="time"
-                          value={record.morningOut}
-                          onChange={e => updateRecord(index, "morningOut", e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 p-1.5 text-center text-xs font-medium focus:border-indigo-500 focus:outline-hidden"
-                        />
-                      </td>
-
-                      {/* Afternoon In */}
-                      <td className="border-r border-slate-100 p-1">
-                        <input
-                          type="time"
-                          value={record.afternoonIn}
-                          onChange={e => updateRecord(index, "afternoonIn", e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 p-1.5 text-center text-xs font-medium focus:border-indigo-500 focus:outline-hidden"
-                        />
-                      </td>
-
-                      {/* Afternoon Out */}
-                      <td className="border-r border-slate-100 p-1">
-                        <input
-                          type="time"
-                          value={record.afternoonOut}
-                          onChange={e => updateRecord(index, "afternoonOut", e.target.value)}
-                          className="w-full rounded-lg border border-slate-200 p-1.5 text-center text-xs font-medium focus:border-indigo-500 focus:outline-hidden"
-                        />
-                      </td>
-
-                      {/* Daily Hours */}
-                      <td className="border-r border-slate-100 p-2 text-center font-bold text-slate-700">
-                        {dailyHours > 0 ? formatHours(dailyHours) : "-"}
-                      </td>
-
-                      {/* Undertime */}
-                      <td className={`border-r border-slate-100 p-2 text-center font-bold ${undertime.totalMinutes > 0 ? 'text-amber-600' : 'text-slate-400'}`}>
-                        {undertime.totalMinutes > 0 ? `${undertime.hours}h ${undertime.minutes}m` : "-"}
-                      </td>
-
-                      {/* Remarks */}
-                      <td className="border-r border-slate-100 p-1">
-                        <input
-                          type="text"
-                          value={record.remarks}
-                          onChange={e => updateRecord(index, "remarks", e.target.value)}
-                          placeholder={isWeekend ? (dayOfWeek === 6 ? "Saturday" : "Sunday") : "Remarks"}
-                          className="w-full rounded-lg border border-slate-200 p-1.5 text-xs focus:border-indigo-500 focus:outline-hidden"
-                        />
-                      </td>
-
-                      {/* Action */}
-                      <td className="p-1 text-center print:hidden">
-                        <button
-                          onClick={() => clearRecord(index)}
-                          className="rounded-lg p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer transition-colors"
-                          title="Clear day"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </td>
+                      {/* Official Form 48 undertime columns */}
+                      <td className={`dtr-view-cell dtr-view-value ${!status.isNonWorking && undertime.totalMinutes > 0 ? "!text-red-700 !font-bold bg-red-50" : ""}`}>{status.isNonWorking || undertime.totalMinutes === 0 ? "" : undertime.hours}</td>
+                      <td className={`dtr-view-cell dtr-view-value ${!status.isNonWorking && undertime.totalMinutes > 0 ? "!text-red-700 !font-bold bg-red-50" : ""}`}>{status.isNonWorking || undertime.totalMinutes === 0 ? "" : undertime.minutes}</td>
                     </tr>
                   );
                 })}
@@ -1619,8 +3498,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
           </div>
         </section>
 
-        {/* PRINT / SIGNATURE BLOCK (Visible in Print or on screen footer) */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm print:shadow-none print:border-none">
+        {/* ON-SCREEN SIGNATURE FOOTER */}
+        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm print:hidden">
           <p className="text-xs text-slate-600 leading-relaxed text-center italic mb-8">
             I certify on my honor that the above is a true and correct report of the hours of work performed,
             record of which was made daily at the time of arrival and departure from office.
@@ -1638,7 +3517,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
 
             <div>
               <div className="border-b border-slate-900 pb-1 mx-auto max-w-xs font-bold text-slate-900 uppercase">
-                {school?.headName || "______________________________"}
+                {resolvedSchoolHeadName || "______________________________"}
               </div>
               <p className="mt-1 text-xs text-slate-500 font-medium">
                 In Charge / School Head
@@ -1649,39 +3528,107 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
 
       </div>
 
-      {/* PRINT STYLES */}
+      {/* PRINT PREVIEW MODAL */}
+      {showPrintPreview && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-3 md:p-6"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Daily Time Record print preview"
+          onMouseDown={event => {
+            if (event.target === event.currentTarget) setShowPrintPreview(false);
+          }}
+        >
+          <div className="flex max-h-[95vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+              <div>
+                <h2 className="text-base font-extrabold text-slate-800">Daily Time Record — Print Preview</h2>
+                <p className="text-xs text-slate-500">A4 Landscape • Two identical copies side-by-side on one page</p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button onClick={handlePrintDTR}
+                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700">
+                  <Printer size={16} /> Print / Save PDF
+                </button>
+                <button onClick={() => setShowPrintPreview(false)}
+                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="flex-1 overflow-auto p-3 md:p-5">
+              <section id="dtr-print-preview" className="dtr-print-form mx-auto bg-white p-3 text-black shadow-sm">
+                <div className="print-slips">
+                  {[1, 2].map(copyNo => (
+                    <div key={copyNo} className="print-slip-host">
+                      <div className="preview-copy-label">COPY {copyNo} OF 2</div>
+                      {renderPrintSlip(copyNo)}
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* OFF-SCREEN PRINT SOURCE: always mounted (even when the preview modal
+          is closed) so the Print button can read both slips and build the
+          isolated print window. handlePrintDTR copies this innerHTML. */}
+      <div id="dtr-print-content" aria-hidden="true" style={{ display: "none" }}>
+        <div className="print-slips">
+          {[1, 2].map(copyNo => (
+            <div key={copyNo} className="print-slip-host">
+              {renderPrintSlip(copyNo)}
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* DTR VIEW + PRINT PREVIEW STYLES */}
       <style>{`
-        @media print {
-          @page {
-            size: A4 portrait;
-            margin: 8mm;
-          }
-          body {
-            background: white !important;
-          }
-          .print\\:hidden {
-            display: none !important;
-          }
-          input {
-            border: none !important;
-            background: transparent !important;
-            appearance: none;
-            padding: 0 !important;
-          }
-          section {
-            box-shadow: none !important;
-            border: none !important;
-            break-inside: avoid;
-            padding: 0 !important;
-          }
-          table {
-            font-size: 9px;
-            width: 100%;
-          }
-          th, td {
-            padding: 2px 4px !important;
-          }
+        .dtr-view-paper { background:#fff; border:1px solid #cbd5e1; padding:18px; color:#000; }
+        .dtr-view-heading { max-width:760px; margin:0 auto 14px; text-align:center; font-family:Arial,Helvetica,sans-serif; color:#000; }
+        .dtr-form-caption { font-size:12px; line-height:1.3; }
+        .dtr-form-title { margin-top:3px; font-size:17px; font-weight:800; letter-spacing:1.3px; }
+        .dtr-form-ornament { font-size:11px; margin:2px 0 6px; }
+        .dtr-employee-name,.dtr-employee-position { width:58%; margin:5px auto 0; border-bottom:1px solid #111; padding:2px 4px; font-size:12px; font-weight:700; text-transform:uppercase; }
+        .dtr-employee-position { font-weight:500; }
+        .dtr-form-note { font-size:10px; font-style:italic; margin-top:2px; }
+        .dtr-period { font-size:13px; font-weight:700; margin:9px 0 5px; }
+        .dtr-office-hours { font-size:10px; line-height:1.45; text-align:left; }
+        .dtr-view-table { width:100%; border-collapse:collapse; table-layout:fixed; font-family:Arial,Helvetica,sans-serif; font-size:11px; color:#000; }
+        .dtr-view-table th,.dtr-view-table td { border:1px solid #111; padding:5px 3px; text-align:center; vertical-align:middle; }
+        .dtr-view-table thead th { background:#fff; font-size:10px; font-weight:700; }
+        .dtr-view-table tbody tr { height:34px; }
+        .dtr-view-day { position:relative; font-weight:700; }
+        .dtr-day-number { font-size:12px; line-height:1.1; }
+        .dtr-day-name { font-size:9px; font-weight:400; line-height:1.1; }
+        .dtr-view-cell input { width:100%; min-width:0; border:0 !important; border-radius:0 !important; padding:5px 1px !important; background:transparent !important; color:#000 !important; font:inherit; text-align:center; box-shadow:none !important; }
+        .dtr-view-cell input:disabled { opacity:1; color:#777 !important; -webkit-text-fill-color:#777; }
+        .dtr-view-value { font-size:11px; }
+        .dtr-view-holiday { border:1px solid #111; text-align:center; font-size:10px; font-style:italic; padding:5px 3px; }
+        .dtr-clear-day { position:absolute; right:1px; top:1px; color:#9ca3af; font-size:12px; line-height:1; }
+        .dtr-view-table tbody tr:has(input:disabled) { background:#fff; }
+        @media (max-width:700px) { .dtr-view-paper { padding:10px; min-width:760px; } }
+
+        #dtr-print-preview {
+          display:block; box-sizing:border-box; width:297mm; min-width:297mm; max-width:297mm;
+          margin:0 auto; padding:5mm; background:#fff;
         }
+        #dtr-print-preview .print-slips {
+          display:flex; flex-direction:row; align-items:flex-start; gap:2mm;
+          width:287mm; margin:0 auto;
+        }
+        #dtr-print-preview .print-slip-host {
+          box-sizing:border-box; flex:0 0 142.5mm; width:142.5mm; min-width:142.5mm; max-width:142.5mm;
+          padding:1mm; margin:0; background:#fff; overflow:visible;
+          border:1px solid #cbd5e1; box-shadow:0 1px 4px rgba(15,23,42,.12);
+        }
+        #dtr-print-preview .preview-copy-label { display:none; }
+        ${PRINT_SLIP_CSS.replace(/\.print-slip/g, "#dtr-print-preview .print-slip")}
+        #dtr-print-preview .print-slip tr { break-inside: avoid; page-break-inside: avoid; }
+        @media (max-width:700px) { #dtr-print-preview { margin-left:0; margin-right:0; } }
       `}</style>
     </div>
   );

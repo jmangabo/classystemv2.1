@@ -1,6 +1,96 @@
 import { Student, Subject, TermNumber } from '../types';
 import { DEFAULT_TERM_DATA } from '../constants';
 
+export interface ComponentDomainGroup {
+  key: string;
+  label: string;
+  shortLabel: string;
+  startIndex: number;
+  count: number;
+  itemPrefix: string;
+}
+
+export interface SubjectRecordConfig {
+  isGmrc: boolean;
+  wwLabel: string;
+  wwCount: number;
+  wwDomains: ComponentDomainGroup[];
+  ptLabel: string;
+  ptCount: number;
+  ptDomains: ComponentDomainGroup[];
+}
+
+export const isGmrcOrValuesEdSubject = (
+  subjectOrName?: { name?: string } | string | null
+): boolean => {
+  const name = (typeof subjectOrName === 'string' ? subjectOrName : subjectOrName?.name || '')
+    .trim()
+    .toLowerCase();
+  if (!name) return false;
+  return (
+    name.includes('gmrc') ||
+    name.includes('values education') ||
+    name.includes('good manners and right conduct')
+  );
+};
+
+export const getSubjectRecordConfig = (
+  subjectOrName?: { name?: string } | string | null
+): SubjectRecordConfig => {
+  if (isGmrcOrValuesEdSubject(subjectOrName)) {
+    return {
+      isGmrc: true,
+      wwLabel: 'Written Works',
+      wwCount: 10,
+      wwDomains: [
+        { key: 'cognitive', label: 'Cognitive Domain', shortLabel: 'Cognitive', startIndex: 0, count: 5, itemPrefix: 'C' },
+        { key: 'affective', label: 'Affective Domain', shortLabel: 'Affective', startIndex: 5, count: 5, itemPrefix: 'A' },
+      ],
+      ptLabel: 'Product/Performance Tasks',
+      ptCount: 9,
+      ptDomains: [
+        { key: 'cognitive', label: 'Cognitive Domain', shortLabel: 'Cognitive', startIndex: 0, count: 3, itemPrefix: 'C' },
+        { key: 'affective', label: 'Affective Domain', shortLabel: 'Affective', startIndex: 3, count: 3, itemPrefix: 'A' },
+        { key: 'behavioral', label: 'Behavioral Domain', shortLabel: 'Behavioral', startIndex: 6, count: 3, itemPrefix: 'B' },
+      ],
+    };
+  }
+
+  return {
+    isGmrc: false,
+    wwLabel: 'Written Works',
+    wwCount: 5,
+    wwDomains: [],
+    ptLabel: 'Performance Tasks',
+    ptCount: 5,
+    ptDomains: [],
+  };
+};
+
+export const getComponentItemInfo = (
+  config: SubjectRecordConfig,
+  category: 'ww' | 'pt',
+  index: number
+): { code: string; domainLabel?: string; domainShortLabel?: string } => {
+  const domains = category === 'ww' ? config.wwDomains : config.ptDomains;
+  if (config.isGmrc && domains.length > 0) {
+    const domain = domains.find(
+      (d) => index >= d.startIndex && index < d.startIndex + d.count
+    );
+    if (domain) {
+      const localNum = index - domain.startIndex + 1;
+      return {
+        code: `${domain.itemPrefix}${localNum}`,
+        domainLabel: domain.label,
+        domainShortLabel: domain.shortLabel,
+      };
+    }
+  }
+  return {
+    code: `${category === 'ww' ? 'WW' : 'PT'}${index + 1}`,
+  };
+};
+
 export const transmuteGrade = (initial: number): number => {
  if (initial >= 99.50) return 100;
   if (initial >= 98.32) return 99;

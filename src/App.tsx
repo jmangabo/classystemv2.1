@@ -110,14 +110,15 @@ import {
   AralRole
 } from "./components/AralData";
 import DTR from "./components/DTR";
+import { getSubjectRecordConfig, getComponentItemInfo } from "./lib/calculations";
 
 const formatGradeSection = (gradeLevel?: string | number, sectionName?: string) => {
   const g = String(gradeLevel || "7").trim();
   const s = String(sectionName || "MATATAG").trim();
-  
+
   if (s.toLowerCase() === `grade ${g}`) return `Grade ${g}`;
   if (s.toLowerCase().includes(`grade ${g}`)) return s;
-  
+
   return `Grade ${g} - ${s}`;
 };
 
@@ -523,7 +524,8 @@ import {
   updateDoc,
   orderBy,
   limit,
-  arrayUnion
+  arrayUnion,
+  arrayRemove
 } from "firebase/firestore";
 import { auth, db, handleFirestoreError, safeGetDoc as getDoc, safeGetDocs as getDocs } from "./firebase";
 import { Subject, Student, Course, TermNumber, RatedValue, Section, UserProfile, School, Eligibility, AnecdotalRecord, AralClass, AttendanceScanLog } from "./types";
@@ -2935,6 +2937,10 @@ export default function App() {
   const [isLoggingIn, setIsLoggingIn] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [sections, setSectionsRaw] = useState<Section[]>([]);
+  // All sections for the school (unfiltered by adviser scope). Used only to feed
+  // the Manual Sibling Linkage selector so advisers can link siblings in sections
+  // they do not personally handle; the main directory remains scoped as before.
+  const [allSchoolSections, setAllSchoolSections] = useState<Section[]>([]);
   const [aralClasses, setAralClasses] = useState<AralClass[]>([]);
   const setSections = React.useCallback((val: Section[] | ((prev: Section[]) => Section[])) => {
     const sortFn = (list: Section[]) => {
@@ -3292,7 +3298,7 @@ export default function App() {
   
   const [activeTab, setActiveTab ] = useState<"dashboard" | "gradebook" | "enroll" | "subjects" | "summary" | "individual-record" | "test-analysis" | "guide" | "sys-docs" | "attendance" | "sf2" | "observed-values" | "sf10" | "transfers" | "sf8" | "sf4" | "sf7" | "anecdotes" | "pta" | "tle-dashboard" | "aral" | "dtr">("dashboard");
   const [attendanceSubTab, setAttendanceSubTab] = useState<'tracker' | 'summary-present' | 'summary-absent' | 'daily-dashboard'>('tracker');
-  const [ptaInitialTab, setPtaInitialTab] = useState<'collection' | 'setup' | 'reports' | 'audit'>('collection');
+  const [ptaInitialTab, setPtaInitialTab] = useState<'collection' | 'setup' | 'reports' | 'audit' | 'siblings'>('collection');
   const [preselectedStudentForAnecdotal, setPreselectedStudentForAnecdotal] = useState<Student | null>(null);
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [isSettingsDropdownOpen, setIsSettingsDropdownOpen] = useState(false);
@@ -3316,6 +3322,9 @@ export default function App() {
   const [noApprovedAdminFound, setNoApprovedAdminFound] = useState(false);
   const [selectedSubjectId, setSelectedSubjectId] = useState<string | null>(null);
   const [combinedTleStudents, setCombinedTleStudents] = useState<Student[]>([]);
+  // School-wide directory used only for the Manual Sibling Linkage / Sibling Coverage list.
+  const [studentDirectory, setStudentDirectory] = useState<Student[]>([]);
+  const [unlinkSiblingKey, setUnlinkSiblingKey] = useState<string | null>(null);
   const [selectedStudentForReport, setSelectedStudentForReport] = useState<Student | null>(null);
   const [selectedStudentForBlankReport, setSelectedStudentForBlankReport] = useState<Student | null>(null);
   const [statusChangeTarget, setStatusChangeTarget] = useState<{ student: Student, newStatus: 'Active' | 'Transferred Out' | 'Dropped Out' | 'Retained' | 'Promoted' } | null>(null);
@@ -3898,6 +3907,25 @@ export default function App() {
     return !!isAdviser;
   }, [currentUser, userProfile, selectedSection]);
 
+  // Sections fed to the Manual Sibling Linkage selector: school-wide when available,
+  // scoped list as fallback. Advisers therefore see siblings from other sections
+  // inside the Add/Edit Learner modals; Sibling Coverage is not restricted to
+  // lower grade levels.
+  const selectorSections = useMemo(() => {
+    const schoolId = userProfile?.schoolId;
+    const base = allSchoolSections.length > 0 ? allSchoolSections : sections;
+    const filtered = base.filter(sec => !schoolId || !sec.schoolId || sec.schoolId === schoolId);
+    return filtered.length > 0 ? filtered : sections;
+  }, [allSchoolSections, sections, userProfile?.schoolId]);
+
+  // Only system admins/admins and section advisers (advising any section in the school)
+  // may manually tag or remove sibling links.
+  const canManageSiblingLinks =
+    userProfile?.role === 'system_admin' ||
+    userProfile?.role === 'admin' ||
+    isSectionAdviser ||
+    isAnySectionAdviser;
+
   // Teachers may access the Grading Sheet only for sections where they are the assigned Adviser.
   // Redirect stale/programmatic navigation away from the protected summary tab.
   useEffect(() => {
@@ -4141,7 +4169,9 @@ export default function App() {
     if (userProfile.role === 'admin' || userProfile.role === 'system_admin' || userProfile.role === 'school_head' || userProfile.role === 'guidance_designate') {
       unsubscribeSections = onSnapshot(q!, (snapshot) => {
         if (!isSubscribed) return;
-        setSections(snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Section)));
+        const loaded = snapshot.docs.map(d => ({ id: d.id, ...d.data() } as Section));
+        setSections(loaded);
+        setAllSchoolSections(loaded);
       }, (err) => {
         handleFirestoreError(err, 'list', 'sections');
       });
@@ -4209,6 +4239,9 @@ export default function App() {
 
           if (isSubscribed) {
             setSections(teacherSections);
+            // Retain the unfiltered school sections for sibling-tag lookup; the
+            // collection list keeps using the adviser-scoped teacherSections.
+            setAllSchoolSections(allSections);
           }
         } catch (e) {
           console.error("Error processing teacher sections", e);
@@ -4330,6 +4363,33 @@ export default function App() {
       sectionSubjectsUnsub();
     };
   }, [selectedSection?.id, userProfile?.role, sections]);
+
+  // School-wide learner directory for the sibling-link management list. Falls
+  // back to the currently loaded section learners if collectionGroup access is restricted.
+  useEffect(() => {
+    if (!userProfile?.schoolId) {
+      setStudentDirectory([]);
+      return;
+    }
+    const q = query(collectionGroup(db, 'students'), where('schoolId', '==', userProfile.schoolId));
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => {
+        const data = d.data() as Student;
+        const parts = d.ref.path.split('/');
+        const sectionId = parts[parts.length - 3];
+        const sec = sections.find(s => s.id === sectionId);
+        return {
+          id: d.id,
+          ...data,
+          sectionId,
+          sectionName: sec?.name || data.sectionName,
+          gradeLevel: (data.gradeLevel ?? sec?.gradeLevel) as Student['gradeLevel']
+        } as Student;
+      });
+      setStudentDirectory(list);
+    }, (err) => console.error('Manual sibling directory listener failed:', err));
+    return () => unsub();
+  }, [userProfile?.schoolId, sections]);
 
   useEffect(() => {
     if (!selectedSection) {
@@ -4931,6 +4991,112 @@ export default function App() {
     }
   };
 
+  // ---- Manual Sibling Linkage helpers -------------------------------------
+  // Resolve a learner's Firestore document regardless of which section it lives in.
+  // Advisers only receive their relevant sections in `sections`, so fall back to a
+  // school-wide collectionGroup scan so manual links can be created and reflected anywhere.
+  const resolveStudentDocRef = async (studentId: string) => {
+    if (!studentId) return null;
+    try {
+      for (const sec of sections) {
+        const ref = doc(db, `sections/${sec.id}/students`, studentId);
+        const snap = await getDoc(ref);
+        if (snap.exists()) return ref;
+      }
+      const groupSnap = await getDocs(collectionGroup(db, 'students'));
+      const hit = groupSnap.docs.find(d => d.id === studentId);
+      return hit ? hit.ref : null;
+    } catch (err) {
+      console.error("resolveStudentDocRef failed:", err);
+      return null;
+    }
+  };
+
+  // Keep the Manual Sibling Linkage reciprocal: every linked learner record points
+  // back to the owner. This makes the linkage visible on the sibling's profile and
+  // available to the PTA sibling-coverage feature from the adviser's account.
+  const syncReciprocalSiblingLinks = async (ownerId: string, addedIds: string[], removedIds: string[]) => {
+    for (const sibId of addedIds) {
+      if (!sibId || sibId === ownerId) continue;
+      const ref = await resolveStudentDocRef(sibId);
+      if (!ref) continue;
+      const sibSnap = await getDoc(ref);
+      if (!sibSnap.exists()) continue;
+      const sibList: string[] = sibSnap.data()?.siblingIds || [];
+      const sibExcluded: string[] = sibSnap.data()?.excludedSiblingIds || [];
+      if (!sibList.includes(ownerId) || sibExcluded.includes(ownerId)) {
+        await updateDoc(ref, {
+          siblingIds: arrayUnion(ownerId),
+          excludedSiblingIds: arrayRemove(ownerId)
+        });
+      }
+    }
+    for (const sibId of removedIds) {
+      if (!sibId) continue;
+      const ref = await resolveStudentDocRef(sibId);
+      if (!ref) continue;
+      const sibSnap = await getDoc(ref);
+      if (!sibSnap.exists()) continue;
+      const sibList: string[] = sibSnap.data()?.siblingIds || [];
+      const sibExcluded: string[] = sibSnap.data()?.excludedSiblingIds || [];
+      if (sibList.includes(ownerId) || !sibExcluded.includes(ownerId)) {
+        await updateDoc(ref, {
+          siblingIds: arrayRemove(ownerId),
+          excludedSiblingIds: arrayUnion(ownerId)
+        });
+      }
+    }
+  };
+
+  // Merge the current section list with the school-wide directory so linked
+  // siblings in other sections appear in the management list.
+  const siblingDirectory = useMemo(() => {
+    const map = new Map<string, Student>();
+    [...studentDirectory, ...students].forEach(st => {
+      if (!st?.id) return;
+      map.set(st.id, { ...(map.get(st.id) || {}), ...st });
+    });
+    return [...map.values()];
+  }, [studentDirectory, students]);
+
+  // Delete one Manual Sibling Linkage tag. This removes the Sibling Coverage
+  // link on both records; it does not delete the learner accounts.
+  const handleUnlinkSiblingTag = async (ownerId: string, siblingId: string): Promise<boolean> => {
+    if (!canManageSiblingLinks) {
+      alert("System administrators and section advisers can remove sibling tags.");
+      return false;
+    }
+    if (!ownerId || !siblingId) return false;
+    const ownerRec = siblingDirectory.find(s => s.id === ownerId);
+    const sibRec = siblingDirectory.find(s => s.id === siblingId);
+    const sibLabel = sibRec ? formatStudentName(sibRec) : `linked learner ${String(siblingId).slice(0, 8)}`;
+    const ownerLabel = ownerRec ? formatStudentName(ownerRec) : "this learner";
+    if (!window.confirm(`Remove ${sibLabel} from ${ownerLabel}'s Sibling Coverage tags? This deletes the sibling linkage used for Sibling Coverage; the learner accounts will not be deleted.`)) return false;
+    setUnlinkSiblingKey(`${ownerId}__${siblingId}`);
+    try {
+      const ownerRef = await resolveStudentDocRef(ownerId);
+      if (ownerRef) {
+        const snap = await getDoc(ownerRef);
+        const current: string[] = snap.exists() ? (snap.data()?.siblingIds || []) : [];
+        const excluded: string[] = snap.exists() ? (snap.data()?.excludedSiblingIds || []) : [];
+        if (current.includes(siblingId) || !excluded.includes(siblingId)) {
+          await updateDoc(ownerRef, {
+            siblingIds: arrayRemove(siblingId),
+            excludedSiblingIds: arrayUnion(siblingId)
+          });
+        }
+      }
+      await syncReciprocalSiblingLinks(ownerId, [], [siblingId]);
+      return true;
+    } catch (err) {
+      console.error('Error removing Manual Sibling Linkage tag:', err);
+      alert('The sibling tag could not be removed. Please check Firestore permissions and try again.');
+      return false;
+    } finally {
+      setUnlinkSiblingKey(null);
+    }
+  };
+
   const handleSaveLearner = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSection) return;
@@ -4980,6 +5146,20 @@ export default function App() {
             ? ((selectedSection as any).trackOtherSpecify || "").trim()
             : "",
         }, { merge: true });
+
+        // Reflect Manual Sibling Linkage on the linked sibling's record during edits.
+        // Advisers mostly use the Edit form, so reciprocal links must be maintained here too.
+        try {
+          const oldSiblings: string[] = oldStudent?.siblingIds || [];
+          const newSiblings: string[] = learnerForm.siblingIds || [];
+          await syncReciprocalSiblingLinks(
+            editingId,
+            newSiblings.filter(id => !oldSiblings.includes(id)),
+            oldSiblings.filter(id => !newSiblings.includes(id))
+          );
+        } catch (linkErr) {
+          console.error("Error syncing reciprocal sibling links on edit:", linkErr);
+        }
 
         setEditingId(null);
       } else {
@@ -5034,20 +5214,10 @@ export default function App() {
         const docRef = await addDoc(collection(db, `sections/${selectedSection.id}/students`), newLearner);
         const newStudentId = docRef.id;
 
-        // Bidirectional update for new student
+        // Bidirectional update for new student (works across all sections,
+        // including sections the adviser does not personally handle).
         try {
-          const sibs = learnerForm.siblingIds || [];
-          for (const sId of sibs) {
-            const snaps = await Promise.all(sections.map(sec => getDoc(doc(db, `sections/${sec.id}/students`, sId))));
-            const snap = snaps.find(s => s.exists());
-            if (snap) {
-              const sRef = snap.ref;
-              const sibList = snap.data().siblingIds || [];
-              if (!sibList.includes(newStudentId)) {
-                await updateDoc(sRef, { siblingIds: [...sibList, newStudentId] });
-              }
-            }
-          }
+          await syncReciprocalSiblingLinks(newStudentId, learnerForm.siblingIds || [], []);
         } catch (e) {
           console.error("Error creating manual bidirectional links for new student:", e);
         }
@@ -5171,6 +5341,12 @@ export default function App() {
   };
 
   const handleShowFinancialStatement = () => {
+    setPtaInitialTab('reports');
+    setShowAdminPTA(true);
+  };
+
+  const handleShowSiblingCoverage = () => {
+    setPtaInitialTab('siblings');
     setShowAdminPTA(true);
   };
 
@@ -5576,6 +5752,11 @@ export default function App() {
   const handleDeleteLearner = async (studentId: string) => {
     if (!selectedSection) return;
     try {
+      // Remove this learner from any manually linked sibling records before deletion.
+      const selfSnap = await getDoc(doc(db, `sections/${selectedSection.id}/students`, studentId));
+      const formerSiblings: string[] = selfSnap.exists() ? (selfSnap.data()?.siblingIds || []) : [];
+      await syncReciprocalSiblingLinks(studentId, [], formerSiblings);
+
       await deleteDoc(doc(db, `sections/${selectedSection.id}/students`, studentId));
     } catch (error) {
       handleFirestoreError(error, 'delete', `sections/${selectedSection.id}/students/${studentId}`);
@@ -5586,10 +5767,25 @@ export default function App() {
     if (!selectedSection) return;
     const batch = writeBatch(db);
     try {
-      studentIds.forEach(id => {
+      // Collect manual sibling links so they are detached after the bulk deletion.
+      const formerLinks: { ownerId: string; sibId: string }[] = [];
+      for (const id of studentIds) {
+        const selfSnap = await getDoc(doc(db, `sections/${selectedSection.id}/students`, id));
+        const sibs: string[] = selfSnap.exists() ? (selfSnap.data()?.siblingIds || []) : [];
+        sibs.forEach(sibId => formerLinks.push({ ownerId: id, sibId }));
         batch.delete(doc(db, `sections/${selectedSection.id}/students`, id));
-      });
+      }
       await batch.commit();
+      for (const { ownerId, sibId } of formerLinks) {
+        const ref = await resolveStudentDocRef(sibId);
+        if (!ref) continue;
+        const sibSnap = await getDoc(ref);
+        if (!sibSnap.exists()) continue;
+        const sibList: string[] = sibSnap.data()?.siblingIds || [];
+        if (sibList.includes(ownerId)) {
+          await updateDoc(ref, { siblingIds: sibList.filter(x => x !== ownerId) });
+        }
+      }
     } catch (error) {
       handleFirestoreError(error, 'delete', `sections/${selectedSection.id}/students`);
     }
@@ -6306,7 +6502,7 @@ export default function App() {
     );
   }
 
-  if (showAdminPTA && (userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier)) {
+  if (showAdminPTA && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier)) {
     return (
       <div className="flex flex-col h-screen bg-slate-50">
         <div className="p-4 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm z-10 shrink-0">
@@ -6570,6 +6766,39 @@ export default function App() {
     }
   };
 
+  // Render the DTR workspace before the no-section fallback. DTR is a global
+  // workspace and must not require a selected section to be opened.
+  if (activeTab === 'dtr' && !selectedSection) {
+    return (
+      <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
+        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shrink-0 shadow-sm z-40">
+          <div className="flex items-center gap-3">
+            <Clock size={22} className="text-emerald-600" />
+            <div>
+              <h1 className="text-lg font-black text-slate-800">Daily Time Record</h1>
+              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">DTR Workspace</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
+          >
+            <ArrowLeft size={16} /> Back to Sections
+          </button>
+        </header>
+        <main className="flex-1 min-h-0 overflow-y-auto p-6">
+          <DTR
+            scanLogs={[...scanLogs, ...pendingLocalScanLogs]}
+            currentUser={userProfile}
+            students={enrolledStudents}
+            school={activeSchool}
+          />
+        </main>
+      </div>
+    );
+  }
+
   if (!selectedSection) {
 
 
@@ -6684,9 +6913,9 @@ export default function App() {
           sections={sections} 
           expiredSchoolIds={expiredSchoolIds}
           globalSettings={globalSettings}
-          onSelect={(s) => {
+          onSelect={(s, targetTab) => {
              setSelectedSection(s);
-             setActiveTab(userProfile?.role === 'school_head' ? 'sf8' : userProfile?.role === 'guidance_designate' ? 'anecdotes' : 'dashboard');
+             setActiveTab(targetTab || (userProfile?.role === 'school_head' ? 'sf8' : userProfile?.role === 'guidance_designate' ? 'anecdotes' : 'dashboard'));
           }} 
           onSelectSubject={setSelectedSubjectId}
           onSetActiveTab={setActiveTab}
@@ -6710,6 +6939,11 @@ export default function App() {
           onManageUsers={() => setShowAdminUsers(true)}
           onManageStudentList={() => setShowAdminStudentList(true)}
           onShowFinancialStatement={() => {
+            setPtaInitialTab('reports');
+            setShowAdminPTA(true);
+          }}
+          onShowSiblingCoverage={() => {
+            setPtaInitialTab('siblings');
             setShowAdminPTA(true);
           }}
           onShowSF4={() => setShowAdminSF4(true)}
@@ -7012,7 +7246,10 @@ export default function App() {
                 if (tab.id === 'test-analysis' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
                 if (tab.id === 'individual-record' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'school_head' && userProfile?.role !== 'teacher') return false;
                 if (tab.id === 'individual-record' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-                if (tab.id === 'pta' && !(userProfile?.role === 'teacher' && isSectionAdviser)) return false;
+                // PTA Fees menu: adviser-only. Only a teacher assigned as a section
+                // adviser (current section or any section) sees the entry; admins,
+                // cashiers, and non-adviser teachers are excluded.
+                if (tab.id === 'pta' && !(userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser))) return false;
                 if (tab.id === 'gradebook' && (!editableSubjects || editableSubjects.length === 0) && !isSectionAdviser) return false;
                 if ((tab.id === 'attendance' || tab.id === 'sf2') && !hasCalendarMatch) return false;
                 if (tab.id === 'sf4' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'school_head' && !isAuthorizedCashier) return false;
@@ -7020,7 +7257,7 @@ export default function App() {
 
                 if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin' || isAuthorizedCashier) {
                   const allowedTabsList = [
-                    'dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'guide', 'sys-docs', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'attendance', 'observed-values', 'sf2', 'transfers', 'sf10', 'sf4', 'sf7', 'anecdotes', 'logs', 'logs-clear', 'aral', 'dtr'
+                    'dashboard', 'enroll', 'subjects', 'sf8', 'guide', 'sys-docs', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'attendance', 'observed-values', 'sf2', 'transfers', 'sf10', 'sf4', 'sf7', 'anecdotes', 'logs', 'logs-clear', 'aral', 'dtr'
                   ];
                   if (userProfile?.role === 'system_admin') {
                     return allowedTabsList.filter(id => {
@@ -7043,7 +7280,7 @@ export default function App() {
                   if (isSectionAdviser) {
                     return ['dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'sf10', 'attendance', 'observed-values', 'sf2', 'transfers', 'anecdotes', 'guide', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'aral', 'dtr'].includes(tab.id);
                   }
-                  return tab.id === 'gradebook' || tab.id === 'individual-record' || tab.id === 'test-analysis' || tab.id === 'dashboard' || tab.id === 'anecdotes' || tab.id === 'pta' || tab.id === 'aral' || tab.id === 'dtr';
+                  return tab.id === 'gradebook' || tab.id === 'individual-record' || tab.id === 'test-analysis' || tab.id === 'dashboard' || tab.id === 'anecdotes' || tab.id === 'aral' || tab.id === 'dtr';
                 }
                 return true;
               });
@@ -7070,7 +7307,7 @@ export default function App() {
               );
 
               const mgmtTabs = allowedTabs.filter(t => ['enroll', 'transfers', 'sf8', 'pta'].includes(t.id));
-              const attTabs = allowedTabs.filter(t => ['attendance', 'sf2', 'observed-values', 'anecdotes', 'dtr'].includes(t.id));
+              const attTabs = allowedTabs.filter(t => ['attendance', 'sf2', 'observed-values', 'anecdotes'].includes(t.id));
               const academicTabs = allowedTabs.filter(t => ['subjects', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'sf10', 'sf4', 'sf7'].includes(t.id));
               const supportTabsGroup = allowedTabs.filter(t => ['guide', 'sys-docs'].includes(t.id));
 
@@ -7106,6 +7343,7 @@ export default function App() {
                               key={tab.id}
                               onClick={() => {
                                 if (tab.id === 'attendance') setAttendanceSubTab('tracker');
+                                if (tab.id === 'pta') setPtaInitialTab('collection');
                                 setActiveTab(tab.id as any);
                                 setIsOpen(false);
                               }}
@@ -7285,7 +7523,6 @@ export default function App() {
             { id: 'transfers', label: 'Transfers', icon: <Share2 size={14} /> },
             { id: 'attendance', label: 'Attendance', icon: <Calendar size={14} /> },
             { id: 'sf2', label: 'SF2 Report', icon: <FileText size={14} /> },
-            { id: 'dtr', label: 'DTR', icon: <Clock size={14} /> },
             { id: 'observed-values', label: 'Remarks', icon: <Heart size={14} /> },
             { id: 'anecdotes', label: 'Anecdotes', icon: <MessageSquare size={14} /> },
             { id: 'sf10', label: 'SF10 Record', icon: <HistoryIcon size={14} /> },
@@ -7300,7 +7537,8 @@ export default function App() {
                 if (tab.id === 'test-analysis' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
             if (tab.id === 'individual-record' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'school_head' && userProfile?.role !== 'teacher') return false;
             if (tab.id === 'individual-record' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-            if (tab.id === 'pta' && !(userProfile?.role === 'teacher' && isSectionAdviser)) return false;
+            // PTA Fees menu: adviser-only (teacher assigned as a section adviser).
+            if (tab.id === 'pta' && !(userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser))) return false;
             if (tab.id === 'gradebook' && (!editableSubjects || editableSubjects.length === 0) && !isSectionAdviser) return false;
             if ((tab.id === 'attendance' || tab.id === 'sf2') && !hasCalendarMatch) return false;
 
@@ -7309,7 +7547,7 @@ export default function App() {
             if (userProfile?.role === 'guidance_designate') return ['anecdotes', 'dtr'].includes(tab.id);
             if (userProfile?.role === 'teacher') {
               if (isSectionAdviser) return true;
-              return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'pta', 'dtr'].includes(tab.id);
+              return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'dtr'].includes(tab.id);
             }
             return true;
           }).map(tab => (
@@ -7317,6 +7555,7 @@ export default function App() {
               key={'sub-bar-' + tab.id}
               onClick={() => {
                 if (tab.id === 'attendance') setAttendanceSubTab('tracker');
+                if (tab.id === 'pta') setPtaInitialTab('collection');
                 setActiveTab(tab.id as any);
               }}
               className={`px-3 py-1.5 shrink-0 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 snap-start ${
@@ -7403,7 +7642,6 @@ export default function App() {
                       tabs: [
                         { id: 'attendance', label: 'Daily Attendance', desc: 'Track daily attendance', icon: <Calendar size={18} /> },
                         { id: 'sf2', label: 'School Form 2 (SF2)', desc: 'Monthly attendance summary', icon: <FileText size={18} /> },
-                        { id: 'dtr', label: 'Daily Time Record (DTR)', desc: 'Employee attendance & biometric time record', icon: <Clock size={18} /> },
                         { id: 'observed-values', label: 'Teacher Remarks', desc: 'Core values & character', icon: <Heart size={18} /> },
                         { id: 'anecdotes', label: 'Anecdotal Records', desc: 'Behavioral logs & notes', icon: <MessageSquare size={18} /> },
                       ]
@@ -7440,7 +7678,9 @@ export default function App() {
                      if (tabId === 'test-analysis' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'teacher') return false;
                     if (tabId === 'individual-record' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'school_head' && userProfile?.role !== 'teacher') return false;
                     if (tabId === 'individual-record' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-                    if (tabId === 'pta' && !(userProfile?.role === 'teacher' && isSectionAdviser)) return false;
+                    // PTA Fees menu: adviser-only (teacher assigned as a section adviser,
+                    // current section or any section); admins, cashiers, and non-adviser teachers excluded.
+                    if (tabId === 'pta' && !(userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser))) return false;
                     if (tabId === 'gradebook' && (!editableSubjects || editableSubjects.length === 0) && !isSectionAdviser) return false;
                     if ((tabId === 'attendance' || tabId === 'sf2') && !hasCalendarMatch) return false;
                     if (tabId === 'sf4' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'school_head' && !isAuthorizedCashier) return false;
@@ -7451,7 +7691,7 @@ export default function App() {
                     if (userProfile?.role === 'guidance_designate') return ['anecdotes', 'aral', 'dtr'].includes(tabId);
                     if (userProfile?.role === 'teacher') {
                       if (isSectionAdviser) return true;
-                      return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'pta', 'aral', 'dtr'].includes(tabId);
+                      return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'aral', 'dtr'].includes(tabId);
                     }
                     return true;
                   };
@@ -7763,6 +8003,11 @@ export default function App() {
                   onSave={handleSaveLearner}
                   students={filteredStudents}
                   sections={sections}
+                  selectorSections={selectorSections}
+                  canManageSiblingLinks={canManageSiblingLinks}
+                  siblingDirectory={siblingDirectory}
+                  unlinkSiblingKey={unlinkSiblingKey}
+                  onUnlinkSiblingTag={handleUnlinkSiblingTag}
                   unenrolledStudents={unenrolledStudents}
                   onEnrollAllLearners={handleEnrollAllLearners}
                   onEdit={handleEditClick}
@@ -8032,8 +8277,8 @@ export default function App() {
                 />
               </motion.div>
             )}
-            {activeTab === 'pta' && (
-              <motion.div 
+            {activeTab === 'pta' && userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser) ? (
+              <motion.div
                 key="pta"
                 initial={{ opacity: 0, y: 10 }}
                 animate={{ opacity: 1, y: 0 }}
@@ -8043,14 +8288,22 @@ export default function App() {
               >
                 <PTAFeesManagementView
                   currentUser={currentUser}
-                      
+
                   userProfile={userProfile}
                   selectedSection={selectedSection}
                   sections={sections}
                   initialTab={ptaInitialTab}
                 />
               </motion.div>
-            )}
+            ) : activeTab === 'pta' ? (
+              <div className="max-w-md mx-auto mt-16 bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+                <CreditCard size={32} className="mx-auto text-slate-300 mb-3" />
+                <h2 className="text-sm font-black text-slate-800 mb-1">PTA Fees — Adviser Access Only</h2>
+                <p className="text-xs text-slate-500 leading-relaxed">
+                  This menu is available only to assigned section advisers. If you need cashier or administrator access to PTA collections and fee setup, ask the school administrator to enable your account.
+                </p>
+              </div>
+            ) : null}
             {activeTab === 'guide' && (
               <motion.div 
                 key="guide"
@@ -10094,6 +10347,7 @@ function SectionsView({
   onManageCalendar,
   onManageStudentList,
   onShowFinancialStatement,
+  onShowSiblingCoverage,
   onShowSF4,
   onShowSF7,
   isAuthorizedCashier,
@@ -10125,7 +10379,7 @@ function SectionsView({
   sections: Section[], 
   expiredSchoolIds?: string[],
   onOpenThemeModal?: () => void,
-  onSelect: (s: Section) => void,
+  onSelect: (s: Section, targetTab?: string) => void,
   onCreate: (data: any) => void,
   onUpdate: (id: string, data: any) => void,
   onDelete: (id: string, action?: 'approve' | 'disapprove' | 'cancel' | 'request' | 'delete', reason?: string) => void,
@@ -10144,6 +10398,7 @@ function SectionsView({
   onManageCalendar?: () => void,
   onManageStudentList?: () => void,
   onShowFinancialStatement?: () => void,
+  onShowSiblingCoverage?: () => void,
   onShowSF4?: () => void,
   onShowSF7?: () => void,
   isAuthorizedCashier?: boolean,
@@ -11539,8 +11794,15 @@ function SectionsView({
                         label: 'Financial Statement',
                         icon: <BarChart2 size={15} className="text-emerald-600" />,
                         onClick: onShowFinancialStatement,
-                        visible: !!(onShowFinancialStatement && (user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier)),
+                        visible: !!(onShowFinancialStatement && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier)),
                         textClass: 'text-emerald-700 hover:bg-emerald-50'
+                      },
+                      {
+                        label: 'Sibling Coverage',
+                        icon: <Users size={15} className="text-purple-600" />,
+                        onClick: onShowSiblingCoverage,
+                        visible: !!(onShowSiblingCoverage && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier)),
+                        textClass: 'text-purple-700 hover:bg-purple-50'
                       }
                     ]
                   )}
@@ -11815,6 +12077,21 @@ function SectionsView({
                   >
                     <BookOpen size={15} /> ILAW Lesson Plan
                   </button>
+
+                  {/* Daily Time Record shortcut beside ILAW Lesson Plan — available to Teachers, Admins and System Admins. */}
+                  {['teacher', 'admin', 'system_admin'].includes(user?.role) && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        // Open DTR as its own main workspace, without selecting or opening a section.
+                        onSetActiveTab('dtr');
+                      }}
+                      className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100 hover:border-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Open Daily Time Record"
+                    >
+                      <Clock size={15} /> Daily Time Record
+                    </button>
+                  )}
                 </div>
                 {user?.role === 'admin' && (
                   <>
@@ -13735,10 +14012,14 @@ function AddLearnerModal({
   subjects = [],
   section,
   sections = [],
+  selectorSections = [],
+  canManageSiblingLinks = true,
+  knownStudents = [],
+  readOnly = false,
   onTriggerBulkUpload
-}: { 
-  form: any, 
-  setForm: any, 
+}: {
+  form: any,
+  setForm: any,
   onSave: (e: React.FormEvent) => void,
   onCancel: () => void,
   isActiveSY?: boolean,
@@ -13747,6 +14028,10 @@ function AddLearnerModal({
   subjects?: Subject[],
   section?: Section | null,
   sections?: Section[],
+  selectorSections?: Section[],
+  canManageSiblingLinks?: boolean,
+  knownStudents?: Student[],
+  readOnly?: boolean,
   onTriggerBulkUpload?: () => void
 }) {
   const [searchLrn, setSearchLrn] = useState("");
@@ -14358,10 +14643,12 @@ function AddLearnerModal({
             </div>
 
             <div className="border-t border-slate-150 pt-5 mt-5">
-              <ManualSiblingSelector 
-                siblingIds={form.siblingIds || []} 
-                onChange={(newIds) => setForm({...form, siblingIds: newIds})} 
-                sections={sections}
+              <ManualSiblingSelector
+                siblingIds={form.siblingIds || []}
+                onChange={(newIds) => setForm({...form, siblingIds: newIds})}
+                sections={selectorSections.length ? selectorSections : sections}
+                knownStudents={students}
+                readOnly={!canManageSiblingLinks}
                 currentStudentId={null}
                 currentGradeLevel={section?.gradeLevel || null}
                 currentSectionId={section?.id || null}
@@ -14654,7 +14941,12 @@ function AddLearnerView({
   unenrolledStudents = [],
   onEnrollAllLearners,
   subjects = [],
-  sections = []
+  sections = [],
+  selectorSections = [],
+  canManageSiblingLinks = true,
+  siblingDirectory = [],
+  onUnlinkSiblingTag,
+  unlinkSiblingKey = null
 }: {
   form: any,
   setForm: any,
@@ -14687,7 +14979,12 @@ function AddLearnerView({
   unenrolledStudents?: Student[],
   onEnrollAllLearners?: () => Promise<void>,
   subjects?: Subject[],
-  sections?: Section[]
+  sections?: Section[],
+  selectorSections?: Section[],
+  canManageSiblingLinks?: boolean,
+  siblingDirectory?: Student[],
+  onUnlinkSiblingTag?: (ownerId: string, siblingId: string) => Promise<boolean>,
+  unlinkSiblingKey?: string | null
 }) {
   const [showAddModal, setShowAddModal] = useState(false);
   const studentsMale = useMemo(() => {
@@ -15393,6 +15690,10 @@ function AddLearnerView({
             subjects={subjects}
             section={section}
             sections={sections}
+            selectorSections={selectorSections}
+            canManageSiblingLinks={canManageSiblingLinks}
+            knownStudents={students}
+            readOnly={!canManageSiblingLinks}
             onTriggerBulkUpload={() => {
               setShowAddModal(false);
               setTimeout(() => {
@@ -15419,6 +15720,17 @@ function AddLearnerView({
             subjects={subjects}
             section={section}
             sections={sections}
+            selectorSections={selectorSections}
+            canManageSiblingLinks={canManageSiblingLinks}
+            knownStudents={students}
+            siblingDirectory={siblingDirectory}
+            unlinkSiblingKey={unlinkSiblingKey}
+            onUnlinkSiblingTag={onUnlinkSiblingTag ? async (ownerId: string, siblingId: string) => {
+              const ok = await onUnlinkSiblingTag(ownerId, siblingId);
+              if (ok) setForm((prev: any) => ({ ...prev, siblingIds: (prev.siblingIds || []).filter((id: string) => id !== siblingId) }));
+              return ok;
+            } : undefined}
+            readOnly={!canManageSiblingLinks}
           />
         )}
         {deleteTarget && (
@@ -19793,11 +20105,18 @@ function EditLearnerModal({
   globalSubjects = [],
   subjects = [],
   section,
-  sections = []
-}: { 
-  form: any, 
-  setForm: any, 
-  onSave: (e: React.FormEvent) => void, 
+  sections = [],
+  selectorSections = [],
+  canManageSiblingLinks = true,
+  knownStudents = [],
+  siblingDirectory = [],
+  onUnlinkSiblingTag,
+  unlinkSiblingKey = null,
+  readOnly = false
+}: {
+  form: any,
+  setForm: any,
+  onSave: (e: React.FormEvent) => void,
   onCancel: () => void,
   attendanceData?: any,
   onUpdateAttendance?: (month: string, field: 'present' | 'absent', value: number) => void,
@@ -19807,7 +20126,14 @@ function EditLearnerModal({
   globalSubjects?: Subject[],
   subjects?: Subject[],
   section?: Section | null,
-  sections?: Section[]
+  sections?: Section[],
+  selectorSections?: Section[],
+  canManageSiblingLinks?: boolean,
+  knownStudents?: Student[],
+  siblingDirectory?: Student[],
+  onUnlinkSiblingTag?: (ownerId: string, siblingId: string) => Promise<boolean>,
+  unlinkSiblingKey?: string | null,
+  readOnly?: boolean
 }) {
   const [activeTab, setActiveTab] = useState<'basic' | 'attendance'>('basic');
 
@@ -19817,6 +20143,24 @@ function EditLearnerModal({
     }
     return globalSubjects.filter(sub => Number(sub.gradeLevel) === Number(section?.gradeLevel));
   }, [subjects, globalSubjects, section]);
+
+  const siblingEditDirectory = useMemo(() => {
+    const map = new Map<string, Student>();
+    [...knownStudents, ...siblingDirectory].forEach(st => {
+      if (!st?.id) return;
+      map.set(st.id, { ...(map.get(st.id) || {}), ...st });
+    });
+    return [...map.values()];
+  }, [knownStudents, siblingDirectory]);
+
+  const taggedSiblingEntries = (Array.isArray(form?.siblingIds) ? form.siblingIds : []).map(id => ({
+    id,
+    record: siblingEditDirectory.find(s => s.id === id) || null
+  }));
+  // Sibling Coverage applies to tagged siblings at every grade level; there is no
+  // lower-grade-only eligibility restriction.
+  const resolvedTaggedSiblings = taggedSiblingEntries.filter(x => x.record);
+  const unresolvedTaggedSiblings = taggedSiblingEntries.filter(x => !x.record);
 
   const photoInputRef = useRef<HTMLInputElement>(null);
   const [cropImageSrc, setCropImageSrc] = useState<string | null>(null);
@@ -20270,14 +20614,93 @@ function EditLearnerModal({
             )}
 
             <div className="border-t border-slate-150 pt-5 mt-5">
-              <ManualSiblingSelector 
-                siblingIds={form.siblingIds || []} 
-                onChange={(newIds) => setForm({...form, siblingIds: newIds})} 
-                sections={sections}
+              <ManualSiblingSelector
+                siblingIds={form.siblingIds || []}
+                onChange={(newIds) => setForm({...form, siblingIds: newIds})}
+                sections={selectorSections.length ? selectorSections : sections}
+                knownStudents={knownStudents}
+                readOnly={!canManageSiblingLinks}
                 currentStudentId={form.id || null}
                 currentGradeLevel={section?.gradeLevel || null}
                 currentSectionId={section?.id || null}
               />
+              <div className="mt-4 rounded-xl border border-purple-100 bg-purple-50/40 p-3">
+                <div className="flex items-center justify-between mb-2">
+                  <p className="text-[10px] font-black uppercase tracking-widest text-purple-800">Sibling Coverage</p>
+                  <span className="text-[9px] font-bold uppercase tracking-wider text-purple-600/80">All grade levels eligible</span>
+                </div>
+                {resolvedTaggedSiblings.length === 0 && unresolvedTaggedSiblings.length === 0 ? (
+                  <p className="text-[11px] text-slate-500">No tagged sibling under Sibling Coverage yet. Tag a sibling above to enable coverage of that learner's voluntary PTA contributions; Sibling Coverage applies to every grade level.</p>
+                ) : (
+                  <div className="space-y-3">
+                    {resolvedTaggedSiblings.length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-bold text-slate-700 mb-1">Tagged siblings covered under Sibling Coverage:</p>
+                        <div className="space-y-1.5">
+                          {resolvedTaggedSiblings.map(entry => {
+                            const record = entry.record;
+                            if (!record) return null;
+                            const key = `${form.id || ''}__${record.id}`;
+                            return (
+                              <div key={record.id} className="flex flex-wrap items-center justify-between gap-2 bg-white border border-slate-200 rounded-lg px-3 py-2">
+                                <div>
+                                  <p className="text-xs font-semibold text-slate-800">{formatStudentName(record)}</p>
+                                  <p className="text-[10px] text-slate-500">{formatGradeSection(record.gradeLevel, record.sectionName)}</p>
+                                </div>
+                                <div className="flex items-center gap-2">
+                                  <span className="inline-flex items-center gap-1 px-2 py-0.5 bg-purple-50 text-purple-700 text-[9px] font-extrabold uppercase rounded-full border border-purple-100">
+                                    <CheckCircle size={10} /> Sibling Coverage Active
+                                  </span>
+                                  {!readOnly && onUnlinkSiblingTag ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => onUnlinkSiblingTag(form.id, record.id)}
+                                      disabled={unlinkSiblingKey === key}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold hover:bg-rose-100 disabled:opacity-50"
+                                    >
+                                      {unlinkSiblingKey === key ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                                      Remove Tag
+                                    </button>
+                                  ) : (
+                                    <span className="text-[10px] text-slate-400 font-bold uppercase">Read-only</span>
+                                  )}
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                    {unresolvedTaggedSiblings.length > 0 && (
+                      <div>
+                        <p className="text-[11px] font-bold text-amber-700 mb-1">Tagged records unavailable in the directory:</p>
+                        <div className="space-y-1.5">
+                          {unresolvedTaggedSiblings.map(entry => {
+                            const key = `${form.id || ''}__${entry.id}`;
+                            return (
+                              <div key={entry.id} className="flex flex-wrap items-center justify-between gap-2 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+                                <p className="text-xs font-semibold text-amber-900">Linked learner · {String(entry.id).slice(0, 12)}</p>
+                                {!readOnly && onUnlinkSiblingTag && (
+                                  <button
+                                    type="button"
+                                    onClick={() => onUnlinkSiblingTag(form.id, entry.id)}
+                                    disabled={unlinkSiblingKey === key}
+                                    className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-rose-50 text-rose-700 border border-rose-200 text-[11px] font-bold hover:bg-rose-100 disabled:opacity-50"
+                                  >
+                                    {unlinkSiblingKey === key ? <Loader2 size={12} className="animate-spin" /> : <Trash2 size={12} />}
+                                    Remove Tag
+                                  </button>
+                                )}
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
+                <p className="text-[10px] text-slate-500 mt-2">Tagging a sibling enables Sibling Coverage for that learner's voluntary PTA contributions; removing a tag ends that coverage link. Learner records are not deleted.</p>
+              </div>
             </div>
 
             <EligibilityForm form={form} setForm={setForm} />
@@ -20715,6 +21138,11 @@ function GradebookView({
     return sex !== 'male' && sex !== 'female';
   }), [memoSortedStudents]);
 
+  const recordConfig = useMemo(() => getSubjectRecordConfig(selectedSubject), [selectedSubject]);
+  const wwIndices = useMemo(() => Array.from({ length: recordConfig.wwCount }, (_, i) => i), [recordConfig.wwCount]);
+  const ptIndices = useMemo(() => Array.from({ length: recordConfig.ptCount }, (_, i) => i), [recordConfig.ptCount]);
+  const totalTableCols = 1 + (recordConfig.wwCount + 3) + (recordConfig.ptCount + 3) + 8 + 2;
+
   const exportToExcel = () => {
     if (!selectedSubject || !selectedSection) return;
 
@@ -20741,7 +21169,7 @@ function GradebookView({
 
     // Determine active columns (exclude blank columns from Written Works & Performance Tasks)
     const activeWWIndices: number[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < recordConfig.wwCount; i++) {
       const maxScore = Number(refData?.writtenWorks?.maxScores?.[i]) || 0;
       const name = refData?.writtenWorks?.names?.[i]?.trim();
       const hasScore = validStudents.some(s => {
@@ -20755,7 +21183,7 @@ function GradebookView({
     const finalWWIndices = activeWWIndices.length > 0 ? activeWWIndices : [0];
 
     const activePTIndices: number[] = [];
-    for (let i = 0; i < 5; i++) {
+    for (let i = 0; i < recordConfig.ptCount; i++) {
       const maxScore = Number(refData?.performanceTasks?.maxScores?.[i]) || 0;
       const name = refData?.performanceTasks?.names?.[i]?.trim();
       const hasScore = validStudents.some(s => {
@@ -20939,13 +21367,14 @@ function GradebookView({
     // 6. Row 5: Blank Separator Row
     dataRows.push(new Array(totalCols).fill(null).map(() => emptyCell()));
 
-    // 7. Table Headers at Row 6 and Row 7
-    merges.push({ s: { r: 6, c: 0 }, e: { r: 7, c: 0 } }); // Learner Name
+    // 7. Table Headers at Row 6, Row 7 (and Row 8 for GMRC/Values Education Domain row)
+    const headerRowSpanEnd = recordConfig.isGmrc ? 8 : 7;
+    merges.push({ s: { r: 6, c: 0 }, e: { r: headerRowSpanEnd, c: 0 } }); // Learner Name
     merges.push({ s: { r: 6, c: 1 }, e: { r: 6, c: wwColSpan } }); // WW
     merges.push({ s: { r: 6, c: 1 + wwColSpan }, e: { r: 6, c: wwColSpan + ptColSpan } }); // PT
     merges.push({ s: { r: 6, c: 1 + wwColSpan + ptColSpan }, e: { r: 6, c: wwColSpan + ptColSpan + saColSpan } }); // SA
-    merges.push({ s: { r: 6, c: lastColIdx - 1 }, e: { r: 7, c: lastColIdx - 1 } }); // Initial Grade
-    merges.push({ s: { r: 6, c: lastColIdx }, e: { r: 7, c: lastColIdx } }); // Final Grade
+    merges.push({ s: { r: 6, c: lastColIdx - 1 }, e: { r: headerRowSpanEnd, c: lastColIdx - 1 } }); // Initial Grade
+    merges.push({ s: { r: 6, c: lastColIdx }, e: { r: headerRowSpanEnd, c: lastColIdx } }); // Final Grade
 
     const headerRow1 = [
       createCell("Learner Name", { bold: true, color: "FFFFFF", bg: "107C41", align: "center" }),
@@ -20955,7 +21384,7 @@ function GradebookView({
       ...new Array(Math.max(0, wwColSpan - 1)).fill(createCell("", { bg: "107C41" })),
       
       // PT Header
-      createCell(`Performance Tasks (PT) - ${selectedSubject.ptWeight || 50}%`, { bold: true, color: "FFFFFF", bg: "107C41", align: "center" }),
+      createCell(`${recordConfig.ptLabel} (PT) - ${selectedSubject.ptWeight || 50}%`, { bold: true, color: "FFFFFF", bg: "107C41", align: "center" }),
       ...new Array(Math.max(0, ptColSpan - 1)).fill(createCell("", { bg: "107C41" })),
       
       // SA Header
@@ -20965,34 +21394,95 @@ function GradebookView({
       createCell("Initial Grade", { bold: true, color: "FFFFFF", bg: "107C41", align: "center" }),
       createCell("Final Term Grade", { bold: true, color: "FFFFFF", bg: "107C41", align: "center" })
     ];
-    
+
+    dataRows.push(headerRow1);
+
+    if (recordConfig.isGmrc) {
+      const domainRow: any[] = [createCell("", { bg: "107C41" })];
+      let curCol = 1;
+
+      // WW Domains
+      recordConfig.wwDomains.forEach(dom => {
+        const count = finalWWIndices.filter(i => i >= dom.startIndex && i < dom.startIndex + dom.count).length;
+        if (count > 0) {
+          if (count > 1) merges.push({ s: { r: 7, c: curCol }, e: { r: 7, c: curCol + count - 1 } });
+          domainRow.push(createCell(dom.label, { bold: true, color: "FFFFFF", bg: "1E4E79", align: "center" }));
+          for (let k = 1; k < count; k++) domainRow.push(createCell("", { bg: "1E4E79" }));
+          curCol += count;
+        }
+      });
+      // WW Summary columns merged vertically rows 7..8
+      ["Total", "PS", "WS"].forEach(lbl => {
+        merges.push({ s: { r: 7, c: curCol }, e: { r: 8, c: curCol } });
+        domainRow.push(createCell(lbl, { bold: true, color: "000000", bg: "C6E0B4", align: "center" }));
+        curCol += 1;
+      });
+
+      // PT Domains
+      recordConfig.ptDomains.forEach(dom => {
+        const count = finalPTIndices.filter(i => i >= dom.startIndex && i < dom.startIndex + dom.count).length;
+        if (count > 0) {
+          if (count > 1) merges.push({ s: { r: 7, c: curCol }, e: { r: 7, c: curCol + count - 1 } });
+          domainRow.push(createCell(dom.label, { bold: true, color: "FFFFFF", bg: "1E4E79", align: "center" }));
+          for (let k = 1; k < count; k++) domainRow.push(createCell("", { bg: "1E4E79" }));
+          curCol += count;
+        }
+      });
+      // PT Summary columns merged vertically rows 7..8
+      ["Total", "PS", "WS"].forEach(lbl => {
+        merges.push({ s: { r: 7, c: curCol }, e: { r: 8, c: curCol } });
+        domainRow.push(createCell(lbl, { bold: true, color: "000000", bg: "C6E0B4", align: "center" }));
+        curCol += 1;
+      });
+
+      // SA columns merged vertically rows 7..8
+      activeSTIndices.forEach(idx => {
+        merges.push({ s: { r: 7, c: curCol }, e: { r: 8, c: curCol } });
+        domainRow.push(createCell(`ST ${idx + 1}`, { bold: true, color: "FFFFFF", bg: "194D33", align: "center" }));
+        curCol += 1;
+      });
+      if (includeExam) {
+        merges.push({ s: { r: 7, c: curCol }, e: { r: 8, c: curCol } });
+        domainRow.push(createCell("Term Exam", { bold: true, color: "FFFFFF", bg: "194D33", align: "center" }));
+        curCol += 1;
+      }
+      ["Total", "PS", "WS"].forEach(lbl => {
+        merges.push({ s: { r: 7, c: curCol }, e: { r: 8, c: curCol } });
+        domainRow.push(createCell(lbl, { bold: true, color: "000000", bg: "C6E0B4", align: "center" }));
+        curCol += 1;
+      });
+
+      domainRow.push(createCell("", { bg: "107C41" }));
+      domainRow.push(createCell("", { bg: "107C41" }));
+      dataRows.push(domainRow);
+    }
+
     const headerRow2 = [
       createCell("", { bg: "107C41" }),
       
       // WW Subheaders (active only)
-      ...finalWWIndices.map(idx => createCell(String(idx + 1), { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })),
-      createCell("Total", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
-      createCell("PS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
-      createCell("WS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      ...finalWWIndices.map(idx => createCell(recordConfig.isGmrc ? getComponentItemInfo(recordConfig, 'ww', idx).code : String(idx + 1), { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })),
+      createCell(recordConfig.isGmrc ? "" : "Total", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      createCell(recordConfig.isGmrc ? "" : "PS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      createCell(recordConfig.isGmrc ? "" : "WS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
       
       // PT Subheaders (active only)
-      ...finalPTIndices.map(idx => createCell(String(idx + 1), { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })),
-      createCell("Total", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
-      createCell("PS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
-      createCell("WS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      ...finalPTIndices.map(idx => createCell(recordConfig.isGmrc ? getComponentItemInfo(recordConfig, 'pt', idx).code : String(idx + 1), { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })),
+      createCell(recordConfig.isGmrc ? "" : "Total", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      createCell(recordConfig.isGmrc ? "" : "PS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      createCell(recordConfig.isGmrc ? "" : "WS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
       
       // SA Subheaders (active only)
-      ...activeSTIndices.map(idx => createCell(`ST ${idx + 1}`, { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })),
-      ...(includeExam ? [createCell("Term Exam", { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })] : []),
-      createCell("Total", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
-      createCell("PS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
-      createCell("WS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      ...activeSTIndices.map(idx => createCell(recordConfig.isGmrc ? "" : `ST ${idx + 1}`, { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })),
+      ...(includeExam ? [createCell(recordConfig.isGmrc ? "" : "Term Exam", { bold: true, color: "FFFFFF", bg: "194D33", align: "center" })] : []),
+      createCell(recordConfig.isGmrc ? "" : "Total", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      createCell(recordConfig.isGmrc ? "" : "PS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
+      createCell(recordConfig.isGmrc ? "" : "WS", { bold: true, color: "000000", bg: "C6E0B4", align: "center" }),
       
       createCell("", { bg: "107C41" }),
       createCell("", { bg: "107C41" })
     ];
 
-    dataRows.push(headerRow1);
     dataRows.push(headerRow2);
 
     // 8. Row 8: HIGHEST POSSIBLE SCORE (HPS) Row
@@ -21224,6 +21714,24 @@ function GradebookView({
     );
   }
 
+  const cleanGradeForFirestore = (value: any): any => {
+    if (Array.isArray(value)) {
+      const out: any[] = [];
+      for (let k = 0; k < value.length; k++) {
+        out.push(value[k] === undefined ? '' : cleanGradeForFirestore(value[k]));
+      }
+      return out;
+    }
+    if (value && typeof value === 'object') {
+      return Object.fromEntries(
+        Object.entries(value)
+          .filter(([, v]) => v !== undefined)
+          .map(([k, v]) => [k, cleanGradeForFirestore(v)])
+      );
+    }
+    return value;
+  };
+
   const saveAllLocalGrades = async () => {
     if (!selectedSubject) { alert('Please select a subject.'); return; }
     if (!hasUnsavedChanges) { alert('No unsaved changes detected.'); return; }
@@ -21236,13 +21744,13 @@ function GradebookView({
         const existingGrades = { ...(student.grades || {}) };
         const existingSubjectGrades = { ...(existingGrades[selectedSubject.id] || {}) };
         const existingTermData = { ...(existingSubjectGrades[activeTerm] || {}) };
-        existingSubjectGrades[activeTerm] = {
+        existingSubjectGrades[activeTerm] = cleanGradeForFirestore({
           ...existingTermData, ...localTermData,
           writtenWorks: { ...(existingTermData.writtenWorks || {}), ...(localTermData.writtenWorks || {}) },
           performanceTasks: { ...(existingTermData.performanceTasks || {}), ...(localTermData.performanceTasks || {}) },
           summativeTests: { ...(existingTermData.summativeTests || {}), ...(localTermData.summativeTests || {}) },
           termExam: { ...(existingTermData.termExam || {}), ...(localTermData.termExam || {}) }
-        };
+        });
         existingGrades[selectedSubject.id] = existingSubjectGrades;
         updatedStudentsList.push({ ...student, grades: existingGrades });
       });
@@ -21364,6 +21872,9 @@ function GradebookView({
     const data = getStudentTermData(student);
     const updated = { ...data[categoryKey as keyof typeof data] } as any;
     updated.scores = [...(updated.scores || [])];
+    for (let k = 0; k < index; k++) {
+      if (updated.scores[k] === undefined) updated.scores[k] = '';
+    }
     updated.scores[index] = numValue;
 
     setLocalGrades(prev => {
@@ -21492,6 +22003,10 @@ function GradebookView({
         const data = getStudentTermData(student);
         const currentCategory = { ...(data as any)[categoryKey] };
         const arr = [...(currentCategory[field] || [])];
+        const holeDefault = field === 'maxScores' ? 0 : '';
+        for (let k = 0; k < index; k++) {
+          if (arr[k] === undefined) arr[k] = holeDefault;
+        }
         arr[index] = normalizedValue;
         const updatedCategory = { ...currentCategory, [field]: arr };
 
@@ -21550,7 +22065,7 @@ function GradebookView({
     return (
       <>
         <tr className="bg-slate-50 dark:bg-slate-800/50 border-b border-slate-200 dark:border-slate-800">
-          <td colSpan={27} className="sticky left-0 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 z-20">
+          <td colSpan={totalTableCols} className="sticky left-0 px-4 py-2 text-xs font-semibold text-slate-600 dark:text-slate-400 border-r border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 z-20">
             {label} Students ({validStudents.length})
           </td>
         </tr>
@@ -21604,12 +22119,14 @@ function GradebookView({
               </div>
             </td>
             {/* Written Works Inputs */}
-            {[0, 1, 2, 3, 4].map(i => {
+            {wwIndices.map(i => {
               const hps = refData.writtenWorks?.maxScores?.[i] || 0;
               const name = refData.writtenWorks?.names?.[i] || "";
               const hasHps = hps > 0;
               const isDisabled = !hasHps || isInactive || isNotOffered || isSubjectTermFinalized || isTermLocked;
-              const cellTitle = `WW${i+1}${name ? `: ${name}` : ''}${hasHps ? ` (HPS: ${hps})` : ' (No HPS set)'}`;
+              const itemInfo = getComponentItemInfo(recordConfig, 'ww', i);
+              const labelPrefix = itemInfo.domainShortLabel ? `WW ${itemInfo.domainShortLabel} ${itemInfo.code}` : `WW${i + 1}`;
+              const cellTitle = `${labelPrefix}${name ? `: ${name}` : ''}${hasHps ? ` (HPS: ${hps})` : ' (No HPS set)'}`;
               return (
                 <td key={`ww-${i}`} className={`p-1 border-r border-slate-200 dark:border-slate-800 text-center w-20 min-w-[80px] ${isNotOffered ? '!bg-black' : !hasHps ? 'bg-slate-50/20 dark:bg-slate-900/40' : 'bg-transparent'}`}>
                   <input 
@@ -21633,13 +22150,15 @@ function GradebookView({
       <td className={`bg-slate-50 dark:bg-slate-800/50 text-center text-xs font-bold border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-slate-800 dark:text-slate-200 ${isNotOffered ? '!bg-black !text-black pointer-events-none' : ''}`}>{grades.ww.ps.toFixed(2)}</td>
       <td className={`bg-slate-100 dark:bg-slate-700 text-center text-xs font-bold border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-slate-900 dark:text-slate-100 ${isNotOffered ? '!bg-black !text-black pointer-events-none' : ''}`}>{grades.ww.ws.toFixed(2)}</td>
 
-      {/* Performance Tasks Inputs */}
-      {[0, 1, 2, 3, 4].map(i => {
+      {/* Performance Tasks / Product/Performance Tasks Inputs */}
+      {ptIndices.map(i => {
         const hps = refData.performanceTasks?.maxScores?.[i] || 0;
         const name = refData.performanceTasks?.names?.[i] || "";
         const hasHps = hps > 0;
         const isDisabled = !hasHps || isInactive || isNotOffered || isSubjectTermFinalized || isTermLocked;
-        const cellTitle = `PT${i+1}${name ? `: ${name}` : ''}${hasHps ? ` (HPS: ${hps})` : ' (No HPS set)'}`;
+        const itemInfo = getComponentItemInfo(recordConfig, 'pt', i);
+        const labelPrefix = itemInfo.domainShortLabel ? `PT ${itemInfo.domainShortLabel} ${itemInfo.code}` : `PT${i + 1}`;
+        const cellTitle = `${labelPrefix}${name ? `: ${name}` : ''}${hasHps ? ` (HPS: ${hps})` : ' (No HPS set)'}`;
         return (
           <td key={`pt-${i}`} className={`p-1 border-r border-slate-200 dark:border-slate-800 text-center w-20 min-w-[80px] ${isNotOffered ? '!bg-black' : !hasHps ? 'bg-slate-50/20 dark:bg-slate-900/40' : 'bg-transparent'}`}>
             <input 
@@ -21985,14 +22504,17 @@ function GradebookView({
                   Written Works ({selectedSubject.wwWeight}%)
                 </h4>
                 <div className="space-y-2 text-slate-600 dark:text-slate-400">
-                  {[0, 1, 2, 3, 4].map(i => {
+                  {wwIndices.map(i => {
                     const hps = refData.writtenWorks?.maxScores?.[i] || 0;
                     const name = refData.writtenWorks?.names?.[i];
                     if (hps === 0 && !name) return null;
+                    const itemInfo = getComponentItemInfo(recordConfig, 'ww', i);
                     return (
                       <div key={`legend-ww-${i}`} className="flex justify-between items-center">
                         <span className="truncate pr-2">
-                          <strong className="mr-2">WW{i+1}:</strong>
+                          <strong className="mr-2">
+                            {itemInfo.domainShortLabel ? `${itemInfo.domainShortLabel} ${itemInfo.code}:` : `${itemInfo.code}:`}
+                          </strong>
                           {name || `Activity ${i+1}`}
                         </span>
                         <span>{hps > 0 ? hps : '-'}</span>
@@ -22005,17 +22527,20 @@ function GradebookView({
               <div>
                 <h4 className="font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
                   <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full" />
-                  Performance Tasks ({selectedSubject.ptWeight}%)
+                  {recordConfig.ptLabel} ({selectedSubject.ptWeight}%)
                 </h4>
                 <div className="space-y-2 text-slate-600 dark:text-slate-400">
-                  {[0, 1, 2, 3, 4].map(i => {
+                  {ptIndices.map(i => {
                     const hps = refData.performanceTasks?.maxScores?.[i] || 0;
                     const name = refData.performanceTasks?.names?.[i];
                     if (hps === 0 && !name) return null;
+                    const itemInfo = getComponentItemInfo(recordConfig, 'pt', i);
                     return (
                       <div key={`legend-pt-${i}`} className="flex justify-between items-center">
                         <span className="truncate pr-2">
-                          <strong className="mr-2">PT{i+1}:</strong>
+                          <strong className="mr-2">
+                            {itemInfo.domainShortLabel ? `${itemInfo.domainShortLabel} ${itemInfo.code}:` : `${itemInfo.code}:`}
+                          </strong>
                           {name || `Task ${i+1}`}
                         </span>
                         <span>{hps > 0 ? hps : '-'}</span>
@@ -22062,33 +22587,101 @@ function GradebookView({
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
           <div className="relative">
-            <table className="w-full border-collapse text-xs border border-slate-200 dark:border-slate-800 min-w-[1800px]">
+            <table className={`w-full border-collapse text-xs border border-slate-200 dark:border-slate-800 ${recordConfig.isGmrc ? 'min-w-[2650px]' : 'min-w-[1800px]'}`}>
                <thead className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
                  {/* Visual Header Grouping */}
                  <tr className="bg-slate-50 dark:bg-slate-800 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
-                   <th className="sticky left-0 bg-slate-50 dark:bg-slate-800 z-40 px-4 py-3 border border-slate-200 dark:border-slate-700 text-left min-w-[220px] text-slate-700 dark:text-slate-200" rowSpan={2}>Learner Name</th>
-                  <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold uppercase text-[11px] tracking-wider" colSpan={8}>
+                   <th className="sticky left-0 bg-slate-50 dark:bg-slate-800 z-40 px-4 py-3 border border-slate-200 dark:border-slate-700 text-left min-w-[220px] text-slate-700 dark:text-slate-200" rowSpan={recordConfig.isGmrc ? 3 : 2}>Learner Name</th>
+                  <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold uppercase text-[11px] tracking-wider" colSpan={recordConfig.wwCount + 3}>
                     Written Works ({selectedSubject.wwWeight}%)
                   </th>
-                  <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold uppercase text-[11px] tracking-wider" colSpan={8}>
-                    Performance Tasks ({selectedSubject.ptWeight}%)
+                  <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold uppercase text-[11px] tracking-wider" colSpan={recordConfig.ptCount + 3}>
+                    {recordConfig.ptLabel} ({selectedSubject.ptWeight}%)
                   </th>
                   <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 font-semibold uppercase text-[11px] tracking-wider" colSpan={8}>
                     Examinations (EXs) ({selectedSubject.taWeight}%)
                   </th>
-                  <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 w-22 min-w-[88px] text-[10px] font-semibold" rowSpan={2}>Initial Grade</th>
-                  <th className="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 w-24 min-w-[96px] font-bold text-xs" rowSpan={2}>Term Grade</th>
+                  <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 w-22 min-w-[88px] text-[10px] font-semibold" rowSpan={recordConfig.isGmrc ? 3 : 2}>Initial Grade</th>
+                  <th className="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 w-24 min-w-[96px] font-bold text-xs" rowSpan={recordConfig.isGmrc ? 3 : 2}>Term Grade</th>
                 </tr>
+
+                {recordConfig.isGmrc && (
+                  <tr className="bg-slate-100/80 dark:bg-slate-800/80 text-[10px] font-bold uppercase tracking-wider text-slate-700 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700">
+                    {recordConfig.wwDomains.map((dom, dIdx) => (
+                      <th
+                        key={`ww-dom-${dom.key}`}
+                        colSpan={dom.count}
+                        className={`px-2 py-1.5 border border-slate-200 dark:border-slate-700 text-center ${
+                          dIdx === 0
+                            ? 'bg-blue-50/80 dark:bg-blue-950/30 text-blue-800 dark:text-blue-200'
+                            : 'bg-indigo-50/80 dark:bg-indigo-950/30 text-indigo-800 dark:text-indigo-200'
+                        }`}
+                      >
+                        {dom.label}
+                      </th>
+                    ))}
+                    <th rowSpan={2} className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">Total</th>
+                    <th rowSpan={2} className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">PS</th>
+                    <th rowSpan={2} className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-bold text-center">WS</th>
+
+                    {recordConfig.ptDomains.map((dom, dIdx) => (
+                      <th
+                        key={`pt-dom-${dom.key}`}
+                        colSpan={dom.count}
+                        className={`px-2 py-1.5 border border-slate-200 dark:border-slate-700 text-center ${
+                          dIdx === 0
+                            ? 'bg-emerald-50/80 dark:bg-emerald-950/30 text-emerald-800 dark:text-emerald-200'
+                            : dIdx === 1
+                              ? 'bg-teal-50/80 dark:bg-teal-950/30 text-teal-800 dark:text-teal-200'
+                              : 'bg-violet-50/80 dark:bg-violet-950/30 text-violet-800 dark:text-violet-200'
+                        }`}
+                      >
+                        {dom.label}
+                      </th>
+                    ))}
+                    <th rowSpan={2} className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">Total</th>
+                    <th rowSpan={2} className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">PS</th>
+                    <th rowSpan={2} className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 border border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-bold text-center">WS</th>
+
+                    {[0, 1].map(i => {
+                      const name = refData.summativeTests?.names?.[i] || "";
+                      const hps = refData.summativeTests?.maxScores?.[i] || 0;
+                      return (
+                        <th key={`sth-gmrc-${i}`} rowSpan={2} className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] font-normal bg-white dark:bg-slate-900" title={`Summative Test ${i+1}${name ? `: ${name}` : ''} (HPS: ${hps})`}>
+                          <div className="flex flex-col items-center gap-1 py-1">
+                            <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300">ST{i+1}</span>
+                            <input
+                              type="text"
+                              disabled={isNotOffered || isYearEndFinalized}
+                              value={name}
+                              onChange={(e) => handleMassUpdate('summative', 'names', i, e.target.value)}
+                              placeholder="Title"
+                              className="w-full text-center bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-slate-500 outline-none py-0.5 px-1 text-[10px] text-slate-800 dark:text-slate-200"
+                            />
+                          </div>
+                        </th>
+                      );
+                    })}
+                    <th rowSpan={2} className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] text-center font-bold bg-white dark:bg-slate-900">TE</th>
+                    <th rowSpan={2} className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS ST1</th>
+                    <th rowSpan={2} className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS ST2</th>
+                    <th rowSpan={2} className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS TE</th>
+                    <th rowSpan={2} className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center font-bold">PS</th>
+                    <th rowSpan={2} className="bg-amber-50/80 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-black text-center">WS</th>
+                  </tr>
+                )}
+
                 <tr className="bg-white dark:bg-slate-900 text-[10px] font-medium text-slate-500 dark:text-slate-400 border-b border-slate-200 dark:border-slate-800">
                   {/* WW sub-headers */}
-                  {[0, 1, 2, 3, 4].map(i => {
+                  {wwIndices.map(i => {
                     const name = refData.writtenWorks?.names?.[i] || "";
                     const hps = refData.writtenWorks?.maxScores?.[i] || 0;
+                    const itemInfo = getComponentItemInfo(recordConfig, 'ww', i);
                     return (
-                      <th key={`wwh-${i}`} className="p-1 border border-slate-200 dark:border-slate-800 w-20 min-w-[80px] font-normal" title={`Written Work ${i+1}${name ? `: ${name}` : ''} (HPS: ${hps})`}>
+                      <th key={`wwh-${i}`} className="p-1 border border-slate-200 dark:border-slate-800 w-20 min-w-[80px] font-normal" title={`${itemInfo.domainLabel ? `${itemInfo.domainLabel} ` : 'Written Work '}${itemInfo.code}${name ? `: ${name}` : ''} (HPS: ${hps})`}>
                         <div className="flex flex-col items-center gap-1 py-1">
                           <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300">
-                            WW{i+1}
+                            {itemInfo.code}
                           </span>
                           <input 
                             type="text"
@@ -22096,26 +22689,31 @@ function GradebookView({
                             value={name}
                             onChange={(e) => handleMassUpdate('written', 'names', i, e.target.value)}
                             placeholder="Title"
-                            title={`WW${i+1} Activity Title / Topic Description`}
+                            title={`${itemInfo.code} Activity Title / Topic Description`}
                             className={`w-full text-center bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-slate-500 focus:border-solid outline-none py-0.5 px-1 text-[10px] text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all ${(isNotOffered || isYearEndFinalized || isSubjectTermFinalized) ? 'cursor-not-allowed opacity-50' : ''}`}
                           />
                         </div>
                       </th>
                     );
                   })}
-                  <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">Total</th>
-                  <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">PS</th>
-                  <th className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-bold text-center">WS</th>
+                  {!recordConfig.isGmrc && (
+                    <>
+                      <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">Total</th>
+                      <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">PS</th>
+                      <th className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-bold text-center">WS</th>
+                    </>
+                  )}
                   
                   {/* PT sub-headers */}
-                  {[0, 1, 2, 3, 4].map(i => {
+                  {ptIndices.map(i => {
                     const name = refData.performanceTasks?.names?.[i] || "";
                     const hps = refData.performanceTasks?.maxScores?.[i] || 0;
+                    const itemInfo = getComponentItemInfo(recordConfig, 'pt', i);
                     return (
-                      <th key={`pth-${i}`} className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] font-normal" title={`Performance Task ${i+1}${name ? `: ${name}` : ''} (HPS: ${hps})`}>
+                      <th key={`pth-${i}`} className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] font-normal" title={`${itemInfo.domainLabel ? `${itemInfo.domainLabel} ` : 'Performance Task '}${itemInfo.code}${name ? `: ${name}` : ''} (HPS: ${hps})`}>
                         <div className="flex flex-col items-center gap-1 py-1">
                           <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300">
-                            PT{i+1}
+                            {itemInfo.code}
                           </span>
                           <input 
                             type="text"
@@ -22123,43 +22721,47 @@ function GradebookView({
                             value={name}
                             onChange={(e) => handleMassUpdate('performance', 'names', i, e.target.value)}
                             placeholder="Title"
-                            title={`PT${i+1} Activity Title / Topic Description`}
+                            title={`${itemInfo.code} Activity Title / Topic Description`}
                             className={`w-full text-center bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-slate-500 focus:border-solid outline-none py-0.5 px-1 text-[10px] text-slate-800 dark:text-slate-200 placeholder:text-slate-400 dark:placeholder:text-slate-500 transition-all ${(isNotOffered || isYearEndFinalized || isSubjectTermFinalized) ? 'cursor-not-allowed opacity-50' : ''}`}
                           />
                         </div>
                       </th>
                     );
                   })}
-                  <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">Total</th>
-                  <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">PS</th>
-                  <th className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-bold text-center">WS</th>
+                  {!recordConfig.isGmrc && (
+                    <>
+                      <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">Total</th>
+                      <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center">PS</th>
+                      <th className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-bold text-center">WS</th>
 
-                  {/* EXAMINATIONS sub-headers */}
-                  {[0, 1].map(i => {
-                    const name = refData.summativeTests?.names?.[i] || "";
-                    const hps = refData.summativeTests?.maxScores?.[i] || 0;
-                    return (
-                      <th key={`sth-${i}`} className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] font-normal" title={`Summative Test ${i+1}${name ? `: ${name}` : ''} (HPS: ${hps})`}>
-                        <div className="flex flex-col items-center gap-1 py-1">
-                          <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300">ST{i+1}</span>
-                          <input
-                            type="text"
-                            disabled={isNotOffered || isYearEndFinalized}
-                            value={name}
-                            onChange={(e) => handleMassUpdate('summative', 'names', i, e.target.value)}
-                            placeholder="Title"
-                            className="w-full text-center bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-slate-500 outline-none py-0.5 px-1 text-[10px] text-slate-800 dark:text-slate-200"
-                          />
-                        </div>
-                      </th>
-                    );
-                  })}
-                  <th className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] text-center font-bold">TE</th>
-                  <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS ST1</th>
-                  <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS ST2</th>
-                  <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS TE</th>
-                  <th className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center font-bold">PS</th>
-                  <th className="bg-amber-50/80 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-black text-center">WS</th>
+                      {/* EXAMINATIONS sub-headers */}
+                      {[0, 1].map(i => {
+                        const name = refData.summativeTests?.names?.[i] || "";
+                        const hps = refData.summativeTests?.maxScores?.[i] || 0;
+                        return (
+                          <th key={`sth-${i}`} className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] font-normal" title={`Summative Test ${i+1}${name ? `: ${name}` : ''} (HPS: ${hps})`}>
+                            <div className="flex flex-col items-center gap-1 py-1">
+                              <span className="text-[9px] font-bold text-slate-700 dark:text-slate-300">ST{i+1}</span>
+                              <input
+                                type="text"
+                                disabled={isNotOffered || isYearEndFinalized}
+                                value={name}
+                                onChange={(e) => handleMassUpdate('summative', 'names', i, e.target.value)}
+                                placeholder="Title"
+                                className="w-full text-center bg-transparent border-b border-dashed border-slate-300 dark:border-slate-600 focus:border-slate-500 outline-none py-0.5 px-1 text-[10px] text-slate-800 dark:text-slate-200"
+                              />
+                            </div>
+                          </th>
+                        );
+                      })}
+                      <th className="p-1 border-r border-slate-200 dark:border-slate-800 w-20 min-w-[80px] text-center font-bold">TE</th>
+                      <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS ST1</th>
+                      <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS ST2</th>
+                      <th className="bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-r border-slate-200 dark:border-slate-700 w-20 min-w-[80px] text-center font-bold">WS TE</th>
+                      <th className="bg-slate-100/80 dark:bg-slate-800/80 text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] text-center font-bold">PS</th>
+                      <th className="bg-amber-50/80 dark:bg-amber-950/60 text-amber-950 dark:text-amber-200 border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px] font-black text-center">WS</th>
+                    </>
+                  )}
                 </tr>
                 {/* HIGHEST POSSIBLE SCORE ROW */}
                 <tr className="bg-slate-50 dark:bg-slate-800 border-b border-slate-200 dark:border-slate-700">
@@ -22167,7 +22769,7 @@ function GradebookView({
                     <div className="text-[10px] font-bold uppercase tracking-widest">Highest Possible Score</div>
                   </td>
                   {/* WW HPS */}
-                  {[0, 1, 2, 3, 4].map(i => (
+                  {wwIndices.map(i => (
                     <td key={`wwhps-${i}`} className="p-1 border-r border-slate-200 dark:border-slate-700 text-center w-20 min-w-[80px]">
                       <input 
                         type="text"
@@ -22181,13 +22783,13 @@ function GradebookView({
                     </td>
                   ))}
                   <td className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-center border-r border-slate-200 dark:border-slate-700 py-2 w-16 min-w-[64px]">
-                    {(refData.writtenWorks?.maxScores || []).reduce((a: number, b: any) => a + (Number(b) || 0), 0) || ""}
+                    {wwIndices.reduce((a: number, idx: number) => a + (Number(refData.writtenWorks?.maxScores?.[idx]) || 0), 0) || ""}
                   </td>
                   <td className="border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px]"></td>
                   <td className="border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px]"></td>
 
                   {/* PT HPS */}
-                  {[0, 1, 2, 3, 4].map(i => (
+                  {ptIndices.map(i => (
                     <td key={`pthps-${i}`} className="p-1 border-r border-slate-200 dark:border-slate-700 text-center w-20 min-w-[80px]">
                       <input 
                         type="text"
@@ -22201,7 +22803,7 @@ function GradebookView({
                     </td>
                   ))}
                   <td className="bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-center border-r border-slate-200 dark:border-slate-700 py-2 w-16 min-w-[64px]">
-                    {(refData.performanceTasks?.maxScores || []).reduce((a: number, b: any) => a + (Number(b) || 0), 0) || ""}
+                    {ptIndices.reduce((a: number, idx: number) => a + (Number(refData.performanceTasks?.maxScores?.[idx]) || 0), 0) || ""}
                   </td>
                   <td className="border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px]"></td>
                   <td className="border-r border-slate-200 dark:border-slate-700 w-16 min-w-[64px]"></td>
@@ -22236,6 +22838,8 @@ function GradebookView({
                   <td className="bg-slate-50 dark:bg-slate-800 text-center font-bold">40</td>
                   <td className="bg-slate-100 dark:bg-slate-700 text-center font-black">100</td>
                   <td className="bg-slate-100 dark:bg-slate-700 text-center font-black">{selectedSubject.taWeight}%</td>
+                  <td className="bg-slate-50 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700"></td>
+                  <td className="bg-slate-50 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700"></td>
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
@@ -22396,86 +23000,178 @@ function GradebookView({
                     Written Works (WW) — {selectedSubject.wwWeight}%
                   </h4>
                 </div>
-                <div className="space-y-2">
-                  {[0, 1, 2, 3, 4].map(i => {
-                    const name = refData.writtenWorks?.names?.[i] || "";
-                    const hps = refData.writtenWorks?.maxScores?.[i] ?? "";
-                    return (
-                      <div key={`modal-ww-${i}`} className="grid grid-cols-12 gap-3 items-center p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                        <div className="col-span-2 sm:col-span-1">
-                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block text-center">WW{i+1}</span>
-                        </div>
-                        <div className="col-span-6 sm:col-span-8">
-                          <input 
-                            type="text"
-                            disabled={isNotOffered || isYearEndFinalized}
-                            value={name}
-                            onChange={(e) => handleMassUpdate('written', 'names', i, e.target.value)}
-                            placeholder={`Title (e.g. Quiz ${i+1})`}
-                            className="w-full text-sm p-2 bg-transparent border-b border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
-                          />
-                        </div>
-                        <div className="col-span-4 sm:col-span-3 flex items-center gap-2">
-                          <span className="text-xs text-slate-500">HPS:</span>
-                          <input 
-                            type="text"
-                            inputMode="numeric"
-                            disabled={isNotOffered || isYearEndFinalized}
-                            value={hps === 0 ? "" : hps}
-                            onChange={(e) => handleMassUpdate('written', 'maxScores', i, e.target.value)}
-                            placeholder="-"
-                            className="w-full text-sm font-medium text-center p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
-                          />
+                {recordConfig.isGmrc ? (
+                  <div className="space-y-4">
+                    {recordConfig.wwDomains.map(dom => (
+                      <div key={`modal-ww-dom-${dom.key}`} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/40 dark:bg-slate-800/30">
+                        <div className="text-xs font-bold uppercase tracking-wider text-blue-600 dark:text-blue-400 mb-2">{dom.label} ({dom.count} Columns)</div>
+                        <div className="space-y-2">
+                          {Array.from({ length: dom.count }, (_, k) => dom.startIndex + k).map(i => {
+                            const name = refData.writtenWorks?.names?.[i] || "";
+                            const hps = refData.writtenWorks?.maxScores?.[i] ?? "";
+                            const itemInfo = getComponentItemInfo(recordConfig, 'ww', i);
+                            return (
+                              <div key={`modal-ww-${i}`} className="grid grid-cols-12 gap-3 items-center p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                <div className="col-span-2 sm:col-span-1">
+                                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300 block text-center">{itemInfo.code}</span>
+                                </div>
+                                <div className="col-span-6 sm:col-span-8">
+                                  <input 
+                                    type="text"
+                                    disabled={isNotOffered || isYearEndFinalized}
+                                    value={name}
+                                    onChange={(e) => handleMassUpdate('written', 'names', i, e.target.value)}
+                                    placeholder={`Title (${dom.shortLabel} ${i - dom.startIndex + 1})`}
+                                    className="w-full text-sm p-2 bg-transparent border-b border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                                  />
+                                </div>
+                                <div className="col-span-4 sm:col-span-3 flex items-center gap-2">
+                                  <span className="text-xs text-slate-500">HPS:</span>
+                                  <input 
+                                    type="text"
+                                    inputMode="numeric"
+                                    disabled={isNotOffered || isYearEndFinalized}
+                                    value={hps === 0 ? "" : hps}
+                                    onChange={(e) => handleMassUpdate('written', 'maxScores', i, e.target.value)}
+                                    placeholder="-"
+                                    className="w-full text-sm font-medium text-center p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {wwIndices.map(i => {
+                      const name = refData.writtenWorks?.names?.[i] || "";
+                      const hps = refData.writtenWorks?.maxScores?.[i] ?? "";
+                      return (
+                        <div key={`modal-ww-${i}`} className="grid grid-cols-12 gap-3 items-center p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <div className="col-span-2 sm:col-span-1">
+                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block text-center">WW{i+1}</span>
+                          </div>
+                          <div className="col-span-6 sm:col-span-8">
+                            <input 
+                              type="text"
+                              disabled={isNotOffered || isYearEndFinalized}
+                              value={name}
+                              onChange={(e) => handleMassUpdate('written', 'names', i, e.target.value)}
+                              placeholder={`Title (e.g. Quiz ${i+1})`}
+                              className="w-full text-sm p-2 bg-transparent border-b border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-3 flex items-center gap-2">
+                            <span className="text-xs text-slate-500">HPS:</span>
+                            <input 
+                              type="text"
+                              inputMode="numeric"
+                              disabled={isNotOffered || isYearEndFinalized}
+                              value={hps === 0 ? "" : hps}
+                              onChange={(e) => handleMassUpdate('written', 'maxScores', i, e.target.value)}
+                              placeholder="-"
+                              className="w-full text-sm font-medium text-center p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
-              {/* Performance Tasks Section */}
+              {/* Performance Tasks / Product/Performance Tasks Section */}
               <div>
                 <div className="flex items-center justify-between mb-3">
                   <h4 className="text-sm font-semibold text-slate-700 dark:text-slate-300 flex items-center gap-2">
                     <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full"></span>
-                    Performance Tasks (PT) — {selectedSubject.ptWeight}%
+                    {recordConfig.ptLabel} (PT) — {selectedSubject.ptWeight}%
                   </h4>
                 </div>
-                <div className="space-y-2">
-                  {[0, 1, 2, 3, 4].map(i => {
-                    const name = refData.performanceTasks?.names?.[i] || "";
-                    const hps = refData.performanceTasks?.maxScores?.[i] ?? "";
-                    return (
-                      <div key={`modal-pt-${i}`} className="grid grid-cols-12 gap-3 items-center p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
-                        <div className="col-span-2 sm:col-span-1">
-                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block text-center">PT{i+1}</span>
-                        </div>
-                        <div className="col-span-6 sm:col-span-8">
-                          <input 
-                            type="text"
-                            disabled={isNotOffered || isYearEndFinalized}
-                            value={name}
-                            onChange={(e) => handleMassUpdate('performance', 'names', i, e.target.value)}
-                            placeholder={`Title (e.g. Task ${i+1})`}
-                            className="w-full text-sm p-2 bg-transparent border-b border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
-                          />
-                        </div>
-                        <div className="col-span-4 sm:col-span-3 flex items-center gap-2">
-                          <span className="text-xs text-slate-500">HPS:</span>
-                          <input 
-                            type="text"
-                            inputMode="numeric"
-                            disabled={isNotOffered || isYearEndFinalized}
-                            value={hps === 0 ? "" : hps}
-                            onChange={(e) => handleMassUpdate('performance', 'maxScores', i, e.target.value)}
-                            placeholder="-"
-                            className="w-full text-sm font-medium text-center p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
-                          />
+                {recordConfig.isGmrc ? (
+                  <div className="space-y-4">
+                    {recordConfig.ptDomains.map(dom => (
+                      <div key={`modal-pt-dom-${dom.key}`} className="rounded-xl border border-slate-200 dark:border-slate-700 p-3 bg-slate-50/40 dark:bg-slate-800/30">
+                        <div className="text-xs font-bold uppercase tracking-wider text-emerald-600 dark:text-emerald-400 mb-2">{dom.label} ({dom.count} Columns)</div>
+                        <div className="space-y-2">
+                          {Array.from({ length: dom.count }, (_, k) => dom.startIndex + k).map(i => {
+                            const name = refData.performanceTasks?.names?.[i] || "";
+                            const hps = refData.performanceTasks?.maxScores?.[i] ?? "";
+                            const itemInfo = getComponentItemInfo(recordConfig, 'pt', i);
+                            return (
+                              <div key={`modal-pt-${i}`} className="grid grid-cols-12 gap-3 items-center p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                                <div className="col-span-2 sm:col-span-1">
+                                  <span className="text-xs font-bold text-slate-600 dark:text-slate-300 block text-center">{itemInfo.code}</span>
+                                </div>
+                                <div className="col-span-6 sm:col-span-8">
+                                  <input 
+                                    type="text"
+                                    disabled={isNotOffered || isYearEndFinalized}
+                                    value={name}
+                                    onChange={(e) => handleMassUpdate('performance', 'names', i, e.target.value)}
+                                    placeholder={`Title (${dom.shortLabel} ${i - dom.startIndex + 1})`}
+                                    className="w-full text-sm p-2 bg-transparent border-b border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                                  />
+                                </div>
+                                <div className="col-span-4 sm:col-span-3 flex items-center gap-2">
+                                  <span className="text-xs text-slate-500">HPS:</span>
+                                  <input 
+                                    type="text"
+                                    inputMode="numeric"
+                                    disabled={isNotOffered || isYearEndFinalized}
+                                    value={hps === 0 ? "" : hps}
+                                    onChange={(e) => handleMassUpdate('performance', 'maxScores', i, e.target.value)}
+                                    placeholder="-"
+                                    className="w-full text-sm font-medium text-center p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                                  />
+                                </div>
+                              </div>
+                            );
+                          })}
                         </div>
                       </div>
-                    );
-                  })}
-                </div>
+                    ))}
+                  </div>
+                ) : (
+                  <div className="space-y-2">
+                    {ptIndices.map(i => {
+                      const name = refData.performanceTasks?.names?.[i] || "";
+                      const hps = refData.performanceTasks?.maxScores?.[i] ?? "";
+                      return (
+                        <div key={`modal-pt-${i}`} className="grid grid-cols-12 gap-3 items-center p-2 rounded-lg hover:bg-slate-50 dark:hover:bg-slate-800 transition-colors">
+                          <div className="col-span-2 sm:col-span-1">
+                            <span className="text-xs font-medium text-slate-500 dark:text-slate-400 block text-center">PT{i+1}</span>
+                          </div>
+                          <div className="col-span-6 sm:col-span-8">
+                            <input 
+                              type="text"
+                              disabled={isNotOffered || isYearEndFinalized}
+                              value={name}
+                              onChange={(e) => handleMassUpdate('performance', 'names', i, e.target.value)}
+                              placeholder={`Title (e.g. Task ${i+1})`}
+                              className="w-full text-sm p-2 bg-transparent border-b border-slate-200 dark:border-slate-700 outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                            />
+                          </div>
+                          <div className="col-span-4 sm:col-span-3 flex items-center gap-2">
+                            <span className="text-xs text-slate-500">HPS:</span>
+                            <input 
+                              type="text"
+                              inputMode="numeric"
+                              disabled={isNotOffered || isYearEndFinalized}
+                              value={hps === 0 ? "" : hps}
+                              onChange={(e) => handleMassUpdate('performance', 'maxScores', i, e.target.value)}
+                              placeholder="-"
+                              className="w-full text-sm font-medium text-center p-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg outline-none focus:border-indigo-500 text-slate-800 dark:text-slate-200"
+                            />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
               </div>
 
               {/* Summative Tests Section */}
@@ -22578,9 +23274,59 @@ function GradebookView({
               <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between"><div><h3 className="text-base font-black text-slate-900 dark:text-white">{formatStudentName(modalStudent)}</h3><p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{selectedSubject.name} • Term {activeTerm} • Individual Grade Record</p></div><button type="button" onClick={closeStudentGradeEditor} className="w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"><X size={18}/></button></div>
               <div className="p-6 overflow-y-auto custom-scrollbar space-y-6">
                 {readOnly && <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold flex items-center gap-2"><Lock size={14}/> This learner/term is locked. Grades can be viewed but not edited.</div>}
-                <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-blue-600">Written Works ({selectedSubject.wwWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.ww.ps.toFixed(2)} • WS {grades.ww.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">{[0,1,2,3,4].map(i => field('written',i,data.writtenWorks?.names?.[i] || `WW${i+1}`))}</div></div>
-                <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-emerald-600">Performance Tasks ({selectedSubject.ptWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.pt.ps.toFixed(2)} • WS {grades.pt.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">{[0,1,2,3,4].map(i => field('performance',i,data.performanceTasks?.names?.[i] || `PT${i+1}`))}</div></div>
-                <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-amber-600">All Examinations ({selectedSubject.taWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.ta.ps.toFixed(2)} • WS {grades.ta.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[0,1].map(i => field('summative',i,data.summativeTests?.names?.[i] || `ST${i+1}`))}<div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3"><div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-slate-500">Term Examination</span><span className="text-[10px] font-bold text-slate-400">HPS: {Number(data.termExam?.maxScore)||'-'}</span></div><input type="text" inputMode="numeric" disabled={readOnly || !(Number(data.termExam?.maxScore)>0)} value={data.termExam?.score ?? ''} placeholder={Number(data.termExam?.maxScore)>0 ? '-' : ''} onChange={e => handleExamChange(modalStudent.id,e.target.value)} className="w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400"/></div></div></div>
+                <div>
+                  <div className="flex justify-between mb-3">
+                    <h4 className="text-xs font-black uppercase tracking-widest text-blue-600">Written Works ({selectedSubject.wwWeight}%)</h4>
+                    <span className="text-xs font-bold text-slate-500">PS {grades.ww.ps.toFixed(2)} • WS {grades.ww.ws.toFixed(2)}</span>
+                  </div>
+                  {recordConfig.isGmrc ? (
+                    <div className="space-y-4">
+                      {recordConfig.wwDomains.map(dom => (
+                        <div key={`ind-ww-dom-${dom.key}`} className="space-y-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{dom.label}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                            {Array.from({ length: dom.count }, (_, k) => dom.startIndex + k).map(i => {
+                              const itemInfo = getComponentItemInfo(recordConfig, 'ww', i);
+                              const customName = data.writtenWorks?.names?.[i];
+                              return <React.Fragment key={`ind-ww-${i}`}>{field('written', i, customName ? `${itemInfo.code}: ${customName}` : itemInfo.code)}</React.Fragment>;
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                      {wwIndices.map(i => <React.Fragment key={`ind-ww-${i}`}>{field('written', i, data.writtenWorks?.names?.[i] || `WW${i+1}`)}</React.Fragment>)}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <div className="flex justify-between mb-3">
+                    <h4 className="text-xs font-black uppercase tracking-widest text-emerald-600">{recordConfig.ptLabel} ({selectedSubject.ptWeight}%)</h4>
+                    <span className="text-xs font-bold text-slate-500">PS {grades.pt.ps.toFixed(2)} • WS {grades.pt.ws.toFixed(2)}</span>
+                  </div>
+                  {recordConfig.isGmrc ? (
+                    <div className="space-y-4">
+                      {recordConfig.ptDomains.map(dom => (
+                        <div key={`ind-pt-dom-${dom.key}`} className="space-y-2">
+                          <div className="text-[11px] font-bold uppercase tracking-wider text-slate-500">{dom.label}</div>
+                          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                            {Array.from({ length: dom.count }, (_, k) => dom.startIndex + k).map(i => {
+                              const itemInfo = getComponentItemInfo(recordConfig, 'pt', i);
+                              const customName = data.performanceTasks?.names?.[i];
+                              return <React.Fragment key={`ind-pt-${i}`}>{field('performance', i, customName ? `${itemInfo.code}: ${customName}` : itemInfo.code)}</React.Fragment>;
+                            })}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
+                      {ptIndices.map(i => <React.Fragment key={`ind-pt-${i}`}>{field('performance', i, data.performanceTasks?.names?.[i] || `PT${i+1}`)}</React.Fragment>)}
+                    </div>
+                  )}
+                </div>
+                <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-amber-600">All Examinations ({selectedSubject.taWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.ta.ps.toFixed(2)} • WS {grades.ta.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[0,1].map(i => <React.Fragment key={`ind-st-${i}`}>{field('summative',i,data.summativeTests?.names?.[i] || `ST${i+1}`)}</React.Fragment>)}<div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3"><div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-slate-500">Term Examination</span><span className="text-[10px] font-bold text-slate-400">HPS: {Number(data.termExam?.maxScore)||'-'}</span></div><input type="text" inputMode="numeric" disabled={readOnly || !(Number(data.termExam?.maxScore)>0)} value={data.termExam?.score ?? ''} placeholder={Number(data.termExam?.maxScore)>0 ? '-' : ''} onChange={e => handleExamChange(modalStudent.id,e.target.value)} className="w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400"/></div></div></div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4 text-center border border-slate-200 dark:border-slate-700"><div className="text-[9px] font-black uppercase text-slate-400">Initial Grade</div><div className="text-2xl font-black mt-1 text-slate-900 dark:text-white">{grades.initial.toFixed(2)}</div></div><div className="rounded-xl bg-indigo-50 dark:bg-indigo-900/20 p-4 text-center border border-indigo-200 dark:border-indigo-900"><div className="text-[9px] font-black uppercase text-indigo-500">Term Grade</div><div className="text-2xl font-black mt-1 text-indigo-700 dark:text-indigo-300">{grades.final > 0 ? grades.final : '--'}</div></div><div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-4 text-center border border-amber-200 dark:border-amber-900"><div className="text-[9px] font-black uppercase text-amber-600">EXs PS</div><div className="text-2xl font-black mt-1 text-amber-700 dark:text-amber-300">{grades.ta.ps.toFixed(2)}</div></div></div>
               </div>
               <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50/80 dark:bg-slate-900"><button type="button" onClick={closeStudentGradeEditor} className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">Close</button><button type="button" onClick={saveSelectedStudentGrades} disabled={isSavingStudentGrade || readOnly} className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-2">{isSavingStudentGrade ? <Loader2 size={14} className="animate-spin"/> : <Save size={14}/>} {isSavingStudentGrade ? 'Saving...' : 'Update & Save Grades'}</button></div>
@@ -31337,7 +32083,7 @@ function StudentPortal({
                                    )}
                                    {isSibCovered && (
                                      <span className="bg-purple-100 text-purple-800 text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded tracking-widest">
-                                       Sibling Covered Disabled
+                                       Sibling Coverage Active
                                      </span>
                                    )}
                                  </div>
@@ -31355,7 +32101,7 @@ function StudentPortal({
                                  <div>
                                    {isSibCovered ? (
                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-purple-50 text-purple-700 text-[10px] font-extrabold rounded-full uppercase border border-purple-100">
-                                       <CheckCircle size={10} /> Sibling Covered
+                                       <CheckCircle size={10} /> Sibling Coverage Active
                                      </span>
                                    ) : isFullySettled ? (
                                      <span className="inline-flex items-center gap-1 px-2.5 py-1 bg-emerald-50 text-emerald-700 text-[10px] font-extrabold rounded-full uppercase border border-emerald-100">
@@ -32037,6 +32783,7 @@ function StudentPortal({
                      {(() => {
                         const grades = calculateGrade(student, selectedTermDetail.subject, selectedTermDetail.term);
                         const rawData = student.grades?.[selectedTermDetail.subject.id]?.[selectedTermDetail.term] || DEFAULT_TERM_DATA;
+                        const detailConfig = getSubjectRecordConfig(selectedTermDetail.subject);
                         
                         return (
                            <div className="space-y-10">
@@ -32044,7 +32791,7 @@ function StudentPortal({
                               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                                  {[
                                     { label: 'Written Works', value: grades.ww.ws.toFixed(2), weight: selectedTermDetail.subject.wwWeight + '%', color: 'bg-blue-50 text-blue-700' },
-                                    { label: 'Performance Tasks', value: grades.pt.ws.toFixed(2), weight: selectedTermDetail.subject.ptWeight + '%', color: 'bg-emerald-50 text-emerald-700' },
+                                    { label: detailConfig.ptLabel, value: grades.pt.ws.toFixed(2), weight: selectedTermDetail.subject.ptWeight + '%', color: 'bg-emerald-50 text-emerald-700' },
                                     { label: 'Term Assessment', value: grades.ta.ws.toFixed(2), weight: selectedTermDetail.subject.taWeight + '%', color: 'bg-amber-50 text-amber-700' }
                                  ].map((comp, i) => (
                                     <div key={i} className={`p-4 rounded-xl border border-slate-100 flex flex-col items-center text-center ${comp.color}`}>
@@ -32070,7 +32817,9 @@ function StudentPortal({
                                           const max = rawData.writtenWorks?.maxScores?.[i] || 0;
                                           if (max === 0) return null;
                                           const actName = rawData.writtenWorks?.names?.[i];
-                                          const displayTitle = actName && actName.trim() !== '' ? `WW${i + 1}: ${actName}` : `Written Work ${i + 1}`;
+                                          const itemInfo = getComponentItemInfo(detailConfig, 'ww', i);
+                                          const prefix = itemInfo.domainShortLabel ? `${itemInfo.domainShortLabel} ${itemInfo.code}` : itemInfo.code;
+                                          const displayTitle = actName && actName.trim() !== '' ? `${prefix}: ${actName}` : (itemInfo.domainLabel ? `${itemInfo.domainLabel} - ${itemInfo.code}` : `Written Work ${i + 1}`);
                                           return (
                                              <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
                                                 <span className="text-xs font-semibold text-slate-700 tracking-tight" title={displayTitle}>{displayTitle}</span>
@@ -32092,14 +32841,16 @@ function StudentPortal({
                                  <div className="space-y-4">
                                     <h4 className="text-[11px] font-bold text-slate-900 uppercase tracking-widest flex items-center gap-2 mb-4">
                                        <span className="w-1 h-3 bg-emerald-500 rounded-full" />
-                                       Performance Tasks
+                                       {detailConfig.ptLabel}
                                     </h4>
                                     <div className="space-y-1.5">
                                        {(rawData.performanceTasks?.scores || []).map((score, i) => {
                                           const max = rawData.performanceTasks?.maxScores?.[i] || 0;
                                           if (max === 0) return null;
                                           const actName = rawData.performanceTasks?.names?.[i];
-                                          const displayTitle = actName && actName.trim() !== '' ? `PT${i + 1}: ${actName}` : `Performance Task ${i + 1}`;
+                                          const itemInfo = getComponentItemInfo(detailConfig, 'pt', i);
+                                          const prefix = itemInfo.domainShortLabel ? `${itemInfo.domainShortLabel} ${itemInfo.code}` : itemInfo.code;
+                                          const displayTitle = actName && actName.trim() !== '' ? `${prefix}: ${actName}` : (itemInfo.domainLabel ? `${itemInfo.domainLabel} - ${itemInfo.code}` : `Performance Task ${i + 1}`);
                                           return (
                                              <div key={i} className="flex items-center justify-between p-3 bg-slate-50 rounded-xl">
                                                 <span className="text-xs font-semibold text-slate-700 tracking-tight" title={displayTitle}>{displayTitle}</span>

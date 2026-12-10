@@ -133,6 +133,7 @@ export interface Student {
   sf9CardUnlocked?: boolean;
   adviserSignature?: string;
   siblingIds?: string[];
+  excludedSiblingIds?: string[];
   status?: 'Active' | 'Regular' | 'Irregular' | 'Transferred Out' | 'Dropped Out' | 'Retained' | 'Promoted';
   dropoutDate?: string;
   dropoutReason?: string;

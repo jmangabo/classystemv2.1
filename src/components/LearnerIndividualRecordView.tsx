@@ -15,6 +15,7 @@ import {
   UserProfile,
 } from '../types';
 import { formatStudentName, isTleSubject } from '../utils';
+import { getSubjectRecordConfig, getComponentItemInfo } from '../lib/calculations';
 import { DEPED_LOGO_DATA_URI, DEPED_SEAL_DATA_URI } from './ClassRecordReportModal';
 
 interface LearnerIndividualRecordViewProps {
@@ -106,6 +107,10 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
     () => assignedSubjects.find((s) => s.id === localSubjectId) || assignedSubjects[0] || null,
     [assignedSubjects, localSubjectId]
   );
+
+  const recordConfig = useMemo(() => getSubjectRecordConfig(selectedSubject), [selectedSubject]);
+  const wwIndices = useMemo(() => Array.from({ length: recordConfig.wwCount }, (_, i) => i), [recordConfig.wwCount]);
+  const ptIndices = useMemo(() => Array.from({ length: recordConfig.ptCount }, (_, i) => i), [recordConfig.ptCount]);
 
   // Available terms for the selected subject
   const availableTerms = useMemo<TermNumber[]>(() => {
@@ -272,13 +277,13 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
 
   // Merge HPS cleanly (student's own maxScores fallback to class refTermData)
   const effectiveTermData = useMemo<TermData>(() => {
-    const wwMax = [0, 1, 2, 3, 4].map(
+    const wwMax = wwIndices.map(
       (i) =>
         Number(studentTermData.writtenWorks?.maxScores?.[i]) ||
         Number(refTermData.writtenWorks?.maxScores?.[i]) ||
         0
     );
-    const ptMax = [0, 1, 2, 3, 4].map(
+    const ptMax = ptIndices.map(
       (i) =>
         Number(studentTermData.performanceTasks?.maxScores?.[i]) ||
         Number(refTermData.performanceTasks?.maxScores?.[i]) ||
@@ -318,7 +323,7 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
         maxScore: teMax,
       },
     };
-  }, [studentTermData, refTermData]);
+  }, [studentTermData, refTermData, wwIndices, ptIndices]);
 
   const computedGrades = useMemo(() => {
     if (!selectedStudent || !selectedSubject) {
@@ -449,11 +454,11 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
     (Number(effectiveTermData.summativeTests.maxScores[1]) || 0) +
     (Number(effectiveTermData.termExam.maxScore) || 0);
 
-  const wwHasAnyScore = [0, 1, 2, 3, 4].some((i) => {
+  const wwHasAnyScore = wwIndices.some((i) => {
     const val = studentTermData.writtenWorks?.scores?.[i];
     return val !== undefined && val !== null && (val as any) !== '';
   });
-  const ptHasAnyScore = [0, 1, 2, 3, 4].some((i) => {
+  const ptHasAnyScore = ptIndices.some((i) => {
     const val = studentTermData.performanceTasks?.scores?.[i];
     return val !== undefined && val !== null && (val as any) !== '';
   });
@@ -740,6 +745,262 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
             </div>
 
             {/* Three Component Breakdown Tables */}
+            {recordConfig.isGmrc ? (
+              <div className="space-y-4">
+                {/* Written Works (Cognitive Domain 5 + Affective Domain 5) */}
+                <table className="w-full border-collapse border border-[#64748b] text-xs text-[#0f172a]">
+                  <thead>
+                    <tr className="bg-[#e8eff7]">
+                      <th
+                        colSpan={wwIndices.length + 2}
+                        className="border border-[#64748b] py-1.5 px-2 text-center font-bold text-[#0f172a]"
+                      >
+                        Written Works
+                      </th>
+                    </tr>
+                    <tr className="bg-[#f1f5f9] text-[11px]">
+                      <th className="border border-[#64748b] py-1 px-2 w-14" />
+                      {recordConfig.wwDomains.map((domain) => (
+                        <th
+                          key={domain.key}
+                          colSpan={domain.count}
+                          className="border border-[#64748b] py-1 px-2 text-center font-bold text-[#1e3a8a]"
+                        >
+                          {domain.label}
+                        </th>
+                      ))}
+                      <th
+                        rowSpan={2}
+                        className="border border-[#64748b] py-1 px-2 text-center font-bold w-14 align-middle"
+                      >
+                        Total
+                      </th>
+                    </tr>
+                    <tr className="bg-[#f8fafc]">
+                      <th className="border border-[#64748b] py-1 px-2 w-14" />
+                      {wwIndices.map((idx) => (
+                        <th
+                          key={`ww-code-${idx}`}
+                          className="border border-[#64748b] py-1 px-1.5 text-center font-bold w-10"
+                        >
+                          {getComponentItemInfo(recordConfig, 'ww', idx).code}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    <tr>
+                      <td className="border border-[#64748b] py-1.5 px-2 font-medium text-[#334155]">
+                        HPS
+                      </td>
+                      {wwIndices.map((idx) => {
+                        const hps = effectiveTermData.writtenWorks.maxScores[idx] || 0;
+                        return (
+                          <td
+                            key={`ww-hps-${idx}`}
+                            className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums"
+                          >
+                            {hps > 0 ? hps : ''}
+                          </td>
+                        );
+                      })}
+                      <td className="border border-[#64748b] py-1.5 px-1.5 text-center font-medium tabular-nums">
+                        {wwTotalMax > 0 ? wwTotalMax : ''}
+                      </td>
+                    </tr>
+                    <tr>
+                      <td className="border border-[#64748b] py-1.5 px-2 font-medium text-[#334155]">
+                        Score
+                      </td>
+                      {wwIndices.map((idx) => {
+                        const hps = effectiveTermData.writtenWorks.maxScores[idx] || 0;
+                        const scoreVal = studentTermData.writtenWorks?.scores?.[idx];
+                        return (
+                          <td
+                            key={`ww-sc-${idx}`}
+                            className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums"
+                          >
+                            {formatScoreCell(scoreVal, hps > 0)}
+                          </td>
+                        );
+                      })}
+                      <td className="border border-[#64748b] py-1.5 px-1.5 text-center font-medium tabular-nums">
+                        {wwTotalMax > 0 && wwHasAnyScore ? computedGrades.ww.total : ''}
+                      </td>
+                    </tr>
+                  </tbody>
+                </table>
+
+                <div className="grid grid-cols-[1.9fr_1fr] gap-4 items-stretch">
+                  {/* Product / Performance Tasks (Cognitive 3 + Affective 3 + Behavioral 3) */}
+                  <table className="w-full border-collapse border border-[#64748b] text-xs text-[#0f172a]">
+                    <thead>
+                      <tr className="bg-[#e8eff7]">
+                        <th
+                          colSpan={ptIndices.length + 2}
+                          className="border border-[#64748b] py-1.5 px-2 text-center font-bold text-[#0f172a]"
+                        >
+                          {recordConfig.ptLabel}
+                        </th>
+                      </tr>
+                      <tr className="bg-[#f1f5f9] text-[10px]">
+                        <th className="border border-[#64748b] py-1 px-2 w-12" />
+                        {recordConfig.ptDomains.map((domain) => (
+                          <th
+                            key={domain.key}
+                            colSpan={domain.count}
+                            className="border border-[#64748b] py-1 px-1 text-center font-bold text-[#065f46]"
+                          >
+                            {domain.label}
+                          </th>
+                        ))}
+                        <th
+                          rowSpan={2}
+                          className="border border-[#64748b] py-1 px-2 text-center font-bold w-12 align-middle"
+                        >
+                          Total
+                        </th>
+                      </tr>
+                      <tr className="bg-[#f8fafc]">
+                        <th className="border border-[#64748b] py-1 px-2 w-12" />
+                        {ptIndices.map((idx) => (
+                          <th
+                            key={`pt-code-${idx}`}
+                            className="border border-[#64748b] py-1 px-1 text-center font-bold w-8"
+                          >
+                            {getComponentItemInfo(recordConfig, 'pt', idx).code}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="border border-[#64748b] py-1.5 px-2 font-medium text-[#334155]">
+                          HPS
+                        </td>
+                        {ptIndices.map((idx) => {
+                          const hps =
+                            effectiveTermData.performanceTasks.maxScores[idx] || 0;
+                          return (
+                            <td
+                              key={`pt-hps-${idx}`}
+                              className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums"
+                            >
+                              {hps > 0 ? hps : ''}
+                            </td>
+                          );
+                        })}
+                        <td className="border border-[#64748b] py-1.5 px-1.5 text-center font-medium tabular-nums">
+                          {ptTotalMax > 0 ? ptTotalMax : ''}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="border border-[#64748b] py-1.5 px-2 font-medium text-[#334155]">
+                          Score
+                        </td>
+                        {ptIndices.map((idx) => {
+                          const hps =
+                            effectiveTermData.performanceTasks.maxScores[idx] || 0;
+                          const scoreVal =
+                            studentTermData.performanceTasks?.scores?.[idx];
+                          return (
+                            <td
+                              key={`pt-sc-${idx}`}
+                              className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums"
+                            >
+                              {formatScoreCell(scoreVal, hps > 0)}
+                            </td>
+                          );
+                        })}
+                        <td className="border border-[#64748b] py-1.5 px-1.5 text-center font-medium tabular-nums">
+                          {ptTotalMax > 0 && ptHasAnyScore ? computedGrades.pt.total : ''}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+
+                  {/* Summative Tests / Term Exam */}
+                  <table className="w-full border-collapse border border-[#64748b] text-xs text-[#0f172a]">
+                    <thead>
+                      <tr className="bg-[#e8eff7]">
+                        <th
+                          colSpan={5}
+                          className="border border-[#64748b] py-1.5 px-2 text-center font-bold text-[#0f172a]"
+                        >
+                          Summative Tests / Term Exam
+                        </th>
+                      </tr>
+                      <tr className="bg-[#f1f5f9]">
+                        <th className="border border-[#64748b] py-1 px-2 w-12" />
+                        <th className="border border-[#64748b] py-1 px-1.5 text-center font-bold w-11">
+                          ST1
+                        </th>
+                        <th className="border border-[#64748b] py-1 px-1.5 text-center font-bold w-11">
+                          ST2
+                        </th>
+                        <th className="border border-[#64748b] py-1 px-1.5 text-center font-bold w-11">
+                          TE
+                        </th>
+                        <th className="border border-[#64748b] py-1 px-2 text-center font-bold w-12">
+                          Total
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td className="border border-[#64748b] py-1.5 px-2 font-medium text-[#334155]">
+                          HPS
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums">
+                          {(effectiveTermData.summativeTests.maxScores[0] || 0) > 0
+                            ? effectiveTermData.summativeTests.maxScores[0]
+                            : ''}
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums">
+                          {(effectiveTermData.summativeTests.maxScores[1] || 0) > 0
+                            ? effectiveTermData.summativeTests.maxScores[1]
+                            : ''}
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums">
+                          {(effectiveTermData.termExam.maxScore || 0) > 0
+                            ? effectiveTermData.termExam.maxScore
+                            : ''}
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1.5 text-center font-medium tabular-nums">
+                          {taTotalMax > 0 ? taTotalMax : ''}
+                        </td>
+                      </tr>
+                      <tr>
+                        <td className="border border-[#64748b] py-1.5 px-2 font-medium text-[#334155]">
+                          Score
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums">
+                          {formatScoreCell(
+                            studentTermData.summativeTests?.scores?.[0],
+                            (effectiveTermData.summativeTests.maxScores[0] || 0) > 0
+                          )}
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums">
+                          {formatScoreCell(
+                            studentTermData.summativeTests?.scores?.[1],
+                            (effectiveTermData.summativeTests.maxScores[1] || 0) > 0
+                          )}
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1 text-center tabular-nums">
+                          {formatScoreCell(
+                            studentTermData.termExam?.score,
+                            (effectiveTermData.termExam.maxScore || 0) > 0
+                          )}
+                        </td>
+                        <td className="border border-[#64748b] py-1.5 px-1.5 text-center font-medium tabular-nums">
+                          {taTotalMax > 0 && taHasAnyScore ? computedGrades.ta.total : ''}
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            ) : (
             <div className="grid grid-cols-[1.22fr_1.22fr_1fr] gap-4 items-stretch">
               {/* Written / Oral Work */}
               <table className="w-full border-collapse border border-[#64748b] text-xs text-[#0f172a]">
@@ -962,6 +1223,7 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
                 </tbody>
               </table>
             </div>
+            )}
 
             {/* Bottom Summary Row */}
             <div className="flex flex-wrap items-center justify-center gap-6 sm:gap-10 mt-7">
