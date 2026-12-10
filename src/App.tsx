@@ -6770,29 +6770,14 @@ export default function App() {
   // workspace and must not require a selected section to be opened.
   if (activeTab === 'dtr' && !selectedSection) {
     return (
-      <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
-        <header className="h-16 bg-white border-b border-slate-200 flex items-center justify-between px-6 shrink-0 shadow-sm z-40">
-          <div className="flex items-center gap-3">
-            <Clock size={22} className="text-emerald-600" />
-            <div>
-              <h1 className="text-lg font-black text-slate-800">Daily Time Record</h1>
-              <p className="text-[10px] font-semibold uppercase tracking-wider text-slate-400">DTR Workspace</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setActiveTab('dashboard')}
-            className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-semibold text-slate-600 hover:bg-slate-50"
-          >
-            <ArrowLeft size={16} /> Back to Sections
-          </button>
-        </header>
-        <main className="flex-1 min-h-0 overflow-y-auto p-6">
+      <div className="flex flex-col h-screen overflow-hidden bg-slate-100">
+        <main className="flex-1 min-h-0 overflow-y-auto p-0">
           <DTR
             scanLogs={[...scanLogs, ...pendingLocalScanLogs]}
             currentUser={userProfile}
             students={enrolledStudents}
             school={activeSchool}
+            onBack={() => setActiveTab('dashboard')}
           />
         </main>
       </div>

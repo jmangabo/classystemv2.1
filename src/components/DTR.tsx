@@ -14,7 +14,8 @@ import {
   RefreshCw,
   Save,
   FileCheck2,
-  CalendarCheck
+  CalendarCheck,
+  ArrowLeft
 } from "lucide-react";
 import { AttendanceScanLog } from "../types";
 import { collection, doc, getDoc, getDocs, query, setDoc, where, writeBatch } from "firebase/firestore";
@@ -69,6 +70,7 @@ export interface DTRProps {
   currentUser?: any;
   students?: any[];
   school?: any;
+  onBack?: () => void;
 }
 
 // ==========================================
@@ -1173,7 +1175,7 @@ function extractRecordsFromUploadedSheet(
 // MAIN COMPONENT
 // ==========================================
 
-export default function DTR({ scanLogs = [], currentUser, students = [], school }: DTRProps) {
+export default function DTR({ scanLogs = [], currentUser, students = [], school, onBack }: DTRProps) {
   const today = new Date();
 
   const [employee, setEmployee] = useState<Employee>(() => ({
@@ -2601,74 +2603,82 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school 
   );
 
   return (
-    <div className="min-h-screen bg-slate-100">
-      <div className="mx-auto max-w-7xl space-y-6 px-4 md:px-8 pb-8 print:hidden">
-
-        {/* OFFICIAL PAGE HEADER — styled to match PTA Fees Management */}
-        <header className="relative isolate overflow-hidden bg-gradient-to-r from-slate-950 via-indigo-950 to-slate-900 border-b-4 border-indigo-500 px-6 md:px-10 py-6 flex flex-col md:flex-row justify-between items-center gap-5 shrink-0 shadow-xl shadow-slate-300/40 -mx-4 md:-mx-8 print:hidden">
-          <div className="pointer-events-none absolute -right-16 -top-24 h-64 w-64 rounded-full bg-indigo-500/15 blur-3xl" />
-          <div className="pointer-events-none absolute right-1/3 -bottom-28 h-48 w-48 rounded-full bg-cyan-400/10 blur-3xl" />
-          <div className="relative z-10 flex items-center gap-4 min-w-0">
-            <div className="w-14 h-14 bg-white/10 ring-1 ring-white/20 backdrop-blur-sm text-white rounded-2xl flex items-center justify-center shadow-lg shadow-black/20 shrink-0">
-              <Clock size={27} className="stroke-[2.25]" />
-            </div>
-            <div className="min-w-0">
-              <h1 className="text-xl md:text-2xl font-extrabold text-white tracking-[0.08em] flex flex-wrap items-center gap-3">
-                DAILY TIME RECORD
-                <span className="text-[9px] bg-emerald-400/15 text-emerald-200 border border-emerald-300/25 px-2.5 py-1 rounded-full uppercase tracking-[0.18em] font-extrabold">Official</span>
-              </h1>
-              <p className="text-slate-300 text-[10px] md:text-xs font-semibold uppercase tracking-[0.2em] mt-1">
-                DTR Workspace{school?.name ? ` · ${school.name}` : ""}
-              </p>
-            </div>
+    <div className="w-full min-h-screen bg-slate-100">
+      {/* FULL-WIDTH OFFICIAL PAGE HEADER — matches standardized full-length header across pages */}
+      <header className="w-full bg-white border-b border-slate-200 px-6 md:px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40 print:hidden">
+        <div className="flex items-center gap-4 min-w-0 w-full md:w-auto">
+          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200 shrink-0">
+            <Clock size={20} className="stroke-[2.5]" />
           </div>
-
-          <div className="relative z-10 bg-white/10 backdrop-blur-md p-1.5 rounded-2xl flex flex-wrap items-center justify-end gap-1.5 border border-white/15 shadow-inner w-full md:w-auto shrink-0">
-            {isSystemAdmin && (
-              <>
-                <button
-                  onClick={downloadBlankCSCForm48Template}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50"
-                  title="Download clean official DepEd Form 48 Excel template (System Admin)"
-                >
-                  <FileCheck2 size={16} />
-                  <span>Form 48 Template</span>
-                </button>
-                <button
-                  onClick={generateReport}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700"
-                  title="Generate and download filled DTR report (System Admin)"
-                >
-                  <Download size={16} />
-                  <span>Generate Report</span>
-                </button>
-              </>
-            )}
-
-            {!isSystemAdmin && (
-              <>
-                <button
-                  onClick={handleUpdateDtr}
-                  disabled={isSavingDtr || !selectedImportedStaff || !employee.employeeName.trim() || !employee.employeeId.trim()}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Save your current DTR attendance entries to Firestore"
-                >
-                  <CheckCircle2 size={16} className={isSavingDtr ? "animate-pulse" : ""} />
-                  <span>{isSavingDtr ? "Updating…" : "Update"}</span>
-                </button>
-                <button
-                  onClick={generateReport}
-                  disabled={!selectedImportedStaff || !employee.employeeName.trim()}
-                  className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-600 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Generate and download your own filled DTR report"
-                >
-                  <Download size={16} />
-                  <span>Generate Report</span>
-                </button>
-              </>
-            )}
+          <div className="min-w-0">
+            <h1 className="text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-3">
+              DAILY TIME RECORD
+              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
+            </h1>
+            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5 truncate">
+              DTR Workspace{school?.name ? ` • ${school.name}` : ""}
+            </p>
           </div>
-        </header>
+        </div>
+
+        <div className="bg-slate-100 p-1 rounded-xl flex flex-wrap items-center justify-end gap-1.5 border border-slate-200/60 w-full md:w-auto shrink-0">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+            >
+              <ArrowLeft size={15} />
+              <span>Back to Sections</span>
+            </button>
+          )}
+          {isSystemAdmin && (
+            <>
+              <button
+                onClick={downloadBlankCSCForm48Template}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
+                title="Download clean official DepEd Form 48 Excel template (System Admin)"
+              >
+                <FileCheck2 size={16} />
+                <span>Form 48 Template</span>
+              </button>
+              <button
+                onClick={generateReport}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 cursor-pointer"
+                title="Generate and download filled DTR report (System Admin)"
+              >
+                <Download size={16} />
+                <span>Generate Report</span>
+              </button>
+            </>
+          )}
+
+          {!isSystemAdmin && (
+            <>
+              <button
+                onClick={handleUpdateDtr}
+                disabled={isSavingDtr || !selectedImportedStaff || !employee.employeeName.trim() || !employee.employeeId.trim()}
+                className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                title="Save your current DTR attendance entries to Firestore"
+              >
+                <CheckCircle2 size={16} className={isSavingDtr ? "animate-pulse" : ""} />
+                <span>{isSavingDtr ? "Updating…" : "Update"}</span>
+              </button>
+              <button
+                onClick={generateReport}
+                disabled={!selectedImportedStaff || !employee.employeeName.trim()}
+                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
+                title="Generate and download your own filled DTR report"
+              >
+                <Download size={16} />
+                <span>Generate Report</span>
+              </button>
+            </>
+          )}
+        </div>
+      </header>
+
+      <div className="w-full space-y-6 px-6 md:px-10 py-6 pb-8 print:hidden">
 
         {/* NOTIFICATIONS */}
         {message && (
