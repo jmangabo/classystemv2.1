@@ -55,6 +55,8 @@ export function PTAFeesManagementView({
   const [payments, setPayments] = useState<PTAPayment[]>([]);
   const [auditLogs, setAuditLogs] = useState<PTAAuditLog[]>([]);
   const [cashierEmails, setCashierEmails] = useState<string[]>([]);
+  const [assignedTeacherEmails, setAssignedTeacherEmails] = useState<string[]>([]);
+  const [schoolTeachers, setSchoolTeachers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
 
   // Filter and search variables
@@ -89,6 +91,7 @@ export function PTAFeesManagementView({
   const [showReceipt, setShowReceipt] = useState<PTAPayment | null>(null);
   const [receiptBundlePayments, setReceiptBundlePayments] = useState<PTAPayment[] | null>(null);
   const [cashierToRemove, setCashierToRemove] = useState<string | null>(null);
+  const [assignedTeacherToRemove, setAssignedTeacherToRemove] = useState<string | null>(null);
   
   // Custom Fee Deletion confirmation states
   const [deleteConfirmFee, setDeleteConfirmFee] = useState<PTAFee | 'all' | null>(null);
@@ -238,8 +241,13 @@ export function PTAFeesManagementView({
     return [...higher].sort((a, b) => getGradeWeight(b.gradeLevel) - getGradeWeight(a.gradeLevel))[0];
   };
 
-  // Form states - Cashiers Config
+  // Form states - Cashiers & Assigned Teachers Config
   const [newCashierEmail, setNewCashierEmail] = useState('');
+  const [selectedTeacherToAssign, setSelectedTeacherToAssign] = useState('');
+  const [newAssignedTeacherEmail, setNewAssignedTeacherEmail] = useState('');
+  const [grantCashierWithTeacher, setGrantCashierWithTeacher] = useState(false);
+  const [showTeacherAccessPanel, setShowTeacherAccessPanel] = useState(false);
+  const [teacherAccessNotice, setTeacherAccessNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   // Auto-deduced active school year from global or section records
   const activeSchoolYear = useMemo(() => {
@@ -264,14 +272,24 @@ export function PTAFeesManagementView({
   // Roles verification
   const isSystemAdmin = userProfile?.role === 'system_admin';
   const isAdmin = userProfile?.role === 'admin';
+  const isSchoolHead = userProfile?.role === 'school_head';
   const isSuperAdmin = isSystemAdmin || isAdmin;
   
   // Is current teacher authorized as Cashier?
   const isAuthorizedCashier = useMemo(() => {
     if (isSuperAdmin) return true;
-    if (!userProfile) return false;
-    return cashierEmails.map(e => e.toLowerCase()).includes(userProfile.email.toLowerCase());
+    if (!userProfile?.email) return false;
+    return cashierEmails.map(e => String(e).trim().toLowerCase()).includes(userProfile.email.trim().toLowerCase());
   }, [isSuperAdmin, userProfile, cashierEmails]);
+
+  // Is current teacher assigned school-wide access to view all PTA Fees & Contributions?
+  const isAssignedPtaTeacher = useMemo(() => {
+    if (!userProfile?.email) return false;
+    return assignedTeacherEmails.map(e => String(e).trim().toLowerCase()).includes(userProfile.email.trim().toLowerCase());
+  }, [userProfile, assignedTeacherEmails]);
+
+  // Users who can view all sections, all learners, all PTA fees & contributions on School Financial Statement
+  const hasSchoolWidePtaAccess = isSuperAdmin || isSchoolHead || isAuthorizedCashier || isAssignedPtaTeacher;
 
   const activeSection = useMemo(() => {
     return sections.find(s => s.id === selectedSectionId) || null;
@@ -294,15 +312,28 @@ export function PTAFeesManagementView({
   useEffect(() => {
     if (initialTab === 'siblings') {
       setPtaTab('siblings');
+    } else if (initialTab === 'collection' && (isAdviserOfSelectedSection || (!initialSelectedSection && hasSchoolWidePtaAccess))) {
+      setPtaTab('collection');
+    } else if ((initialTab === 'setup' || initialTab === 'audit') && hasSchoolWidePtaAccess) {
+      setPtaTab(initialTab);
     } else if (isAdviserOfSelectedSection) {
       setPtaTab(initialTab);
     } else {
       setPtaTab('reports');
     }
-  }, [initialTab, isAdviserOfSelectedSection]);
+  }, [initialTab, isAdviserOfSelectedSection, initialSelectedSection, hasSchoolWidePtaAccess]);
 
   // Can collect payment? (Has Cashier or is Adviser of selected section)
   const canCollectPayments = isAuthorizedCashier || isAdviserOfSelectedSection;
+
+  const canCollectForStudent = (student: Student) => {
+    if (isAuthorizedCashier) return true;
+    const studentSec = sections.find(s => s.id === student.sectionId);
+    return Boolean(
+      userProfile?.email &&
+      studentSec?.adviserEmail?.toLowerCase() === userProfile.email.toLowerCase()
+    );
+  };
 
   // Only system admins / admins and section advisers may manually tag or remove sibling links.
   const isAnySectionAdviser = useMemo(() => {
@@ -319,7 +350,7 @@ export function PTAFeesManagementView({
     let active = true;
     const loadReportDirectory = async () => {
       if (!userProfile) return;
-      const permittedSections = isAuthorizedCashier
+      const permittedSections = hasSchoolWidePtaAccess
         ? sections
         : sections.filter(sec => sec.adviserEmail?.toLowerCase() === userProfile.email.toLowerCase());
       try {
@@ -335,15 +366,15 @@ export function PTAFeesManagementView({
     };
     loadReportDirectory();
     return () => { active = false; };
-  }, [sections, isAuthorizedCashier, userProfile]);
+  }, [sections, hasSchoolWidePtaAccess, userProfile]);
 
-  // Financial Reports scope: system admins/cashiers see every section; section
-  // advisers see only the sections they advise.
+  // Financial Reports scope: admins, school heads, cashiers, and assigned PTA teachers see every section;
+  // section advisers see only the sections they advise.
   const reportVisibleSections = useMemo(() => {
-    if (isAuthorizedCashier) return sections;
+    if (hasSchoolWidePtaAccess) return sections;
     const email = (userProfile?.email || '').toLowerCase();
     return sections.filter(sec => (sec.adviserEmail || '').toLowerCase() === email);
-  }, [sections, isAuthorizedCashier, userProfile]);
+  }, [sections, hasSchoolWidePtaAccess, userProfile]);
 
   // 1. Fetch PTA configurations, fees list, payments list, audit logs
   useEffect(() => {
@@ -381,14 +412,16 @@ export function PTAFeesManagementView({
       console.error("Error loading audit logs:", err);
     });
 
-    // Listen to Cashiers collection (or a document under settings for PTA config)
+    // Listen to Cashiers & Assigned Teachers config under settings
     const ptaConfigQuery = query(collection(db, 'settings'), where('id', '==', `pta_config_${schoolId}`));
     const unsubConfig = onSnapshot(ptaConfigQuery, (snap) => {
       if (!snap.empty) {
         const configData = snap.docs[0].data();
         setCashierEmails(configData.cashierEmails || []);
+        setAssignedTeacherEmails(configData.assignedTeacherEmails || []);
       } else {
         setCashierEmails([]);
+        setAssignedTeacherEmails([]);
       }
     }, (err) => {
       console.error("Error load cashiers settings:", err);
@@ -401,6 +434,25 @@ export function PTAFeesManagementView({
       unsubConfig();
     };
   }, [userProfile]);
+
+  // 1b. Fetch teachers/staff in the same school so Admins can assign teachers directly
+  useEffect(() => {
+    if (!userProfile || !hasSchoolWidePtaAccess) return;
+    const schoolId = userProfile.schoolId;
+    const usersQ = schoolId
+      ? query(collection(db, 'users'), where('schoolId', '==', schoolId))
+      : query(collection(db, 'users'));
+    const unsubUsers = onSnapshot(usersQ, (snap) => {
+      const list = snap.docs
+        .map(d => ({ uid: d.id, ...d.data() } as UserProfile))
+        .filter(u => u.role !== 'student' && Boolean(u.email) && u.approvalStatus !== 'rejected')
+        .sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || ''));
+      setSchoolTeachers(list);
+    }, (err) => {
+      console.error('Error loading school teachers for PTA access:', err);
+    });
+    return () => unsubUsers();
+  }, [userProfile, hasSchoolWidePtaAccess]);
 
   // 2. Fetch students dynamically when sectionId changes
   useEffect(() => {
@@ -505,8 +557,8 @@ export function PTAFeesManagementView({
   // Filter students based on role, section scope, search query, grade levels
   const actionableStudents = useMemo(() => {
     return studentsList.filter(student => {
-      // 1. Advisers cannot see or collect for sections that aren't their own, unless they are a Cashier
-      if (!isAuthorizedCashier) {
+      // 1. Advisers cannot see sections that aren't their own unless they have school-wide PTA access
+      if (!hasSchoolWidePtaAccess) {
         const studentSec = sections.find(s => s.id === student.sectionId);
         const isActiveAdviser = studentSec?.adviserEmail?.toLowerCase() === userProfile?.email.toLowerCase();
         if (!isActiveAdviser) return false;
@@ -531,7 +583,7 @@ export function PTAFeesManagementView({
 
       return true;
     });
-  }, [studentsList, stdSearchQuery, gradeFilter, isAuthorizedCashier, userProfile, sections, initialSelectedSection]);
+  }, [studentsList, stdSearchQuery, gradeFilter, hasSchoolWidePtaAccess, userProfile, sections, initialSelectedSection]);
 
   // Map school years dynamically for simple pickers
   const schoolYears = useMemo(() => {
@@ -802,33 +854,71 @@ export function PTAFeesManagementView({
     const schoolId = userProfile.schoolId || 'default_school';
     
     const emailToSet = newCashierEmail.trim().toLowerCase();
-    if (cashierEmails.includes(emailToSet)) {
-      alert("Email is already in Cashier list.");
+    if (cashierEmails.map(c => c.toLowerCase()).includes(emailToSet)) {
+      setTeacherAccessNotice({ type: 'error', text: `${emailToSet} is already in the Cashier list.` });
       return;
     }
 
     const updated = [...cashierEmails, emailToSet];
     try {
-      // Find the existing config doc or create one using a custom key
       const docRef = doc(db, 'settings', `pta_config_${schoolId}`);
-      await updateDoc(docRef, { cashierEmails: updated })
-        .catch(async (err) => {
-          // If the document does not exist, create it cleanly
-          await setDoc(docRef, {
-            id: `pta_config_${schoolId}`,
-            cashierEmails: updated,
-            schoolId
-          });
-        });
+      await setDoc(docRef, {
+        id: `pta_config_${schoolId}`,
+        cashierEmails: updated,
+        schoolId
+      }, { merge: true });
       
       setCashierEmails(updated);
       setNewCashierEmail('');
+      setTeacherAccessNotice({ type: 'success', text: `Granted Finance Cashier privileges to ${emailToSet}.` });
       await writeAuditLog(
         'fee_setup_update', 
         `Granted Cashier privileges to: ${emailToSet}`
       );
     } catch(err) {
       handleFirestoreError(err, 'write', 'settings');
+      setTeacherAccessNotice({ type: 'error', text: 'Failed to grant Cashier access. Verify admin permissions.' });
+    }
+  };
+
+  // 7b. Assign Teacher access on School Financial Statement (to view all PTA Fees & Contributions)
+  const handleAssignPtaTeacher = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!userProfile || !isSuperAdmin) return;
+    const emailToAssign = (selectedTeacherToAssign || newAssignedTeacherEmail).trim().toLowerCase();
+    if (!emailToAssign) return;
+
+    const schoolId = userProfile.schoolId || 'default_school';
+    const nextAssigned = Array.from(new Set([...assignedTeacherEmails.map(x => x.trim().toLowerCase()), emailToAssign]));
+    const nextCashiers = grantCashierWithTeacher
+      ? Array.from(new Set([...cashierEmails.map(x => x.trim().toLowerCase()), emailToAssign]))
+      : cashierEmails;
+
+    try {
+      const docRef = doc(db, 'settings', `pta_config_${schoolId}`);
+      await setDoc(docRef, {
+        id: `pta_config_${schoolId}`,
+        assignedTeacherEmails: nextAssigned,
+        cashierEmails: nextCashiers,
+        schoolId
+      }, { merge: true });
+
+      setAssignedTeacherEmails(nextAssigned);
+      if (grantCashierWithTeacher) setCashierEmails(nextCashiers);
+      setSelectedTeacherToAssign('');
+      setNewAssignedTeacherEmail('');
+      setGrantCashierWithTeacher(false);
+      setTeacherAccessNotice({
+        type: 'success',
+        text: `Granted ${emailToAssign} access to view all PTA Fees & Contributions on School Financial Statement${grantCashierWithTeacher ? ' (with Finance Cashier permissions)' : ''}.`
+      });
+      await writeAuditLog(
+        'fee_setup_update',
+        `Granted School Financial Statement PTA Fees & Contributions access to teacher: ${emailToAssign}${grantCashierWithTeacher ? ' (with Cashier collection access)' : ''}`
+      );
+    } catch (err) {
+      handleFirestoreError(err, 'write', `settings/pta_config_${schoolId}`);
+      setTeacherAccessNotice({ type: 'error', text: 'Failed to assign teacher access. Please check permissions.' });
     }
   };
 
@@ -842,7 +932,7 @@ export function PTAFeesManagementView({
     if (!userProfile) return;
     const schoolId = userProfile.schoolId || 'default_school';
     
-    const updated = cashierEmails.filter(e => e !== cashierToRemove);
+    const updated = cashierEmails.filter(e => e.toLowerCase() !== cashierToRemove.toLowerCase());
     try {
       const docRef = doc(db, 'settings', `pta_config_${schoolId}`);
       await updateDoc(docRef, { cashierEmails: updated });
@@ -852,6 +942,25 @@ export function PTAFeesManagementView({
         `Revoked Cashier privileges from: ${cashierToRemove}`
       );
       setCashierToRemove(null);
+    } catch (err) {
+      handleFirestoreError(err, 'write', `settings/pta_config_${schoolId}`);
+    }
+  };
+
+  const confirmRemoveAssignedTeacher = async () => {
+    if (!assignedTeacherToRemove || !userProfile) return;
+    const schoolId = userProfile.schoolId || 'default_school';
+    const updated = assignedTeacherEmails.filter(e => e.toLowerCase() !== assignedTeacherToRemove.toLowerCase());
+    try {
+      const docRef = doc(db, 'settings', `pta_config_${schoolId}`);
+      await updateDoc(docRef, { assignedTeacherEmails: updated });
+      setAssignedTeacherEmails(updated);
+      setTeacherAccessNotice({ type: 'success', text: `Removed School Financial Statement access for ${assignedTeacherToRemove}.` });
+      await writeAuditLog(
+        'fee_setup_update',
+        `Revoked School Financial Statement PTA Fees & Contributions access from: ${assignedTeacherToRemove}`
+      );
+      setAssignedTeacherToRemove(null);
     } catch (err) {
       handleFirestoreError(err, 'write', `settings/pta_config_${schoolId}`);
     }
@@ -1577,13 +1686,13 @@ export function PTAFeesManagementView({
 
   // All Sibling Coverage rows in authorized scope for the Sibling Coverage management page
   const siblingCoverageBaseStudents = useMemo(() => {
-    const sourcePool = (isAuthorizedCashier || isSuperAdmin) && !initialSelectedSection
+    const sourcePool = hasSchoolWidePtaAccess && !initialSelectedSection
       ? siblingPool
       : studentsList;
     const map = new Map<string, ScopedStudent>();
     sourcePool.forEach(st => {
       if (!st?.id) return;
-      if (!isAuthorizedCashier && !isSuperAdmin) {
+      if (!hasSchoolWidePtaAccess) {
         const studentSec = sections.find(s => s.id === st.sectionId);
         const isActiveAdviser = studentSec?.adviserEmail?.toLowerCase() === userProfile?.email?.toLowerCase();
         if (!isActiveAdviser) return;
@@ -1592,7 +1701,7 @@ export function PTAFeesManagementView({
       map.set(st.id, st as ScopedStudent);
     });
     return [...map.values()];
-  }, [siblingPool, studentsList, isAuthorizedCashier, isSuperAdmin, initialSelectedSection, sections, userProfile]);
+  }, [siblingPool, studentsList, hasSchoolWidePtaAccess, initialSelectedSection, sections, userProfile]);
 
   const siblingCoverageRows = useMemo(() => {
     const rows: {
@@ -1666,12 +1775,12 @@ export function PTAFeesManagementView({
     return payments.filter(p => {
       if (p.coveredBySibling !== true) return false;
       if (initialSelectedSection && p.sectionId !== initialSelectedSection.id && !scopeIds.has(p.studentId)) return false;
-      if (!isAuthorizedCashier && !isSuperAdmin && !scopeIds.has(p.studentId) && !(p.coveredBySiblingPayeeId && scopeIds.has(p.coveredBySiblingPayeeId))) return false;
+      if (!hasSchoolWidePtaAccess && !scopeIds.has(p.studentId) && !(p.coveredBySiblingPayeeId && scopeIds.has(p.coveredBySiblingPayeeId))) return false;
       const q = siblingSearchQuery.trim().toLowerCase();
       if (!q) return true;
       return `${p.studentName} ${p.coveredBySiblingPayeeName || ''} ${p.feeName} ${p.orNumber}`.toLowerCase().includes(q);
     });
-  }, [payments, siblingCoverageBaseStudents, initialSelectedSection, isAuthorizedCashier, isSuperAdmin, siblingSearchQuery]);
+  }, [payments, siblingCoverageBaseStudents, initialSelectedSection, hasSchoolWidePtaAccess, siblingSearchQuery]);
 
   const totalSiblingTagsCount = useMemo(() => {
     return siblingCoverageRows.reduce((sum, r) => sum + r.tags.length, 0);
@@ -1689,12 +1798,12 @@ export function PTAFeesManagementView({
   // Advisers are locked to their own section(s); default the section filter there
   // instead of exposing an "All Sections" view of other classes.
   useEffect(() => {
-    if (isAuthorizedCashier) return;
+    if (hasSchoolWidePtaAccess) return;
     if (reportVisibleSections.length === 0) return;
     if (!reportVisibleSections.some(s => s.id === repSectionId)) {
       setRepSectionId(reportVisibleSections[0].id);
     }
-  }, [isAuthorizedCashier, reportVisibleSections, repSectionId]);
+  }, [hasSchoolWidePtaAccess, reportVisibleSections, repSectionId]);
 
   // Report dataset is independent of the collection-list search box.
   const reportFees = useMemo(() => fees.filter(f => f.schoolYear === repSchoolYear && (repFeeId === 'all' || f.id === repFeeId)), [fees, repSchoolYear, repFeeId]);
@@ -1702,11 +1811,11 @@ export function PTAFeesManagementView({
     if (st.status === 'Dropped Out' || st.status === 'Transferred Out') return false;
     if (repGradeLevel !== 'all' && String(st.gradeLevel) !== repGradeLevel) return false;
     if (repSectionId !== 'all' && st.sectionId !== repSectionId) return false;
-    if (!isAuthorizedCashier) {
+    if (!hasSchoolWidePtaAccess) {
       if (!reportVisibleSections.some(x => x.id === st.sectionId)) return false;
     }
     return true;
-  }), [reportStudentDirectory, studentsList, repGradeLevel, repSectionId, isAuthorizedCashier, reportVisibleSections]);
+  }), [reportStudentDirectory, studentsList, repGradeLevel, repSectionId, hasSchoolWidePtaAccess, reportVisibleSections]);
   const reportLedger = useMemo(() => reportStudents.map(student => {
     const rows = reportFees.map(fee => {
       const history = payments.filter(p => p.studentId === student.id && p.feeId === fee.id && p.schoolYear === repSchoolYear).sort((a, b) => String(a.paymentDate || '').localeCompare(String(b.paymentDate || '')));
@@ -1735,7 +1844,7 @@ export function PTAFeesManagementView({
     const collected = learners.reduce((sum, row) => sum + row.paid, 0);
     const outstanding = learners.reduce((sum, row) => sum + row.balance, 0);
     return { sec, learners: learners.length, fullyPaid, partial, unpaid, expected, collected, outstanding, percentage: expected > 0 ? collected / expected * 100 : 0 };
-  }).filter(row => isAuthorizedCashier || row.learners > 0), [reportVisibleSections, reportLedger, repSectionId, repGradeLevel, isAuthorizedCashier]);
+  }).filter(row => hasSchoolWidePtaAccess || row.learners > 0), [reportVisibleSections, reportLedger, repSectionId, repGradeLevel, hasSchoolWidePtaAccess]);
   // Detailed PTA fee breakdown for every section and every configured contribution item.
   const reportSectionFeeRows = useMemo(() => reportSectionRows.flatMap(sectionRow => reportFees.map(fee => {
     const learners = reportLedger.filter(row => row.student.sectionId === sectionRow.sec.id);
@@ -2743,7 +2852,7 @@ export function PTAFeesManagementView({
 
         {/* Module Nav Toggles */}
         <div className="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 border border-slate-200/60 w-full md:w-auto overflow-x-auto shrink-0">
-          {isAdviserOfSelectedSection && (
+          {(isAdviserOfSelectedSection || (!initialSelectedSection && hasSchoolWidePtaAccess)) && (
             <button 
               onClick={() => setPtaTab('collection')}
               className={`px-3.5 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap ${ptaTab === 'collection' ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/40' : 'text-slate-500 hover:text-slate-900'}`}
@@ -2778,7 +2887,7 @@ export function PTAFeesManagementView({
               </span>
             )}
           </button>
-          {isSystemAdmin && (
+          {hasSchoolWidePtaAccess && (
             <>
               <button 
                 onClick={() => setPtaTab('all-payments')}
@@ -2792,7 +2901,7 @@ export function PTAFeesManagementView({
                 className={`px-3.5 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap ${ptaTab === 'setup' ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/40' : 'text-slate-500 hover:text-slate-900'}`}
               >
                 <Layers size={13} />
-                PTA Fees Setup
+                {isSystemAdmin ? 'PTA Fees Setup' : 'PTA Fees & Contributions'}
               </button>
             </>
           )} 
@@ -2814,13 +2923,162 @@ export function PTAFeesManagementView({
             <span className="font-bold underline text-amber-950">DepEd Policy Compliance Notice:</span> “PTA’s collections are strictly voluntary. Enrolling, grading, and release of grades cannot be withheld due to PTA contribution standing.”
           </p>
         </div>
-        <div className="bg-amber-600/10 text-amber-800 font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded tracking-widest hidden md:inline-block">
-          Voluntary Status
+        <div className="flex items-center gap-2 shrink-0">
+          {!initialSelectedSection && isSuperAdmin && (
+            <button
+              type="button"
+              onClick={() => setShowTeacherAccessPanel(prev => !prev)}
+              className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all flex items-center gap-1.5 border shadow-sm cursor-pointer ${
+                showTeacherAccessPanel
+                  ? 'bg-indigo-600 text-white border-indigo-600'
+                  : 'bg-white text-indigo-700 border-indigo-200 hover:bg-indigo-50'
+              }`}
+            >
+              <UserCheck size={13} />
+              Assigned Teachers ({assignedTeacherEmails.length})
+            </button>
+          )}
+          {!initialSelectedSection && !isSuperAdmin && (isAssignedPtaTeacher || isAuthorizedCashier || isSchoolHead) && (
+            <div className="bg-emerald-600/10 text-emerald-800 border border-emerald-200 font-mono text-[10px] uppercase font-bold px-2.5 py-1 rounded tracking-wider hidden sm:inline-flex items-center gap-1.5">
+              <UserCheck size={12} />
+              {isAuthorizedCashier
+                ? 'Finance Cashier • Full PTA Access'
+                : isAssignedPtaTeacher
+                  ? 'Assigned Teacher • All PTA Fees View'
+                  : 'School Head • Full PTA View'}
+            </div>
+          )}
+          <div className="bg-amber-600/10 text-amber-800 font-mono text-[10px] uppercase font-bold px-2 py-0.5 rounded tracking-widest hidden md:inline-block">
+            Voluntary Status
+          </div>
         </div>
       </div>
 
       {/* Main Container Content Segment */}
       <div className="px-10 py-10 space-y-8">
+        {!initialSelectedSection && isSuperAdmin && showTeacherAccessPanel && (
+          <div className="bg-white border border-indigo-200 rounded-2xl p-5 shadow-sm space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-b border-slate-100 pb-3">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider flex items-center gap-2">
+                  <UserCheck size={16} className="text-indigo-600" />
+                  Assigned Teacher Access — School Financial Statement
+                </h3>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Assign teachers to view all <strong className="text-slate-700">PTA Fees &amp; Contributions</strong> school-wide (Learner Summary, Financial Reports, Sibling Coverage, All Payments, PTA Fee Entries, and Audit Log).
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowTeacherAccessPanel(false)}
+                className="self-start sm:self-auto px-3 py-1.5 text-xs font-bold text-slate-500 hover:text-slate-800 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors"
+              >
+                Close
+              </button>
+            </div>
+
+            {teacherAccessNotice && (
+              <div className={`px-4 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+                teacherAccessNotice.type === 'success'
+                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                  : 'bg-rose-50 border-rose-200 text-rose-800'
+              }`}>
+                <span>{teacherAccessNotice.text}</span>
+                <button type="button" onClick={() => setTeacherAccessNotice(null)} className="opacity-60 hover:opacity-100">
+                  <X size={14} />
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={handleAssignPtaTeacher} className="grid grid-cols-1 lg:grid-cols-12 gap-3 items-end">
+              <div className="lg:col-span-5 space-y-1">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Select Registered Teacher</label>
+                <select
+                  value={selectedTeacherToAssign}
+                  onChange={(e) => {
+                    setSelectedTeacherToAssign(e.target.value);
+                    if (e.target.value) setNewAssignedTeacherEmail('');
+                  }}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+                >
+                  <option value="">— Choose a teacher from this school —</option>
+                  {schoolTeachers.map(t => (
+                    <option key={t.uid} value={(t.email || '').toLowerCase()}>
+                      {t.displayName || t.email} ({t.email})
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="lg:col-span-4 space-y-1">
+                <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">Or Enter Teacher Email</label>
+                <input
+                  type="email"
+                  placeholder="teacher@deped.gov.ph"
+                  value={newAssignedTeacherEmail}
+                  onChange={(e) => {
+                    setNewAssignedTeacherEmail(e.target.value);
+                    if (e.target.value) setSelectedTeacherToAssign('');
+                  }}
+                  className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 lowercase placeholder-slate-400"
+                />
+              </div>
+              <div className="lg:col-span-3 flex flex-col gap-2">
+                <label className="flex items-center gap-2 text-[11px] font-bold text-slate-700 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={grantCashierWithTeacher}
+                    onChange={(e) => setGrantCashierWithTeacher(e.target.checked)}
+                    className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500"
+                  />
+                  <span>Also allow collecting payments</span>
+                </label>
+                <button
+                  type="submit"
+                  disabled={!selectedTeacherToAssign && !newAssignedTeacherEmail.trim()}
+                  className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all flex items-center justify-center gap-1.5 shadow-sm cursor-pointer"
+                >
+                  <Plus size={14} />
+                  Assign Teacher Access
+                </button>
+              </div>
+            </form>
+
+            <div className="space-y-2 pt-1">
+              <div className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                Currently Assigned Teachers ({assignedTeacherEmails.length})
+              </div>
+              {assignedTeacherEmails.length === 0 ? (
+                <p className="text-xs text-slate-400 italic">No teachers assigned yet. Select a teacher above to grant school-wide PTA Fees &amp; Contributions view access.</p>
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                  {assignedTeacherEmails.map(email => {
+                    const matched = schoolTeachers.find(t => (t.email || '').toLowerCase() === email.toLowerCase());
+                    const isAlsoCashier = cashierEmails.some(c => c.toLowerCase() === email.toLowerCase());
+                    return (
+                      <div key={email} className="flex items-center justify-between gap-2 bg-slate-50 border border-slate-200 rounded-xl px-3 py-2">
+                        <div className="min-w-0">
+                          <p className="text-xs font-black text-slate-800 truncate">{matched?.displayName || email}</p>
+                          <p className="text-[10px] font-mono text-slate-500 truncate">{email}</p>
+                          <span className={`inline-block mt-1 px-1.5 py-0.5 rounded text-[9px] font-black uppercase ${isAlsoCashier ? 'bg-indigo-100 text-indigo-700' : 'bg-emerald-100 text-emerald-700'}`}>
+                            {isAlsoCashier ? 'View All + Cashier' : 'View All PTA Fees'}
+                          </span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setAssignedTeacherToRemove(email)}
+                          className="p-1.5 text-rose-600 hover:bg-rose-50 rounded-lg transition-colors shrink-0"
+                          title="Remove teacher access"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
 
         {/* Dynamic sub-tab screen outputs */}
 
@@ -2911,7 +3169,7 @@ export function PTAFeesManagementView({
                 <div className="bg-indigo-50 border border-indigo-100 rounded-full px-3 py-1 flex items-center space-x-1.5">
                   <div className="w-2 h-2 rounded-full bg-indigo-600 anim-pulse"></div>
                   <span className="text-[10px] font-bold text-indigo-700 uppercase tracking-widest">
-                    Discharge Mode: {isAuthorizedCashier ? "Finance Cashier (Full Access)" : "Section Adviser (Scoped View)"}
+                    Discharge Mode: {isAuthorizedCashier ? "Finance Cashier (Full Access)" : isAssignedPtaTeacher ? "Assigned Teacher (All PTA Fees View)" : isSchoolHead ? "School Head (Full View)" : "Section Adviser (Scoped View)"}
                   </span>
                 </div>
               </div>
@@ -3066,7 +3324,7 @@ export function PTAFeesManagementView({
 
                                       {/* Cashier process payment action */}
                                       <div className="mt-1.5">
-                                        {canCollectPayments && ledg.status !== 'Paid' ? (
+                                        {canCollectForStudent(student) && ledg.status !== 'Paid' ? (
                                           (() => {
                                             // Sibling-Allowed fee: lower-grade members are paid by the
                                             // higher-grade sibling. Individual-Only fees are self-pay.
@@ -3091,7 +3349,9 @@ export function PTAFeesManagementView({
                                             );
                                           })()
                                         ) : ledg.status !== 'Paid' && (
-                                          <span className="text-[9px] font-bold text-slate-400 italic">Adviser Only</span>
+                                          <span className="text-[9px] font-bold text-slate-400 italic">
+                                            {hasSchoolWidePtaAccess ? 'View Only' : 'Adviser Only'}
+                                          </span>
                                         )}
                                       </div>
                                     </div>
@@ -3117,7 +3377,7 @@ export function PTAFeesManagementView({
                                           {(totAmt > 0 || fees.find(f => studentPTALedger[student.id]?.[f.id]?.paid !== 0)) && totPaid >= totAmt && (
                                             <span className="mt-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={10} /> Fully Settled</span>
                                           )}
-                                          {canCollectPayments && collectibleCount > 0 && (
+                                          {canCollectForStudent(student) && collectibleCount > 0 && (
                                             <button
                                               type="button"
                                               onClick={() => handleOpenReceivePayment(student, undefined, true)}
@@ -3607,6 +3867,78 @@ export function PTAFeesManagementView({
                 )}
               </div>
 
+              {/* Assigned Teachers registry config */}
+              <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+                <div className="border-b border-slate-100 pb-3 flex items-center space-x-1.5">
+                  <Users size={16} className="text-emerald-600" />
+                  <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Assigned Teachers (View All PTA Fees)</h3>
+                </div>
+
+                {isSuperAdmin ? (
+                  <form onSubmit={handleAssignPtaTeacher} className="space-y-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Select teacher to grant full view access</label>
+                      <select
+                        value={selectedTeacherToAssign}
+                        onChange={(e) => {
+                          setSelectedTeacherToAssign(e.target.value);
+                          if (e.target.value) setNewAssignedTeacherEmail('');
+                        }}
+                        className="w-full p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
+                      >
+                        <option value="">— Select registered teacher —</option>
+                        {schoolTeachers.map(t => (
+                          <option key={t.uid} value={(t.email || '').toLowerCase()}>
+                            {t.displayName || t.email} ({t.email})
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                    <div className="flex gap-2">
+                      <input
+                        type="email"
+                        placeholder="or type teacher email..."
+                        value={newAssignedTeacherEmail}
+                        onChange={(e) => {
+                          setNewAssignedTeacherEmail(e.target.value);
+                          if (e.target.value) setSelectedTeacherToAssign('');
+                        }}
+                        className="flex-1 p-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 lowercase placeholder-slate-400"
+                      />
+                      <button
+                        type="submit"
+                        disabled={!selectedTeacherToAssign && !newAssignedTeacherEmail.trim()}
+                        className="px-3 py-2 bg-emerald-600 hover:bg-emerald-700 disabled:bg-slate-200 disabled:text-slate-400 text-white rounded-xl text-xs font-bold transition-all"
+                      >
+                        Assign
+                      </button>
+                    </div>
+                  </form>
+                ) : null}
+
+                <div className="space-y-2 max-h-48 overflow-y-auto pt-1">
+                  {assignedTeacherEmails.length === 0 ? (
+                    <p className="text-[10px] text-slate-400 italic">No assigned viewer teachers yet.</p>
+                  ) : (
+                    assignedTeacherEmails.map(email => (
+                      <div key={email} className="flex justify-between items-center bg-slate-50 px-3 py-2 border border-slate-100 rounded-xl">
+                        <span className="text-xs font-medium text-slate-700 font-mono truncate">{email}</span>
+                        {isSuperAdmin ? (
+                          <button
+                            type="button"
+                            onClick={() => setAssignedTeacherToRemove(email)}
+                            className="p-1 hover:bg-rose-50 text-rose-600 rounded transition-all"
+                            title="Remove assigned teacher access"
+                          >
+                            <Trash2 size={13} />
+                          </button>
+                        ) : null}
+                      </div>
+                    ))
+                  )}
+                </div>
+              </div>
+
               {/* Authorized Cashiers registry config */}
               <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
                 <div className="border-b border-slate-100 pb-3 flex items-center space-x-1.5">
@@ -3614,7 +3946,7 @@ export function PTAFeesManagementView({
                   <h3 className="text-xs font-black text-slate-900 uppercase tracking-wider">Authorized Finance Cashiers</h3>
                 </div>
 
-                {isSystemAdmin ? (
+                {isSuperAdmin ? (
                   <form onSubmit={handleAddCashier} className="space-y-3">
                     <div className="space-y-1">
                       <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Add staff email as Cashier</label>
@@ -3646,8 +3978,9 @@ export function PTAFeesManagementView({
                     cashierEmails.map(email => (
                       <div key={email} className="flex justify-between items-center bg-slate-50 px-3 py-2 border border-slate-100 rounded-xl">
                         <span className="text-xs font-medium text-slate-700 font-mono truncate">{email}</span>
-                        {isSystemAdmin ? (
+                        {isSuperAdmin ? (
                           <button 
+                            type="button"
                             onClick={() => handleRemoveCashier(email)}
                             className="p-1 hover:bg-rose-50 text-rose-600 rounded transition-all"
                             title="Deauthorize cashier"
@@ -3777,8 +4110,8 @@ export function PTAFeesManagementView({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <label className="text-[11px] font-bold text-slate-600">Report Type<select value={repReportType} onChange={e => setRepReportType(e.target.value as any)} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="individual">Individual Learner</option><option value="section">Per-Section</option><option value="school">School-Wide Summary</option></select></label>
                 <label className="text-[11px] font-bold text-slate-600">School Year<select value={repSchoolYear} onChange={e => {setRepSchoolYear(e.target.value); setRepFeeId('all');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs">{schoolYears.map(yr => <option key={yr} value={yr}>{yr}</option>)}</select></label>
-                <label className="text-[11px] font-bold text-slate-600">Grade Level<select value={repGradeLevel} onChange={e => {setRepGradeLevel(e.target.value); setRepSectionId(isAuthorizedCashier ? 'all' : reportVisibleSections[0]?.id || 'all'); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Grade Levels</option>{Array.from(new Set(reportVisibleSections.map(sec => String(sec.gradeLevel)))).sort((a,b) => Number(a)-Number(b)).map(g => <option key={g} value={g}>Grade {g}</option>)}</select></label>
-                <label className="text-[11px] font-bold text-slate-600">Section<select value={repSectionId} onChange={e => {setRepSectionId(e.target.value); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs">{isAuthorizedCashier && <option value="all">All Sections</option>}{reportVisibleSections.filter(sec => repGradeLevel === 'all' || String(sec.gradeLevel) === repGradeLevel).map(sec => <option key={sec.id} value={sec.id}>Grade {sec.gradeLevel} - {sec.name}</option>)}</select></label>
+                <label className="text-[11px] font-bold text-slate-600">Grade Level<select value={repGradeLevel} onChange={e => {setRepGradeLevel(e.target.value); setRepSectionId(hasSchoolWidePtaAccess ? 'all' : reportVisibleSections[0]?.id || 'all'); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Grade Levels</option>{Array.from(new Set(reportVisibleSections.map(sec => String(sec.gradeLevel)))).sort((a,b) => Number(a)-Number(b)).map(g => <option key={g} value={g}>Grade {g}</option>)}</select></label>
+                <label className="text-[11px] font-bold text-slate-600">Section<select value={repSectionId} onChange={e => {setRepSectionId(e.target.value); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs">{hasSchoolWidePtaAccess && <option value="all">All Sections</option>}{reportVisibleSections.filter(sec => repGradeLevel === 'all' || String(sec.gradeLevel) === repGradeLevel).map(sec => <option key={sec.id} value={sec.id}>Grade {sec.gradeLevel} - {sec.name}</option>)}</select></label>
                 <label className="text-[11px] font-bold text-slate-600">Contribution Program<select value={repFeeId} onChange={e => setRepFeeId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Programs</option>{fees.filter(f => f.schoolYear === repSchoolYear).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
               </div>
               {repReportType === 'individual' && <label className="block text-[11px] font-bold text-slate-600 max-w-xl">Select Learner<select value={repLearnerId} onChange={e => setRepLearnerId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 p-2.5 text-xs"><option value="">Select learner...</option>{reportLedger.map(row => <option key={row.student.id} value={row.student.id}>{formatStudentName(row.student)} — {row.student.lrn || 'No LRN'}</option>)}</select></label>}
@@ -3786,7 +4119,7 @@ export function PTAFeesManagementView({
               <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 text-xs"><div><span className="text-slate-500">Expected</span><p className="font-black text-slate-900">{reportMoney(reportTotals.expected)}</p></div><div><span className="text-slate-500">Collections</span><p className="font-black text-emerald-700">{reportMoney(reportTotals.collected)}</p></div><div><span className="text-slate-500">Outstanding</span><p className="font-black text-rose-700">{reportMoney(reportTotals.outstanding)}</p></div><div><span className="text-slate-500">Collection Rate</span><p className="font-black text-indigo-700">{reportTotals.percentage.toFixed(2)}%</p></div></div>
             </section>
             {repReportType === 'individual' && (() => { const selected = reportLedger.find(row => row.student.id === repLearnerId) || reportLedger[0]; return selected ? <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4"><div className="border-b border-slate-100 pb-3"><h3 className="text-base font-black text-slate-900">{formatStudentName(selected.student)}</h3><p className="text-xs text-slate-500">LRN: {selected.student.lrn || 'N/A'} · Grade {selected.student.gradeLevel} - {selected.student.sectionName} · SY {repSchoolYear}</p></div><div className="grid grid-cols-2 md:grid-cols-4 gap-3 text-xs"><div><span className="text-slate-500">Required</span><p className="font-black">{reportMoney(selected.required)}</p></div><div><span className="text-slate-500">Paid</span><p className="font-black text-emerald-700">{reportMoney(selected.paid)}</p></div><div><span className="text-slate-500">Balance</span><p className="font-black text-rose-700">{reportMoney(selected.balance)}</p></div><div><span className="text-slate-500">Status</span><p className="font-black">{selected.status}</p></div></div><div className="overflow-x-auto"><table className="w-full text-xs"><thead className="bg-slate-50"><tr>{['Contribution Program','Required','Paid','Balance','Payment Date','OR Number'].map(h => <th key={h} className="p-3 text-left font-bold text-slate-500">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{selected.rows.flatMap(r => r.history.length ? r.history.map((pay, i) => <tr key={`${pay.id}-${i}`}><td className="p-3 font-semibold">{r.fee.name}</td><td className="p-3">{reportMoney(r.required)}</td><td className="p-3 text-emerald-700">{reportMoney(pay.amountPaid)}</td><td className="p-3">{reportMoney(r.balance)}</td><td className="p-3">{pay.paymentDate || '—'}</td><td className="p-3 font-mono">{pay.orNumber || 'N/A'}</td></tr>) : [<tr key={r.fee.id}><td className="p-3 font-semibold">{r.fee.name}{r.covered ? <span className="ml-1 text-[9px] font-bold text-purple-600 uppercase">Sibling Covered</span> : null}</td><td className="p-3">{reportMoney(r.required)}</td><td className="p-3">{reportMoney(0)}</td><td className={r.covered ? 'p-3 text-emerald-700' : 'p-3 text-rose-700'}>{reportMoney(r.balance)}</td><td className="p-3">{r.covered ? 'Covered by higher-grade sibling' : '—'}</td><td className="p-3">{r.covered ? 'Sibling Coverage' : '—'}</td></tr>])}</tbody></table></div></section> : <p className="p-8 text-center text-sm text-slate-500 bg-white rounded-xl">No learner records found for the selected filters.</p>; })()}
-            {repReportType === 'section' && <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-10 overflow-x-auto"><div className="pb-8"><h3 className="text-sm font-black mb-1 text-center">SECTION SUMMARY</h3><p className="text-xs text-slate-500 mb-4">{isAuthorizedCashier ? <>Showing {repGradeLevel === 'all' ? 'all grade levels' : `Grade ${repGradeLevel}`} {repSectionId === 'all' ? 'by section' : 'for the selected section'}, including sections with no currently enrolled learners.</> : <>Showing only your assigned section{reportVisibleSections.length === 1 ? '' : 's'} for {repGradeLevel === 'all' ? 'all grade levels' : `Grade ${repGradeLevel}`}; other sections are not visible.</>}</p><table className="w-full text-xs"><thead className="bg-slate-50"><tr>{['Grade / Section','Learners','Fully Paid','Partial','Unpaid','Expected PTA Fees','PTA Fees Collected','Outstanding PTA Fees','Collection %'].map(h => <th key={h} className="p-3 text-left font-bold text-slate-500">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(r => <tr key={r.sec.id}><td className="p-3 font-bold">Grade {r.sec.gradeLevel} - {r.sec.name}</td><td className="p-3">{r.learners}</td><td className="p-3">{r.fullyPaid}</td><td className="p-3">{r.partial}</td><td className="p-3">{r.unpaid}</td><td className="p-3">{reportMoney(r.expected)}</td><td className="p-3 text-emerald-700">{reportMoney(r.collected)}</td><td className="p-3 text-rose-700">{reportMoney(r.outstanding)}</td><td className="p-3 font-bold">{r.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div><div className="pt-2"><h4 className="text-xs font-black uppercase tracking-wide mb-4 text-center">PTA FEES BREAKDOWN PER SECTION</h4><p className="text-[11px] text-slate-500 mb-3">Each PTA fee is displayed in its own column. Each cell shows collected amount / expected amount.</p><table className="min-w-full w-full text-xs"><thead className="bg-slate-50"><tr><th className="p-3 text-left font-bold text-slate-500">Grade / Section</th><th className="p-3 text-left font-bold text-slate-500">Learners</th>{reportFees.map(fee => <th key={fee.id} className="p-3 text-right font-bold text-slate-600 min-w-[150px]">{fee.name}<span className="block text-[9px] font-medium text-slate-400">Collected / Expected</span></th>)}<th className="p-3 text-right font-bold text-slate-500">Total Collected</th><th className="p-3 text-right font-bold text-slate-500">Total Expected</th><th className="p-3 text-right font-bold text-slate-500">Outstanding</th><th className="p-3 text-right font-bold text-slate-500">Collection %</th></tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(sectionRow => <tr key={sectionRow.sec.id}><td className="p-3 font-semibold whitespace-nowrap">Grade {sectionRow.sec.gradeLevel} - {sectionRow.sec.name}</td><td className="p-3">{sectionRow.learners}</td>{reportFees.map(fee => { const feeRow = reportSectionFeeRows.find(row => row.sec.id === sectionRow.sec.id && row.fee.id === fee.id); return <td key={`${sectionRow.sec.id}-${fee.id}`} className="p-3 text-right whitespace-nowrap"><span className="font-semibold text-emerald-700">{reportMoney(feeRow?.collected || 0)}</span><span className="text-slate-400"> / {reportMoney(feeRow?.expected || 0)}</span></td>; })}<td className="p-3 text-right font-bold text-emerald-700">{reportMoney(sectionRow.collected)}</td><td className="p-3 text-right">{reportMoney(sectionRow.expected)}</td><td className="p-3 text-right font-semibold text-rose-700">{reportMoney(sectionRow.outstanding)}</td><td className="p-3 text-right font-bold">{sectionRow.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div></section>}
+            {repReportType === 'section' && <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-10 overflow-x-auto"><div className="pb-8"><h3 className="text-sm font-black mb-1 text-center">SECTION SUMMARY</h3><p className="text-xs text-slate-500 mb-4">{hasSchoolWidePtaAccess ? <>Showing {repGradeLevel === 'all' ? 'all grade levels' : `Grade ${repGradeLevel}`} {repSectionId === 'all' ? 'by section' : 'for the selected section'}, including sections with no currently enrolled learners.</> : <>Showing only your assigned section{reportVisibleSections.length === 1 ? '' : 's'} for {repGradeLevel === 'all' ? 'all grade levels' : `Grade ${repGradeLevel}`}; other sections are not visible.</>}</p><table className="w-full text-xs"><thead className="bg-slate-50"><tr>{['Grade / Section','Learners','Fully Paid','Partial','Unpaid','Expected PTA Fees','PTA Fees Collected','Outstanding PTA Fees','Collection %'].map(h => <th key={h} className="p-3 text-left font-bold text-slate-500">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(r => <tr key={r.sec.id}><td className="p-3 font-bold">Grade {r.sec.gradeLevel} - {r.sec.name}</td><td className="p-3">{r.learners}</td><td className="p-3">{r.fullyPaid}</td><td className="p-3">{r.partial}</td><td className="p-3">{r.unpaid}</td><td className="p-3">{reportMoney(r.expected)}</td><td className="p-3 text-emerald-700">{reportMoney(r.collected)}</td><td className="p-3 text-rose-700">{reportMoney(r.outstanding)}</td><td className="p-3 font-bold">{r.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div><div className="pt-2"><h4 className="text-xs font-black uppercase tracking-wide mb-4 text-center">PTA FEES BREAKDOWN PER SECTION</h4><p className="text-[11px] text-slate-500 mb-3">Each PTA fee is displayed in its own column. Each cell shows collected amount / expected amount.</p><table className="min-w-full w-full text-xs"><thead className="bg-slate-50"><tr><th className="p-3 text-left font-bold text-slate-500">Grade / Section</th><th className="p-3 text-left font-bold text-slate-500">Learners</th>{reportFees.map(fee => <th key={fee.id} className="p-3 text-right font-bold text-slate-600 min-w-[150px]">{fee.name}<span className="block text-[9px] font-medium text-slate-400">Collected / Expected</span></th>)}<th className="p-3 text-right font-bold text-slate-500">Total Collected</th><th className="p-3 text-right font-bold text-slate-500">Total Expected</th><th className="p-3 text-right font-bold text-slate-500">Outstanding</th><th className="p-3 text-right font-bold text-slate-500">Collection %</th></tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(sectionRow => <tr key={sectionRow.sec.id}><td className="p-3 font-semibold whitespace-nowrap">Grade {sectionRow.sec.gradeLevel} - {sectionRow.sec.name}</td><td className="p-3">{sectionRow.learners}</td>{reportFees.map(fee => { const feeRow = reportSectionFeeRows.find(row => row.sec.id === sectionRow.sec.id && row.fee.id === fee.id); return <td key={`${sectionRow.sec.id}-${fee.id}`} className="p-3 text-right whitespace-nowrap"><span className="font-semibold text-emerald-700">{reportMoney(feeRow?.collected || 0)}</span><span className="text-slate-400"> / {reportMoney(feeRow?.expected || 0)}</span></td>; })}<td className="p-3 text-right font-bold text-emerald-700">{reportMoney(sectionRow.collected)}</td><td className="p-3 text-right">{reportMoney(sectionRow.expected)}</td><td className="p-3 text-right font-semibold text-rose-700">{reportMoney(sectionRow.outstanding)}</td><td className="p-3 text-right font-bold">{sectionRow.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div></section>}
             {repReportType === 'school' && <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-10"><div className="pb-8"><h3 className="text-sm font-black mb-1 text-center">SECTION SUMMARY</h3><p className="text-xs text-slate-600">Summary of {reportTotals.learners} learners across the authorized report scope for {repSchoolYear}.</p><div className="overflow-x-auto mt-4"><table className="w-full text-xs"><thead className="bg-slate-50"><tr>{['Grade / Section','Learners','Fully Paid','Partial','Unpaid','Expected','Collections','Outstanding','Collection %'].map(h => <th key={h} className="p-3 text-left font-bold text-slate-500">{h}</th>)}</tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(r => <tr key={r.sec.id}><td className="p-3 font-bold">Grade {r.sec.gradeLevel} - {r.sec.name}</td><td className="p-3">{r.learners}</td><td className="p-3">{r.fullyPaid}</td><td className="p-3">{r.partial}</td><td className="p-3">{r.unpaid}</td><td className="p-3">{reportMoney(r.expected)}</td><td className="p-3 text-emerald-700">{reportMoney(r.collected)}</td><td className="p-3 text-rose-700">{reportMoney(r.outstanding)}</td><td className="p-3 font-bold">{r.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div></div><div className="pt-2 overflow-x-auto"><h4 className="text-xs font-black uppercase tracking-wide mb-3 text-center">PTA FEES BREAKDOWN PER SECTION</h4><p className="text-[11px] text-slate-500 mb-3">Each PTA fee is displayed in its own column. Each cell shows collected amount / expected amount.</p><table className="min-w-full w-full text-xs"><thead className="bg-slate-50"><tr><th className="p-3 text-left font-bold text-slate-500">Grade / Section</th><th className="p-3 text-left font-bold text-slate-500">Learners</th>{reportFees.map(fee => <th key={fee.id} className="p-3 text-right font-bold text-slate-600 min-w-[150px]">{fee.name}<span className="block text-[9px] font-medium text-slate-400">Collected / Expected</span></th>)}<th className="p-3 text-right font-bold text-slate-500">Total Collected</th><th className="p-3 text-right font-bold text-slate-500">Total Expected</th><th className="p-3 text-right font-bold text-slate-500">Outstanding</th><th className="p-3 text-right font-bold text-slate-500">Collection %</th></tr></thead><tbody className="divide-y divide-slate-100">{reportSectionRows.map(sectionRow => <tr key={sectionRow.sec.id}><td className="p-3 font-semibold whitespace-nowrap">Grade {sectionRow.sec.gradeLevel} - {sectionRow.sec.name}</td><td className="p-3">{sectionRow.learners}</td>{reportFees.map(fee => { const feeRow = reportSectionFeeRows.find(row => row.sec.id === sectionRow.sec.id && row.fee.id === fee.id); return <td key={`${sectionRow.sec.id}-${fee.id}`} className="p-3 text-right whitespace-nowrap"><span className="font-semibold text-emerald-700">{reportMoney(feeRow?.collected || 0)}</span><span className="text-slate-400"> / {reportMoney(feeRow?.expected || 0)}</span></td>; })}<td className="p-3 text-right font-bold text-emerald-700">{reportMoney(sectionRow.collected)}</td><td className="p-3 text-right">{reportMoney(sectionRow.expected)}</td><td className="p-3 text-right font-semibold text-rose-700">{reportMoney(sectionRow.outstanding)}</td><td className="p-3 text-right font-bold">{sectionRow.percentage.toFixed(2)}%</td></tr>)}</tbody></table></div></section>}
             <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 text-[11px] text-amber-900">PTA contributions are voluntary. Financial standing is provided for transparency and must not be used to restrict enrollment, attendance, school records, or learner services.</div>
           </div>
@@ -3801,13 +4134,15 @@ export function PTAFeesManagementView({
                   <h3 className="text-sm font-black text-slate-800 uppercase tracking-wider">All PTA Payments</h3>
                   <p className="text-[11px] font-semibold text-slate-500">List of all collected payments across all school years.</p>
                 </div>
-                <button
-                  onClick={handleClearAllPayments}
-                  className="text-[9px] font-black uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded flex items-center gap-1.5 transition-colors border border-rose-700"
-                >
-                  <Trash2 size={11} />
-                  Delete ALL Payments (Reset OR Count)
-                </button>
+                {isSystemAdmin && (
+                  <button
+                    onClick={handleClearAllPayments}
+                    className="text-[9px] font-black uppercase tracking-wider text-white bg-rose-600 hover:bg-rose-700 px-3 py-1.5 rounded flex items-center gap-1.5 transition-colors border border-rose-700"
+                  >
+                    <Trash2 size={11} />
+                    Delete ALL Payments (Reset OR Count)
+                  </button>
+                )}
               </div>
 
               <div className="overflow-x-auto">
@@ -3831,7 +4166,16 @@ export function PTAFeesManagementView({
                     ) : (
                       payments.map(p => (
                         <tr key={p.id} className="text-xs hover:bg-slate-50">
-                          <td className="px-5 py-3 font-mono font-bold text-slate-700">{p.orNumber}</td>
+                          <td className="px-5 py-3 font-mono font-bold text-slate-700">
+                            <button
+                              type="button"
+                              onClick={() => setShowReceipt(p)}
+                              className="text-indigo-700 hover:text-indigo-900 bg-indigo-50 hover:bg-indigo-100 px-2 py-0.5 rounded border border-indigo-100 transition-colors cursor-pointer"
+                              title="View Official Receipt"
+                            >
+                              {p.orNumber}
+                            </button>
+                          </td>
                           <td className="px-5 py-3">
                             <div className="font-black text-slate-800">{p.studentName}</div>
                             {p.coveredBySibling && p.coveredBySiblingPayeeName && (
@@ -3876,7 +4220,7 @@ export function PTAFeesManagementView({
                   <p className="text-[11px] font-semibold text-slate-500">Unmodifiable list of actions logged for absolute transparency and compliance with DepEd zero corruption policy</p>
                 </div>
                 <div className="flex gap-2">
-                  {auditLogs.length > 0 && (
+                  {isSuperAdmin && auditLogs.length > 0 && (
                      <button
                        onClick={handleClearAuditLogs}
                        className="text-[9px] font-black uppercase tracking-wider text-rose-600 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded flex items-center gap-1.5 transition-colors border border-rose-100"
@@ -5416,6 +5760,53 @@ export function PTAFeesManagementView({
                   </button>
                   <button
                     onClick={confirmRemoveCashier}
+                    className="flex-1 py-3 bg-rose-600 text-white font-bold rounded-xl shadow-sm shadow-rose-200 hover:bg-rose-700 hover:shadow-md transition-all flex justify-center items-center gap-2"
+                  >
+                    <Trash2 size={16} />
+                    Revoke
+                  </button>
+                </div>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {/* Assigned Teacher Removal Confirmation Modal */}
+      <AnimatePresence>
+        {assignedTeacherToRemove && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
+          >
+            <motion.div
+              initial={{ scale: 0.95, y: 20 }}
+              animate={{ scale: 1, y: 0 }}
+              exit={{ scale: 0.95, y: 20 }}
+              className="bg-white rounded-3xl w-full max-w-sm overflow-hidden shadow-2xl border border-slate-100"
+            >
+              <div className="p-6 space-y-4">
+                <div className="w-12 h-12 bg-rose-100 text-rose-600 rounded-full flex items-center justify-center mb-4">
+                  <ShieldAlert size={24} />
+                </div>
+                <div>
+                  <h3 className="text-xl font-black text-slate-900">Remove Teacher Access?</h3>
+                  <p className="text-sm text-slate-500 font-medium mt-1">This will revoke School Financial Statement access to all PTA Fees &amp; Contributions for:</p>
+                  <p className="text-sm font-bold text-slate-800 font-mono mt-2 bg-slate-50 p-2 rounded-lg border border-slate-100">{assignedTeacherToRemove}</p>
+                </div>
+                <div className="flex gap-3 pt-4">
+                  <button
+                    type="button"
+                    onClick={() => setAssignedTeacherToRemove(null)}
+                    className="flex-1 py-3 bg-white border border-slate-200 text-slate-700 font-bold rounded-xl hover:bg-slate-50 transition-colors"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={confirmRemoveAssignedTeacher}
                     className="flex-1 py-3 bg-rose-600 text-white font-bold rounded-xl shadow-sm shadow-rose-200 hover:bg-rose-700 hover:shadow-md transition-all flex justify-center items-center gap-2"
                   >
                     <Trash2 size={16} />

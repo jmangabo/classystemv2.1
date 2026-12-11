@@ -2965,6 +2965,7 @@ export default function App() {
   const [schoolCalendar, setSchoolCalendar] = useState<any[]>([]);
   const [globalSettings, setGlobalSettings] = useState<any>(null);
   const [isAuthorizedCashier, setIsAuthorizedCashier] = useState(false);
+  const [isAssignedPtaTeacher, setIsAssignedPtaTeacher] = useState(false);
   const [confirmYearEndUnfinalize, setConfirmYearEndUnfinalize] = useState(false);
   const [confirmFinalizeSection, setConfirmFinalizeSection] = useState(false);
 
@@ -3170,21 +3171,28 @@ export default function App() {
   };
 
   useEffect(() => {
-    if (!currentUser || !userProfile?.schoolId) {
+    if (!currentUser || !userProfile) {
       setIsAuthorizedCashier(false);
+      setIsAssignedPtaTeacher(false);
       return;
     }
     if (userProfile.role === 'admin' || userProfile.role === 'system_admin') {
       setIsAuthorizedCashier(true);
+      setIsAssignedPtaTeacher(true);
       return;
     }
-    const unsub = onSnapshot(query(collection(db, 'settings'), where('id', '==', `pta_config_${userProfile.schoolId}`)), (snap) => {
+    const schoolId = userProfile.schoolId || 'default_school';
+    const userEmail = (currentUser.email || '').trim().toLowerCase();
+    const unsub = onSnapshot(query(collection(db, 'settings'), where('id', '==', `pta_config_${schoolId}`)), (snap) => {
       if (!snap.empty) {
         const configData = snap.docs[0].data();
-        const emails = configData.cashierEmails || [];
-        setIsAuthorizedCashier(emails.map((e: string) => e.toLowerCase()).includes(currentUser.email?.toLowerCase() || ''));
+        const emails = (configData.cashierEmails || []).map((e: string) => String(e).trim().toLowerCase());
+        const assignedEmails = (configData.assignedTeacherEmails || []).map((e: string) => String(e).trim().toLowerCase());
+        setIsAuthorizedCashier(emails.includes(userEmail));
+        setIsAssignedPtaTeacher(assignedEmails.includes(userEmail));
       } else {
         setIsAuthorizedCashier(false);
+        setIsAssignedPtaTeacher(false);
       }
     }, (err) => {
       console.error("Error loading cashier settings:", err);
@@ -6502,7 +6510,7 @@ export default function App() {
     );
   }
 
-  if (showAdminPTA && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier)) {
+  if (showAdminPTA && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)) {
     return (
       <div className="flex flex-col h-screen bg-slate-50">
         <div className="p-4 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm z-10 shrink-0">
@@ -6525,10 +6533,9 @@ export default function App() {
         <div className="flex-1 overflow-auto">
           <PTAFeesManagementView
             currentUser={currentUser}
-                      
             userProfile={userProfile}
             selectedSection={null}
-            sections={sections}
+            sections={allSchoolSections.length > 0 ? allSchoolSections : sections}
             initialTab={ptaInitialTab}
           />
         </div>
@@ -6933,6 +6940,8 @@ export default function App() {
           }}
           onShowSF4={() => setShowAdminSF4(true)}
           onShowSF7={() => setShowAdminSF7(true)}
+          isAuthorizedCashier={isAuthorizedCashier}
+          isAssignedPtaTeacher={isAssignedPtaTeacher}
           pendingUsersCount={pendingUsersCount}
           isAnySectionAdviser={isAnySectionAdviser}
           onManageSchools={() => setShowAdminSchools(true)}
@@ -7848,6 +7857,7 @@ export default function App() {
                   section={selectedSection}
                   onShowFinancialStatement={handleShowFinancialStatement}
                   isAuthorizedCashier={isAuthorizedCashier}
+                  isAssignedPtaTeacher={isAssignedPtaTeacher}
                   isSectionAdviser={isSectionAdviser}
                   isEntireSchoolFinalized={isEntireSchoolFinalized}
                   onSelectSubject={(subjId) => {
@@ -10336,6 +10346,7 @@ function SectionsView({
   onShowSF4,
   onShowSF7,
   isAuthorizedCashier,
+  isAssignedPtaTeacher,
   onShowFeedback,
   isFeedbackOpen,
   onCloseFeedback,
@@ -10387,6 +10398,7 @@ function SectionsView({
   onShowSF4?: () => void,
   onShowSF7?: () => void,
   isAuthorizedCashier?: boolean,
+  isAssignedPtaTeacher?: boolean,
   onShowFeedback: () => void,
   isFeedbackOpen: boolean,
   onCloseFeedback: () => void,
@@ -11787,7 +11799,7 @@ function SectionsView({
                 </div>
               )}
 
-              {(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier) && (
+              {(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher) && (
                 <div className="bg-white border border-slate-200 rounded-[14px] p-2.5 shadow-sm mb-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full">
                   {renderAdminDropdown(
                     'financials', 
@@ -11798,14 +11810,14 @@ function SectionsView({
                         label: 'Financial Statement',
                         icon: <BarChart2 size={15} className="text-emerald-600" />,
                         onClick: onShowFinancialStatement,
-                        visible: !!(onShowFinancialStatement && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier)),
+                        visible: !!(onShowFinancialStatement && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)),
                         textClass: 'text-emerald-700 hover:bg-emerald-50'
                       },
                       {
                         label: 'Sibling Coverage',
                         icon: <Users size={15} className="text-purple-600" />,
                         onClick: onShowSiblingCoverage,
-                        visible: !!(onShowSiblingCoverage && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier)),
+                        visible: !!(onShowSiblingCoverage && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)),
                         textClass: 'text-purple-700 hover:bg-purple-50'
                       }
                     ]
@@ -23426,6 +23438,7 @@ function DashboardView({
   section,
   onShowFinancialStatement,
   isAuthorizedCashier,
+  isAssignedPtaTeacher,
   onSelectSubject,
   isSectionAdviser,
   onTermChange,
@@ -23449,6 +23462,7 @@ function DashboardView({
   section?: Section | null,
   onShowFinancialStatement?: () => void,
   isAuthorizedCashier?: boolean,
+  isAssignedPtaTeacher?: boolean,
   onSelectSubject?: (subjectId: string) => void,
   isSectionAdviser?: boolean,
   onTermChange?: (term: TermNumber) => void,
@@ -24006,7 +24020,7 @@ function DashboardView({
                 <span>Scan QR ID</span>
               </button>
             )}
-            {(currentUser?.role === 'system_admin' || currentUser?.role === 'school_head' || isAuthorizedCashier) && onShowFinancialStatement && (
+            {(currentUser?.role === 'admin' || currentUser?.role === 'system_admin' || currentUser?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher) && onShowFinancialStatement && (
               <button 
                 onClick={onShowFinancialStatement}
                 className="flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-sm px-5 py-2.5 rounded-xl transition-all shadow-sm w-full sm:w-auto"
