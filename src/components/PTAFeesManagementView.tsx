@@ -2070,17 +2070,6 @@ export function PTAFeesManagementView({
     };
   }, [fees, payments, repSchoolYear, studentsList, sections]);
 
-  // Dynamically resolve school name from active receipt context, section, or defaults
-  const receiptSchoolName = useMemo(() => {
-    if (!showReceipt) return 'Luzon High School';
-    const originalSection = sections.find(s => s.id === showReceipt.sectionId);
-    if (originalSection?.schoolName) return originalSection.schoolName;
-    if (initialSelectedSection?.schoolName) return initialSelectedSection.schoolName;
-    const found = sections.find(s => s.schoolName);
-    if (found?.schoolName) return found.schoolName;
-    return 'Luzon High School';
-  }, [showReceipt, sections, initialSelectedSection]);
-
   // Build unified line items for a single Official Receipt (supports single or multi-fee receipts)
   const receiptFeeDetails = useMemo(() => {
     if (!showReceipt) return null;
@@ -2242,17 +2231,17 @@ export function PTAFeesManagementView({
       pdf.setTextColor(148, 163, 184);
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(8);
-      pdf.text("PARENT-TEACHER ASSOCIATION", 105, 25, { align: 'center' });
+      pdf.text("SCHOOL PARENT-TEACHER ASSOCIATION (SPTA)", 105, 25, { align: 'center' });
       
       pdf.setTextColor(15, 23, 42);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(12);
-      pdf.text("OFFICIAL VOLUNTARY CONTRIBUTION RECEIPT", 105, 32, { align: 'center' });
+      pdf.text("OFFICIAL RECEIPT", 105, 32, { align: 'center' });
       
       pdf.setTextColor(100, 116, 139);
       pdf.setFont('helvetica', 'normal');
       pdf.setFontSize(9);
-      pdf.text(receiptSchoolName.toUpperCase(), 105, 38, { align: 'center' });
+      pdf.text("SPTA CONTRIBUTION", 105, 38, { align: 'center' });
       
       // Receipt Details Frame
       pdf.setLineWidth(0.5);
@@ -2265,11 +2254,12 @@ export function PTAFeesManagementView({
       pdf.text("OR NUMBER", 20, 53);
       pdf.text("PAYMENT DATE", 190, 53, { align: 'right' });
       
-      pdf.setTextColor(15, 23, 42);
+      pdf.setTextColor(220, 38, 38);
       pdf.setFont('courier', 'bold');
-      pdf.setFontSize(11);
-      pdf.text(showReceipt.orNumber, 20, 60);
+      pdf.setFontSize(16);
+      pdf.text(showReceipt.orNumber, 20, 61);
       
+      pdf.setTextColor(15, 23, 42);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(10);
       pdf.text(showReceipt.paymentDate, 190, 60, { align: 'right' });
@@ -5019,342 +5009,377 @@ export function PTAFeesManagementView({
         )}
       </AnimatePresence>
 
-      {/* ---------------- MODAL OVERLAY B: DEPT-STYLE OFFICIAL RECEIPT ---------------- */}
-      {showReceipt && (
-        <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[250] flex items-center justify-center p-4 overflow-y-auto">
-          <div className="bg-white border rounded-2xl w-full max-w-xl shadow-2xl overflow-hidden animate-in fade-in zoom-in duration-200 flex flex-col my-4">
-            <div className="bg-slate-900 text-white px-5 py-4 flex justify-between items-center shrink-0">
-              <div className="flex items-center space-x-2">
-                <Coins className="text-indigo-400" size={16} />
-                <span className="text-xs font-black uppercase tracking-wider">Official Contribution Receipt</span>
-              </div>
-              <button 
-                onClick={() => { setShowReceipt(null); setReceiptBundlePayments(null); }}
-                className="text-slate-400 hover:text-white transition-colors"
-              >
-                <X size={18} />
-              </button>
-            </div>
+      {/* ---------------- SLIDE-OVER RIGHT DRAWER B: OFFICIAL CONTRIBUTION RECEIPT ---------------- */}
+      <AnimatePresence>
+        {showReceipt && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.5 }}
+              exit={{ opacity: 0 }}
+              onClick={() => { setShowReceipt(null); setReceiptBundlePayments(null); }}
+              className="fixed inset-0 bg-black z-[240]"
+            />
 
-            {/* Printable Area */}
-            <div className="p-8 space-y-6 flex-1 text-slate-800" id="receipt-print-container">
-              {/* Receipt Header styling */}
-              <div className="text-center space-y-1 border-b border-dashed border-slate-300 pb-4">
-                <h2 className="text-[10px] font-black tracking-[0.25em] text-slate-400 uppercase mt-[0.75rem]">SCHOOL PARENT-TEACHER ASSOCIATION (SPTA)</h2>
-                <h1 className="text-sm font-black tracking-tight text-slate-900 uppercase">OFFICIAL RECEIPT</h1>
-                <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">SPTA Contribution</p>
-              </div>
-
-              {/* Receipt Core statistics */}
-              <div className="grid grid-cols-2 gap-4 text-xs">
-                <div className="space-y-1">
-                  <span className="text-[9px] font-bold text-slate-400 uppercase block">OR Number</span>
-                  <div className="flex items-center space-x-1.5">
-                    <span className="font-mono font-heavy text-slate-900 bg-slate-100 px-2 py-0.5 rounded text-sm tracking-wide">{showReceipt.orNumber}</span>
-                    {receiptFeeDetails?.isPartial ? (
-                      <span className="px-2 py-0.5 bg-amber-50 text-amber-700 text-[8px] font-black rounded uppercase border border-amber-200">
-                        Partial Payment
-                      </span>
-                    ) : (
-                      <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[8px] font-black rounded uppercase border border-emerald-200">
-                        Fully Settled
-                      </span>
-                    )}
-                  </div>
-                </div>
-                <div className="space-y-1 text-right">
-                  <span className="text-[9px] font-bold text-slate-400 uppercase block">Payment Date</span>
-                  <span className="font-bold text-slate-900">{showReceipt.paymentDate}</span>
-                </div>
-              </div>
-
-              {/* Student details */}
-              <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-2 text-xs">
-                <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
-                  <span className="text-slate-400 font-bold uppercase text-[9px]">Learner Details</span>
-                  <span className="text-[9px] font-heavy uppercase px-1.5 py-0.5 bg-slate-250/50 rounded font-bold">{showReceipt.schoolYear}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">Full Name:</span>
-                  <span className="text-slate-900 font-black uppercase text-xs">{showReceipt.studentName}</span>
-                </div>
-                <div className="flex justify-between">
-                  <span className="text-slate-500 font-bold">LRN:</span>
-                  <span className="text-slate-900 font-mono font-bold text-xs">{showReceipt.lrn}</span>
-                </div>
-                <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-1.5 mt-1.5 text-[11px]">
+            {/* Right Slide-Over Panel */}
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed right-0 top-0 bottom-0 w-full max-w-lg bg-white shadow-2xl z-[250] flex flex-col outline-none overflow-hidden border-l border-slate-200"
+            >
+              {/* Slideover Header */}
+              <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <span className="p-1.5 bg-indigo-50 border border-indigo-100 rounded-lg text-indigo-600">
+                    <Coins size={16} />
+                  </span>
                   <div>
-                    <span className="text-slate-500 font-bold block text-[9px]">Section</span>
-                    <span className="text-slate-800 font-bold uppercase">{showReceipt.sectionName}</span>
-                  </div>
-                  <div className="text-right">
-                    <span className="text-slate-500 font-bold block text-[9px]">Grade level</span>
-                    <span className="text-slate-800 font-bold">Grade {showReceipt.gradeLevel}</span>
+                    <h3 className="font-extrabold text-slate-900 tracking-tight text-sm uppercase">
+                      Official Contribution Receipt
+                    </h3>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+                      O.R. #{showReceipt.orNumber} • {showReceipt.paymentDate}
+                    </p>
                   </div>
                 </div>
-
-                {showReceipt.coveredBySibling && showReceipt.coveredBySiblingPayeeName && (
-                  <div className="flex justify-between border-t border-slate-200/60 pt-1.5 mt-1.5 text-[11px]">
-                    <span className="text-slate-500 font-bold">Paid by Sibling:</span>
-                    <span className="text-indigo-600 font-black uppercase text-xs">{showReceipt.coveredBySiblingPayeeName}</span>
-                  </div>
-                )}
-
-                {receiptFeeDetails && receiptFeeDetails.coveredSiblings.length > 0 && (
-                  <div className="border-t border-slate-200/60 pt-2 mt-2 space-y-1">
-                    <span className="text-purple-600 font-heavy uppercase text-[9px] block tracking-wide">Covered Siblings (Waived)</span>
-                    <div className="bg-purple-50/50 p-2 rounded-lg border border-purple-100/40 space-y-1">
-                      {receiptFeeDetails.coveredSiblings.map((sib, sIdx) => (
-                        <div key={sIdx} className="flex justify-between items-center text-[10px] text-slate-700">
-                          <span className="font-extrabold truncate text-slate-800">{sib.name}</span>
-                          <span className="text-[9px] text-slate-400 font-bold shrink-0 ml-2">
-                            {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <button
+                  type="button"
+                  onClick={() => { setShowReceipt(null); setReceiptBundlePayments(null); }}
+                  className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 text-slate-400 hover:text-slate-900 bg-white transition-all shadow-sm cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
               </div>
 
-              {/* Payment amounts receipt description (single or multi-fee) */}
-              <div className="border border-slate-200 rounded-xl overflow-hidden bg-white text-xs">
-                <div className="bg-slate-50 px-3 py-2 border-b border-slate-200 flex justify-between text-[9px] font-black text-slate-400 uppercase">
-                  <span>Particulars</span>
-                  <span>Contribution Size</span>
-                </div>
+              {/* Scrollable Printable Receipt Area */}
+              <div className="flex-1 overflow-y-auto custom-scrollbar bg-white">
+                <div className="p-6 space-y-5 text-slate-800 bg-white" id="receipt-print-container">
+                  {/* Receipt Header styling */}
+                  <div className="text-center space-y-1 border-b border-dashed border-slate-300 pb-4">
+                    <h2 className="text-[10px] font-black tracking-[0.25em] text-slate-400 uppercase">SCHOOL PARENT-TEACHER ASSOCIATION (SPTA)</h2>
+                    <h1 className="text-sm font-black tracking-tight text-slate-900 uppercase">OFFICIAL RECEIPT</h1>
+                    <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-wide">SPTA Contribution</p>
+                  </div>
 
-                <div className="divide-y divide-slate-100">
-                  {(receiptFeeDetails?.lineItems || [{
-                    payment: showReceipt,
-                    totalFeeAmount: fees.find(f => f.id === showReceipt.feeId)?.amount || showReceipt.amountPaid,
-                    totalPriorPaid: 0,
-                    totalPaidToDate: showReceipt.amountPaid,
-                    remainingBalance: 0,
-                    isPartial: false,
-                    isCovered: Boolean(showReceipt.coveredBySibling)
-                  }]).map(item => (
-                    <div key={item.payment.id} className="p-3.5 space-y-1.5">
-                      <div className="flex justify-between items-center font-bold">
-                        <div>
-                          <h4 className="text-slate-900 font-black">{item.payment.feeName}</h4>
-                          <span className="text-[10px] text-slate-400 font-normal">Strictly voluntary parent association fund</span>
-                        </div>
-                        <span className="font-mono text-slate-900 text-sm font-black">
-                          {item.payment.coveredBySibling ? (
-                            <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-black uppercase tracking-wide">Sibling Covered</span>
-                          ) : (
-                            `₱${item.payment.amountPaid.toFixed(2)}`
-                          )}
-                        </span>
-                      </div>
-
-                      <div className="flex justify-between items-center text-[10px] text-slate-500 pt-1">
-                        <span>
-                          Target: <strong className="font-mono text-slate-700">₱{item.totalFeeAmount.toFixed(2)}</strong>
-                          {item.totalPriorPaid > 0 && ` • Prior Paid: ₱${item.totalPriorPaid.toFixed(2)}`}
-                        </span>
-                        {item.isPartial ? (
-                          <span className="font-bold text-amber-700 font-mono">
-                            Balance Due: ₱{item.remainingBalance.toFixed(2)}
+                  {/* Receipt Core statistics */}
+                  <div className="grid grid-cols-2 gap-4 text-xs">
+                    <div className="space-y-1">
+                      <span className="text-[9px] font-bold text-slate-400 uppercase block">OR Number</span>
+                      <div className="flex items-center gap-2 flex-wrap">
+                        <span className="font-mono font-black text-red-600 bg-red-50/70 border border-red-200 px-3 py-1 rounded-lg text-2xl tracking-wider leading-none">{showReceipt.orNumber}</span>
+                        {receiptFeeDetails?.isPartial ? (
+                          <span className="px-2 py-0.5 bg-amber-50 text-amber-700 text-[8px] font-black rounded uppercase border border-amber-200">
+                            Partial Payment
                           </span>
                         ) : (
-                          <span className="font-bold text-emerald-700">
-                            {item.payment.coveredBySibling ? 'Sibling Coverage Settled' : 'Fully Settled'}
+                          <span className="px-2 py-0.5 bg-emerald-50 text-emerald-700 text-[8px] font-black rounded uppercase border border-emerald-200">
+                            Fully Settled
                           </span>
                         )}
                       </div>
                     </div>
-                  ))}
-                </div>
-
-                {receiptFeeDetails && receiptFeeDetails.lineItems.length > 1 && (
-                  <div className="border-t border-slate-100 px-4 py-2.5 bg-slate-50/50 space-y-1 text-[11px] text-slate-600">
-                    <div className="flex justify-between">
-                      <span>Combined Voluntary Fee Target ({receiptFeeDetails.lineItems.length} items):</span>
-                      <span className="font-mono font-bold text-slate-800">₱{receiptFeeDetails.totalFeeAmount.toFixed(2)}</span>
-                    </div>
-                    <div className="flex justify-between font-bold">
-                      {receiptFeeDetails.isPartial ? (
-                        <>
-                          <span className="text-amber-700">Combined Remaining Balance:</span>
-                          <span className="font-mono text-amber-700">₱{receiptFeeDetails.remainingBalance.toFixed(2)}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span className="text-emerald-700">All Items Status:</span>
-                          <span className="font-mono text-emerald-700">Fully Settled (₱0.00)</span>
-                        </>
-                      )}
+                    <div className="space-y-1 text-right">
+                      <span className="text-[9px] font-bold text-slate-400 uppercase block">Payment Date</span>
+                      <span className="font-bold text-slate-900">{showReceipt.paymentDate}</span>
                     </div>
                   </div>
-                )}
 
-                <div className="bg-slate-50 px-4 py-3 border-t border-slate-200 flex justify-between items-center text-xs">
-                  <span className="text-slate-500 font-black uppercase text-[10px]">Total Received Amount</span>
-                  <span className="font-mono text-indigo-700 font-black text-base">
-                    {showReceipt.coveredBySibling ? (
-                      <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-700 px-2.5 py-1 rounded font-black uppercase tracking-wide">Sibling Covered</span>
-                    ) : (
-                      `₱${(receiptFeeDetails?.totalReceiptPaid ?? showReceipt.amountPaid).toFixed(2)}`
+                  {/* Student details */}
+                  <div className="border border-slate-200 rounded-xl p-4 bg-slate-50 space-y-2 text-xs">
+                    <div className="flex justify-between items-center border-b border-slate-200 pb-1.5">
+                      <span className="text-slate-400 font-bold uppercase text-[9px]">Learner Details</span>
+                      <span className="text-[9px] font-heavy uppercase px-1.5 py-0.5 bg-slate-250/50 rounded font-bold">{showReceipt.schoolYear}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500 font-bold">Full Name:</span>
+                      <span className="text-slate-900 font-black uppercase text-xs text-right">{showReceipt.studentName}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-500 font-bold">LRN:</span>
+                      <span className="text-slate-900 font-mono font-bold text-xs">{showReceipt.lrn}</span>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 border-t border-slate-200 pt-1.5 mt-1.5 text-[11px]">
+                      <div>
+                        <span className="text-slate-500 font-bold block text-[9px]">Section</span>
+                        <span className="text-slate-800 font-bold uppercase">{showReceipt.sectionName}</span>
+                      </div>
+                      <div className="text-right">
+                        <span className="text-slate-500 font-bold block text-[9px]">Grade level</span>
+                        <span className="text-slate-800 font-bold">Grade {showReceipt.gradeLevel}</span>
+                      </div>
+                    </div>
+
+                    {showReceipt.coveredBySibling && showReceipt.coveredBySiblingPayeeName && (
+                      <div className="flex justify-between border-t border-slate-200/60 pt-1.5 mt-1.5 text-[11px]">
+                        <span className="text-slate-500 font-bold">Paid by Sibling:</span>
+                        <span className="text-indigo-600 font-black uppercase text-xs">{showReceipt.coveredBySiblingPayeeName}</span>
+                      </div>
                     )}
-                  </span>
-                </div>
-              </div>
 
-              {/* Collector credentials footer details */}
-              <div className="space-y-4 pt-2">
-                <div className="flex justify-end items-center gap-2">
-                  {isSuperAdmin && (
-                    <button 
-                      onClick={() => handleVoidPayment(showReceipt)}
-                      className="px-2.5 py-1 text-rose-600 bg-rose-50 border border-rose-100 hover:bg-rose-100 text-[10px] font-black uppercase rounded tracking-wider flex items-center gap-1 shrink-0 transition-colors"
-                    >
-                      <Trash2 size={10} /> Void Record
-                    </button>
-                  )}
-                  <button 
-                      onClick={() => {
-                        const printWindow = {
-                          document: {
-                            write: (html: string) => printHTMLContent(html),
-                            close: () => {}
-                          }
-                        };
-                        if (printWindow) {
-                          const printItems = receiptFeeDetails?.lineItems || [{ payment: showReceipt }];
-                          const printCoveredSiblings = receiptFeeDetails?.coveredSiblings || showReceipt.coveredSiblings || [];
-                          const printTotalPaid = receiptFeeDetails?.totalReceiptPaid ?? showReceipt.amountPaid;
-                          const receiptHTML = `
-                          <div style="font-family: Arial, sans-serif; max-width: 100%; margin: 0 auto; color: #111;">
-                            <div style="text-align: center; border-bottom: 2px dashed #ccc; padding-bottom: 20px; margin-bottom: 20px;">
-                              <div style="font-size: 10px; font-weight: bold; letter-spacing: 2px; color: #666; text-transform: uppercase;">School Parent-Teacher Association (SPTA)</div>
-                              <div style="font-size: 18px; font-weight: 900; margin-top: 5px; text-transform: uppercase;">Official Receipt</div>
-                              <div style="font-size: 12px; font-weight: bold; color: #333; margin-top: 5px; text-transform: uppercase;">SPTA Contribution</div>
+                    {receiptFeeDetails && receiptFeeDetails.coveredSiblings.length > 0 && (
+                      <div className="border-t border-slate-200/60 pt-2 mt-2 space-y-1">
+                        <span className="text-purple-600 font-heavy uppercase text-[9px] block tracking-wide">Covered Siblings (Waived)</span>
+                        <div className="bg-purple-50/50 p-2 rounded-lg border border-purple-100/40 space-y-1">
+                          {receiptFeeDetails.coveredSiblings.map((sib, sIdx) => (
+                            <div key={sIdx} className="flex justify-between items-center text-[10px] text-slate-700">
+                              <span className="font-extrabold truncate text-slate-800">{sib.name}</span>
+                              <span className="text-[9px] text-slate-400 font-bold shrink-0 ml-2">
+                                {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0}
+                              </span>
                             </div>
-                            
-                            <div style="display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 12px;">
-                              <div>
-                                <div style="font-size: 10px; color: #666; font-weight: bold; text-transform: uppercase;">OR Number</div>
-                                <div style="font-weight: bold; font-family: monospace; font-size: 14px;">${showReceipt.orNumber}</div>
-                              </div>
-                              <div style="text-align: right;">
-                                <div style="font-size: 10px; color: #666; font-weight: bold; text-transform: uppercase;">Payment Date</div>
-                                <div style="font-weight: bold;">${showReceipt.paymentDate}</div>
-                              </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Payment amounts receipt description (single or multi-fee) */}
+                  <div className="border border-slate-200 rounded-xl overflow-hidden bg-white text-xs">
+                    <div className="bg-slate-50 px-3 py-2 border-b border-slate-200 flex justify-between text-[9px] font-black text-slate-400 uppercase">
+                      <span>Particulars</span>
+                      <span>Contribution Size</span>
+                    </div>
+
+                    <div className="divide-y divide-slate-100">
+                      {(receiptFeeDetails?.lineItems || [{
+                        payment: showReceipt,
+                        totalFeeAmount: fees.find(f => f.id === showReceipt.feeId)?.amount || showReceipt.amountPaid,
+                        totalPriorPaid: 0,
+                        totalPaidToDate: showReceipt.amountPaid,
+                        remainingBalance: 0,
+                        isPartial: false,
+                        isCovered: Boolean(showReceipt.coveredBySibling)
+                      }]).map(item => (
+                        <div key={item.payment.id} className="p-3.5 space-y-1.5">
+                          <div className="flex justify-between items-center font-bold gap-2">
+                            <div>
+                              <h4 className="text-slate-900 font-black">{item.payment.feeName}</h4>
+                              <span className="text-[10px] text-slate-400 font-normal">Strictly voluntary parent association fund</span>
                             </div>
-                            
-                            <div style="border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 12px; background: #f9f9f9;">
-                              <div style="font-size: 10px; font-weight: bold; color: #666; text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 5px;">Learner Details (${showReceipt.schoolYear})</div>
-                              <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                                <span style="color: #666;">Full Name:</span>
-                                <span style="font-weight: bold; text-transform: uppercase;">${showReceipt.studentName}</span>
+                            <span className="font-mono text-slate-900 text-sm font-black shrink-0">
+                              {item.payment.coveredBySibling ? (
+                                <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-black uppercase tracking-wide">Sibling Covered</span>
+                              ) : (
+                                `₱${item.payment.amountPaid.toFixed(2)}`
+                              )}
+                            </span>
+                          </div>
+
+                          <div className="flex justify-between items-center text-[10px] text-slate-500 pt-1">
+                            <span>
+                              Target: <strong className="font-mono text-slate-700">₱{item.totalFeeAmount.toFixed(2)}</strong>
+                              {item.totalPriorPaid > 0 && ` • Prior Paid: ₱${item.totalPriorPaid.toFixed(2)}`}
+                            </span>
+                            {item.isPartial ? (
+                              <span className="font-bold text-amber-700 font-mono">
+                                Balance Due: ₱{item.remainingBalance.toFixed(2)}
+                              </span>
+                            ) : (
+                              <span className="font-bold text-emerald-700">
+                                {item.payment.coveredBySibling ? 'Sibling Coverage Settled' : 'Fully Settled'}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+
+                    {receiptFeeDetails && receiptFeeDetails.lineItems.length > 1 && (
+                      <div className="border-t border-slate-100 px-4 py-2.5 bg-slate-50/50 space-y-1 text-[11px] text-slate-600">
+                        <div className="flex justify-between">
+                          <span>Combined Voluntary Fee Target ({receiptFeeDetails.lineItems.length} items):</span>
+                          <span className="font-mono font-bold text-slate-800">₱{receiptFeeDetails.totalFeeAmount.toFixed(2)}</span>
+                        </div>
+                        <div className="flex justify-between font-bold">
+                          {receiptFeeDetails.isPartial ? (
+                            <>
+                              <span className="text-amber-700">Combined Remaining Balance:</span>
+                              <span className="font-mono text-amber-700">₱{receiptFeeDetails.remainingBalance.toFixed(2)}</span>
+                            </>
+                          ) : (
+                            <>
+                              <span className="text-emerald-700">All Items Status:</span>
+                              <span className="font-mono text-emerald-700">Fully Settled (₱0.00)</span>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+
+                    <div className="bg-slate-50 px-4 py-3 border-t border-slate-200 flex justify-between items-center text-xs">
+                      <span className="text-slate-500 font-black uppercase text-[10px]">Total Received Amount</span>
+                      <span className="font-mono text-indigo-700 font-black text-base">
+                        {showReceipt.coveredBySibling ? (
+                          <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-700 px-2.5 py-1 rounded font-black uppercase tracking-wide">Sibling Covered</span>
+                        ) : (
+                          `₱${(receiptFeeDetails?.totalReceiptPaid ?? showReceipt.amountPaid).toFixed(2)}`
+                        )}
+                      </span>
+                    </div>
+                  </div>
+
+                  {/* Collector credentials & inline receipt actions */}
+                  <div className="space-y-4 pt-1">
+                    <div className="flex justify-end items-center gap-2">
+                      {isSuperAdmin && (
+                        <button 
+                          type="button"
+                          onClick={() => handleVoidPayment(showReceipt)}
+                          className="px-2.5 py-1 text-rose-600 bg-rose-50 border border-rose-100 hover:bg-rose-100 text-[10px] font-black uppercase rounded tracking-wider flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                        >
+                          <Trash2 size={10} /> Void Record
+                        </button>
+                      )}
+                      <button 
+                        type="button"
+                        onClick={() => {
+                          const printWindow = {
+                            document: {
+                              write: (html: string) => printHTMLContent(html),
+                              close: () => {}
+                            }
+                          };
+                          if (printWindow) {
+                            const printItems = receiptFeeDetails?.lineItems || [{ payment: showReceipt }];
+                            const printCoveredSiblings = receiptFeeDetails?.coveredSiblings || showReceipt.coveredSiblings || [];
+                            const printTotalPaid = receiptFeeDetails?.totalReceiptPaid ?? showReceipt.amountPaid;
+                            const receiptHTML = `
+                            <div style="font-family: Arial, sans-serif; max-width: 100%; margin: 0 auto; color: #111;">
+                              <div style="text-align: center; border-bottom: 2px dashed #ccc; padding-bottom: 20px; margin-bottom: 20px;">
+                                <div style="font-size: 10px; font-weight: bold; letter-spacing: 2px; color: #666; text-transform: uppercase;">School Parent-Teacher Association (SPTA)</div>
+                                <div style="font-size: 18px; font-weight: 900; margin-top: 5px; text-transform: uppercase;">Official Receipt</div>
+                                <div style="font-size: 12px; font-weight: bold; color: #333; margin-top: 5px; text-transform: uppercase;">SPTA Contribution</div>
                               </div>
-                              <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
-                                <span style="color: #666;">LRN:</span>
-                                <span style="font-family: monospace; font-weight: bold;">${showReceipt.lrn}</span>
-                              </div>
-                              <div style="display: flex; justify-content: space-between; border-top: 1px solid #ddd; padding-top: 10px;">
+                              
+                              <div style="display: flex; justify-content: space-between; margin-bottom: 20px; font-size: 12px;">
                                 <div>
-                                  <div style="font-size: 10px; color: #666;">Section</div>
-                                  <div style="font-weight: bold; text-transform: uppercase;">${showReceipt.sectionName}</div>
+                                  <div style="font-size: 10px; color: #666; font-weight: bold; text-transform: uppercase;">OR Number</div>
+                                  <div style="font-weight: 900; font-family: monospace; font-size: 22px; color: #dc2626; letter-spacing: 1px; margin-top: 2px;">${showReceipt.orNumber}</div>
                                 </div>
                                 <div style="text-align: right;">
-                                  <div style="font-size: 10px; color: #666;">Grade Level</div>
-                                  <div style="font-weight: bold; text-transform: uppercase;">Grade ${showReceipt.gradeLevel}</div>
+                                  <div style="font-size: 10px; color: #666; font-weight: bold; text-transform: uppercase;">Payment Date</div>
+                                  <div style="font-weight: bold;">${showReceipt.paymentDate}</div>
                                 </div>
                               </div>
+                              
+                              <div style="border: 1px solid #ddd; padding: 15px; border-radius: 8px; margin-bottom: 20px; font-size: 12px; background: #f9f9f9;">
+                                <div style="font-size: 10px; font-weight: bold; color: #666; text-transform: uppercase; margin-bottom: 10px; border-bottom: 1px solid #ddd; padding-bottom: 5px;">Learner Details (${showReceipt.schoolYear})</div>
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
+                                  <span style="color: #666;">Full Name:</span>
+                                  <span style="font-weight: bold; text-transform: uppercase;">${showReceipt.studentName}</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; margin-bottom: 10px;">
+                                  <span style="color: #666;">LRN:</span>
+                                  <span style="font-family: monospace; font-weight: bold;">${showReceipt.lrn}</span>
+                                </div>
+                                <div style="display: flex; justify-content: space-between; border-top: 1px solid #ddd; padding-top: 10px;">
+                                  <div>
+                                    <div style="font-size: 10px; color: #666;">Section</div>
+                                    <div style="font-weight: bold; text-transform: uppercase;">${showReceipt.sectionName}</div>
+                                  </div>
+                                  <div style="text-align: right;">
+                                    <div style="font-size: 10px; color: #666;">Grade Level</div>
+                                    <div style="font-weight: bold; text-transform: uppercase;">Grade ${showReceipt.gradeLevel}</div>
+                                  </div>
+                                </div>
 
-                              ${showReceipt.coveredBySibling && showReceipt.coveredBySiblingPayeeName ? `
-                              <div style="display: flex; justify-content: space-between; border-top: 1px solid #ddd; padding-top: 10px; margin-top: 10px; font-size: 11px;">
-                                <span style="color: #666;">Paid by Sibling:</span>
-                                <span style="font-weight: bold; text-transform: uppercase; color: #4338ca;">${showReceipt.coveredBySiblingPayeeName}</span>
+                                ${showReceipt.coveredBySibling && showReceipt.coveredBySiblingPayeeName ? `
+                                <div style="display: flex; justify-content: space-between; border-top: 1px solid #ddd; padding-top: 10px; margin-top: 10px; font-size: 11px;">
+                                  <span style="color: #666;">Paid by Sibling:</span>
+                                  <span style="font-weight: bold; text-transform: uppercase; color: #4338ca;">${showReceipt.coveredBySiblingPayeeName}</span>
+                                </div>
+                                ` : ''}
+
+                                ${printCoveredSiblings.length > 0 ? `
+                                <div style="border-top: 1px solid #ddd; padding-top: 10px; margin-top: 10px; font-size: 11px;">
+                                  <div style="font-size: 10px; color: #805ad5; font-weight: bold; text-transform: uppercase; margin-bottom: 5px;">Covered Siblings (Waived)</div>
+                                  <div style="background: #faf5ff; border: 1px solid #e9d5ff; padding: 10px; border-radius: 6px;">
+                                    ${printCoveredSiblings.map(sib => `
+                                      <div style="display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 11px;">
+                                        <span style="font-weight: bold; color: #2d3748;">${sib.name}</span>
+                                        <span style="color: #666;">${sib.sectionName || 'N/A'} • Grade ${sib.gradeLevel || 'N/A'}</span>
+                                      </div>
+                                    `).join('')}
+                                  </div>
+                                </div>
+                                ` : ''}
                               </div>
-                              ` : ''}
-
-                              ${printCoveredSiblings.length > 0 ? `
-                              <div style="border-top: 1px solid #ddd; padding-top: 10px; margin-top: 10px; font-size: 11px;">
-                                <div style="font-size: 10px; color: #805ad5; font-weight: bold; text-transform: uppercase; margin-bottom: 5px;">Covered Siblings (Waived)</div>
-                                <div style="background: #faf5ff; border: 1px solid #e9d5ff; padding: 10px; border-radius: 6px;">
-                                  ${printCoveredSiblings.map(sib => `
-                                    <div style="display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 11px;">
-                                      <span style="font-weight: bold; color: #2d3748;">${sib.name}</span>
-                                      <span style="color: #666;">${sib.sectionName || 'N/A'} • Grade ${sib.gradeLevel || 'N/A'}</span>
+                              
+                              <div style="border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 20px;">
+                                <div style="padding: 15px; font-size: 12px;">
+                                  ${printItems.map(item => `
+                                    <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                                      <span style="font-weight: bold;">${item.payment.feeName}</span>
+                                      <span style="font-weight: bold; font-family: monospace;">${item.payment.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + item.payment.amountPaid.toFixed(2)}</span>
                                     </div>
                                   `).join('')}
                                 </div>
+                                <div style="background: #f1f5f9; padding: 15px; border-top: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
+                                  <span style="font-size: 10px; font-weight: bold; text-transform: uppercase;">Total Received Amount</span>
+                                  <span style="font-size: 16px; font-weight: 900; color: #1e1b4b; font-family: monospace;">${showReceipt.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + printTotalPaid.toFixed(2)}</span>
+                                </div>
                               </div>
-                              ` : ''}
-                            </div>
-                            
-                            <div style="border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 20px;">
-                              <div style="padding: 15px; font-size: 12px;">
-                                ${printItems.map(item => `
-                                  <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
-                                    <span style="font-weight: bold;">${item.payment.feeName}</span>
-                                    <span style="font-weight: bold; font-family: monospace;">${item.payment.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + item.payment.amountPaid.toFixed(2)}</span>
-                                  </div>
-                                `).join('')}
-                              </div>
-                              <div style="background: #f1f5f9; padding: 15px; border-top: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
-                                <span style="font-size: 10px; font-weight: bold; text-transform: uppercase;">Total Received Amount</span>
-                                <span style="font-size: 16px; font-weight: 900; color: #1e1b4b; font-family: monospace;">${showReceipt.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + printTotalPaid.toFixed(2)}</span>
+                              
+                              <div style="border: 1px solid #e0e7ff; background: #eef2ff; border-radius: 8px; padding: 12px 15px; margin-top: 15px; text-align: justify; font-size: 10px; line-height: 1.5; color: #1e293b;">
+                                <div style="font-size: 10px; font-weight: 900; color: #1e1b4b; text-transform: uppercase; letter-spacing: 0.5px; text-align: center; margin-bottom: 8px;">NOTICE: VOLUNTARY PTA CONTRIBUTION</div>
+                                <p style="margin: 0 0 8px 0;">This payment is strictly voluntary and is not a requirement for enrollment, attendance, promotion, release of school records, issuance of certificates/clearance, or receipt of any school benefit or service. Non-payment shall not result in any penalty or disadvantage to the learner or parent/guardian.</p>
+                                <p style="margin: 0 0 8px 0;">This receipt serves solely as an acknowledgment of the voluntary contribution received by the PTA and, by itself, does not establish that the contribution was compulsory or coerced.</p>
+                                <div style="font-weight: bold; font-size: 9.5px; color: #3730a3; text-align: center; margin-top: 6px;">In accordance with DepEd Order No. 13, s. 2022.</div>
                               </div>
                             </div>
-                            
-                            <div style="border: 1px solid #e0e7ff; background: #eef2ff; border-radius: 8px; padding: 12px 15px; margin-top: 15px; text-align: justify; font-size: 10px; line-height: 1.5; color: #1e293b;">
-                              <div style="font-size: 10px; font-weight: 900; color: #1e1b4b; text-transform: uppercase; letter-spacing: 0.5px; text-align: center; margin-bottom: 8px;">NOTICE: VOLUNTARY PTA CONTRIBUTION</div>
-                              <p style="margin: 0 0 8px 0;">This payment is strictly voluntary and is not a requirement for enrollment, attendance, promotion, release of school records, issuance of certificates/clearance, or receipt of any school benefit or service. Non-payment shall not result in any penalty or disadvantage to the learner or parent/guardian.</p>
-                              <p style="margin: 0 0 8px 0;">This receipt serves solely as an acknowledgment of the voluntary contribution received by the PTA and, by itself, does not establish that the contribution was compulsory or coerced.</p>
-                              <div style="font-weight: bold; font-size: 9.5px; color: #3730a3; text-align: center; margin-top: 6px;">In accordance with DepEd Order No. 13, s. 2022.</div>
-                            </div>
-                          </div>
-                          `;
-                          printWindow.document.write('<html><head><title>Official PTA Receipt - ' + showReceipt.orNumber + '</title><style>@page { size: A5 portrait; margin: 15mm; } body { padding: 0; margin: 0; }</style></head><body>' + receiptHTML + '<script>window.onload = function() { window.onafterprint = function() { window.close(); }; window.onfocus = function() { setTimeout(function() { window.close(); }, 800); }; setTimeout(function() { window.print(); }, 500); };</script></body></html>');
-                          printWindow.document.close();
-                        }
-                      }}
-                      className="px-2.5 py-1 text-indigo-600 bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 text-[10px] font-black uppercase rounded tracking-wider flex items-center gap-1 shrink-0 transition-colors"
-                    >
-                      <Printer size={10} /> Print Receipt
-                    </button>
-                </div>
+                            `;
+                            printWindow.document.write('<html><head><title>Official PTA Receipt - ' + showReceipt.orNumber + '</title><style>@page { size: A5 portrait; margin: 15mm; } body { padding: 0; margin: 0; }</style></head><body>' + receiptHTML + '<script>window.onload = function() { window.onafterprint = function() { window.close(); }; window.onfocus = function() { setTimeout(function() { window.close(); }, 800); }; setTimeout(function() { window.print(); }, 500); };</script></body></html>');
+                            printWindow.document.close();
+                          }
+                        }}
+                        className="px-2.5 py-1 text-indigo-600 bg-indigo-50 border border-indigo-100 hover:bg-indigo-100 text-[10px] font-black uppercase rounded tracking-wider flex items-center gap-1 shrink-0 transition-colors cursor-pointer"
+                      >
+                        <Printer size={10} /> Print Receipt
+                      </button>
+                    </div>
 
-                {/* Highly compliant statutory official disclaimer */}
-                <div className="p-4 bg-indigo-50/60 border border-indigo-100 rounded-2xl space-y-2 text-left">
-                  <p className="text-[10.5px] font-black text-indigo-950 uppercase tracking-wide text-center">NOTICE: VOLUNTARY PTA CONTRIBUTION</p>
-                  <p className="text-[10px] font-semibold text-slate-700 leading-relaxed">
-                    This payment is strictly voluntary and is not a requirement for enrollment, attendance, promotion, release of school records, issuance of certificates/clearance, or receipt of any school benefit or service. Non-payment shall not result in any penalty or disadvantage to the learner or parent/guardian.
-                  </p>
-                  <p className="text-[10px] font-semibold text-slate-700 leading-relaxed">
-                    This receipt serves solely as an acknowledgment of the voluntary contribution received by the PTA and, by itself, does not establish that the contribution was compulsory or coerced.
-                  </p>
-                  <p className="text-[9.5px] font-extrabold text-indigo-900 text-center pt-1">
-                    In accordance with DepEd Order No. 13, s. 2022.
-                  </p>
+                    {/* Highly compliant statutory official disclaimer */}
+                    <div className="p-4 bg-indigo-50/60 border border-indigo-100 rounded-2xl space-y-2 text-left">
+                      <p className="text-[10.5px] font-black text-indigo-950 uppercase tracking-wide text-center">NOTICE: VOLUNTARY PTA CONTRIBUTION</p>
+                      <p className="text-[10px] font-semibold text-slate-700 leading-relaxed">
+                        This payment is strictly voluntary and is not a requirement for enrollment, attendance, promotion, release of school records, issuance of certificates/clearance, or receipt of any school benefit or service. Non-payment shall not result in any penalty or disadvantage to the learner or parent/guardian.
+                      </p>
+                      <p className="text-[10px] font-semibold text-slate-700 leading-relaxed">
+                        This receipt serves solely as an acknowledgment of the voluntary contribution received by the PTA and, by itself, does not establish that the contribution was compulsory or coerced.
+                      </p>
+                      <p className="text-[9.5px] font-extrabold text-indigo-900 text-center pt-1">
+                        In accordance with DepEd Order No. 13, s. 2022.
+                      </p>
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
 
-            {/* Print trigger footer controls */}
-            <div className="bg-slate-50 px-5 py-4 border-t border-slate-200 flex justify-end space-x-2 shrink-0">
-              <button 
-                onClick={() => { setShowReceipt(null); setReceiptBundlePayments(null); }}
-                className="px-4 py-2 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-100 transition-all"
-              >
-                Close View
-              </button>
-              <button 
-                onClick={handleExportPDF}
-                className="px-5 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all shadow flex items-center gap-1.5"
-              >
-                <Download size={14} />
-                Export to PDF
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
+              {/* Sticky Bottom Footer Controls */}
+              <div className="p-4 border-t border-slate-200 bg-white flex gap-2 shrink-0">
+                <button
+                  type="button"
+                  onClick={handleExportPDF}
+                  className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl tracking-widest shadow-md transition-all flex items-center justify-center gap-1.5 cursor-pointer active:scale-95"
+                >
+                  <Download size={14} />
+                  Export to PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => { setShowReceipt(null); setReceiptBundlePayments(null); }}
+                  className="px-4 py-2.5 border border-slate-200 text-slate-600 text-xs font-bold uppercase rounded-xl hover:bg-slate-50 transition-all cursor-pointer"
+                >
+                  Close
+                </button>
+              </div>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* Cashier Removal Confirmation Modal */}
       <AnimatePresence>
