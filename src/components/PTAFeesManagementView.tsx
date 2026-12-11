@@ -4382,254 +4382,46 @@ export function PTAFeesManagementView({
         )}
       </div>
 
-      {/* ---------------- MODAL OVERLAY A: RECEIVE PAYMENT DIALOG ---------------- */}
-      {showPaymentModal && paymentTarget && (
-        <div className="fixed inset-0 bg-slate-950/50 backdrop-blur-sm z-[200] flex items-center justify-center p-4">
-          <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-2xl w-full max-w-md animate-in fade-in zoom-in duration-150 space-y-4">
-            <div className="flex justify-between items-start border-b border-slate-100 pb-3">
-              <div>
-                <span className="text-[9px] font-heavy tracking-widest text-indigo-700 bg-indigo-50 px-1.5 py-0.5 rounded uppercase font-black">Record Collection</span>
-                <h3 className="text-sm font-black text-slate-900 mt-1">Receive voluntary contribution</h3>
-              </div>
-              <button
-                disabled={recordingPayment}
-                onClick={() => {
-                  setShowPaymentModal(false);
-                  setPaymentTarget(null);
-                }}
-                className="p-1 hover:bg-slate-100 text-slate-400 hover:text-slate-900 rounded-lg transition-all disabled:opacity-40 disabled:cursor-not-allowed"
-              >
-                <X size={16} />
-              </button>
-            </div>
+      {/* ---------------- SLIDE-OVER RIGHT DRAWER A: RECEIVE PAYMENT ---------------- */}
+      <AnimatePresence>
+        {showPaymentModal && paymentTarget && (
+          <>
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 0.5 }}
+              exit={{ opacity: 0 }}
+              onClick={() => {
+                if (recordingPayment) return;
+                setShowPaymentModal(false);
+                setPaymentTarget(null);
+              }}
+              className="fixed inset-0 bg-black z-[190]"
+            />
 
-            <div className="bg-slate-50 border border-slate-100 rounded-xl p-3 text-xs space-y-1">
-              <div className="flex justify-between">
-                <span className="text-slate-400 font-bold">Learner Name:</span>
-                <span className="text-slate-800 font-black">{paymentTarget.student.name}</span>
-              </div>
-              {paymentTarget.student.lrn && (
-                <div className="flex justify-between">
-                  <span className="text-slate-400 font-bold">LRN:</span>
-                  <span className="text-slate-800 font-mono font-bold">{paymentTarget.student.lrn}</span>
+            {/* Right Slide-Over Panel */}
+            <motion.div
+              initial={{ x: '100%' }}
+              animate={{ x: 0 }}
+              exit={{ x: '100%' }}
+              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
+              className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl z-[200] flex flex-col outline-none overflow-hidden border-l border-slate-200"
+            >
+              {/* Slideover Header */}
+              <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between shrink-0">
+                <div className="flex items-center gap-2.5">
+                  <span className="p-1.5 bg-indigo-50 border border-indigo-100 rounded-lg text-indigo-600">
+                    <Coins size={16} />
+                  </span>
+                  <div>
+                    <h3 className="font-extrabold text-slate-900 tracking-tight text-sm uppercase">
+                      Receive voluntary contribution
+                    </h3>
+                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+                      Record Collection
+                    </p>
+                  </div>
                 </div>
-              )}
-              <div className="flex justify-between border-t border-slate-100 pt-1.5 mt-1">
-                <span className="text-slate-400 font-bold">PTA Fund Item:</span>
-                <span className="text-indigo-700 font-black">{paymentTarget.fee.name}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-slate-400 font-bold">Est. Contribution Due:</span>
-                <span className="text-slate-800 font-black font-mono">₱{paymentTarget.fee.amount}</span>
-              </div>
-            </div>
-
-            <form onSubmit={handleRecordPayment} className="space-y-4">
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Received voluntary Amount (₱)</label>
-                <input 
-                  type="number" 
-                  min={payCoveredBySibling ? "0" : "1"}
-                  max={paymentTarget.fee.amount}
-                  value={payCoveredBySibling ? 0 : (payAmount || '')}
-                  onChange={(e) => setPayAmount(Number(e.target.value))}
-                  disabled={payCoveredBySibling}
-                  className={`p-2.5 w-full border rounded-xl text-xs font-black font-mono transition-colors ${payCoveredBySibling ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-slate-50 border-slate-250 text-slate-800'}`}
-                  required
-                />
-              </div>
-
-              {/* Sibling Coverage Checkbox — only lower-grade learners (with a higher-grade sibling) can be marked covered */}
-              {paymentTarget.fee.allowSiblingCoverage !== false && getHigherGradeSiblings(paymentTarget.student).length > 0 && (
-                <div className="flex items-start space-x-2.5 bg-indigo-50/50 p-3 border border-indigo-100/60 rounded-xl">
-                  <input 
-                    type="checkbox" 
-                    id="coveredBySibling"
-                    checked={payCoveredBySibling}
-                    onChange={(e) => {
-                      const checked = e.target.checked;
-                      setPayCoveredBySibling(checked);
-                      if (checked) {
-                        setPayAmount(0);
-                        setEnableSiblingCoverageCheck(false);
-                        setSelectedSiblingIds([]);
-                      } else {
-                        const studentId = paymentTarget.student.id;
-                        const feeId = paymentTarget.fee.id;
-                        const record = studentPTALedger[studentId]?.[feeId];
-                        const maxDue = record ? record.balance : paymentTarget.fee.amount;
-                        setPayAmount(maxDue);
-                      }
-                    }}
-                    className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer mt-0.5"
-                  />
-                  <label htmlFor="coveredBySibling" className="text-xs font-black text-slate-700 cursor-pointer select-none">
-                    Covered by Sibling Payment
-                    <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">Mark student as fully paid under sibling exception rules.</span>
-                  </label>
-                </div>
-              )}
-
-              {/* Allow Sibling Payment Coverage Checkbox and Selector */}
-              {paymentTarget.fee.allowSiblingCoverage !== false && !payCoveredBySibling && (
-                (() => {
-                  const siblings = getSiblingsForStudent(paymentTarget.student);
-                  if (siblings.length === 0) {
-                    return (
-                      <div className="bg-purple-50/30 p-3.5 border border-purple-100/60 rounded-xl space-y-2 text-xs animate-in fade-in duration-150">
-                        <span className="text-[10px] font-black text-purple-700 uppercase tracking-widest block">No Manual Sibling Tags Found</span>
-                        <p className="text-[10px] text-slate-500 leading-normal">
-                          Automatic sibling matching is turned off. Only siblings manually tagged by a <strong className="text-slate-700">Section Adviser</strong> or <strong className="text-slate-700">System Administrator</strong> qualify for Sibling Coverage.
-                        </p>
-                        {canManageSiblingCoverage && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setShowPaymentModal(false);
-                              setPaymentTarget(null);
-                              setPtaTab('siblings');
-                            }}
-                            className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors"
-                          >
-                            <Users size={11} />
-                            Tag Siblings in Sibling Coverage
-                          </button>
-                        )}
-                      </div>
-                    );
-                  }
-                  return (
-                    <div className="space-y-3 bg-purple-50/50 p-4 border border-purple-100 rounded-xl">
-                      <div className="flex items-center space-x-2.5">
-                        <input 
-                          type="checkbox" 
-                          id="allowSiblingPaymentCoverage"
-                          checked={enableSiblingCoverageCheck}
-                          onChange={(e) => {
-                            const checked = e.target.checked;
-                            setEnableSiblingCoverageCheck(checked);
-                            if (!checked) {
-                              setSelectedSiblingIds([]);
-                            }
-                          }}
-                          className="w-4 h-4 text-purple-600 border-slate-300 rounded focus:ring-purple-500 cursor-pointer"
-                        />
-                        <label htmlFor="allowSiblingPaymentCoverage" className="text-xs font-black text-slate-700 cursor-pointer select-none">
-                          Allow Sibling Payment Coverage
-                          <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">Cover lower-grade siblings' fees under this single transaction.</span>
-                        </label>
-                      </div>
-
-                      {enableSiblingCoverageCheck && (
-                        <div className="space-y-2 pt-1.5 border-t border-purple-100/50 animate-in fade-in slide-in-from-top-1 duration-150">
-                          <label className="text-[10px] font-bold text-purple-700 uppercase tracking-wider block flex justify-between">
-                            <span>Select Siblings to Cover (linked to same family group)</span>
-                            <span className="text-[9px] text-amber-600 lowercase bg-amber-50 px-1.5 rounded">only showing lower grades</span>
-                          </label>
-                          <div className="border border-purple-200/60 rounded-lg max-h-36 overflow-y-auto bg-white p-2 text-xs space-y-1.5 shadow-inner">
-                            {siblings.map(sib => {
-                              const isChecked = selectedSiblingIds.includes(sib.id);
-                              return (
-                                <div key={sib.id} className="flex items-center justify-between gap-2 p-1.5 hover:bg-slate-50 rounded transition-colors">
-                                  <label className="flex items-center space-x-2.5 flex-1 min-w-0 cursor-pointer">
-                                    <input 
-                                      type="checkbox"
-                                      checked={isChecked}
-                                      onChange={() => {
-                                        if (isChecked) {
-                                          setSelectedSiblingIds(selectedSiblingIds.filter(id => id !== sib.id));
-                                        } else {
-                                          setSelectedSiblingIds([...selectedSiblingIds, sib.id]);
-                                        }
-                                      }}
-                                      className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 focus:ring-purple-500 shrink-0"
-                                    />
-                                    <div className="flex-1 min-w-0">
-                                      <p className="font-extrabold text-slate-700 truncate">{sib.name}</p>
-                                      <p className="text-[9px] text-slate-400 font-semibold">
-                                        {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0} {sib.lrn ? `• LRN: ${sib.lrn}` : ''}
-                                      </p>
-                                    </div>
-                                  </label>
-                                  {canManageSiblingCoverage && (
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedSiblingIds(prev => prev.filter(id => id !== sib.id));
-                                        openDeleteSiblingTagModal(paymentTarget.student, sib, sib.id);
-                                      }}
-                                      className="px-2 py-1 text-[9px] font-black uppercase bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-md flex items-center gap-1 shrink-0 transition-colors"
-                                      title="Not a sibling? Delete tag"
-                                    >
-                                      <Trash2 size={10} />
-                                      Delete
-                                    </button>
-                                  )}
-                                </div>
-                              );
-                            })}
-                          </div>
-                          <span className="text-[9px] text-purple-600 font-bold block">
-                            {selectedSiblingIds.length} sibling(s) selected for waiver coverage.
-                          </span>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })()
-              )}
-
-              <div className="grid grid-cols-2 gap-3">
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Official Receipt (O.R.) No.</label>
-                  <input 
-                    type="text" 
-                    value={payOrNumber}
-                    readOnly
-                    className="p-2.5 w-full bg-slate-100 border border-slate-200 rounded-xl text-xs font-black text-slate-500 font-mono cursor-not-allowed"
-                    required
-                  />
-                  <span className="text-[9px] text-slate-400 block font-semibold">Automatically generated sequential serial.</span>
-                </div>
-                <div className="space-y-1">
-                  <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Collection Date</label>
-                  <input 
-                    type="date" 
-                    value={payDate}
-                    onChange={(e) => setPayDate(e.target.value)}
-                    className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 font-mono"
-                    required
-                  />
-                </div>
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Collector Name (Optional)</label>
-                <input 
-                  type="text" 
-                  value={payCollector}
-                  onChange={(e) => setPayCollector(e.target.value)}
-                  className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800"
-                />
-              </div>
-
-              <div className="space-y-1">
-                <label className="text-[10px] font-bold text-slate-500 uppercase tracking-wider block">Remarks (Optional)</label>
-                <input 
-                  type="text" 
-                  placeholder="e.g. partial contribution"
-                  value={payRemarks}
-                  onChange={(e) => setPayRemarks(e.target.value)}
-                  className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800"
-                />
-              </div>
-
-              {/* Voluntary compliance disclaimer inside collect dialogue */}
-              <div className="bg-amber-50 border border-amber-200 rounded-lg p-2.5 text-[10px] text-amber-800 font-medium">
-                ⚠️ **Strict Compliance:** Voluntary contribution receipts should declare the statement "PTA contributions are voluntary and not mandatory under DepEd policies."
-              </div>
-
-              <div className="pt-2 flex space-x-2">
                 <button
                   type="button"
                   disabled={recordingPayment}
@@ -4637,32 +4429,277 @@ export function PTAFeesManagementView({
                     setShowPaymentModal(false);
                     setPaymentTarget(null);
                   }}
-                  className="w-1/3 py-2.5 border border-slate-200 text-slate-500 text-xs font-black uppercase rounded-xl hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed"
+                  className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 text-slate-400 hover:text-slate-900 bg-white transition-all shadow-sm disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer"
                 >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={recordingPayment}
-                  className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl tracking-widest shadow-md transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed"
-                >
-                  {recordingPayment ? (
-                    <>
-                      <RefreshCw size={14} className="animate-spin" />
-                      Recording…
-                    </>
-                  ) : (
-                    <>
-                      <CheckCircle size={14} />
-                      Record Collection
-                    </>
-                  )}
+                  <X size={16} />
                 </button>
               </div>
-            </form>
-          </div>
-        </div>
-      )}
+
+              {/* Scrollable Form Content */}
+              <form onSubmit={handleRecordPayment} className="flex-1 flex flex-col min-h-0">
+                <div className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
+                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-xs space-y-1.5">
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-400 font-bold">Learner Name:</span>
+                      <span className="text-slate-800 font-black text-right">{paymentTarget.student.name}</span>
+                    </div>
+                    {paymentTarget.student.lrn && (
+                      <div className="flex justify-between gap-2">
+                        <span className="text-slate-400 font-bold">LRN:</span>
+                        <span className="text-slate-800 font-mono font-bold">{paymentTarget.student.lrn}</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between gap-2 border-t border-slate-100 pt-1.5 mt-1">
+                      <span className="text-slate-400 font-bold">PTA Fund Item:</span>
+                      <span className="text-indigo-700 font-black text-right">{paymentTarget.fee.name}</span>
+                    </div>
+                    <div className="flex justify-between gap-2">
+                      <span className="text-slate-400 font-bold">Est. Contribution Due:</span>
+                      <span className="text-slate-800 font-black font-mono">₱{paymentTarget.fee.amount}</span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Received voluntary Amount (₱)</label>
+                    <input 
+                      type="number" 
+                      min={payCoveredBySibling ? "0" : "1"}
+                      max={paymentTarget.fee.amount}
+                      value={payCoveredBySibling ? 0 : (payAmount || '')}
+                      onChange={(e) => setPayAmount(Number(e.target.value))}
+                      disabled={payCoveredBySibling}
+                      className={`p-2.5 w-full border rounded-xl text-xs font-black font-mono transition-colors ${payCoveredBySibling ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-slate-50 border-slate-200 text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none'}`}
+                      required
+                    />
+                  </div>
+
+                  {/* Sibling Coverage Checkbox — only lower-grade learners (with a higher-grade sibling) can be marked covered */}
+                  {paymentTarget.fee.allowSiblingCoverage !== false && getHigherGradeSiblings(paymentTarget.student).length > 0 && (
+                    <div className="flex items-start space-x-2.5 bg-indigo-50/50 p-3 border border-indigo-100/60 rounded-xl">
+                      <input 
+                        type="checkbox" 
+                        id="coveredBySibling"
+                        checked={payCoveredBySibling}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setPayCoveredBySibling(checked);
+                          if (checked) {
+                            setPayAmount(0);
+                            setEnableSiblingCoverageCheck(false);
+                            setSelectedSiblingIds([]);
+                          } else {
+                            const studentId = paymentTarget.student.id;
+                            const feeId = paymentTarget.fee.id;
+                            const record = studentPTALedger[studentId]?.[feeId];
+                            const maxDue = record ? record.balance : paymentTarget.fee.amount;
+                            setPayAmount(maxDue);
+                          }
+                        }}
+                        className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer mt-0.5"
+                      />
+                      <label htmlFor="coveredBySibling" className="text-xs font-black text-slate-700 cursor-pointer select-none">
+                        Covered by Sibling Payment
+                        <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">Mark student as fully paid under sibling exception rules.</span>
+                      </label>
+                    </div>
+                  )}
+
+                  {/* Allow Sibling Payment Coverage Checkbox and Selector */}
+                  {paymentTarget.fee.allowSiblingCoverage !== false && !payCoveredBySibling && (
+                    (() => {
+                      const siblings = getSiblingsForStudent(paymentTarget.student);
+                      if (siblings.length === 0) {
+                        return (
+                          <div className="bg-purple-50/30 p-3.5 border border-purple-100/60 rounded-xl space-y-2 text-xs animate-in fade-in duration-150">
+                            <span className="text-[10px] font-black text-purple-700 uppercase tracking-widest block">No Manual Sibling Tags Found</span>
+                            <p className="text-[10px] text-slate-500 leading-normal">
+                              Automatic sibling matching is turned off. Only siblings manually tagged by a <strong className="text-slate-700">Section Adviser</strong> or <strong className="text-slate-700">System Administrator</strong> qualify for Sibling Coverage.
+                            </p>
+                            {canManageSiblingCoverage && (
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setShowPaymentModal(false);
+                                  setPaymentTarget(null);
+                                  setPtaTab('siblings');
+                                }}
+                                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors"
+                              >
+                                <Users size={11} />
+                                Tag Siblings in Sibling Coverage
+                              </button>
+                            )}
+                          </div>
+                        );
+                      }
+                      return (
+                        <div className="space-y-3 bg-purple-50/50 p-4 border border-purple-100 rounded-xl">
+                          <div className="flex items-center space-x-2.5">
+                            <input 
+                              type="checkbox" 
+                              id="allowSiblingPaymentCoverage"
+                              checked={enableSiblingCoverageCheck}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setEnableSiblingCoverageCheck(checked);
+                                if (!checked) {
+                                  setSelectedSiblingIds([]);
+                                }
+                              }}
+                              className="w-4 h-4 text-purple-600 border-slate-300 rounded focus:ring-purple-500 cursor-pointer"
+                            />
+                            <label htmlFor="allowSiblingPaymentCoverage" className="text-xs font-black text-slate-700 cursor-pointer select-none">
+                              Allow Sibling Payment Coverage
+                              <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">Cover lower-grade siblings' fees under this single transaction.</span>
+                            </label>
+                          </div>
+
+                          {enableSiblingCoverageCheck && (
+                            <div className="space-y-2 pt-1.5 border-t border-purple-100/50 animate-in fade-in slide-in-from-top-1 duration-150">
+                              <label className="text-[10px] font-bold text-purple-700 uppercase tracking-wider block flex justify-between">
+                                <span>Select Siblings to Cover (linked to same family group)</span>
+                                <span className="text-[9px] text-amber-600 lowercase bg-amber-50 px-1.5 rounded">only showing lower grades</span>
+                              </label>
+                              <div className="border border-purple-200/60 rounded-lg max-h-40 overflow-y-auto bg-white p-2 text-xs space-y-1.5 shadow-inner">
+                                {siblings.map(sib => {
+                                  const isChecked = selectedSiblingIds.includes(sib.id);
+                                  return (
+                                    <div key={sib.id} className="flex items-center justify-between gap-2 p-1.5 hover:bg-slate-50 rounded transition-colors">
+                                      <label className="flex items-center space-x-2.5 flex-1 min-w-0 cursor-pointer">
+                                        <input 
+                                          type="checkbox"
+                                          checked={isChecked}
+                                          onChange={() => {
+                                            if (isChecked) {
+                                              setSelectedSiblingIds(selectedSiblingIds.filter(id => id !== sib.id));
+                                            } else {
+                                              setSelectedSiblingIds([...selectedSiblingIds, sib.id]);
+                                            }
+                                          }}
+                                          className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 focus:ring-purple-500 shrink-0"
+                                        />
+                                        <div className="flex-1 min-w-0">
+                                          <p className="font-extrabold text-slate-700 truncate">{sib.name}</p>
+                                          <p className="text-[9px] text-slate-400 font-semibold">
+                                            {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0} {sib.lrn ? `• LRN: ${sib.lrn}` : ''}
+                                          </p>
+                                        </div>
+                                      </label>
+                                      {canManageSiblingCoverage && (
+                                        <button
+                                          type="button"
+                                          onClick={() => {
+                                            setSelectedSiblingIds(prev => prev.filter(id => id !== sib.id));
+                                            openDeleteSiblingTagModal(paymentTarget.student, sib, sib.id);
+                                          }}
+                                          className="px-2 py-1 text-[9px] font-black uppercase bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-md flex items-center gap-1 shrink-0 transition-colors"
+                                          title="Not a sibling? Delete tag"
+                                        >
+                                          <Trash2 size={10} />
+                                          Delete
+                                        </button>
+                                      )}
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                              <span className="text-[9px] text-purple-600 font-bold block">
+                                {selectedSiblingIds.length} sibling(s) selected for waiver coverage.
+                              </span>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })()
+                  )}
+
+                  <div className="grid grid-cols-2 gap-3">
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Official Receipt (O.R.) No.</label>
+                      <input 
+                        type="text" 
+                        value={payOrNumber}
+                        readOnly
+                        className="p-2.5 w-full bg-slate-100 border border-slate-200 rounded-xl text-xs font-black text-slate-500 font-mono cursor-not-allowed"
+                        required
+                      />
+                      <span className="text-[9px] text-slate-400 block font-semibold">Automatically generated sequential serial.</span>
+                    </div>
+                    <div className="space-y-1">
+                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Collection Date</label>
+                      <input 
+                        type="date" 
+                        value={payDate}
+                        onChange={(e) => setPayDate(e.target.value)}
+                        className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 font-mono focus:ring-2 focus:ring-indigo-500 outline-none"
+                        required
+                      />
+                    </div>
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Collector Name (Optional)</label>
+                    <input 
+                      type="text" 
+                      value={payCollector}
+                      onChange={(e) => setPayCollector(e.target.value)}
+                      className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+
+                  <div className="space-y-1">
+                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Remarks (Optional)</label>
+                    <input 
+                      type="text" 
+                      placeholder="e.g. partial contribution"
+                      value={payRemarks}
+                      onChange={(e) => setPayRemarks(e.target.value)}
+                      className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                    />
+                  </div>
+
+                  {/* Voluntary compliance disclaimer inside collect drawer */}
+                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[10px] text-amber-800 font-medium leading-relaxed">
+                    ⚠️ <strong>Strict Compliance:</strong> Voluntary contribution receipts should declare the statement &ldquo;PTA contributions are voluntary and not mandatory under DepEd policies.&rdquo;
+                  </div>
+                </div>
+
+                {/* Sticky Bottom Action Bar */}
+                <div className="p-4 border-t border-slate-200 bg-white flex gap-2 shrink-0">
+                  <button
+                    type="submit"
+                    disabled={recordingPayment}
+                    className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl tracking-widest shadow-md transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+                  >
+                    {recordingPayment ? (
+                      <>
+                        <RefreshCw size={14} className="animate-spin" />
+                        Recording…
+                      </>
+                    ) : (
+                      <>
+                        <CheckCircle size={14} />
+                        Record Collection
+                      </>
+                    )}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={recordingPayment}
+                    onClick={() => {
+                      setShowPaymentModal(false);
+                      setPaymentTarget(null);
+                    }}
+                    className="px-4 py-2.5 border border-slate-200 text-slate-600 text-xs font-bold uppercase rounded-xl hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            </motion.div>
+          </>
+        )}
+      </AnimatePresence>
 
       {/* ---------------- MODAL OVERLAY B: DEPT-STYLE OFFICIAL RECEIPT ---------------- */}
       {showReceipt && (
