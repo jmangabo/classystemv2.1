@@ -134,6 +134,17 @@ export function PTAFeesManagementView({
     return isNaN(val) ? 0 : val;
   };
 
+  const compareGradeLevels = (a: string | number | undefined | null, b: string | number | undefined | null): number => {
+    const toWeight = (g: string | number | undefined | null) => {
+      if (g === undefined || g === null || g === '') return Number.MAX_SAFE_INTEGER;
+      const s = String(g).trim().toLowerCase();
+      if (s === 'kinder' || s === 'kindergarten') return 0;
+      const match = s.match(/\d+/);
+      return match ? parseInt(match[0], 10) : Number.MAX_SAFE_INTEGER;
+    };
+    return toWeight(a) - toWeight(b);
+  };
+
   // Sibling Coverage management states
   const [siblingSearchQuery, setSiblingSearchQuery] = useState('');
   const [siblingSourceFilter, setSiblingSourceFilter] = useState<'all' | 'manual' | 'waiver' | 'broken'>('all');
@@ -369,11 +380,17 @@ export function PTAFeesManagementView({
   }, [sections, hasSchoolWidePtaAccess, userProfile]);
 
   // Financial Reports scope: admins, school heads, cashiers, and assigned PTA teachers see every section;
-  // section advisers see only the sections they advise.
+  // section advisers see only the sections they advise. Arranged by grade level lowest to highest.
   const reportVisibleSections = useMemo(() => {
-    if (hasSchoolWidePtaAccess) return sections;
     const email = (userProfile?.email || '').toLowerCase();
-    return sections.filter(sec => (sec.adviserEmail || '').toLowerCase() === email);
+    const scoped = hasSchoolWidePtaAccess
+      ? [...sections]
+      : sections.filter(sec => (sec.adviserEmail || '').toLowerCase() === email);
+    return scoped.sort(
+      (a, b) =>
+        compareGradeLevels(a.gradeLevel, b.gradeLevel) ||
+        String(a.name || '').localeCompare(String(b.name || ''))
+    );
   }, [sections, hasSchoolWidePtaAccess, userProfile]);
 
   // 1. Fetch PTA configurations, fees list, payments list, audit logs
@@ -1815,7 +1832,12 @@ export function PTAFeesManagementView({
       if (!reportVisibleSections.some(x => x.id === st.sectionId)) return false;
     }
     return true;
-  }), [reportStudentDirectory, studentsList, repGradeLevel, repSectionId, hasSchoolWidePtaAccess, reportVisibleSections]);
+  }).sort(
+    (a, b) =>
+      compareGradeLevels(a.gradeLevel, b.gradeLevel) ||
+      String(a.sectionName || '').localeCompare(String(b.sectionName || '')) ||
+      formatStudentName(a).localeCompare(formatStudentName(b))
+  ), [reportStudentDirectory, studentsList, repGradeLevel, repSectionId, hasSchoolWidePtaAccess, reportVisibleSections]);
   const reportLedger = useMemo(() => reportStudents.map(student => {
     const rows = reportFees.map(fee => {
       const history = payments.filter(p => p.studentId === student.id && p.feeId === fee.id && p.schoolYear === repSchoolYear).sort((a, b) => String(a.paymentDate || '').localeCompare(String(b.paymentDate || '')));
@@ -4110,7 +4132,7 @@ export function PTAFeesManagementView({
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <label className="text-[11px] font-bold text-slate-600">Report Type<select value={repReportType} onChange={e => setRepReportType(e.target.value as any)} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="individual">Individual Learner</option><option value="section">Per-Section</option><option value="school">School-Wide Summary</option></select></label>
                 <label className="text-[11px] font-bold text-slate-600">School Year<select value={repSchoolYear} onChange={e => {setRepSchoolYear(e.target.value); setRepFeeId('all');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs">{schoolYears.map(yr => <option key={yr} value={yr}>{yr}</option>)}</select></label>
-                <label className="text-[11px] font-bold text-slate-600">Grade Level<select value={repGradeLevel} onChange={e => {setRepGradeLevel(e.target.value); setRepSectionId(hasSchoolWidePtaAccess ? 'all' : reportVisibleSections[0]?.id || 'all'); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Grade Levels</option>{Array.from(new Set(reportVisibleSections.map(sec => String(sec.gradeLevel)))).sort((a,b) => Number(a)-Number(b)).map(g => <option key={g} value={g}>Grade {g}</option>)}</select></label>
+                <label className="text-[11px] font-bold text-slate-600">Grade Level<select value={repGradeLevel} onChange={e => {setRepGradeLevel(e.target.value); setRepSectionId(hasSchoolWidePtaAccess ? 'all' : reportVisibleSections[0]?.id || 'all'); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Grade Levels</option>{Array.from<string>(new Set(reportVisibleSections.map(sec => String(sec.gradeLevel)))).sort((a, b) => compareGradeLevels(a, b)).map(g => <option key={g} value={g}>Grade {g}</option>)}</select></label>
                 <label className="text-[11px] font-bold text-slate-600">Section<select value={repSectionId} onChange={e => {setRepSectionId(e.target.value); setRepLearnerId('');}} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs">{hasSchoolWidePtaAccess && <option value="all">All Sections</option>}{reportVisibleSections.filter(sec => repGradeLevel === 'all' || String(sec.gradeLevel) === repGradeLevel).map(sec => <option key={sec.id} value={sec.id}>Grade {sec.gradeLevel} - {sec.name}</option>)}</select></label>
                 <label className="text-[11px] font-bold text-slate-600">Contribution Program<select value={repFeeId} onChange={e => setRepFeeId(e.target.value)} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="all">All Programs</option>{fees.filter(f => f.schoolYear === repSchoolYear).map(f => <option key={f.id} value={f.id}>{f.name}</option>)}</select></label>
               </div>
