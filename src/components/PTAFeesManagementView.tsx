@@ -87,6 +87,7 @@ export function PTAFeesManagementView({
   const [showPaymentModal, setShowPaymentModal] = useState(false);
   const [paymentTarget, setPaymentTarget] = useState<{ student: Student; fee: PTAFee } | null>(null);
   const [showReceipt, setShowReceipt] = useState<PTAPayment | null>(null);
+  const [receiptBundlePayments, setReceiptBundlePayments] = useState<PTAPayment[] | null>(null);
   const [cashierToRemove, setCashierToRemove] = useState<string | null>(null);
   
   // Custom Fee Deletion confirmation states
@@ -106,6 +107,8 @@ export function PTAFeesManagementView({
   
   // Form states - Payment Record
   const [payAmount, setPayAmount] = useState<number>(0);
+  const [selectedFeeIds, setSelectedFeeIds] = useState<string[]>([]);
+  const [feeAmounts, setFeeAmounts] = useState<Record<string, number>>({});
   const [payOrNumber, setPayOrNumber] = useState('');
   const [payDate, setPayDate] = useState(new Date().toISOString().split('T')[0]);
   const [payCollector, setPayCollector] = useState('');
@@ -925,29 +928,73 @@ export function PTAFeesManagementView({
     }
   };
 
-  // 9. Process/Receive PTA Contributions
-  const handleOpenReceivePayment = (student: Student, fee: PTAFee) => {
-    if (paymentBusyRef.current) return; // do not open a second form while a receipt is saving
-    // Determine how much is already paid
-    const record = studentPTALedger[student.id]?.[fee.id];
-    const maxDue = record ? record.balance : fee.amount;
+  // Active PTA fee eligibility & remaining balances for a learner
+  const getStudentFeeItems = (student: Student) => {
+    const activeFees = fees.filter(f => f.status === 'active');
+    const hasHigherSibling = getHigherGradeSiblings(student).length > 0;
+    return activeFees.map(fee => {
+      const record = studentPTALedger[student.id]?.[fee.id];
+      const balance = record ? record.balance : fee.amount;
+      const paid = record ? record.paid : 0;
+      const isPaid = record ? record.status === 'Paid' : balance <= 0;
+      const blockedByHigherGradeSibling = fee.allowSiblingCoverage !== false && hasHigherSibling;
+      const isCollectible = !isPaid && !blockedByHigherGradeSibling && balance > 0;
+      return {
+        fee,
+        balance,
+        paid,
+        isPaid,
+        blockedByHigherGradeSibling,
+        isCollectible
+      };
+    });
+  };
 
-    // Sibling-Allowed fee: the higher-grade family member pays; lower-grade learners
-    // are covered through that payer's receipt and must not open their own collection.
-    // Individual-Only (Individual Pay) fees remain payable by every learner directly.
-    if (fee.allowSiblingCoverage !== false) {
-      const topPayer = getHighestGradeSibling(student);
-      if (topPayer && maxDue > 0) {
-        alert(`"${fee.name}" is tagged Sibling Allowed, so Grade ${student.gradeLevel} learners are covered by the higher-grade sibling. Record this under ${formatStudentName(topPayer)} (Grade ${topPayer.gradeLevel || 'N/A'}) and use "Allow Sibling Payment Coverage" for the lower-grade members.`);
-        return;
+  // 9. Process/Receive PTA Contributions (supports single fee or bundled multi-fee under one O.R.)
+  const handleOpenReceivePayment = (student: Student, fee?: PTAFee, selectAllCollectible = false) => {
+    if (paymentBusyRef.current) return; // do not open a second form while a receipt is saving
+
+    const feeItems = getStudentFeeItems(student);
+    const collectibleItems = feeItems.filter(item => item.isCollectible);
+
+    if (fee) {
+      const record = studentPTALedger[student.id]?.[fee.id];
+      const maxDue = record ? record.balance : fee.amount;
+
+      // Sibling-Allowed fee: the higher-grade family member pays; lower-grade learners
+      // are covered through that payer's receipt and must not open their own collection.
+      // Individual-Only (Individual Pay) fees remain payable by every learner directly.
+      if (fee.allowSiblingCoverage !== false) {
+        const topPayer = getHighestGradeSibling(student);
+        if (topPayer && maxDue > 0) {
+          alert(`"${fee.name}" is tagged Sibling Allowed, so Grade ${student.gradeLevel} learners are covered by the higher-grade sibling. Record this under ${formatStudentName(topPayer)} (Grade ${topPayer.gradeLevel || 'N/A'}) and use "Allow Sibling Payment Coverage" for the lower-grade members.`);
+          return;
+        }
       }
+    } else if (collectibleItems.length === 0) {
+      alert(`All collectible PTA fees for ${formatStudentName(student)} are already settled or covered by a higher-grade sibling.`);
+      return;
     }
+
+    const primaryFee = fee || collectibleItems[0].fee;
+    const initialAmounts: Record<string, number> = {};
+    feeItems.forEach(item => {
+      initialAmounts[item.fee.id] = item.balance;
+    });
+
+    const initialSelectedIds = selectAllCollectible
+      ? collectibleItems.map(item => item.fee.id)
+      : [primaryFee.id];
+
+    const initialTotal = initialSelectedIds.reduce((sum, fid) => sum + (initialAmounts[fid] || 0), 0);
 
     // Auto-generate next O.R. number
     const automaticOr = generateNextOrNumber();
     
-    setPaymentTarget({ student, fee });
-    setPayAmount(maxDue);
+    setPaymentTarget({ student, fee: primaryFee });
+    setSelectedFeeIds(initialSelectedIds);
+    setFeeAmounts(initialAmounts);
+    setPayAmount(initialTotal);
     setPayOrNumber(automaticOr);
     setPayRemarks('');
     setPayCoveredBySibling(false);
@@ -967,12 +1014,29 @@ export function PTAFeesManagementView({
     // before React re-renders, which previously created two entries under one O.R.
     if (paymentBusyRef.current) return;
 
-    const { student, fee } = paymentTarget;
-    const amount = Number(payAmount);
+    const { student } = paymentTarget;
+    const activeFees = fees.filter(f => f.status === 'active');
+    const selectedFees = activeFees.filter(f => selectedFeeIds.includes(f.id));
 
-    if (!payCoveredBySibling && amount <= 0) {
-      alert("Amount paid must be greater than zero.");
+    if (selectedFees.length === 0) {
+      alert("Please select at least one PTA Fee to record under this receipt.");
       return;
+    }
+
+    // Validate amounts per selected fee
+    for (const selectedFee of selectedFees) {
+      const record = studentPTALedger[student.id]?.[selectedFee.id];
+      const maxDue = record ? record.balance : selectedFee.amount;
+      const amt = payCoveredBySibling ? 0 : Number(feeAmounts[selectedFee.id] ?? maxDue);
+
+      if (!payCoveredBySibling && (isNaN(amt) || amt <= 0)) {
+        alert(`Amount paid for "${selectedFee.name}" must be greater than zero.`);
+        return;
+      }
+      if (!payCoveredBySibling && amt > maxDue) {
+        alert(`Amount paid for "${selectedFee.name}" (₱${amt}) exceeds remaining balance (₱${maxDue}).`);
+        return;
+      }
     }
 
     // Validate siblings if selected
@@ -988,12 +1052,11 @@ export function PTAFeesManagementView({
     // Sibling-Allowed fee hard rule: a lower-grade family learner cannot save an
     // individual receipt; the higher-grade member pays and covers the siblings.
     // Individual-Only fees bypass this rule so each learner pays their own.
-    if (fee.allowSiblingCoverage !== false && !payCoveredBySibling) {
-      const topPayer = getHighestGradeSibling(student);
-      if (topPayer) {
-        alert(`Blocked: "${fee.name}" is Sibling Allowed, so Grade ${student.gradeLevel} learners cannot pay individually. Record this under ${formatStudentName(topPayer)} (Grade ${topPayer.gradeLevel || 'N/A'}) and cover the lower-grade members from that receipt.`);
-        return;
-      }
+    const blockedFee = selectedFees.find(f => f.allowSiblingCoverage !== false && !payCoveredBySibling && getHighestGradeSibling(student));
+    if (blockedFee) {
+      const topPayer = getHighestGradeSibling(student)!;
+      alert(`Blocked: "${blockedFee.name}" is Sibling Allowed, so Grade ${student.gradeLevel} learners cannot pay individually. Record this under ${formatStudentName(topPayer)} (Grade ${topPayer.gradeLevel || 'N/A'}) and cover the lower-grade members from that receipt.`);
+      return;
     }
 
     const schoolId = userProfile.schoolId || 'default_school';
@@ -1020,7 +1083,7 @@ export function PTAFeesManagementView({
         const existingMain = existingSnap.docs.find(d => (d.data() as PTAPayment).coveredBySibling !== true);
         const existingWaived = existingSnap.docs.find(d => {
           const data = d.data() as PTAPayment;
-          return data.coveredBySibling === true && data.studentId === student.id && data.feeId === fee.id;
+          return data.coveredBySibling === true && data.studentId === student.id && selectedFeeIds.includes(data.feeId);
         });
 
         if (existingMain || existingWaived) {
@@ -1043,80 +1106,120 @@ export function PTAFeesManagementView({
           })
         : undefined;
 
-      const newPayment: Omit<PTAPayment, 'id'> = {
-        studentId: student.id,
-        studentName: formatStudentName(student),
-        lrn: student.lrn || 'N/A',
-        sectionId: student.sectionId,
-        sectionName: student.sectionName || '',
-        gradeLevel: student.gradeLevel || 0,
-        feeId: fee.id,
-        feeName: fee.name,
-        amountPaid: payCoveredBySibling ? 0 : amount,
-        paymentDate: payDate,
-        orNumber: finalOrNumber,
-        collectorName: payCollector.trim(),
-        collectorEmail: userProfile.email,
-        schoolYear: fee.schoolYear,
-        remarks: payRemarks.trim(),
-        coveredBySibling: payCoveredBySibling,
-        schoolId,
-        createdAt: new Date().toISOString()
-      };
+      const createdAtIso = new Date().toISOString();
+      const writes: { id: string; payload: Omit<PTAPayment, 'id'>; isMain: boolean }[] = [];
+      const createdMainPayments: PTAPayment[] = [];
+      let totalReceiptAmount = 0;
 
-      if (siblingObjects && siblingObjects.length > 0) {
-        newPayment.coveredSiblings = siblingObjects;
-      }
+      for (const fee of selectedFees) {
+        const record = studentPTALedger[student.id]?.[fee.id];
+        const maxDue = record ? record.balance : fee.amount;
+        const feePaidAmount = payCoveredBySibling ? 0 : Number(feeAmounts[fee.id] ?? maxDue);
+        totalReceiptAmount += feePaidAmount;
 
-      // Deterministic, idempotent document id for the MAIN receipt: a repeated
-      // submission (double-click / retry) overwrites this same record instead of
-      // inserting a second payment entry. Student + fee are part of the id so two
-      // different learners can never overwrite each other's receipt document.
-      const mainDocId = `pta_main_${toDocIdFragment(schoolId)}_${toDocIdFragment(finalOrNumber)}_${toDocIdFragment(student.id)}_${toDocIdFragment(fee.id)}`;
-      await setDoc(doc(db, 'pta_payments', mainDocId), newPayment);
-      const docAdded = { id: mainDocId };
-      
-      // Save 0-amount sibling coverages for each selected sibling and mark them as coveredBySibling
-      if (enableSiblingCoverageCheck && selectedSiblingIds.length > 0) {
-        for (const sid of selectedSiblingIds) {
-          const sib = siblingPool.find(st => st.id === sid) || studentsList.find(st => st.id === sid);
-          if (sib) {
-            const siblingPayment: Omit<PTAPayment, 'id'> = {
-              studentId: sib.id,
-              studentName: formatStudentName(sib),
-              lrn: sib.lrn || 'N/A',
-              sectionId: sib.sectionId,
-              sectionName: sib.sectionName || '',
-              gradeLevel: sib.gradeLevel || 0,
-              feeId: fee.id,
-              feeName: fee.name,
-              amountPaid: 0,
-              paymentDate: payDate,
-              orNumber: finalOrNumber,
-              collectorName: payCollector.trim(),
-              collectorEmail: userProfile.email,
-              schoolYear: fee.schoolYear,
-              remarks: `Waived/Covered by Sibling Payment of "${formatStudentName(student)}" (O.R. #${finalOrNumber})`,
-              coveredBySibling: true,
-              coveredBySiblingPayeeId: student.id,
-              coveredBySiblingPayeeName: formatStudentName(student),
-              schoolId,
-              createdAt: new Date().toISOString()
-            };
-            const sibDocId = `pta_sib_${toDocIdFragment(schoolId)}_${toDocIdFragment(finalOrNumber)}_${toDocIdFragment(sid)}`;
-            await setDoc(doc(db, 'pta_payments', sibDocId), siblingPayment);
+        const feeCanCoverSiblings = fee.allowSiblingCoverage !== false;
+        const coveredSiblingsForFee = feeCanCoverSiblings && siblingObjects && siblingObjects.length > 0
+          ? siblingObjects.filter(sibObj => {
+              const existingSibPayments = payments.filter(p => p.studentId === sibObj.id && p.feeId === fee.id);
+              const sibPaidSum = existingSibPayments.reduce((s, p) => s + p.amountPaid, 0);
+              const sibAlreadyCovered = existingSibPayments.some(p => p.coveredBySibling) || sibPaidSum >= fee.amount;
+              return !sibAlreadyCovered;
+            })
+          : undefined;
+
+        const newPayment: Omit<PTAPayment, 'id'> = {
+          studentId: student.id,
+          studentName: formatStudentName(student),
+          lrn: student.lrn || 'N/A',
+          sectionId: student.sectionId || '',
+          sectionName: student.sectionName || '',
+          gradeLevel: student.gradeLevel || 0,
+          feeId: fee.id,
+          feeName: fee.name,
+          amountPaid: feePaidAmount,
+          paymentDate: payDate,
+          orNumber: finalOrNumber,
+          collectorName: payCollector.trim(),
+          collectorEmail: userProfile.email,
+          schoolYear: fee.schoolYear,
+          remarks: payRemarks.trim(),
+          coveredBySibling: payCoveredBySibling,
+          schoolId,
+          createdAt: createdAtIso
+        };
+
+        if (coveredSiblingsForFee && coveredSiblingsForFee.length > 0) {
+          newPayment.coveredSiblings = coveredSiblingsForFee;
+        }
+
+        // Deterministic, idempotent document id for the MAIN receipt per fee:
+        // all selected fees in one receipt share the same finalOrNumber while remaining
+        // distinct per feeId so Learner Financial Transparency Ledger populates every fee column.
+        const mainDocId = `pta_main_${toDocIdFragment(schoolId)}_${toDocIdFragment(finalOrNumber)}_${toDocIdFragment(student.id)}_${toDocIdFragment(fee.id)}`;
+        writes.push({ id: mainDocId, payload: newPayment, isMain: true });
+        createdMainPayments.push({ id: mainDocId, ...newPayment } as PTAPayment);
+
+        // Save 0-amount sibling coverages for each eligible sibling on Sibling-Allowed fees
+        if (feeCanCoverSiblings && enableSiblingCoverageCheck && coveredSiblingsForFee && coveredSiblingsForFee.length > 0) {
+          for (const sibObj of coveredSiblingsForFee) {
+            const sib = siblingPool.find(st => st.id === sibObj.id) || studentsList.find(st => st.id === sibObj.id);
+            if (sib) {
+              const siblingPayment: Omit<PTAPayment, 'id'> = {
+                studentId: sib.id,
+                studentName: formatStudentName(sib),
+                lrn: sib.lrn || 'N/A',
+                sectionId: sib.sectionId || '',
+                sectionName: sib.sectionName || '',
+                gradeLevel: sib.gradeLevel || 0,
+                feeId: fee.id,
+                feeName: fee.name,
+                amountPaid: 0,
+                paymentDate: payDate,
+                orNumber: finalOrNumber,
+                collectorName: payCollector.trim(),
+                collectorEmail: userProfile.email,
+                schoolYear: fee.schoolYear,
+                remarks: `Waived/Covered by Sibling Payment of "${formatStudentName(student)}" (O.R. #${finalOrNumber})`,
+                coveredBySibling: true,
+                coveredBySiblingPayeeId: student.id,
+                coveredBySiblingPayeeName: formatStudentName(student),
+                schoolId,
+                createdAt: createdAtIso
+              };
+              const sibDocId = `pta_sib_${toDocIdFragment(schoolId)}_${toDocIdFragment(finalOrNumber)}_${toDocIdFragment(sib.id)}_${toDocIdFragment(fee.id)}`;
+              writes.push({ id: sibDocId, payload: siblingPayment, isMain: false });
+            }
           }
         }
       }
 
-      // Auto-trigger full recipe printer presentation
-      setShowReceipt({ id: docAdded.id, ...newPayment } as PTAPayment);
+      // Atomic commit of all fee entries & sibling waivers in this single Official Receipt
+      for (let i = 0; i < writes.length; i += 450) {
+        const batch = writeBatch(db);
+        const chunk = writes.slice(i, i + 450);
+        chunk.forEach(item => {
+          batch.set(doc(db, 'pta_payments', item.id), item.payload);
+        });
+        await batch.commit();
+      }
+
+      // Auto-trigger unified Official Contribution Receipt showing all fee items under this O.R.
+      setReceiptBundlePayments(createdMainPayments);
+      setShowReceipt(createdMainPayments[0]);
+
+      const primaryPayment = createdMainPayments[0];
+      const feeSummaryText = selectedFees
+        .map(f => {
+          const amt = payCoveredBySibling ? 0 : Number(feeAmounts[f.id] ?? f.amount);
+          return `${f.name} (₱${amt})`;
+        })
+        .join(', ');
 
       let logDetails = '';
       if (payCoveredBySibling) {
-        logDetails = `PTA Sibling Exemption recorded for student "${newPayment.studentName}" (LRN: ${newPayment.lrn}) for "${fee.name}" (SY: ${fee.schoolYear}). OR-No: ${newPayment.orNumber}, Logged by ${newPayment.collectorName}`;
+        logDetails = `PTA Sibling Exemption recorded for student "${primaryPayment.studentName}" (LRN: ${primaryPayment.lrn}) for ${feeSummaryText} (SY: ${primaryPayment.schoolYear}). OR-No: ${finalOrNumber}, Logged by ${primaryPayment.collectorName}`;
       } else {
-        logDetails = `PTA Collection recorded: Received ₱${amount} from student "${newPayment.studentName}" (LRN: ${newPayment.lrn}) for "${fee.name}" (SY: ${fee.schoolYear}). OR-No: ${newPayment.orNumber}, Collected by ${newPayment.collectorName}`;
+        logDetails = `PTA Collection recorded: Received ₱${totalReceiptAmount} from student "${primaryPayment.studentName}" (LRN: ${primaryPayment.lrn}) for ${feeSummaryText} (SY: ${primaryPayment.schoolYear}). OR-No: ${finalOrNumber}, Collected by ${primaryPayment.collectorName}`;
         if (siblingObjects && siblingObjects.length > 0) {
           const namesStr = siblingObjects.map(s => s.name).join(', ');
           logDetails += ` [Covered ${siblingObjects.length} sibling(s): ${namesStr}]`;
@@ -1212,6 +1315,7 @@ export function PTAFeesManagementView({
       );
       setVoidConfirmPayment(null);
       setShowReceipt(null);
+      setReceiptBundlePayments(null);
     } catch (err) {
       handleFirestoreError(err, 'delete', `pta_payments`);
     } finally {
@@ -1977,36 +2081,95 @@ export function PTAFeesManagementView({
     return 'Luzon High School';
   }, [showReceipt, sections, initialSelectedSection]);
 
-  // Dynamically calculate payment context for accurate partial-payment receipt reports
+  // Build unified line items for a single Official Receipt (supports single or multi-fee receipts)
   const receiptFeeDetails = useMemo(() => {
     if (!showReceipt) return null;
-    const relatedFee = fees.find(f => f.id === showReceipt.feeId);
-    const totalFeeAmount = relatedFee ? relatedFee.amount : 0;
-    const allPayments = payments.filter(p => p.studentId === showReceipt.studentId && p.feeId === showReceipt.feeId);
-    
-    const currentPaymentAmount = showReceipt.amountPaid;
-    const showReceiptTime = showReceipt.createdAt ? new Date(showReceipt.createdAt).getTime() : Date.now();
-    
-    const priorPayments = allPayments.filter(p => {
-      if (p.id === showReceipt.id) return false;
-      const pTime = p.createdAt ? new Date(p.createdAt).getTime() : Date.now();
-      return pTime <= showReceiptTime;
+
+    const mergedMap = new Map<string, PTAPayment>();
+    const matchingFromPayments = payments.filter(p => {
+      if (p.studentId !== showReceipt.studentId) return false;
+      if (Boolean(p.coveredBySibling) !== Boolean(showReceipt.coveredBySibling)) return false;
+      if (showReceipt.orNumber && showReceipt.orNumber !== 'N/A') {
+        return p.orNumber === showReceipt.orNumber;
+      }
+      return p.id === showReceipt.id;
     });
-    
-    const totalPriorPaid = priorPayments.reduce((acc, p) => acc + p.amountPaid, 0);
-    const totalPaidToDate = totalPriorPaid + currentPaymentAmount;
-    const isCovered = showReceipt.coveredBySibling || allPayments.some(p => p.coveredBySibling);
-    const remainingBalance = isCovered ? 0 : Math.max(0, totalFeeAmount - totalPaidToDate);
-    const isPartial = isCovered ? false : (totalPaidToDate < totalFeeAmount);
+
+    matchingFromPayments.forEach(p => mergedMap.set(p.id, p));
+
+    if (receiptBundlePayments) {
+      receiptBundlePayments
+        .filter(p =>
+          p.studentId === showReceipt.studentId &&
+          p.orNumber === showReceipt.orNumber &&
+          Boolean(p.coveredBySibling) === Boolean(showReceipt.coveredBySibling)
+        )
+        .forEach(p => {
+          if (!mergedMap.has(p.id)) mergedMap.set(p.id, p);
+        });
+    }
+
+    if (!mergedMap.has(showReceipt.id)) {
+      mergedMap.set(showReceipt.id, showReceipt);
+    }
+
+    const linePayments = Array.from(mergedMap.values());
+
+    const lineItems = linePayments.map(item => {
+      const relatedFee = fees.find(f => f.id === item.feeId);
+      const totalFeeAmount = relatedFee ? relatedFee.amount : item.amountPaid;
+      const allPaymentsForFee = payments.filter(p => p.studentId === item.studentId && p.feeId === item.feeId);
+      const itemTime = item.createdAt ? new Date(item.createdAt).getTime() : Date.now();
+
+      const priorPayments = allPaymentsForFee.filter(p => {
+        if (p.id === item.id) return false;
+        const pTime = p.createdAt ? new Date(p.createdAt).getTime() : Date.now();
+        return pTime <= itemTime;
+      });
+
+      const totalPriorPaid = priorPayments.reduce((acc, p) => acc + p.amountPaid, 0);
+      const totalPaidToDate = totalPriorPaid + item.amountPaid;
+      const isCovered = Boolean(item.coveredBySibling || allPaymentsForFee.some(p => p.coveredBySibling));
+      const remainingBalance = isCovered ? 0 : Math.max(0, totalFeeAmount - totalPaidToDate);
+      const isPartial = isCovered ? false : (totalPaidToDate < totalFeeAmount);
+
+      return {
+        payment: item,
+        totalFeeAmount,
+        totalPriorPaid,
+        totalPaidToDate,
+        remainingBalance,
+        isPartial,
+        isCovered
+      };
+    });
+
+    const totalFeeAmount = lineItems.reduce((sum, li) => sum + li.totalFeeAmount, 0);
+    const totalPriorPaid = lineItems.reduce((sum, li) => sum + li.totalPriorPaid, 0);
+    const totalPaidToDate = lineItems.reduce((sum, li) => sum + li.totalPaidToDate, 0);
+    const remainingBalance = lineItems.reduce((sum, li) => sum + li.remainingBalance, 0);
+    const totalReceiptPaid = lineItems.reduce((sum, li) => sum + (li.payment.coveredBySibling ? 0 : li.payment.amountPaid), 0);
+    const isPartial = lineItems.some(li => li.isPartial);
+
+    // Aggregate unique covered siblings across all fee lines sharing this O.R.
+    const sibMap = new Map<string, { id: string; name: string; lrn?: string; sectionName?: string; gradeLevel?: number }>();
+    linePayments.forEach(lp => {
+      (lp.coveredSiblings || []).forEach(sib => {
+        if (!sibMap.has(sib.id)) sibMap.set(sib.id, sib);
+      });
+    });
 
     return {
+      lineItems,
+      coveredSiblings: Array.from(sibMap.values()),
+      totalReceiptPaid,
       totalFeeAmount,
       totalPriorPaid,
       totalPaidToDate,
       remainingBalance,
       isPartial
     };
-  }, [showReceipt, fees, payments]);
+  }, [showReceipt, receiptBundlePayments, fees, payments]);
 
   // Handle PDF Export trigger using jsPDF & HTML2Canvas for absolute precision
   const handleExportPDF = async () => {
@@ -2132,27 +2295,22 @@ export function PTAFeesManagementView({
       pdf.text(showReceipt.lrn || '', 55, 89);
       pdf.text(`${(showReceipt.sectionName || '').toUpperCase()} (Grade ${showReceipt.gradeLevel || 'N/A'})`, 55, 96);
       
-      // Particulars
-      const relatedFee = fees.find(f => f.id === showReceipt.feeId);
-      const totalFeeAmount = relatedFee ? relatedFee.amount : 0;
-      const allPaymentsForThisFee = payments.filter(p => p.studentId === showReceipt.studentId && p.feeId === showReceipt.feeId);
-      const currentPaymentAmount = showReceipt.amountPaid;
-      
-      const showReceiptTime = showReceipt.createdAt ? new Date(showReceipt.createdAt).getTime() : Date.now();
-      const priorPayments = allPaymentsForThisFee.filter(p => {
-        if (p.id === showReceipt.id) return false;
-        const pTime = p.createdAt ? new Date(p.createdAt).getTime() : Date.now();
-        return pTime <= showReceiptTime;
-      });
-      
-      const totalPriorPaid = priorPayments.reduce((acc, p) => acc + p.amountPaid, 0);
-      const totalPaidToDate = totalPriorPaid + currentPaymentAmount;
-      const remainingBalance = Math.max(0, totalFeeAmount - totalPaidToDate);
-      const isPartial = totalPaidToDate < totalFeeAmount;
+      // Particulars (single or multi-fee)
+      const items = receiptFeeDetails?.lineItems || [{
+        payment: showReceipt,
+        totalFeeAmount: fees.find(f => f.id === showReceipt.feeId)?.amount || showReceipt.amountPaid,
+        totalPriorPaid: 0,
+        totalPaidToDate: showReceipt.amountPaid,
+        remainingBalance: 0,
+        isPartial: false,
+        isCovered: Boolean(showReceipt.coveredBySibling)
+      }];
+      const totalReceiptPaid = receiptFeeDetails?.totalReceiptPaid ?? (showReceipt.coveredBySibling ? 0 : showReceipt.amountPaid);
 
+      const boxHeight = Math.max(50, 22 + items.length * 10);
       pdf.setFillColor(255, 255, 255);
-      pdf.rect(20, 112, 170, 50, 'F');
-      pdf.rect(20, 112, 170, 50, 'D');
+      pdf.rect(20, 112, 170, boxHeight, 'F');
+      pdf.rect(20, 112, 170, boxHeight, 'D');
       
       pdf.setFont('helvetica', 'bold');
       pdf.setFillColor(241, 245, 249);
@@ -2164,85 +2322,72 @@ export function PTAFeesManagementView({
       pdf.setFontSize(7);
       pdf.text("PARTICULARS", 24, 117);
       pdf.text("AMOUNT DETAIL", 186, 117, { align: 'right' });
-      
-      pdf.setTextColor(15, 23, 42);
-      pdf.setFontSize(9);
-      pdf.text(showReceipt.feeName, 24, 126);
-      pdf.text(
-        showReceipt.coveredBySibling 
-          ? "PHP 0.00 (SIBLING COVERED)" 
-          : `PHP ${showReceipt.amountPaid.toFixed(2)}`, 
-        186, 126, { align: 'right' }
-      );
 
-      // Breakdown lines
-      pdf.setFontSize(8);
-      pdf.setTextColor(100, 116, 139);
-      pdf.text("Voluntary Fee Required Target:", 24, 132);
-      pdf.text(`PHP ${totalFeeAmount.toFixed(2)}`, 186, 132, { align: 'right' });
-
-      pdf.text("Total Paid to Date (Cumulative):", 24, 138);
-      pdf.text(
-        showReceipt.coveredBySibling 
-          ? "PHP 0.00 (SIBLING COVERED)" 
-          : `PHP ${totalPaidToDate.toFixed(2)}`, 
-        186, 138, { align: 'right' }
-      );
-
-      if (isPartial) {
-        pdf.setTextColor(180, 83, 9); // amber-700
-        pdf.text("Remaining Balance Outstanding:", 24, 144);
-        pdf.text(`PHP ${remainingBalance.toFixed(2)}`, 186, 144, { align: 'right' });
-      } else {
-        pdf.setTextColor(4, 120, 87); // emerald-700
+      let rowY = 126;
+      items.forEach(item => {
+        pdf.setTextColor(15, 23, 42);
+        pdf.setFont('helvetica', 'bold');
+        pdf.setFontSize(9);
+        pdf.text(item.payment.feeName, 24, rowY);
         pdf.text(
-          showReceipt.coveredBySibling 
-            ? "Payment Status: Sibling Coverage Settled" 
-            : "Payment Status: Fully Settled", 
-          24, 144
+          item.payment.coveredBySibling
+            ? "PHP 0.00 (SIBLING COVERED)"
+            : `PHP ${item.payment.amountPaid.toFixed(2)}`,
+          186, rowY, { align: 'right' }
         );
-        pdf.text("PHP 0.00", 186, 144, { align: 'right' });
-      }
+        pdf.setFont('helvetica', 'normal');
+        pdf.setFontSize(7.5);
+        pdf.setTextColor(100, 116, 139);
+        pdf.text(
+          item.isPartial
+            ? `Target: PHP ${item.totalFeeAmount.toFixed(2)} | Balance: PHP ${item.remainingBalance.toFixed(2)}`
+            : `Target: PHP ${item.totalFeeAmount.toFixed(2)} | Fully Settled`,
+          24, rowY + 4
+        );
+        rowY += 10;
+      });
       
+      const footerLineY = 112 + boxHeight - 13;
       pdf.setDrawColor(203, 213, 225);
-      pdf.line(20, 149, 190, 149);
+      pdf.line(20, footerLineY, 190, footerLineY);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(9);
       pdf.setTextColor(15, 23, 42);
-      pdf.text("TOTAL RECEIVED AMOUNT IN THIS RECEIPT", 24, 156);
+      pdf.text("TOTAL RECEIVED AMOUNT IN THIS RECEIPT", 24, footerLineY + 7);
       pdf.setTextColor(79, 70, 229);
       pdf.text(
         showReceipt.coveredBySibling 
           ? "PHP 0.00 (SIBLING COVERED)" 
-          : `PHP ${showReceipt.amountPaid.toFixed(2)}`, 
-        186, 156, { align: 'right' }
+          : `PHP ${totalReceiptPaid.toFixed(2)}`, 
+        186, footerLineY + 7, { align: 'right' }
       );
       
       // Disclaimer Box
+      const disclaimerY = 112 + boxHeight + 6;
       pdf.setFillColor(238, 242, 255);
-      pdf.rect(20, 168, 170, 62, 'F');
+      pdf.rect(20, disclaimerY, 170, 62, 'F');
       pdf.setDrawColor(224, 231, 255);
-      pdf.rect(20, 168, 170, 62, 'D');
+      pdf.rect(20, disclaimerY, 170, 62, 'D');
       
       pdf.setTextColor(49, 46, 129);
       pdf.setFont('helvetica', 'bold');
       pdf.setFontSize(8.5);
-      pdf.text("NOTICE: VOLUNTARY PTA CONTRIBUTION", 105, 176, { align: 'center' });
+      pdf.text("NOTICE: VOLUNTARY PTA CONTRIBUTION", 105, disclaimerY + 8, { align: 'center' });
       
       pdf.setFont('helvetica', 'normal');
       pdf.setTextColor(30, 41, 59);
       pdf.setFontSize(7.5);
       
       const noticeLines1 = pdf.splitTextToSize("This payment is strictly voluntary and is not a requirement for enrollment, attendance, promotion, release of school records, issuance of certificates/clearance, or receipt of any school benefit or service. Non-payment shall not result in any penalty or disadvantage to the learner or parent/guardian.", 160);
-      pdf.text(noticeLines1, 25, 183);
+      pdf.text(noticeLines1, 25, disclaimerY + 15);
 
       const noticeLines2 = pdf.splitTextToSize("This receipt serves solely as an acknowledgment of the voluntary contribution received by the PTA and, by itself, does not establish that the contribution was compulsory or coerced.", 160);
-      pdf.text(noticeLines2, 25, 204);
+      pdf.text(noticeLines2, 25, disclaimerY + 36);
 
       pdf.setFont('helvetica', 'bold');
       pdf.setTextColor(67, 56, 202);
       pdf.setFontSize(8);
-      pdf.text("In accordance with DepEd Order No. 13, s. 2022.", 105, 222, { align: 'center' });
+      pdf.text("In accordance with DepEd Order No. 13, s. 2022.", 105, disclaimerY + 54, { align: 'center' });
       
       const filename = `PTA_Receipt_${showReceipt.orNumber || 'N-A'}_${showReceipt.studentName.replace(/\s+/g, '_')}.pdf`;
       pdf.save(filename);
@@ -2976,9 +3121,25 @@ export function PTAFeesManagementView({
                                   {(() => {
                                       const totPaid = fees.filter(f => f.status === 'active').reduce((sum, fee) => sum + (studentPTALedger[student.id]?.[fee.id]?.paid || 0), 0);
                                       const totAmt = fees.filter(f => f.status === 'active').reduce((sum, fee) => sum + (studentPTALedger[student.id]?.[fee.id]?.billed ?? fee.amount), 0);
-                                      if (totAmt === 0 && !fees.find(f => studentPTALedger[student.id]?.[f.id]?.paid !== 0)) return null;
-                                      if (totPaid >= totAmt) return <span className="mt-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={10} /> Fully Settled</span>;
-                                      return null;
+                                      const collectibleCount = getStudentFeeItems(student).filter(item => item.isCollectible).length;
+                                      return (
+                                        <>
+                                          {(totAmt > 0 || fees.find(f => studentPTALedger[student.id]?.[f.id]?.paid !== 0)) && totPaid >= totAmt && (
+                                            <span className="mt-1 px-2 py-0.5 bg-emerald-100 text-emerald-800 rounded-full text-[9px] font-black uppercase tracking-widest flex items-center gap-1"><CheckCircle2 size={10} /> Fully Settled</span>
+                                          )}
+                                          {canCollectPayments && collectibleCount > 0 && (
+                                            <button
+                                              type="button"
+                                              onClick={() => handleOpenReceivePayment(student, undefined, true)}
+                                              className="mt-1.5 px-2.5 py-1 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg text-[9px] font-black uppercase tracking-wider transition-colors flex items-center gap-1 shadow-sm"
+                                              title="Collect all remaining PTA fees for this learner under one Official Receipt"
+                                            >
+                                              <Coins size={10} />
+                                              {collectibleCount > 1 ? `Collect All (${collectibleCount}) • 1 O.R.` : 'Collect • 1 O.R.'}
+                                            </button>
+                                          )}
+                                        </>
+                                      );
                                   })()}
                                 </div>
                               </td>
@@ -4437,264 +4598,421 @@ export function PTAFeesManagementView({
 
               {/* Scrollable Form Content */}
               <form onSubmit={handleRecordPayment} className="flex-1 flex flex-col min-h-0">
-                <div className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
-                  <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-xs space-y-1.5">
-                    <div className="flex justify-between gap-2">
-                      <span className="text-slate-400 font-bold">Learner Name:</span>
-                      <span className="text-slate-800 font-black text-right">{paymentTarget.student.name}</span>
-                    </div>
-                    {paymentTarget.student.lrn && (
-                      <div className="flex justify-between gap-2">
-                        <span className="text-slate-400 font-bold">LRN:</span>
-                        <span className="text-slate-800 font-mono font-bold">{paymentTarget.student.lrn}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between gap-2 border-t border-slate-100 pt-1.5 mt-1">
-                      <span className="text-slate-400 font-bold">PTA Fund Item:</span>
-                      <span className="text-indigo-700 font-black text-right">{paymentTarget.fee.name}</span>
-                    </div>
-                    <div className="flex justify-between gap-2">
-                      <span className="text-slate-400 font-bold">Est. Contribution Due:</span>
-                      <span className="text-slate-800 font-black font-mono">₱{paymentTarget.fee.amount}</span>
-                    </div>
-                  </div>
+                {(() => {
+                  const studentFeeItems = getStudentFeeItems(paymentTarget.student);
+                  const collectibleItems = studentFeeItems.filter(item => item.isCollectible);
+                  const selectedFeeObjects = studentFeeItems.filter(item => selectedFeeIds.includes(item.fee.id)).map(item => item.fee);
+                  const hasAnySiblingAllowedSelected = selectedFeeObjects.some(f => f.allowSiblingCoverage !== false);
+                  const hasIndividualPaySelected = selectedFeeObjects.some(f => f.allowSiblingCoverage === false);
+                  const allCollectibleSelected = collectibleItems.length > 0 && collectibleItems.every(item => selectedFeeIds.includes(item.fee.id));
+                  const totalSelectedAmount = payCoveredBySibling
+                    ? 0
+                    : selectedFeeIds.reduce((sum, fid) => {
+                        const item = studentFeeItems.find(it => it.fee.id === fid);
+                        const fallback = item ? item.balance : 0;
+                        return sum + Number(feeAmounts[fid] ?? fallback);
+                      }, 0);
 
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Received voluntary Amount (₱)</label>
-                    <input 
-                      type="number" 
-                      min={payCoveredBySibling ? "0" : "1"}
-                      max={paymentTarget.fee.amount}
-                      value={payCoveredBySibling ? 0 : (payAmount || '')}
-                      onChange={(e) => setPayAmount(Number(e.target.value))}
-                      disabled={payCoveredBySibling}
-                      className={`p-2.5 w-full border rounded-xl text-xs font-black font-mono transition-colors ${payCoveredBySibling ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-slate-50 border-slate-200 text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none'}`}
-                      required
-                    />
-                  </div>
+                  return (
+                    <>
+                      <div className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
+                        <div className="bg-slate-50 border border-slate-100 rounded-xl p-3.5 text-xs space-y-1.5">
+                          <div className="flex justify-between gap-2">
+                            <span className="text-slate-400 font-bold">Learner Name:</span>
+                            <span className="text-slate-800 font-black text-right">{formatStudentName(paymentTarget.student)}</span>
+                          </div>
+                          {paymentTarget.student.lrn && (
+                            <div className="flex justify-between gap-2">
+                              <span className="text-slate-400 font-bold">LRN:</span>
+                              <span className="text-slate-800 font-mono font-bold">{paymentTarget.student.lrn}</span>
+                            </div>
+                          )}
+                          <div className="flex justify-between gap-2 border-t border-slate-100 pt-1.5 mt-1">
+                            <span className="text-slate-400 font-bold">Section / Grade:</span>
+                            <span className="text-slate-700 font-bold text-right">
+                              {paymentTarget.student.sectionName || 'N/A'} • Grade {paymentTarget.student.gradeLevel || 'N/A'}
+                            </span>
+                          </div>
+                        </div>
 
-                  {/* Sibling Coverage Checkbox — only lower-grade learners (with a higher-grade sibling) can be marked covered */}
-                  {paymentTarget.fee.allowSiblingCoverage !== false && getHigherGradeSiblings(paymentTarget.student).length > 0 && (
-                    <div className="flex items-start space-x-2.5 bg-indigo-50/50 p-3 border border-indigo-100/60 rounded-xl">
-                      <input 
-                        type="checkbox" 
-                        id="coveredBySibling"
-                        checked={payCoveredBySibling}
-                        onChange={(e) => {
-                          const checked = e.target.checked;
-                          setPayCoveredBySibling(checked);
-                          if (checked) {
-                            setPayAmount(0);
-                            setEnableSiblingCoverageCheck(false);
-                            setSelectedSiblingIds([]);
-                          } else {
-                            const studentId = paymentTarget.student.id;
-                            const feeId = paymentTarget.fee.id;
-                            const record = studentPTALedger[studentId]?.[feeId];
-                            const maxDue = record ? record.balance : paymentTarget.fee.amount;
-                            setPayAmount(maxDue);
-                          }
-                        }}
-                        className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer mt-0.5"
-                      />
-                      <label htmlFor="coveredBySibling" className="text-xs font-black text-slate-700 cursor-pointer select-none">
-                        Covered by Sibling Payment
-                        <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">Mark student as fully paid under sibling exception rules.</span>
-                      </label>
-                    </div>
-                  )}
-
-                  {/* Allow Sibling Payment Coverage Checkbox and Selector */}
-                  {paymentTarget.fee.allowSiblingCoverage !== false && !payCoveredBySibling && (
-                    (() => {
-                      const siblings = getSiblingsForStudent(paymentTarget.student);
-                      if (siblings.length === 0) {
-                        return (
-                          <div className="bg-purple-50/30 p-3.5 border border-purple-100/60 rounded-xl space-y-2 text-xs animate-in fade-in duration-150">
-                            <span className="text-[10px] font-black text-purple-700 uppercase tracking-widest block">No Manual Sibling Tags Found</span>
-                            <p className="text-[10px] text-slate-500 leading-normal">
-                              Automatic sibling matching is turned off. Only siblings manually tagged by a <strong className="text-slate-700">Section Adviser</strong> or <strong className="text-slate-700">System Administrator</strong> qualify for Sibling Coverage.
-                            </p>
-                            {canManageSiblingCoverage && (
+                        {/* Multi-Fee Single-Receipt Selector */}
+                        <div className="space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider">
+                              PTA Fees in This Receipt ({selectedFeeIds.length})
+                            </label>
+                            {collectibleItems.length > 1 && (
                               <button
                                 type="button"
                                 onClick={() => {
-                                  setShowPaymentModal(false);
-                                  setPaymentTarget(null);
-                                  setPtaTab('siblings');
+                                  if (allCollectibleSelected) {
+                                    const fallbackId = collectibleItems.some(it => it.fee.id === paymentTarget.fee.id)
+                                      ? paymentTarget.fee.id
+                                      : collectibleItems[0].fee.id;
+                                    setSelectedFeeIds([fallbackId]);
+                                    setPayAmount(payCoveredBySibling ? 0 : (feeAmounts[fallbackId] ?? collectibleItems.find(it => it.fee.id === fallbackId)?.balance ?? 0));
+                                  } else {
+                                    const allIds = collectibleItems.map(it => it.fee.id);
+                                    const updatedAmounts = { ...feeAmounts };
+                                    collectibleItems.forEach(it => {
+                                      if (!updatedAmounts[it.fee.id] || updatedAmounts[it.fee.id] <= 0) {
+                                        updatedAmounts[it.fee.id] = it.balance;
+                                      }
+                                    });
+                                    setFeeAmounts(updatedAmounts);
+                                    setSelectedFeeIds(allIds);
+                                    const newTotal = allIds.reduce((s, fid) => s + Number(updatedAmounts[fid] || 0), 0);
+                                    setPayAmount(payCoveredBySibling ? 0 : newTotal);
+                                  }
                                 }}
-                                className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors"
+                                className="text-[10px] font-black text-indigo-600 hover:text-indigo-800 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 px-2 py-0.5 rounded-md transition-colors cursor-pointer"
                               >
-                                <Users size={11} />
-                                Tag Siblings in Sibling Coverage
+                                {allCollectibleSelected ? 'Single Fee Only' : `Select All Eligible (${collectibleItems.length})`}
                               </button>
                             )}
                           </div>
-                        );
-                      }
-                      return (
-                        <div className="space-y-3 bg-purple-50/50 p-4 border border-purple-100 rounded-xl">
-                          <div className="flex items-center space-x-2.5">
-                            <input 
-                              type="checkbox" 
-                              id="allowSiblingPaymentCoverage"
-                              checked={enableSiblingCoverageCheck}
-                              onChange={(e) => {
-                                const checked = e.target.checked;
-                                setEnableSiblingCoverageCheck(checked);
-                                if (!checked) {
-                                  setSelectedSiblingIds([]);
-                                }
-                              }}
-                              className="w-4 h-4 text-purple-600 border-slate-300 rounded focus:ring-purple-500 cursor-pointer"
-                            />
-                            <label htmlFor="allowSiblingPaymentCoverage" className="text-xs font-black text-slate-700 cursor-pointer select-none">
-                              Allow Sibling Payment Coverage
-                              <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">Cover lower-grade siblings' fees under this single transaction.</span>
-                            </label>
+
+                          <div className="border border-slate-200 rounded-xl divide-y divide-slate-100 bg-white overflow-hidden">
+                            {studentFeeItems.map(item => {
+                              const isSelected = selectedFeeIds.includes(item.fee.id);
+                              const currentVal = feeAmounts[item.fee.id] ?? item.balance;
+
+                              return (
+                                <div
+                                  key={item.fee.id}
+                                  className={`p-3 transition-colors ${
+                                    !item.isCollectible
+                                      ? 'bg-slate-50/70 opacity-65'
+                                      : isSelected
+                                      ? 'bg-indigo-50/40'
+                                      : 'bg-white hover:bg-slate-50/60'
+                                  }`}
+                                >
+                                  <div className="flex items-start justify-between gap-2">
+                                    <label className={`flex items-start gap-2.5 flex-1 min-w-0 ${item.isCollectible ? 'cursor-pointer' : 'cursor-not-allowed'}`}>
+                                      <input
+                                        type="checkbox"
+                                        disabled={!item.isCollectible}
+                                        checked={isSelected}
+                                        onChange={(e) => {
+                                          const checked = e.target.checked;
+                                          const nextIds = checked
+                                            ? [...selectedFeeIds, item.fee.id]
+                                            : selectedFeeIds.filter(id => id !== item.fee.id);
+                                          setSelectedFeeIds(nextIds);
+                                          if (checked && (!feeAmounts[item.fee.id] || feeAmounts[item.fee.id] <= 0)) {
+                                            setFeeAmounts(prev => ({ ...prev, [item.fee.id]: item.balance }));
+                                          }
+                                          const nextTotal = nextIds.reduce((s, fid) => {
+                                            const found = studentFeeItems.find(it => it.fee.id === fid);
+                                            const amt = fid === item.fee.id && checked
+                                              ? (feeAmounts[fid] > 0 ? feeAmounts[fid] : item.balance)
+                                              : (feeAmounts[fid] ?? (found?.balance || 0));
+                                            return s + Number(amt);
+                                          }, 0);
+                                          setPayAmount(payCoveredBySibling ? 0 : nextTotal);
+                                        }}
+                                        className="w-4 h-4 mt-0.5 text-indigo-600 rounded border-slate-300 focus:ring-indigo-500 shrink-0"
+                                      />
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex items-center gap-1.5 flex-wrap">
+                                          <span className="text-xs font-black text-slate-800">{item.fee.name}</span>
+                                          <span className={`text-[8px] font-extrabold uppercase px-1.5 py-0.5 rounded border ${item.fee.allowSiblingCoverage !== false ? 'bg-purple-50 text-purple-700 border-purple-200' : 'bg-slate-100 text-slate-500 border-slate-200'}`}>
+                                            {item.fee.allowSiblingCoverage !== false ? 'Sibling Allowed' : 'Individual Pay'}
+                                          </span>
+                                        </div>
+                                        <span className="text-[10px] text-slate-500 font-semibold block mt-0.5">
+                                          Target: ₱{item.fee.amount}
+                                          {item.paid > 0 && !item.isPaid ? ` • Paid: ₱${item.paid} • Due: ₱${item.balance}` : ''}
+                                        </span>
+                                      </div>
+                                    </label>
+
+                                    {item.isPaid ? (
+                                      <span className="text-[9px] font-black uppercase px-2 py-0.5 bg-emerald-100 text-emerald-700 rounded-full shrink-0">
+                                        Settled
+                                      </span>
+                                    ) : item.blockedByHigherGradeSibling ? (
+                                      <span className="text-[9px] font-black uppercase px-2 py-0.5 bg-amber-50 text-amber-700 border border-amber-200 rounded-md shrink-0">
+                                        Higher Grade Pays
+                                      </span>
+                                    ) : isSelected ? (
+                                      <div className="w-24 shrink-0">
+                                        <div className="relative">
+                                          <span className="absolute left-2 top-1/2 -translate-y-1/2 text-[11px] font-black text-slate-400">₱</span>
+                                          <input
+                                            type="number"
+                                            min={payCoveredBySibling ? 0 : 1}
+                                            max={item.balance}
+                                            disabled={payCoveredBySibling}
+                                            value={payCoveredBySibling ? 0 : (currentVal || '')}
+                                            onChange={(e) => {
+                                              const val = Number(e.target.value);
+                                              setFeeAmounts(prev => {
+                                                const updated = { ...prev, [item.fee.id]: val };
+                                                const nextTotal = selectedFeeIds.reduce((s, fid) => {
+                                                  const found = studentFeeItems.find(it => it.fee.id === fid);
+                                                  return s + Number(updated[fid] ?? found?.balance ?? 0);
+                                                }, 0);
+                                                setPayAmount(payCoveredBySibling ? 0 : nextTotal);
+                                                return updated;
+                                              });
+                                            }}
+                                            className={`pl-5 pr-2 py-1.5 w-full border rounded-lg text-xs font-black font-mono text-right outline-none ${payCoveredBySibling ? 'bg-slate-100 text-slate-400 border-slate-200 cursor-not-allowed' : 'bg-white border-indigo-200 text-slate-800 focus:ring-2 focus:ring-indigo-500'}`}
+                                            required={isSelected && !payCoveredBySibling}
+                                          />
+                                        </div>
+                                      </div>
+                                    ) : (
+                                      <span className="text-[11px] font-mono font-bold text-slate-400 shrink-0">₱{item.balance}</span>
+                                    )}
+                                  </div>
+                                </div>
+                              );
+                            })}
                           </div>
 
-                          {enableSiblingCoverageCheck && (
-                            <div className="space-y-2 pt-1.5 border-t border-purple-100/50 animate-in fade-in slide-in-from-top-1 duration-150">
-                              <label className="text-[10px] font-bold text-purple-700 uppercase tracking-wider block flex justify-between">
-                                <span>Select Siblings to Cover (linked to same family group)</span>
-                                <span className="text-[9px] text-amber-600 lowercase bg-amber-50 px-1.5 rounded">only showing lower grades</span>
-                              </label>
-                              <div className="border border-purple-200/60 rounded-lg max-h-40 overflow-y-auto bg-white p-2 text-xs space-y-1.5 shadow-inner">
-                                {siblings.map(sib => {
-                                  const isChecked = selectedSiblingIds.includes(sib.id);
-                                  return (
-                                    <div key={sib.id} className="flex items-center justify-between gap-2 p-1.5 hover:bg-slate-50 rounded transition-colors">
-                                      <label className="flex items-center space-x-2.5 flex-1 min-w-0 cursor-pointer">
-                                        <input 
-                                          type="checkbox"
-                                          checked={isChecked}
-                                          onChange={() => {
-                                            if (isChecked) {
-                                              setSelectedSiblingIds(selectedSiblingIds.filter(id => id !== sib.id));
-                                            } else {
-                                              setSelectedSiblingIds([...selectedSiblingIds, sib.id]);
-                                            }
-                                          }}
-                                          className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 focus:ring-purple-500 shrink-0"
-                                        />
-                                        <div className="flex-1 min-w-0">
-                                          <p className="font-extrabold text-slate-700 truncate">{sib.name}</p>
-                                          <p className="text-[9px] text-slate-400 font-semibold">
-                                            {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0} {sib.lrn ? `• LRN: ${sib.lrn}` : ''}
-                                          </p>
-                                        </div>
-                                      </label>
-                                      {canManageSiblingCoverage && (
-                                        <button
-                                          type="button"
-                                          onClick={() => {
-                                            setSelectedSiblingIds(prev => prev.filter(id => id !== sib.id));
-                                            openDeleteSiblingTagModal(paymentTarget.student, sib, sib.id);
-                                          }}
-                                          className="px-2 py-1 text-[9px] font-black uppercase bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-md flex items-center gap-1 shrink-0 transition-colors"
-                                          title="Not a sibling? Delete tag"
-                                        >
-                                          <Trash2 size={10} />
-                                          Delete
-                                        </button>
-                                      )}
-                                    </div>
-                                  );
-                                })}
-                              </div>
-                              <span className="text-[9px] text-purple-600 font-bold block">
-                                {selectedSiblingIds.length} sibling(s) selected for waiver coverage.
-                              </span>
-                            </div>
-                          )}
+                          {/* Combined Official Receipt Total */}
+                          <div className="flex items-center justify-between bg-indigo-50 border border-indigo-100 rounded-xl px-3.5 py-2.5">
+                            <span className="text-[10px] font-black text-indigo-800 uppercase tracking-wider">
+                              Total Voluntary Amount (1 Official Receipt)
+                            </span>
+                            <span className="text-sm font-black font-mono text-indigo-700">
+                              {payCoveredBySibling ? '₱0.00 (Sibling Covered)' : `₱${totalSelectedAmount.toFixed(2)}`}
+                            </span>
+                          </div>
                         </div>
-                      );
-                    })()
-                  )}
 
-                  <div className="grid grid-cols-2 gap-3">
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Official Receipt (O.R.) No.</label>
-                      <input 
-                        type="text" 
-                        value={payOrNumber}
-                        readOnly
-                        className="p-2.5 w-full bg-slate-100 border border-slate-200 rounded-xl text-xs font-black text-slate-500 font-mono cursor-not-allowed"
-                        required
-                      />
-                      <span className="text-[9px] text-slate-400 block font-semibold">Automatically generated sequential serial.</span>
-                    </div>
-                    <div className="space-y-1">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Collection Date</label>
-                      <input 
-                        type="date" 
-                        value={payDate}
-                        onChange={(e) => setPayDate(e.target.value)}
-                        className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 font-mono focus:ring-2 focus:ring-indigo-500 outline-none"
-                        required
-                      />
-                    </div>
-                  </div>
+                        {/* Sibling Coverage Checkbox — only lower-grade learners (with a higher-grade sibling) can be marked covered */}
+                        {hasAnySiblingAllowedSelected && getHigherGradeSiblings(paymentTarget.student).length > 0 && (
+                          <div className="flex items-start space-x-2.5 bg-indigo-50/50 p-3 border border-indigo-100/60 rounded-xl">
+                            <input 
+                              type="checkbox" 
+                              id="coveredBySibling"
+                              checked={payCoveredBySibling}
+                              onChange={(e) => {
+                                const checked = e.target.checked;
+                                setPayCoveredBySibling(checked);
+                                if (checked) {
+                                  setPayAmount(0);
+                                  setEnableSiblingCoverageCheck(false);
+                                  setSelectedSiblingIds([]);
+                                } else {
+                                  const restoredTotal = selectedFeeIds.reduce((s, fid) => {
+                                    const found = studentFeeItems.find(it => it.fee.id === fid);
+                                    return s + Number(feeAmounts[fid] ?? found?.balance ?? 0);
+                                  }, 0);
+                                  setPayAmount(restoredTotal);
+                                }
+                              }}
+                              className="w-4 h-4 text-indigo-600 border-slate-300 rounded focus:ring-indigo-500 cursor-pointer mt-0.5"
+                            />
+                            <label htmlFor="coveredBySibling" className="text-xs font-black text-slate-700 cursor-pointer select-none">
+                              Covered by Sibling Payment
+                              <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">Mark student as fully paid under sibling exception rules.</span>
+                            </label>
+                          </div>
+                        )}
 
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Collector Name (Optional)</label>
-                    <input 
-                      type="text" 
-                      value={payCollector}
-                      onChange={(e) => setPayCollector(e.target.value)}
-                      className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
-                    />
-                  </div>
+                        {/* Allow Sibling Payment Coverage Checkbox and Selector */}
+                        {hasAnySiblingAllowedSelected && !payCoveredBySibling && (
+                          (() => {
+                            const siblings = getSiblingsForStudent(paymentTarget.student);
+                            if (siblings.length === 0) {
+                              return (
+                                <div className="bg-purple-50/30 p-3.5 border border-purple-100/60 rounded-xl space-y-2 text-xs animate-in fade-in duration-150">
+                                  <span className="text-[10px] font-black text-purple-700 uppercase tracking-widest block">No Manual Sibling Tags Found</span>
+                                  <p className="text-[10px] text-slate-500 leading-normal">
+                                    Automatic sibling matching is turned off. Only siblings manually tagged by a <strong className="text-slate-700">Section Adviser</strong> or <strong className="text-slate-700">System Administrator</strong> qualify for Sibling Coverage.
+                                  </p>
+                                  {canManageSiblingCoverage && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setShowPaymentModal(false);
+                                        setPaymentTarget(null);
+                                        setPtaTab('siblings');
+                                      }}
+                                      className="inline-flex items-center gap-1.5 px-2.5 py-1 bg-purple-600 hover:bg-purple-700 text-white rounded-lg text-[10px] font-black uppercase tracking-wider transition-colors"
+                                    >
+                                      <Users size={11} />
+                                      Tag Siblings in Sibling Coverage
+                                    </button>
+                                  )}
+                                </div>
+                              );
+                            }
+                            return (
+                              <div className="space-y-3 bg-purple-50/50 p-4 border border-purple-100 rounded-xl">
+                                <div className="flex items-center space-x-2.5">
+                                  <input 
+                                    type="checkbox" 
+                                    id="allowSiblingPaymentCoverage"
+                                    checked={enableSiblingCoverageCheck}
+                                    onChange={(e) => {
+                                      const checked = e.target.checked;
+                                      setEnableSiblingCoverageCheck(checked);
+                                      if (!checked) {
+                                        setSelectedSiblingIds([]);
+                                      }
+                                    }}
+                                    className="w-4 h-4 text-purple-600 border-slate-300 rounded focus:ring-purple-500 cursor-pointer"
+                                  />
+                                  <label htmlFor="allowSiblingPaymentCoverage" className="text-xs font-black text-slate-700 cursor-pointer select-none">
+                                    Allow Sibling Payment Coverage
+                                    <span className="text-[10px] text-slate-400 font-normal block leading-tight mt-0.5">
+                                      Cover lower-grade siblings' fees under this single transaction.
+                                      {hasIndividualPaySelected && ' (Applies to Sibling-Allowed fees only.)'}
+                                    </span>
+                                  </label>
+                                </div>
 
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Remarks (Optional)</label>
-                    <input 
-                      type="text" 
-                      placeholder="e.g. partial contribution"
-                      value={payRemarks}
-                      onChange={(e) => setPayRemarks(e.target.value)}
-                      className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
-                    />
-                  </div>
+                                {enableSiblingCoverageCheck && (
+                                  <div className="space-y-2 pt-1.5 border-t border-purple-100/50 animate-in fade-in slide-in-from-top-1 duration-150">
+                                    <label className="text-[10px] font-bold text-purple-700 uppercase tracking-wider block flex justify-between">
+                                      <span>Select Siblings to Cover (linked to same family group)</span>
+                                      <span className="text-[9px] text-amber-600 lowercase bg-amber-50 px-1.5 rounded">only showing lower grades</span>
+                                    </label>
+                                    <div className="border border-purple-200/60 rounded-lg max-h-40 overflow-y-auto bg-white p-2 text-xs space-y-1.5 shadow-inner">
+                                      {siblings.map(sib => {
+                                        const isChecked = selectedSiblingIds.includes(sib.id);
+                                        return (
+                                          <div key={sib.id} className="flex items-center justify-between gap-2 p-1.5 hover:bg-slate-50 rounded transition-colors">
+                                            <label className="flex items-center space-x-2.5 flex-1 min-w-0 cursor-pointer">
+                                              <input 
+                                                type="checkbox"
+                                                checked={isChecked}
+                                                onChange={() => {
+                                                  if (isChecked) {
+                                                    setSelectedSiblingIds(selectedSiblingIds.filter(id => id !== sib.id));
+                                                  } else {
+                                                    setSelectedSiblingIds([...selectedSiblingIds, sib.id]);
+                                                  }
+                                                }}
+                                                className="w-3.5 h-3.5 text-purple-600 rounded border-slate-300 focus:ring-purple-500 shrink-0"
+                                              />
+                                              <div className="flex-1 min-w-0">
+                                                <p className="font-extrabold text-slate-700 truncate">{formatStudentName(sib)}</p>
+                                                <p className="text-[9px] text-slate-400 font-semibold">
+                                                  {sib.sectionName || 'N/A'} • Grade {sib.gradeLevel || 0} {sib.lrn ? `• LRN: ${sib.lrn}` : ''}
+                                                </p>
+                                              </div>
+                                            </label>
+                                            {canManageSiblingCoverage && (
+                                              <button
+                                                type="button"
+                                                onClick={() => {
+                                                  setSelectedSiblingIds(prev => prev.filter(id => id !== sib.id));
+                                                  openDeleteSiblingTagModal(paymentTarget.student, sib, sib.id);
+                                                }}
+                                                className="px-2 py-1 text-[9px] font-black uppercase bg-rose-50 hover:bg-rose-600 text-rose-700 hover:text-white border border-rose-200 rounded-md flex items-center gap-1 shrink-0 transition-colors"
+                                                title="Not a sibling? Delete tag"
+                                              >
+                                                <Trash2 size={10} />
+                                                Delete
+                                              </button>
+                                            )}
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                    <span className="text-[9px] text-purple-600 font-bold block">
+                                      {selectedSiblingIds.length} sibling(s) selected for waiver coverage.
+                                    </span>
+                                  </div>
+                                )}
+                              </div>
+                            );
+                          })()
+                        )}
 
-                  {/* Voluntary compliance disclaimer inside collect drawer */}
-                  <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[10px] text-amber-800 font-medium leading-relaxed">
-                    ⚠️ <strong>Strict Compliance:</strong> Voluntary contribution receipts should declare the statement &ldquo;PTA contributions are voluntary and not mandatory under DepEd policies.&rdquo;
-                  </div>
-                </div>
+                        <div className="grid grid-cols-2 gap-3">
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Official Receipt (O.R.) No.</label>
+                            <input 
+                              type="text" 
+                              value={payOrNumber}
+                              readOnly
+                              className="p-2.5 w-full bg-slate-100 border border-slate-200 rounded-xl text-xs font-black text-slate-500 font-mono cursor-not-allowed"
+                              required
+                            />
+                            <span className="text-[9px] text-slate-400 block font-semibold">Automatically generated sequential serial.</span>
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Collection Date</label>
+                            <input 
+                              type="date" 
+                              value={payDate}
+                              onChange={(e) => setPayDate(e.target.value)}
+                              className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 font-mono focus:ring-2 focus:ring-indigo-500 outline-none"
+                              required
+                            />
+                          </div>
+                        </div>
 
-                {/* Sticky Bottom Action Bar */}
-                <div className="p-4 border-t border-slate-200 bg-white flex gap-2 shrink-0">
-                  <button
-                    type="submit"
-                    disabled={recordingPayment}
-                    className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl tracking-widest shadow-md transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-95"
-                  >
-                    {recordingPayment ? (
-                      <>
-                        <RefreshCw size={14} className="animate-spin" />
-                        Recording…
-                      </>
-                    ) : (
-                      <>
-                        <CheckCircle size={14} />
-                        Record Collection
-                      </>
-                    )}
-                  </button>
-                  <button
-                    type="button"
-                    disabled={recordingPayment}
-                    onClick={() => {
-                      setShowPaymentModal(false);
-                      setPaymentTarget(null);
-                    }}
-                    className="px-4 py-2.5 border border-slate-200 text-slate-600 text-xs font-bold uppercase rounded-xl hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
-                  >
-                    Cancel
-                  </button>
-                </div>
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Collector Name (Optional)</label>
+                          <input 
+                            type="text" 
+                            value={payCollector}
+                            onChange={(e) => setPayCollector(e.target.value)}
+                            className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-black text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          />
+                        </div>
+
+                        <div className="space-y-1">
+                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Remarks (Optional)</label>
+                          <input 
+                            type="text" 
+                            placeholder="e.g. partial contribution"
+                            value={payRemarks}
+                            onChange={(e) => setPayRemarks(e.target.value)}
+                            className="p-2.5 w-full bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-800 focus:ring-2 focus:ring-indigo-500 outline-none"
+                          />
+                        </div>
+
+                        {/* Voluntary compliance disclaimer inside collect drawer */}
+                        <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-[10px] text-amber-800 font-medium leading-relaxed">
+                          ⚠️ <strong>Strict Compliance:</strong> Voluntary contribution receipts should declare the statement &ldquo;PTA contributions are voluntary and not mandatory under DepEd policies.&rdquo;
+                        </div>
+                      </div>
+
+                      {/* Sticky Bottom Action Bar */}
+                      <div className="p-4 border-t border-slate-200 bg-white flex gap-2 shrink-0">
+                        <button
+                          type="submit"
+                          disabled={recordingPayment || selectedFeeIds.length === 0}
+                          className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase rounded-xl tracking-widest shadow-md transition-all flex items-center justify-center gap-1.5 disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer active:scale-95"
+                        >
+                          {recordingPayment ? (
+                            <>
+                              <RefreshCw size={14} className="animate-spin" />
+                              Recording…
+                            </>
+                          ) : (
+                            <>
+                              <CheckCircle size={14} />
+                              {selectedFeeIds.length > 1
+                                ? `Record ${selectedFeeIds.length} Fees (1 O.R.)`
+                                : 'Record Collection'}
+                            </>
+                          )}
+                        </button>
+                        <button
+                          type="button"
+                          disabled={recordingPayment}
+                          onClick={() => {
+                            setShowPaymentModal(false);
+                            setPaymentTarget(null);
+                          }}
+                          className="px-4 py-2.5 border border-slate-200 text-slate-600 text-xs font-bold uppercase rounded-xl hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer transition-all"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </>
+                  );
+                })()}
               </form>
             </motion.div>
           </>
@@ -4711,7 +5029,7 @@ export function PTAFeesManagementView({
                 <span className="text-xs font-black uppercase tracking-wider">Official Contribution Receipt</span>
               </div>
               <button 
-                onClick={() => setShowReceipt(null)}
+                onClick={() => { setShowReceipt(null); setReceiptBundlePayments(null); }}
                 className="text-slate-400 hover:text-white transition-colors"
               >
                 <X size={18} />
@@ -4782,11 +5100,11 @@ export function PTAFeesManagementView({
                   </div>
                 )}
 
-                {showReceipt.coveredSiblings && showReceipt.coveredSiblings.length > 0 && (
+                {receiptFeeDetails && receiptFeeDetails.coveredSiblings.length > 0 && (
                   <div className="border-t border-slate-200/60 pt-2 mt-2 space-y-1">
                     <span className="text-purple-600 font-heavy uppercase text-[9px] block tracking-wide">Covered Siblings (Waived)</span>
                     <div className="bg-purple-50/50 p-2 rounded-lg border border-purple-100/40 space-y-1">
-                      {showReceipt.coveredSiblings.map((sib, sIdx) => (
+                      {receiptFeeDetails.coveredSiblings.map((sib, sIdx) => (
                         <div key={sIdx} className="flex justify-between items-center text-[10px] text-slate-700">
                           <span className="font-extrabold truncate text-slate-800">{sib.name}</span>
                           <span className="text-[9px] text-slate-400 font-bold shrink-0 ml-2">
@@ -4799,64 +5117,73 @@ export function PTAFeesManagementView({
                 )}
               </div>
 
-              {/* Payment amounts receipt description */}
+              {/* Payment amounts receipt description (single or multi-fee) */}
               <div className="border border-slate-200 rounded-xl overflow-hidden bg-white text-xs">
                 <div className="bg-slate-50 px-3 py-2 border-b border-slate-200 flex justify-between text-[9px] font-black text-slate-400 uppercase">
                   <span>Particulars</span>
                   <span>Contribution Size</span>
                 </div>
-                <div className="p-4 flex justify-between items-center font-bold">
-                  <div>
-                    <h4 className="text-slate-900 font-black">{showReceipt.feeName}</h4>
-                    <span className="text-[10px] text-slate-400 font-normal">Strictly voluntary parent association fund</span>
-                  </div>
-                  <span className="font-mono text-slate-900 text-sm font-black">
-                    {showReceipt.coveredBySibling ? (
-                      <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-705 px-2 py-0.5 rounded font-black uppercase tracking-wide">Sibling Covered</span>
-                    ) : (
-                      `₱${showReceipt.amountPaid.toFixed(2)}`
-                    )}
-                  </span>
+
+                <div className="divide-y divide-slate-100">
+                  {(receiptFeeDetails?.lineItems || [{
+                    payment: showReceipt,
+                    totalFeeAmount: fees.find(f => f.id === showReceipt.feeId)?.amount || showReceipt.amountPaid,
+                    totalPriorPaid: 0,
+                    totalPaidToDate: showReceipt.amountPaid,
+                    remainingBalance: 0,
+                    isPartial: false,
+                    isCovered: Boolean(showReceipt.coveredBySibling)
+                  }]).map(item => (
+                    <div key={item.payment.id} className="p-3.5 space-y-1.5">
+                      <div className="flex justify-between items-center font-bold">
+                        <div>
+                          <h4 className="text-slate-900 font-black">{item.payment.feeName}</h4>
+                          <span className="text-[10px] text-slate-400 font-normal">Strictly voluntary parent association fund</span>
+                        </div>
+                        <span className="font-mono text-slate-900 text-sm font-black">
+                          {item.payment.coveredBySibling ? (
+                            <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-700 px-2 py-0.5 rounded font-black uppercase tracking-wide">Sibling Covered</span>
+                          ) : (
+                            `₱${item.payment.amountPaid.toFixed(2)}`
+                          )}
+                        </span>
+                      </div>
+
+                      <div className="flex justify-between items-center text-[10px] text-slate-500 pt-1">
+                        <span>
+                          Target: <strong className="font-mono text-slate-700">₱{item.totalFeeAmount.toFixed(2)}</strong>
+                          {item.totalPriorPaid > 0 && ` • Prior Paid: ₱${item.totalPriorPaid.toFixed(2)}`}
+                        </span>
+                        {item.isPartial ? (
+                          <span className="font-bold text-amber-700 font-mono">
+                            Balance Due: ₱{item.remainingBalance.toFixed(2)}
+                          </span>
+                        ) : (
+                          <span className="font-bold text-emerald-700">
+                            {item.payment.coveredBySibling ? 'Sibling Coverage Settled' : 'Fully Settled'}
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                {receiptFeeDetails && (
-                  <div className="border-t border-slate-100 px-4 py-3 bg-slate-50/50 space-y-1.5 text-[11px] text-slate-600">
+                {receiptFeeDetails && receiptFeeDetails.lineItems.length > 1 && (
+                  <div className="border-t border-slate-100 px-4 py-2.5 bg-slate-50/50 space-y-1 text-[11px] text-slate-600">
                     <div className="flex justify-between">
-                      <span>Total Voluntary Fee Target:</span>
+                      <span>Combined Voluntary Fee Target ({receiptFeeDetails.lineItems.length} items):</span>
                       <span className="font-mono font-bold text-slate-800">₱{receiptFeeDetails.totalFeeAmount.toFixed(2)}</span>
                     </div>
-                    {receiptFeeDetails.totalPriorPaid > 0 && (
-                      <div className="flex justify-between text-slate-500">
-                        <span>Prior Paid Amount:</span>
-                        <span className="font-mono">₱{receiptFeeDetails.totalPriorPaid.toFixed(2)}</span>
-                      </div>
-                    )}
-                    <div className="flex justify-between text-slate-800 font-medium">
-                      <span>Paid in This Receipt:</span>
-                      <span className="font-mono">
-                        {showReceipt.coveredBySibling ? (
-                          <span className="text-[10px] text-indigo-600 font-bold uppercase">Sibling Covered</span>
-                        ) : (
-                          `₱${showReceipt.amountPaid.toFixed(2)}`
-                        )}
-                      </span>
-                    </div>
-                    <div className="flex justify-between font-bold border-t border-slate-200/50 pt-1.5 mt-1">
+                    <div className="flex justify-between font-bold">
                       {receiptFeeDetails.isPartial ? (
                         <>
-                          <span className="text-amber-700 flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 bg-amber-500 rounded-full inline-block animate-pulse"></span>
-                            Remaining Balance Due:
-                          </span>
-                          <span className="font-mono text-amber-700 font-heavy">₱{receiptFeeDetails.remainingBalance.toFixed(2)}</span>
+                          <span className="text-amber-700">Combined Remaining Balance:</span>
+                          <span className="font-mono text-amber-700">₱{receiptFeeDetails.remainingBalance.toFixed(2)}</span>
                         </>
                       ) : (
                         <>
-                          <span className="text-emerald-700 flex items-center gap-1">
-                            <span className="w-1.5 h-1.5 bg-emerald-500 rounded-full inline-block"></span>
-                            {showReceipt.coveredBySibling ? "Status: Sibling Coverage Settled" : "Status: Fully Settled"}
-                          </span>
-                          <span className="font-mono text-emerald-700">₱0.00</span>
+                          <span className="text-emerald-700">All Items Status:</span>
+                          <span className="font-mono text-emerald-700">Fully Settled (₱0.00)</span>
                         </>
                       )}
                     </div>
@@ -4869,7 +5196,7 @@ export function PTAFeesManagementView({
                     {showReceipt.coveredBySibling ? (
                       <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-700 px-2.5 py-1 rounded font-black uppercase tracking-wide">Sibling Covered</span>
                     ) : (
-                      `₱${showReceipt.amountPaid.toFixed(2)}`
+                      `₱${(receiptFeeDetails?.totalReceiptPaid ?? showReceipt.amountPaid).toFixed(2)}`
                     )}
                   </span>
                 </div>
@@ -4895,6 +5222,9 @@ export function PTAFeesManagementView({
                           }
                         };
                         if (printWindow) {
+                          const printItems = receiptFeeDetails?.lineItems || [{ payment: showReceipt }];
+                          const printCoveredSiblings = receiptFeeDetails?.coveredSiblings || showReceipt.coveredSiblings || [];
+                          const printTotalPaid = receiptFeeDetails?.totalReceiptPaid ?? showReceipt.amountPaid;
                           const receiptHTML = `
                           <div style="font-family: Arial, sans-serif; max-width: 100%; margin: 0 auto; color: #111;">
                             <div style="text-align: center; border-bottom: 2px dashed #ccc; padding-bottom: 20px; margin-bottom: 20px;">
@@ -4942,11 +5272,11 @@ export function PTAFeesManagementView({
                               </div>
                               ` : ''}
 
-                              ${showReceipt.coveredSiblings && showReceipt.coveredSiblings.length > 0 ? `
+                              ${printCoveredSiblings.length > 0 ? `
                               <div style="border-top: 1px solid #ddd; padding-top: 10px; margin-top: 10px; font-size: 11px;">
                                 <div style="font-size: 10px; color: #805ad5; font-weight: bold; text-transform: uppercase; margin-bottom: 5px;">Covered Siblings (Waived)</div>
                                 <div style="background: #faf5ff; border: 1px solid #e9d5ff; padding: 10px; border-radius: 6px;">
-                                  ${showReceipt.coveredSiblings.map(sib => `
+                                  ${printCoveredSiblings.map(sib => `
                                     <div style="display: flex; justify-content: space-between; margin-bottom: 3px; font-size: 11px;">
                                       <span style="font-weight: bold; color: #2d3748;">${sib.name}</span>
                                       <span style="color: #666;">${sib.sectionName || 'N/A'} • Grade ${sib.gradeLevel || 'N/A'}</span>
@@ -4959,14 +5289,16 @@ export function PTAFeesManagementView({
                             
                             <div style="border: 1px solid #ddd; border-radius: 8px; overflow: hidden; margin-bottom: 20px;">
                               <div style="padding: 15px; font-size: 12px;">
-                                <div style="display: flex; justify-content: space-between; margin-bottom: 5px;">
-                                  <span style="font-weight: bold;">${showReceipt.feeName}</span>
-                                  <span style="font-weight: bold; font-family: monospace;">${showReceipt.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + showReceipt.amountPaid.toFixed(2)}</span>
-                                </div>
+                                ${printItems.map(item => `
+                                  <div style="display: flex; justify-content: space-between; margin-bottom: 6px;">
+                                    <span style="font-weight: bold;">${item.payment.feeName}</span>
+                                    <span style="font-weight: bold; font-family: monospace;">${item.payment.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + item.payment.amountPaid.toFixed(2)}</span>
+                                  </div>
+                                `).join('')}
                               </div>
                               <div style="background: #f1f5f9; padding: 15px; border-top: 1px solid #ddd; display: flex; justify-content: space-between; align-items: center;">
                                 <span style="font-size: 10px; font-weight: bold; text-transform: uppercase;">Total Received Amount</span>
-                                <span style="font-size: 16px; font-weight: 900; color: #1e1b4b; font-family: monospace;">${showReceipt.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + showReceipt.amountPaid.toFixed(2)}</span>
+                                <span style="font-size: 16px; font-weight: 900; color: #1e1b4b; font-family: monospace;">${showReceipt.coveredBySibling ? 'SIBLING COVERED (PHP 0.00)' : 'PHP ' + printTotalPaid.toFixed(2)}</span>
                               </div>
                             </div>
                             
@@ -5007,7 +5339,7 @@ export function PTAFeesManagementView({
             {/* Print trigger footer controls */}
             <div className="bg-slate-50 px-5 py-4 border-t border-slate-200 flex justify-end space-x-2 shrink-0">
               <button 
-                onClick={() => setShowReceipt(null)}
+                onClick={() => { setShowReceipt(null); setReceiptBundlePayments(null); }}
                 className="px-4 py-2 border border-slate-200 text-slate-600 text-xs font-bold rounded-xl hover:bg-slate-100 transition-all"
               >
                 Close View
