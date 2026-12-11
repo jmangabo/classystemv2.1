@@ -10430,6 +10430,15 @@ function SectionsView({
   const [collapsedAdminGrades, setCollapsedAdminGrades] = useState<Set<number>>(new Set());
   const [openAdminMenu, setOpenAdminMenu] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!openAdminMenu) return;
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setOpenAdminMenu(null);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [openAdminMenu]);
+
   const hasAssignedSubjects = useMemo(() => {
     return subjects.some(s => (s.teacherEmail || "").toLowerCase() === (user?.email || "").toLowerCase()) ||
            sections.some(sec => sec.teacherSubjects && Object.values(sec.teacherSubjects).map((e: any) => (e || "").toLowerCase()).includes((user?.email || "").toLowerCase()));
@@ -11297,26 +11306,35 @@ function SectionsView({
     const setIsOpen = (val: boolean) => setOpenAdminMenu(val ? id : null);
 
     return (
-      <div className="relative w-full sm:w-auto z-30">
+      <div className={`relative w-full sm:w-auto ${isOpen ? 'z-50' : 'z-10'}`}>
         <button 
           type="button"
+          aria-expanded={isOpen}
+          aria-haspopup="menu"
           onClick={() => setIsOpen(!isOpen)}
-          className="flex items-center justify-between sm:justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-bold text-sm px-5 py-2.5 rounded-xl transition-all shadow-sm w-full sm:w-auto"
+          className={`flex items-center justify-between sm:justify-center gap-2 border font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[10px] transition-all whitespace-nowrap shrink-0 w-full sm:w-auto cursor-pointer ${
+            isOpen
+              ? 'bg-indigo-50 border-indigo-300 text-indigo-700 shadow-sm ring-2 ring-indigo-500/15'
+              : 'bg-slate-50/70 hover:bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-900'
+          }`}
         >
           <div className="flex items-center gap-2">
             {icon}
             <span>{label}</span>
           </div>
-          <ChevronDown size={14} className={`opacity-50 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown size={14} className={`opacity-60 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
         </button>
         {isOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-            <div className="absolute left-0 sm:left-auto sm:right-0 top-full mt-2 w-full sm:w-64 bg-white border border-slate-200 rounded-xl shadow-xl p-2 flex flex-col gap-1 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
+            <div
+              role="menu"
+              className="absolute left-0 top-full mt-2 w-full sm:w-64 bg-white border border-slate-200 rounded-[12px] shadow-xl p-1.5 flex flex-col gap-1 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+            >
               {visibleItems.map((item, index) => {
                 if (item.customRender) {
                   return (
-                    <div key={index} className="w-full">
+                    <div key={index} className="w-full" role="menuitem">
                       {item.customRender(() => setIsOpen(false))}
                     </div>
                   );
@@ -11325,11 +11343,12 @@ function SectionsView({
                   <button
                     key={index}
                     type="button"
+                    role="menuitem"
                     onClick={() => {
                       if (item.onClick) item.onClick();
                       setIsOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold transition-all text-left ${item.textClass || 'text-slate-700 hover:bg-slate-50'}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] text-xs font-bold transition-colors text-left cursor-pointer ${item.textClass || 'text-slate-700 hover:bg-slate-50'}`}
                   >
                     {item.icon}
                     <span>{item.label}</span>
@@ -11769,7 +11788,7 @@ function SectionsView({
               )}
 
               {(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier) && (
-                <div className="flex flex-col sm:flex-row items-center gap-3 w-full xl:w-auto shrink-0 mt-6 xl:mt-0 mb-8">
+                <div className="bg-white border border-slate-200 rounded-[14px] p-2.5 shadow-sm mb-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full">
                   {renderAdminDropdown(
                     'financials', 
                     'Financials', 
@@ -11817,21 +11836,21 @@ function SectionsView({
                   {renderAdminDropdown(
                     'academic-programs', 
                     'Academic Programs', 
-                    <BookOpen size={16} className="text-indigo-600" />,
+                    <BookOpen size={16} className="text-sky-600" />,
                     [
                       {
                         label: 'Subject Menu',
-                        icon: <BookOpen size={15} className="text-indigo-600" />,
+                        icon: <BookOpen size={15} className="text-sky-600" />,
                         onClick: () => onSetActiveTab('subjects'),
                         visible: user?.role === 'system_admin',
-                        textClass: 'text-slate-700 hover:bg-slate-50'
+                        textClass: 'text-slate-700 hover:bg-sky-50'
                       },
                       {
                         label: 'G9/G10 TLE Allocation',
-                        icon: <GraduationCap size={15} className="text-indigo-600" />,
+                        icon: <GraduationCap size={15} className="text-sky-600" />,
                         onClick: () => onSetActiveTab('tle-dashboard'),
                         visible: !!(user?.role === 'admin' || user?.role === 'system_admin' || (user?.role === 'teacher' && hasAssignedSubjects)),
-                        textClass: 'text-slate-700 hover:bg-slate-50'
+                        textClass: 'text-slate-700 hover:bg-sky-50'
                       },
                       {
                         label: 'ARAL Program',
@@ -11868,7 +11887,7 @@ function SectionsView({
                         visible: user?.role === 'system_admin',
                         customRender: (close) => (
                           <label 
-                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-lg text-xs font-bold transition-all text-left cursor-pointer w-full text-indigo-600 hover:bg-indigo-50/50 ${
+                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] text-xs font-bold transition-colors text-left cursor-pointer w-full text-indigo-600 hover:bg-indigo-50 ${
                               isUploadingDashboard ? 'opacity-50 cursor-not-allowed' : ''
                             }`}
                           >
