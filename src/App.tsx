@@ -21147,6 +21147,45 @@ function GradebookView({
   const ptIndices = useMemo(() => Array.from({ length: recordConfig.ptCount }, (_, i) => i), [recordConfig.ptCount]);
   const totalTableCols = 1 + (recordConfig.wwCount + 3) + (recordConfig.ptCount + 3) + 8 + 2;
 
+  const eClassTableRef = useRef<HTMLTableElement | null>(null);
+  const individualGradeModalRef = useRef<HTMLDivElement | null>(null);
+
+  const handleEClassScoreKeyDown = (e: React.KeyboardEvent<HTMLInputElement>, colKey: string) => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const table = eClassTableRef.current;
+    if (!table) return;
+    const inputs = Array.from(
+      table.querySelectorAll(`input[data-eclass-col="${colKey}"]:not(:disabled)`)
+    ) as HTMLInputElement[];
+    const currentIndex = inputs.indexOf(e.currentTarget);
+    if (currentIndex === -1) return;
+    const nextIndex = e.key === 'ArrowUp' ? currentIndex - 1 : currentIndex + 1;
+    if (nextIndex >= 0 && nextIndex < inputs.length) {
+      const target = inputs[nextIndex];
+      target.focus();
+      target.select();
+    }
+  };
+
+  const handleIndividualScoreKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter' && e.key !== 'ArrowDown' && e.key !== 'ArrowUp') return;
+    e.preventDefault();
+    const container = individualGradeModalRef.current;
+    if (!container) return;
+    const inputs = Array.from(
+      container.querySelectorAll('input[data-ind-score="true"]:not(:disabled)')
+    ) as HTMLInputElement[];
+    const currentIndex = inputs.indexOf(e.currentTarget);
+    if (currentIndex === -1) return;
+    const nextIndex = e.key === 'ArrowUp' ? currentIndex - 1 : currentIndex + 1;
+    if (nextIndex >= 0 && nextIndex < inputs.length) {
+      const target = inputs[nextIndex];
+      target.focus();
+      target.select();
+    }
+  };
+
   const exportToExcel = () => {
     if (!selectedSubject || !selectedSection) return;
 
@@ -22140,6 +22179,8 @@ function GradebookView({
                     value={data.writtenWorks?.scores?.[i] ?? ''}
                     placeholder={hasHps ? "-" : ""}
                     title={cellTitle}
+                    data-eclass-col={`ww-${i}`}
+                    onKeyDown={(e) => handleEClassScoreKeyDown(e, `ww-${i}`)}
                     onChange={(e) => handleScoreChange(student.id, 'written', i, e.target.value)}
                     className={`w-full text-center text-xs font-medium py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 transition-all ${
                       hasHps 
@@ -22172,6 +22213,8 @@ function GradebookView({
               value={data.performanceTasks?.scores?.[i] ?? ''}
               placeholder={hasHps ? "-" : ""}
               title={cellTitle}
+              data-eclass-col={`pt-${i}`}
+              onKeyDown={(e) => handleEClassScoreKeyDown(e, `pt-${i}`)}
               onChange={(e) => handleScoreChange(student.id, 'performance', i, e.target.value)}
               className={`w-full text-center text-xs font-medium py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 transition-all ${
                 hasHps 
@@ -22195,7 +22238,7 @@ function GradebookView({
         const isDisabled = !hasHps || isInactive || isNotOffered || isSubjectTermFinalized || isTermLocked;
         return (
           <td key={`st-${i}`} className={`p-1 border-r border-slate-200 dark:border-slate-800 text-center w-20 min-w-[80px] ${isNotOffered ? '!bg-black' : ''}`}>
-            <input type="text" inputMode="numeric" disabled={isDisabled} value={data.summativeTests?.scores?.[i] ?? ''} placeholder={hasHps ? '-' : ''} onChange={(e) => handleScoreChange(student.id, 'summative', i, e.target.value)} className={`w-full text-center text-xs font-medium py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 ${!hasHps ? 'opacity-0 cursor-not-allowed' : ''}`} />
+            <input type="text" inputMode="numeric" disabled={isDisabled} value={data.summativeTests?.scores?.[i] ?? ''} placeholder={hasHps ? '-' : ''} data-eclass-col={`st-${i}`} onKeyDown={(e) => handleEClassScoreKeyDown(e, `st-${i}`)} onChange={(e) => handleScoreChange(student.id, 'summative', i, e.target.value)} className={`w-full text-center text-xs font-medium py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 ${!hasHps ? 'opacity-0 cursor-not-allowed' : ''}`} />
             {hasHps}
           </td>
         );
@@ -22210,7 +22253,7 @@ function GradebookView({
           const isDisabled = !hasHps || isInactive || isNotOffered || isSubjectTermFinalized || isTermLocked;
           return (
             <>
-              <input type="text" inputMode="numeric" disabled={isDisabled} value={data.termExam?.score ?? ''} placeholder={hasHps ? '-' : ''} onChange={(e) => handleExamChange(student.id, e.target.value)} className={`w-full text-center text-xs font-medium py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 ${!hasHps ? 'opacity-0 cursor-not-allowed' : ''}`} />
+              <input type="text" inputMode="numeric" disabled={isDisabled} value={data.termExam?.score ?? ''} placeholder={hasHps ? '-' : ''} data-eclass-col="te" onKeyDown={(e) => handleEClassScoreKeyDown(e, 'te')} onChange={(e) => handleExamChange(student.id, e.target.value)} className={`w-full text-center text-xs font-medium py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 ${!hasHps ? 'opacity-0 cursor-not-allowed' : ''}`} />
               {hasHps}
             </>
           );
@@ -22591,7 +22634,7 @@ function GradebookView({
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
           <div className="relative">
-            <table className={`w-full border-collapse text-xs border border-slate-200 dark:border-slate-800 ${recordConfig.isGmrc ? 'min-w-[2650px]' : 'min-w-[1800px]'}`}>
+            <table ref={eClassTableRef} className={`w-full border-collapse text-xs border border-slate-200 dark:border-slate-800 ${recordConfig.isGmrc ? 'min-w-[2650px]' : 'min-w-[1800px]'}`}>
                <thead className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
                  {/* Visual Header Grouping */}
                  <tr className="bg-slate-50 dark:bg-slate-800 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -22780,6 +22823,8 @@ function GradebookView({
                         inputMode="numeric"
                         disabled={isNotOffered || isYearEndFinalized}
                         value={refData.writtenWorks?.maxScores?.[i] === 0 ? "" : (refData.writtenWorks?.maxScores?.[i] || "")}
+                        data-eclass-col={`ww-${i}`}
+                        onKeyDown={(e) => handleEClassScoreKeyDown(e, `ww-${i}`)}
                         onChange={(e) => handleMassUpdate('written', 'maxScores', i, e.target.value)}
                         placeholder="-"
                         className={`w-full text-center text-xs font-semibold py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 transition-all ${(isNotOffered || isYearEndFinalized) ? 'cursor-not-allowed text-slate-400 dark:text-slate-500' : ''}`}
@@ -22800,6 +22845,8 @@ function GradebookView({
                         inputMode="numeric"
                         disabled={isNotOffered || isYearEndFinalized}
                         value={refData.performanceTasks?.maxScores?.[i] === 0 ? "" : (refData.performanceTasks?.maxScores?.[i] || "")}
+                        data-eclass-col={`pt-${i}`}
+                        onKeyDown={(e) => handleEClassScoreKeyDown(e, `pt-${i}`)}
                         onChange={(e) => handleMassUpdate('performance', 'maxScores', i, e.target.value)}
                         placeholder="-"
                         className={`w-full text-center text-xs font-semibold py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200 transition-all ${(isNotOffered || isYearEndFinalized) ? 'cursor-not-allowed text-slate-400 dark:text-slate-500' : ''}`}
@@ -22820,6 +22867,8 @@ function GradebookView({
                         inputMode="numeric"
                         disabled={isNotOffered || isYearEndFinalized}
                         value={refData.summativeTests?.maxScores?.[i] === 0 ? "" : (refData.summativeTests?.maxScores?.[i] || "")}
+                        data-eclass-col={`st-${i}`}
+                        onKeyDown={(e) => handleEClassScoreKeyDown(e, `st-${i}`)}
                         onChange={(e) => handleMassUpdate('summative', 'maxScores', i, e.target.value)}
                         placeholder="HPS"
                         className="w-full text-center text-xs font-semibold py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200"
@@ -22832,6 +22881,8 @@ function GradebookView({
                       inputMode="numeric"
                       disabled={isNotOffered || isYearEndFinalized}
                       value={refData.termExam?.maxScore === 0 ? "" : (refData.termExam?.maxScore || "")}
+                      data-eclass-col="te"
+                      onKeyDown={(e) => handleEClassScoreKeyDown(e, 'te')}
                       onChange={(e) => handleExamMaxChange(e.target.value)}
                       placeholder="HPS"
                       className="w-full text-center text-xs font-semibold py-1 px-1 outline-none bg-transparent border-b border-transparent focus:border-indigo-500 text-slate-800 dark:text-slate-200"
@@ -23269,14 +23320,14 @@ function GradebookView({
             const hps = Number((data as any)[key]?.maxScores?.[i]) || 0;
             return <div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3">
               <div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-slate-500">{label}</span><span className="text-[10px] font-bold text-slate-400">HPS: {hps || '-'}</span></div>
-              <input type="text" inputMode="numeric" disabled={readOnly || !hps} value={(data as any)[key]?.scores?.[i] ?? ''} placeholder={hps ? '-' : ''} onChange={e => handleScoreChange(modalStudent.id, category, i, e.target.value)} className="w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400" />
+              <input type="text" inputMode="numeric" disabled={readOnly || !hps} value={(data as any)[key]?.scores?.[i] ?? ''} placeholder={hps ? '-' : ''} data-ind-score="true" onKeyDown={handleIndividualScoreKeyDown} onChange={e => handleScoreChange(modalStudent.id, category, i, e.target.value)} className="w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400" />
             </div>;
           };
           return <div className="fixed inset-0 z-[160] flex items-center justify-center p-4">
             <motion.div initial={{opacity:0}} animate={{opacity:1}} exit={{opacity:0}} className="absolute inset-0 bg-slate-950/60 backdrop-blur-sm" onClick={closeStudentGradeEditor} />
             <motion.div initial={{opacity:0,scale:.96,y:12}} animate={{opacity:1,scale:1,y:0}} exit={{opacity:0,scale:.96,y:12}} className="relative z-10 w-full max-w-5xl max-h-[92vh] bg-white dark:bg-slate-900 rounded-2xl shadow-2xl border border-slate-200 dark:border-slate-800 overflow-hidden flex flex-col">
               <div className="px-6 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between"><div><h3 className="text-base font-black text-slate-900 dark:text-white">{formatStudentName(modalStudent)}</h3><p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-1">{selectedSubject.name} • Term {activeTerm} • Individual Grade Record</p></div><button type="button" onClick={closeStudentGradeEditor} className="w-9 h-9 rounded-lg text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 flex items-center justify-center"><X size={18}/></button></div>
-              <div className="p-6 overflow-y-auto custom-scrollbar space-y-6">
+              <div ref={individualGradeModalRef} className="p-6 overflow-y-auto custom-scrollbar space-y-6">
                 {readOnly && <div className="p-3 rounded-xl border border-amber-200 bg-amber-50 text-amber-800 text-xs font-semibold flex items-center gap-2"><Lock size={14}/> This learner/term is locked. Grades can be viewed but not edited.</div>}
                 <div>
                   <div className="flex justify-between mb-3">
@@ -23330,7 +23381,7 @@ function GradebookView({
                     </div>
                   )}
                 </div>
-                <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-amber-600">All Examinations ({selectedSubject.taWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.ta.ps.toFixed(2)} • WS {grades.ta.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[0,1].map(i => <React.Fragment key={`ind-st-${i}`}>{field('summative',i,data.summativeTests?.names?.[i] || `ST${i+1}`)}</React.Fragment>)}<div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3"><div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-slate-500">Term Examination</span><span className="text-[10px] font-bold text-slate-400">HPS: {Number(data.termExam?.maxScore)||'-'}</span></div><input type="text" inputMode="numeric" disabled={readOnly || !(Number(data.termExam?.maxScore)>0)} value={data.termExam?.score ?? ''} placeholder={Number(data.termExam?.maxScore)>0 ? '-' : ''} onChange={e => handleExamChange(modalStudent.id,e.target.value)} className="w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400"/></div></div></div>
+                <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-amber-600">All Examinations ({selectedSubject.taWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.ta.ps.toFixed(2)} • WS {grades.ta.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[0,1].map(i => <React.Fragment key={`ind-st-${i}`}>{field('summative',i,data.summativeTests?.names?.[i] || `ST${i+1}`)}</React.Fragment>)}<div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3"><div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-slate-500">Term Examination</span><span className="text-[10px] font-bold text-slate-400">HPS: {Number(data.termExam?.maxScore)||'-'}</span></div><input type="text" inputMode="numeric" disabled={readOnly || !(Number(data.termExam?.maxScore)>0)} value={data.termExam?.score ?? ''} placeholder={Number(data.termExam?.maxScore)>0 ? '-' : ''} data-ind-score="true" onKeyDown={handleIndividualScoreKeyDown} onChange={e => handleExamChange(modalStudent.id,e.target.value)} className="w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400"/></div></div></div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4 text-center border border-slate-200 dark:border-slate-700"><div className="text-[9px] font-black uppercase text-slate-400">Initial Grade</div><div className="text-2xl font-black mt-1 text-slate-900 dark:text-white">{grades.initial.toFixed(2)}</div></div><div className="rounded-xl bg-indigo-50 dark:bg-indigo-900/20 p-4 text-center border border-indigo-200 dark:border-indigo-900"><div className="text-[9px] font-black uppercase text-indigo-500">Term Grade</div><div className="text-2xl font-black mt-1 text-indigo-700 dark:text-indigo-300">{grades.final > 0 ? grades.final : '--'}</div></div><div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-4 text-center border border-amber-200 dark:border-amber-900"><div className="text-[9px] font-black uppercase text-amber-600">EXs PS</div><div className="text-2xl font-black mt-1 text-amber-700 dark:text-amber-300">{grades.ta.ps.toFixed(2)}</div></div></div>
               </div>
               <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50/80 dark:bg-slate-900"><button type="button" onClick={closeStudentGradeEditor} className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">Close</button><button type="button" onClick={saveSelectedStudentGrades} disabled={isSavingStudentGrade || readOnly} className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-2">{isSavingStudentGrade ? <Loader2 size={14} className="animate-spin"/> : <Save size={14}/>} {isSavingStudentGrade ? 'Saving...' : 'Update & Save Grades'}</button></div>
