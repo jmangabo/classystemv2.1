@@ -31,6 +31,11 @@ export interface AttendanceScanLog {
   scanDate: string; // YYYY-MM-DD
   scanTime: string; // HH:mm:ss AM/PM or 12-hour format
   scanType: 'IN' | 'OUT';
+  personType?: 'student' | 'teacher';
+  dtrSlot?: 'AM_IN' | 'AM_OUT' | 'PM_IN' | 'PM_OUT';
+  period?: 'AM' | 'PM';
+  employeeId?: string;
+  position?: string;
   timestamp: string; // ISO string
   scannedBy?: string;
   status?: 'On Time' | 'Late' | 'Regular' | 'Early Leave';

@@ -388,6 +388,11 @@
         "scanDate": { "type": "string" },
         "scanTime": { "type": "string" },
         "scanType": { "type": "string", "enum": ["IN", "OUT"] },
+        "personType": { "type": "string", "enum": ["student", "teacher"] },
+        "dtrSlot": { "type": "string", "enum": ["AM_IN", "AM_OUT", "PM_IN", "PM_OUT"] },
+        "period": { "type": "string", "enum": ["AM", "PM"] },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "position": { "type": "string", "maxLength": 160 },
         "timestamp": { "type": "string", "format": "date-time" },
         "scannedBy": { "type": "string" },
         "status": { "type": "string" }
@@ -523,6 +528,63 @@
         "createdAt": { "type": "string", "format": "date-time" }
       },
       "required": ["schoolId", "title", "track", "priority", "status", "recurrence", "createdBy", "createdAt"]
+    },
+    "DtrSchoolSettings": {
+      "title": "DTR School Settings",
+      "description": "Official office hours / undertime schedule per school",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "officialHours": { "type": "object" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["schoolId"]
+    },
+    "DtrSchoolCalendar": {
+      "title": "DTR School Calendar",
+      "description": "DTR-specific non-working holidays per school",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "holidays": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId"]
+    },
+    "DtrImportedStaff": {
+      "title": "DTR Imported Staff Record",
+      "description": "Imported biometric staff attendance snapshot",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "employeeName": { "type": "string", "maxLength": 200 },
+        "employee": { "type": "object" },
+        "records": { "type": "array" },
+        "importedAt": { "type": "string", "format": "date-time" },
+        "importedBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["schoolId"]
+    },
+    "DtrMonthlyRecord": {
+      "title": "DTR Monthly Record",
+      "description": "Saved monthly Daily Time Record for a school employee",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "employeeName": { "type": "string", "maxLength": 200 },
+        "position": { "type": "string", "maxLength": 160 },
+        "office": { "type": "string", "maxLength": 200 },
+        "year": { "type": "number" },
+        "month": { "type": "number" },
+        "records": { "type": "array" },
+        "updatedAt": { "type": "string", "format": "date-time" },
+        "updatedBy": { "type": "string", "maxLength": 128 },
+        "autoFilled8HourSchedule": { "type": "boolean" }
+      },
+      "required": ["schoolId"]
     }
   },
   "firestore": {
@@ -633,6 +695,22 @@
     "admin_tasks/{taskId}": {
       "schema": "AdminTask",
       "description": "Administrative task tracker for ADAS, AO, and PDO personnel"
+    },
+    "dtrSchoolSettings/{settingsId}": {
+      "schema": "DtrSchoolSettings",
+      "description": "Official office hours schedule per school for DTR undertime computation"
+    },
+    "dtrSchoolCalendars/{calendarId}": {
+      "schema": "DtrSchoolCalendar",
+      "description": "DTR-specific non-working holidays per school"
+    },
+    "dtrImportedStaff/{staffId}": {
+      "schema": "DtrImportedStaff",
+      "description": "Imported biometric attendance records per school"
+    },
+    "dtrMonthlyRecords/{recordId}": {
+      "schema": "DtrMonthlyRecord",
+      "description": "Monthly employee DTR attendance records per school"
     }
   }
 }

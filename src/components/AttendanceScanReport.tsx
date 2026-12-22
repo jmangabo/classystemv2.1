@@ -422,28 +422,35 @@ export const AttendanceScanReport: React.FC<AttendanceScanReportProps> = ({
                         </div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="font-bold text-slate-900">{log.studentName}</span>
+                        <div className="flex items-center gap-1.5">
+                          <span className="font-bold text-slate-900">{log.studentName}</span>
+                          {log.personType === 'teacher' && (
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-black uppercase tracking-wider">
+                              Teacher
+                            </span>
+                          )}
+                        </div>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className="font-mono font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md text-[11px]">
-                          {log.lrn}
+                          {log.employeeId || log.lrn}
                         </span>
                       </td>
                       <td className="py-3 px-4 whitespace-nowrap">
                         <span className="font-semibold text-slate-700">
-                          Gr. {log.gradeLevel || ''} - {log.sectionName}
+                          {log.personType === 'teacher' ? (log.position || log.sectionName || 'Faculty / Staff') : `Gr. ${log.gradeLevel || ''} - ${log.sectionName}`}
                         </span>
                       </td>
                       <td className="py-3 px-4 text-center whitespace-nowrap">
                         {isTimeIn ? (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-emerald-100 text-emerald-800 border border-emerald-200 text-[10px] font-black uppercase tracking-wider shadow-2xs">
                             <LogIn size={12} className="text-emerald-600" />
-                            <span>TIME IN</span>
+                            <span>{log.dtrSlot ? log.dtrSlot.replace('_', ' ') : 'TIME IN'}</span>
                           </span>
                         ) : (
                           <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-amber-100 text-amber-800 border border-amber-200 text-[10px] font-black uppercase tracking-wider shadow-2xs">
                             <LogOut size={12} className="text-amber-600" />
-                            <span>TIME OUT</span>
+                            <span>{log.dtrSlot ? log.dtrSlot.replace('_', ' ') : 'TIME OUT'}</span>
                           </span>
                         )}
                       </td>

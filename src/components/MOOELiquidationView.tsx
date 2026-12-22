@@ -86,12 +86,26 @@ export const FORM_TYPE_META: Record<DepEdFinancialFormType, { label: string; sho
     desc: 'Compare up to 3 supplier quotations transparently',
     color: 'bg-violet-50 text-violet-700 border-violet-200'
   },
+  PO: {
+    label: 'Purchase Order',
+    short: 'PO',
+    appendix: 'Appendix 61',
+    desc: 'Issue formal order to winning supplier for delivery of goods/materials',
+    color: 'bg-cyan-50 text-cyan-700 border-cyan-200'
+  },
   IAR: {
     label: 'Inspection & Acceptance Report',
     short: 'IAR',
     appendix: 'Appendix 62',
     desc: 'Certify delivery, quantity, and quality of procured items',
     color: 'bg-amber-50 text-amber-700 border-amber-200'
+  },
+  RIS: {
+    label: 'Requisition & Issue Slip',
+    short: 'RIS',
+    appendix: 'Appendix 63',
+    desc: 'Request and record issuance of supplies/materials to teachers and school units',
+    color: 'bg-lime-50 text-lime-700 border-lime-200'
   },
   RER: {
     label: 'Reimbursement Expense Receipt',

@@ -1436,11 +1436,12 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   });
 
   useEffect(() => {
+    if (!currentUser?.uid || !schoolId) return;
     refreshBiometricYears().catch(err => {
       console.error("Unable to load biometric year list:", err);
       setError(err?.message || "Unable to load uploaded biometric years.");
     });
-  }, [schoolId]);
+  }, [schoolId, currentUser?.uid]);
 
   useEffect(() => {
     if (currentUser?.displayName && !employee.employeeName) {
@@ -1459,6 +1460,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         setError("The school ID is missing. DTR records cannot be loaded.");
         return;
       }
+      if (!currentUser?.uid) return;
       try {
         const rosterQuery = query(collection(db, "dtrImportedStaff"), where("schoolId", "==", schoolId));
         const [rosterSnapshot, holidaySnapshot] = await Promise.all([
@@ -1507,7 +1509,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   useEffect(() => {
     let cancelled = false;
     const loadSchoolCalendar = async () => {
-      if (!db || !schoolId) return;
+      if (!db || !schoolId || !currentUser?.uid) return;
       try {
         const [settingsSnapshot, calendarSnapshot] = await Promise.all([
           getDoc(doc(db, "settings", "general")),
@@ -1560,7 +1562,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
 
     loadSchoolCalendar();
     return () => { cancelled = true; };
-  }, [schoolId]);
+  }, [schoolId, currentUser?.uid]);
 
   // Load the school's configured official hours (undertime basis) from Firestore.
   // Depends on currentUser?.uid so the read retries after authentication resolves
@@ -1698,12 +1700,17 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
       return y === targetYearStr && m === targetMonthStr;
     });
 
-    if (employee.employeeName.trim()) {
+    if (employee.employeeName.trim() || employee.employeeId.trim()) {
       const empLower = employee.employeeName.toLowerCase();
+      const empIdNorm = normalizePersonId(employee.employeeId);
       const filtered = monthLogs.filter(log => {
-        const nameMatch = log.studentName?.toLowerCase().includes(empLower);
-        const idMatch = employee.employeeId && (log.studentId === employee.employeeId || log.lrn === employee.employeeId);
-        return nameMatch || idMatch;
+        const nameMatch = empLower && log.studentName?.toLowerCase().includes(empLower);
+        const idMatch = empIdNorm && (
+          normalizePersonId(log.employeeId) === empIdNorm ||
+          normalizePersonId(log.studentId) === empIdNorm ||
+          normalizePersonId(log.lrn) === empIdNorm
+        );
+        return Boolean(nameMatch || idMatch);
       });
       if (filtered.length > 0) {
         monthLogs = filtered;
@@ -1741,10 +1748,30 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         let pmOut = "";
 
         dayLogs.forEach(log => {
-          const timeMins = getMinutes(log.scanTime) ?? 480;
           const parsed = parseTimeInput(log.scanTime);
+          if (log.dtrSlot === "AM_IN") {
+            amIn = parsed;
+            return;
+          }
+          if (log.dtrSlot === "AM_OUT") {
+            amOut = parsed;
+            return;
+          }
+          if (log.dtrSlot === "PM_IN") {
+            pmIn = parsed;
+            return;
+          }
+          if (log.dtrSlot === "PM_OUT") {
+            pmOut = parsed;
+            return;
+          }
 
-          if (timeMins < 720) {
+          const lunchMidMins = Math.round(
+            (scheduleMinutes(savedOfficialSchedule.amOut, 720) +
+              scheduleMinutes(savedOfficialSchedule.pmIn, 780)) / 2
+          );
+          const timeMins = getMinutes(log.scanTime) ?? 480;
+          if (timeMins < lunchMidMins) {
             if (log.scanType === "IN" && !amIn) {
               amIn = parsed;
             } else if (log.scanType === "OUT") {
@@ -1759,13 +1786,18 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
           }
         });
 
-        if (dayLogs.length === 2 && !amOut && !pmIn) {
+        const hasExplicitSlot = dayLogs.some(log => Boolean(log.dtrSlot));
+        if (!hasExplicitSlot && dayLogs.length === 2 && !amOut && !pmIn) {
           const first = dayLogs[0];
           const last = dayLogs[1];
           const firstMins = getMinutes(first.scanTime) ?? 480;
           const lastMins = getMinutes(last.scanTime) ?? 1020;
+          const lunchMidMins = Math.round(
+            (scheduleMinutes(savedOfficialSchedule.amOut, 720) +
+              scheduleMinutes(savedOfficialSchedule.pmIn, 780)) / 2
+          );
 
-          if (firstMins < 720 && lastMins >= 720) {
+          if (firstMins < lunchMidMins && lastMins >= lunchMidMins) {
             amIn = parseTimeInput(first.scanTime);
             amOut = officialSchedule.amOut;
             pmIn = officialSchedule.pmIn;

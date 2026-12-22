@@ -373,9 +373,17 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
       try {
         const q = query(collection(db, 'users'), where('schoolId', '==', schoolId), limit(200));
         const snap = await getDocs(q);
+        const ADMIN_DESIGNATIONS = new Set([
+          'ADAS', 'AO', 'PDO', 'Bookkeeper', 'Disbursing Officer',
+          'Property Custodian', 'BAC Secretariat', 'Other'
+        ]);
         const list = snap.docs
           .map((d) => d.data() as UserProfile)
-          .filter((u) => u.role !== 'student');
+          .filter((u) => {
+            if (u.role === 'admin_staff') return true;
+            const desig = String(u.adminDesignation || '').trim();
+            return desig.length > 0 && (ADMIN_DESIGNATIONS.has(desig) || /adas|ao|pdo|bookkeeper|disburs|property|custodian|bac/i.test(desig));
+          });
         list.sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email));
         setSchoolUsers(list);
       } catch (err) {
@@ -860,11 +868,11 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
                 onChange={(e) => setAssigneeFilter(e.target.value)}
                 className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white focus:outline-none focus:ring-2 focus:ring-indigo-500/30 max-w-[200px]"
               >
-                <option value="ALL">All Personnel</option>
+                <option value="ALL">All Admin Personnel</option>
                 <option value="MINE">Assigned to / Created by Me</option>
                 {schoolUsers.map((u) => (
                   <option key={u.uid} value={u.email}>
-                    {u.displayName || u.email} {u.adminDesignation ? `(${u.adminDesignation})` : ''}
+                    {u.displayName || u.email} ({u.adminDesignation || 'Admin Staff'})
                   </option>
                 ))}
               </select>
@@ -1061,11 +1069,11 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
                   onChange={(e) => setAssigneeFilter(e.target.value)}
                   className="px-3 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-700 bg-white"
                 >
-                  <option value="ALL">All Personnel</option>
+                  <option value="ALL">All Admin Personnel</option>
                   <option value="MINE">My Tasks</option>
                   {schoolUsers.map((u) => (
                     <option key={u.uid} value={u.email}>
-                      {u.displayName || u.email}
+                      {u.displayName || u.email} {u.adminDesignation ? `(${u.adminDesignation})` : '(Admin Staff)'}
                     </option>
                   ))}
                 </select>
@@ -1289,12 +1297,20 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
                     className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-sm bg-white"
                   >
                     <option value="">-- Unassigned --</option>
+                    {formAssignedEmail && !schoolUsers.some((u) => (u.email || '').toLowerCase() === formAssignedEmail.trim().toLowerCase()) && (
+                      <option value={formAssignedEmail}>{formAssignedEmail} (Current)</option>
+                    )}
                     {schoolUsers.map((u) => (
                       <option key={u.uid} value={u.email}>
-                        {u.displayName || u.email} {u.adminDesignation ? `(${u.adminDesignation})` : `(${u.role.replace('_', ' ')})`}
+                        {u.displayName || u.email} ({u.adminDesignation || 'Admin Staff'})
                       </option>
                     ))}
                   </select>
+                  {schoolUsers.length === 0 && (
+                    <p className="text-[11px] text-amber-600 font-medium mt-1">
+                      No ADAS, AO, PDO, or similar admin staff found. Set a user&apos;s role to Admin Staff in User Management.
+                    </p>
+                  )}
                 </div>
                 <div>
                   <label className="block text-xs font-black text-slate-600 uppercase tracking-wider mb-1">Due Date</label>

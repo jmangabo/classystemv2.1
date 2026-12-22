@@ -3409,7 +3409,40 @@ export default function App() {
   const [showGlobalScanner, setShowGlobalScanner] = useState(false);
   const [isScannerFullScreen, setIsScannerFullScreen] = useState(false);
   const [globalScannerFacingMode, setGlobalScannerFacingMode] = useState<'user' | 'environment'>('environment');
-  const [globalRecentScan, setGlobalRecentScan] = useState<{ status: 'success' | 'error', message: string, student?: Student | null, section?: Section | null, scanType?: 'IN' | 'OUT', scanTime?: string } | null>(null);
+  const [globalRecentScan, setGlobalRecentScan] = useState<{
+    status: 'success' | 'error';
+    message: string;
+    personType?: 'student' | 'teacher';
+    dtrSlot?: 'AM_IN' | 'AM_OUT' | 'PM_IN' | 'PM_OUT';
+    student?: Student | null;
+    section?: Section | null;
+    teacher?: {
+      uid?: string;
+      displayName: string;
+      email?: string;
+      employeeId: string;
+      position?: string;
+      schoolId?: string;
+      photoURL?: string;
+      todaySlots: {
+        AM_IN?: string;
+        AM_OUT?: string;
+        PM_IN?: string;
+        PM_OUT?: string;
+      };
+      dtrSynced?: boolean;
+    } | null;
+    scanType?: 'IN' | 'OUT';
+    scanTime?: string;
+  } | null>(null);
+  const [globalScanDirection, setGlobalScanDirection] = useState<'AUTO' | 'IN' | 'OUT'>('AUTO');
+  const [officialOfficeHours, setOfficialOfficeHours] = useState<{ amIn: string; amOut: string; pmIn: string; pmOut: string }>({
+    amIn: '08:00',
+    amOut: '12:00',
+    pmIn: '13:00',
+    pmOut: '17:00'
+  });
+  const [officialOfficeHoursLoaded, setOfficialOfficeHoursLoaded] = useState(false);
   const [globalScannerError, setGlobalScannerError] = useState<string | null>(null);
   const [globalManualLrnInput, setGlobalManualLrnInput] = useState('');
   const [globalScannerMode, setGlobalScannerMode] = useState<'camera' | 'equipment'>(() => {
@@ -3509,22 +3542,27 @@ export default function App() {
       .replace(/[\u200B-\u200D\uFEFF\r\n\t]/g, '')
       .trim();
     if (!cleaned) return '';
-    // Support JSON payloads like {"lrn":"123456789012"}
+    // Support JSON payloads like {"lrn":"123456789012"} or {"employeeId":"...","dtrId":"..."}
     if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
       try {
         const parsed = JSON.parse(cleaned);
         if (parsed?.lrn) return String(parsed.lrn).trim();
+        if (parsed?.dtrId) return String(parsed.dtrId).trim();
+        if (parsed?.employeeId) return String(parsed.employeeId).trim();
+        if (parsed?.uid) return String(parsed.uid).trim();
+        if (parsed?.email) return String(parsed.email).trim();
+        if (parsed?.id) return String(parsed.id).trim();
       } catch {
         // Fall through to raw/pattern checks
       }
     }
-    // Support URL payloads containing ?lrn=...
-    if (/lrn=/i.test(cleaned)) {
-      const match = cleaned.match(/[?&]lrn=([^&\s]+)/i);
+    // Support URL payloads containing ?lrn=..., ?dtrId=..., or ?employeeId=...
+    if (/(lrn|dtrId|employeeId)=/i.test(cleaned)) {
+      const match = cleaned.match(/[?&](?:lrn|dtrId|employeeId)=([^&\s]+)/i);
       if (match?.[1]) return decodeURIComponent(match[1]).trim();
     }
-    // Support "LRN: 123456789012" prefix
-    const prefixMatch = cleaned.match(/^lrn\s*[:#-]\s*(.+)$/i);
+    // Support "LRN: ...", "DTR: ...", "EMP: ...", "STAFF: ...", "ID: ..." prefixes
+    const prefixMatch = cleaned.match(/^(?:lrn|dtr|emp|employee|staff|id)\s*[:#-]\s*(.+)$/i);
     if (prefixMatch?.[1]) return prefixMatch[1].trim();
     return cleaned;
   }, []);
@@ -3542,6 +3580,97 @@ export default function App() {
       globalIdleSubmitTimerRef.current = null;
     }
   }, []);
+
+  // Load the school's Official Office Hours (dtrSchoolSettings) for Scan ID IN/OUT classification.
+  useEffect(() => {
+    const activeSchoolId = String(userProfile?.schoolId || selectedSection?.schoolId || '').trim();
+    if (!db || !currentUser?.uid || !activeSchoolId) return;
+    let cancelled = false;
+    const safeId = encodeURIComponent(activeSchoolId).replace(/%/g, '_');
+    getDoc(doc(db, 'dtrSchoolSettings', safeId))
+      .then((snap) => {
+        if (cancelled) return;
+        const oh = snap.exists() ? (snap.data() as any)?.officialHours : null;
+        if (oh && typeof oh === 'object') {
+          setOfficialOfficeHours({
+            amIn: typeof oh.amIn === 'string' && oh.amIn ? oh.amIn : '08:00',
+            amOut: typeof oh.amOut === 'string' && oh.amOut ? oh.amOut : '12:00',
+            pmIn: typeof oh.pmIn === 'string' && oh.pmIn ? oh.pmIn : '13:00',
+            pmOut: typeof oh.pmOut === 'string' && oh.pmOut ? oh.pmOut : '17:00'
+          });
+          setOfficialOfficeHoursLoaded(true);
+        }
+      })
+      .catch((err) => {
+        console.warn('Could not load official office hours for Scan ID, using default 8-12 / 1-5:', err);
+      });
+    return () => { cancelled = true; };
+  }, [currentUser?.uid, userProfile?.schoolId, selectedSection?.schoolId, showGlobalScanner]);
+
+  const parseScheduleMins = (hhmm: string, fallback: number): number => {
+    const parts = String(hhmm || '').trim().split(':');
+    if (parts.length < 2) return fallback;
+    const h = Number(parts[0]);
+    const m = Number(parts[1]);
+    if (!Number.isFinite(h) || !Number.isFinite(m)) return fallback;
+    return h * 60 + m;
+  };
+
+  const formatScheduleTime12 = (hhmm: string): string => {
+    const total = parseScheduleMins(hhmm, -1);
+    if (total < 0) return hhmm;
+    const h24 = Math.floor(total / 60) % 24;
+    const m = total % 60;
+    const suffix = h24 >= 12 ? 'PM' : 'AM';
+    const h12 = h24 % 12 === 0 ? 12 : h24 % 12;
+    return `${h12}:${String(m).padStart(2, '0')} ${suffix}`;
+  };
+
+  const resolveByOfficialHours = (
+    now: Date,
+    todaySlots: { AM_IN?: string; AM_OUT?: string; PM_IN?: string; PM_OUT?: string },
+    requested: 'AUTO' | 'IN' | 'OUT'
+  ): {
+    dtrSlot: 'AM_IN' | 'AM_OUT' | 'PM_IN' | 'PM_OUT';
+    scanType: 'IN' | 'OUT';
+    period: 'AM' | 'PM';
+    status: 'On Time' | 'Late' | 'Early Leave';
+  } => {
+    const amInM = parseScheduleMins(officialOfficeHours.amIn, 480);
+    const amOutM = parseScheduleMins(officialOfficeHours.amOut, 720);
+    const pmInM = parseScheduleMins(officialOfficeHours.pmIn, 780);
+    const pmOutM = parseScheduleMins(officialOfficeHours.pmOut, 1020);
+    const nowM = now.getHours() * 60 + now.getMinutes();
+
+    const amMidM = Math.round((amInM + amOutM) / 2);
+    const lunchMidM = Math.round((amOutM + pmInM) / 2);
+    const pmMidM = Math.round((pmInM + pmOutM) / 2);
+
+    let dtrSlot: 'AM_IN' | 'AM_OUT' | 'PM_IN' | 'PM_OUT';
+    if (requested === 'IN') {
+      dtrSlot = nowM < lunchMidM ? 'AM_IN' : 'PM_IN';
+    } else if (requested === 'OUT') {
+      dtrSlot = nowM < lunchMidM ? 'AM_OUT' : 'PM_OUT';
+    } else if (nowM <= amMidM) {
+      dtrSlot = !todaySlots.AM_IN ? 'AM_IN' : 'AM_OUT';
+    } else if (nowM < lunchMidM) {
+      dtrSlot = todaySlots.AM_IN ? 'AM_OUT' : (nowM < amOutM - 15 ? 'AM_IN' : 'AM_OUT');
+    } else if (nowM <= pmMidM) {
+      dtrSlot = !todaySlots.PM_IN ? 'PM_IN' : 'PM_OUT';
+    } else {
+      dtrSlot = todaySlots.PM_IN ? 'PM_OUT' : (nowM < pmOutM - 15 ? 'PM_IN' : 'PM_OUT');
+    }
+
+    const scanType: 'IN' | 'OUT' = dtrSlot === 'AM_IN' || dtrSlot === 'PM_IN' ? 'IN' : 'OUT';
+    const period: 'AM' | 'PM' = dtrSlot === 'AM_IN' || dtrSlot === 'AM_OUT' ? 'AM' : 'PM';
+    let status: 'On Time' | 'Late' | 'Early Leave' = 'On Time';
+    if (dtrSlot === 'AM_IN' && nowM > amInM) status = 'Late';
+    else if (dtrSlot === 'AM_OUT' && nowM < amOutM) status = 'Early Leave';
+    else if (dtrSlot === 'PM_IN' && nowM > pmInM) status = 'Late';
+    else if (dtrSlot === 'PM_OUT' && nowM < pmOutM) status = 'Early Leave';
+
+    return { dtrSlot, scanType, period, status };
+  };
 
   // Auto-focus Scanner Equipment input when active so USB / Bluetooth scanners work immediately.
   useEffect(() => {
@@ -3688,14 +3817,254 @@ export default function App() {
     }
 
     if (!targetSection || !student) {
+      // Fallback lookup: check if the scanned ID belongs to a Teacher / Staff member for DTR (AM/PM IN & OUT)
+      const normalizedScan = scannedLrn.trim().toLowerCase();
+      const activeSchoolId = String(userProfile?.schoolId || selectedSection?.schoolId || '').trim();
+      let matchedTeacher: {
+        uid?: string;
+        displayName: string;
+        email?: string;
+        employeeId: string;
+        position?: string;
+        schoolId?: string;
+        photoURL?: string;
+      } | null = null;
+
+      try {
+        const usersQuery = activeSchoolId
+          ? query(collection(db, 'users'), where('schoolId', '==', activeSchoolId))
+          : collection(db, 'users');
+        const usersSnap = await getDocs(usersQuery);
+        for (const uDoc of usersSnap.docs) {
+          const uData: any = uDoc.data();
+          if (uData.role === 'student') continue;
+          const candidates = [
+            uData.dtrId,
+            uData.DTR_ID,
+            uData.employeeId,
+            uData.employeeNo,
+            uData.employeeNumber,
+            uData.facultyId,
+            uData.lrn,
+            uDoc.id,
+            uData.uid,
+            uData.email
+          ]
+            .filter(Boolean)
+            .map(v => String(v).trim().toLowerCase());
+          if (candidates.includes(normalizedScan)) {
+            matchedTeacher = {
+              uid: uData.uid || uDoc.id,
+              displayName: String(uData.displayName || uData.name || uData.email || 'Teacher / Staff'),
+              email: String(uData.email || ''),
+              employeeId: String(uData.dtrId || uData.employeeId || uData.employeeNo || uData.lrn || uDoc.id).trim(),
+              position: String(uData.position || uData.adminDesignation || uData.role || 'TEACHER').toUpperCase(),
+              schoolId: String(uData.schoolId || activeSchoolId || '').trim(),
+              photoURL: String(uData.photoURL || uData.photo || '')
+            };
+            break;
+          }
+        }
+      } catch (err) {
+        console.error('Error searching users for teacher ID scan:', err);
+      }
+
+      if (!matchedTeacher && activeSchoolId) {
+        try {
+          const staffSnap = await getDocs(query(collection(db, 'dtrImportedStaff'), where('schoolId', '==', activeSchoolId)));
+          for (const sDoc of staffSnap.docs) {
+            const sData: any = sDoc.data();
+            const empObj = sData.employee || sData;
+            const empIdVal = String(empObj?.employeeId || sData.employeeId || '').trim();
+            const empNameVal = String(empObj?.employeeName || sData.employeeName || '').trim();
+            if (empIdVal && empIdVal.toLowerCase() === normalizedScan) {
+              matchedTeacher = {
+                uid: '',
+                displayName: empNameVal || empIdVal,
+                email: '',
+                employeeId: empIdVal,
+                position: String(empObj?.position || 'TEACHER / EMPLOYEE').toUpperCase(),
+                schoolId: activeSchoolId,
+                photoURL: ''
+              };
+              break;
+            }
+          }
+        } catch (err) {
+          console.error('Error searching dtrImportedStaff for teacher ID scan:', err);
+        }
+      }
+
+      if (matchedTeacher) {
+        const today = new Date();
+        const currentYear = today.getFullYear();
+        const monthIdx = today.getMonth();
+        const monthVal = String(monthIdx + 1).padStart(2, '0');
+        const dayVal = String(today.getDate()).padStart(2, '0');
+        const scanDate = `${currentYear}-${monthVal}-${dayVal}`;
+        const scanTime = today.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+        const time24 = `${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}`;
+
+        // Gather teacher's existing logs for today
+        const empIdLower = matchedTeacher.employeeId.toLowerCase();
+        const nameUpper = matchedTeacher.displayName.trim().toUpperCase();
+        const teacherTodayLogs = [...scanLogs, ...pendingLocalScanLogs]
+          .filter(l => {
+            if (l.scanDate !== scanDate) return false;
+            const sameId = empIdLower && (
+              String(l.employeeId || '').trim().toLowerCase() === empIdLower ||
+              String(l.lrn || '').trim().toLowerCase() === empIdLower ||
+              (matchedTeacher?.uid && l.studentId === matchedTeacher.uid)
+            );
+            const sameName = String(l.studentName || '').trim().toUpperCase() === nameUpper;
+            return Boolean((l.personType === 'teacher' || l.employeeId) && (sameId || sameName));
+          })
+          .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+        const todaySlots: { AM_IN?: string; AM_OUT?: string; PM_IN?: string; PM_OUT?: string } = {};
+        teacherTodayLogs.forEach(l => {
+          if (l.dtrSlot === 'AM_IN') todaySlots.AM_IN = l.scanTime;
+          else if (l.dtrSlot === 'AM_OUT') todaySlots.AM_OUT = l.scanTime;
+          else if (l.dtrSlot === 'PM_IN') todaySlots.PM_IN = l.scanTime;
+          else if (l.dtrSlot === 'PM_OUT') todaySlots.PM_OUT = l.scanTime;
+        });
+
+        const {
+          dtrSlot: resolvedSlot,
+          scanType,
+          period,
+          status: attendanceStatus
+        } = resolveByOfficialHours(today, todaySlots, globalScanDirection);
+        const slotLabel =
+          resolvedSlot === 'AM_IN' ? 'AM TIME IN' :
+          resolvedSlot === 'AM_OUT' ? 'AM TIME OUT' :
+          resolvedSlot === 'PM_IN' ? 'PM TIME IN' : 'PM TIME OUT';
+        todaySlots[resolvedSlot] = scanTime;
+
+        const safeEmp = matchedTeacher.employeeId.replace(/[^a-zA-Z0-9_-]/g, '_');
+        const logId = `teacher_${safeEmp}_${scanDate}_${resolvedSlot}_${today.getTime()}`;
+        const teacherScanLog: AttendanceScanLog = {
+          id: logId,
+          studentId: matchedTeacher.uid || matchedTeacher.employeeId,
+          studentName: matchedTeacher.displayName,
+          lrn: matchedTeacher.employeeId,
+          employeeId: matchedTeacher.employeeId,
+          position: matchedTeacher.position || 'TEACHER',
+          sectionId: 'FACULTY',
+          sectionName: matchedTeacher.position || 'Faculty / Staff',
+          schoolId: matchedTeacher.schoolId || activeSchoolId || '',
+          schoolYear: `${today.getMonth() >= 5 ? currentYear : currentYear - 1}-${today.getMonth() >= 5 ? currentYear + 1 : currentYear}`,
+          scanDate,
+          scanTime,
+          scanType,
+          personType: 'teacher',
+          dtrSlot: resolvedSlot,
+          period,
+          timestamp: today.toISOString(),
+          scannedBy: `${currentUser?.email || 'ID Scanner'} [${source === 'equipment' ? 'Scanner Equipment' : source === 'manual' ? 'Manual Entry' : 'Camera'}]`.slice(0, 128),
+          status: attendanceStatus,
+          remarks: `Teacher DTR ${slotLabel} (${attendanceStatus})`
+        };
+
+        try {
+          await setDoc(doc(db, 'attendance_scan_logs', logId), teacherScanLog);
+        } catch (err) {
+          console.error('Unable to save teacher scan log to Firestore, queuing locally:', err);
+          setPendingLocalScanLogs(prev => [teacherScanLog, ...prev]);
+        }
+
+        // Sync directly to dtrMonthlyRecords so DTR reflects AM/PM Time In & Out immediately
+        let dtrSynced = false;
+        const targetSchoolId = matchedTeacher.schoolId || activeSchoolId;
+        if (targetSchoolId) {
+          try {
+            const safeDocPart = (v: string) => encodeURIComponent(v).replace(/%/g, '_');
+            const mKey = `${(matchedTeacher.employeeId || 'NO_ID').trim()}|${matchedTeacher.displayName.trim().toUpperCase()}|${currentYear}-${monthVal}`;
+            const monthlyRef = doc(db, 'dtrMonthlyRecords', `${safeDocPart(targetSchoolId)}__${safeDocPart(mKey)}`);
+            const monthlySnap = await getDoc(monthlyRef);
+            const daysInMonth = new Date(currentYear, monthIdx + 1, 0).getDate();
+            let nextRecords: Array<{ date: string; morningIn: string; morningOut: string; afternoonIn: string; afternoonOut: string; remarks: string }> =
+              monthlySnap.exists() && Array.isArray(monthlySnap.data().records)
+                ? [...monthlySnap.data().records]
+                : Array.from({ length: daysInMonth }, (_, i) => ({
+                    date: `${currentYear}-${monthVal}-${String(i + 1).padStart(2, '0')}`,
+                    morningIn: '',
+                    morningOut: '',
+                    afternoonIn: '',
+                    afternoonOut: '',
+                    remarks: ''
+                  }));
+
+            const slotField =
+              resolvedSlot === 'AM_IN' ? 'morningIn' :
+              resolvedSlot === 'AM_OUT' ? 'morningOut' :
+              resolvedSlot === 'PM_IN' ? 'afternoonIn' : 'afternoonOut';
+
+            let foundDay = false;
+            nextRecords = nextRecords.map(r => {
+              if (r.date === scanDate) {
+                foundDay = true;
+                return {
+                  ...r,
+                  [slotField]: time24,
+                  remarks: r.remarks || 'Present (ID Scan)'
+                };
+              }
+              return r;
+            });
+            if (!foundDay) {
+              nextRecords.push({
+                date: scanDate,
+                morningIn: resolvedSlot === 'AM_IN' ? time24 : '',
+                morningOut: resolvedSlot === 'AM_OUT' ? time24 : '',
+                afternoonIn: resolvedSlot === 'PM_IN' ? time24 : '',
+                afternoonOut: resolvedSlot === 'PM_OUT' ? time24 : '',
+                remarks: 'Present (ID Scan)'
+              });
+            }
+
+            await setDoc(monthlyRef, {
+              schoolId: targetSchoolId,
+              employeeId: matchedTeacher.employeeId,
+              employeeName: matchedTeacher.displayName,
+              position: matchedTeacher.position || 'TEACHER',
+              office: activeSchool?.name || 'DEPARTMENT OF EDUCATION',
+              year: currentYear,
+              month: monthIdx,
+              records: nextRecords,
+              updatedAt: today.toISOString(),
+              updatedBy: currentUser?.uid || ''
+            }, { merge: true });
+            dtrSynced = true;
+          } catch (syncErr) {
+            console.error('Could not auto-sync teacher scan to dtrMonthlyRecords:', syncErr);
+          }
+        }
+
+        playScannerFeedbackTone('success');
+        setGlobalRecentScan({
+          status: 'success',
+          personType: 'teacher',
+          dtrSlot: resolvedSlot,
+          message: `${matchedTeacher.displayName} logged ${slotLabel} at ${scanTime}${dtrSynced ? ' (synced to DTR).' : '.'}`,
+          student: null,
+          section: null,
+          teacher: { ...matchedTeacher, todaySlots, dtrSynced },
+          scanType,
+          scanTime
+        });
+        return;
+      }
+
       playScannerFeedbackTone('error');
       setGlobalRecentScan({
         status: 'error',
         message: targetSection 
-          ? `LRN "${scannedLrn}" was not found in the selected section (${targetSection.name}).`
-          : `LRN "${scannedLrn}" was not found in any registered section.`,
+          ? `ID "${scannedLrn}" was not found in section (${targetSection.name}) or registered teachers/staff.`
+          : `ID "${scannedLrn}" was not found in any registered student section or teacher/staff record.`,
         student: null,
-        section: null
+        section: null,
+        teacher: null
       });
       return;
     }
@@ -3712,18 +4081,24 @@ export default function App() {
     const scanDate = `${currentYear}-${monthVal}-${dayVal}`;
     const scanTime = today.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
 
-    // Determine scanType (IN vs OUT)
+    // Determine IN vs OUT (and AM/PM period + punctuality status) from Official Office Hours
     const studentTodayLogs = [...scanLogs, ...pendingLocalScanLogs]
       .filter(l => l.scanDate === scanDate && (l.studentId === student.id || l.lrn === student.lrn))
       .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
 
-    let scanType: 'IN' | 'OUT' = 'IN';
-    if (studentTodayLogs.length > 0) {
-      const lastLog = studentTodayLogs[studentTodayLogs.length - 1];
-      scanType = lastLog.scanType === 'IN' ? 'OUT' : 'IN';
-    } else {
-      scanType = 'IN';
-    }
+    const studentTodaySlots: { AM_IN?: string; AM_OUT?: string; PM_IN?: string; PM_OUT?: string } = {};
+    studentTodayLogs.forEach(l => {
+      if (l.dtrSlot === 'AM_IN') studentTodaySlots.AM_IN = l.scanTime;
+      else if (l.dtrSlot === 'AM_OUT') studentTodaySlots.AM_OUT = l.scanTime;
+      else if (l.dtrSlot === 'PM_IN') studentTodaySlots.PM_IN = l.scanTime;
+      else if (l.dtrSlot === 'PM_OUT') studentTodaySlots.PM_OUT = l.scanTime;
+    });
+    const {
+      dtrSlot: studentDtrSlot,
+      scanType,
+      period: studentPeriod,
+      status: studentStatus
+    } = resolveByOfficialHours(today, studentTodaySlots, globalScanDirection);
 
     // Queue the scan locally immediately. Firestore scan-log sync happens only
     // when the user presses the explicit Save to Database button.
@@ -3740,9 +4115,11 @@ export default function App() {
       scanDate,
       scanTime,
       scanType,
+      dtrSlot: studentDtrSlot,
+      period: studentPeriod,
       timestamp: today.toISOString(),
       scannedBy: `${currentUser?.email || 'ID Scanner'} [${source === 'equipment' ? 'Scanner Equipment' : source === 'manual' ? 'Manual Entry' : 'Camera'}]`.slice(0, 128),
-      status: 'On Time'
+      status: studentStatus
     };
     setPendingLocalScanLogs(prev => [localScanLog, ...prev]);
 
@@ -4894,21 +5271,36 @@ export default function App() {
     setLoginError(null);
     const provider = new GoogleAuthProvider();
     try {
-      await signInWithPopup(auth, provider);
+      try {
+        await signInWithPopup(auth, provider);
+      } catch (firstError: any) {
+        if (firstError?.code === 'auth/network-request-failed') {
+          await new Promise(resolve => setTimeout(resolve, 800));
+          await signInWithPopup(auth, provider);
+        } else {
+          throw firstError;
+        }
+      }
     } catch (error: any) {
-      console.error("Login Error:", error);
-      const isCancelled = 
-        error.code === 'auth/popup-closed-by-user' || 
-        error.code === 'auth/user-cancelled' || 
-        error.code === 'auth/cancelled-popup-request';
+      console.warn("Login attempt failed:", error?.code || 'unknown', error?.message || '');
+      const isCancelled =
+        error?.code === 'auth/popup-closed-by-user' ||
+        error?.code === 'auth/user-cancelled' ||
+        error?.code === 'auth/cancelled-popup-request';
       if (isCancelled) {
         setLoginError("Login popup was closed before signing in. Please try again.");
-      } else if (error.code === 'auth/popup-blocked') {
+      } else if (error?.code === 'auth/network-request-failed') {
+        setLoginError("Unable to reach Google Sign-In right now. Please check your internet connection, allow third-party requests / disable ad blockers for this page, and try again — or use Quick Access / Demo Login below.");
+      } else if (error?.code === 'auth/popup-blocked') {
         setLoginError("Pop-up window was blocked by your browser. Please allow popups for this site or use Quick Access / Demo Login below.");
-      } else if (error.code === 'auth/unauthorized-domain') {
+      } else if (error?.code === 'auth/unauthorized-domain') {
         setLoginError("This domain is not authorized for Google Sign-In in Firebase. You can use Quick Access / Demo Login below.");
+      } else if (error?.code === 'auth/web-storage-unsupported') {
+        setLoginError("Your browser is blocking storage/cookies needed for Google Sign-In. Please enable cookies or use Quick Access / Demo Login below.");
+      } else if (error?.code === 'auth/internal-error') {
+        setLoginError("Google Sign-In encountered an internal error. Please refresh the page and try again, or use Quick Access / Demo Login below.");
       } else {
-        setLoginError(`Authentication failed: ${error.message || 'Please check your connection and try again.'}`);
+        setLoginError(`Authentication failed: ${error?.message || 'Please check your connection and try again.'}`);
       }
     } finally {
       setIsLoggingIn(false);
@@ -6310,7 +6702,7 @@ export default function App() {
                     </div>
                     <div>
                       <h3 className="font-extrabold text-slate-800 tracking-tight text-sm sm:text-base">Scan ID Card</h3>
-                      <p className="text-[10px] text-indigo-600 font-bold uppercase tracking-widest">Attendance & Learner Validity (Full Screen Window)</p>
+                      <p className="text-[10px] text-indigo-600 font-bold uppercase tracking-widest">Student Attendance & Teacher DTR (AM / PM Time In & Out)</p>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
@@ -6457,20 +6849,36 @@ export default function App() {
                               }).map((log) => (
                                 <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
                                   <td className="p-3.5">
-                                    <p className="font-extrabold text-slate-900">{log.studentName}</p>
-                                    <p className="text-[11px] text-slate-500 font-mono">LRN: {log.lrn}</p>
+                                    <div className="flex items-center gap-1.5">
+                                      <p className="font-extrabold text-slate-900">{log.studentName}</p>
+                                      {log.personType === 'teacher' && (
+                                        <span className="px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 text-[9px] font-black uppercase tracking-wider">Teacher</span>
+                                      )}
+                                    </div>
+                                    <p className="text-[11px] text-slate-500 font-mono">
+                                      {log.personType === 'teacher' ? `ID: ${log.employeeId || log.lrn}` : `LRN: ${log.lrn}`}
+                                    </p>
                                   </td>
                                   <td className="p-3.5">
-                                    <p className="font-bold uppercase text-slate-800">
-                                      {Number(log.gradeLevel) === 0 ? `Kindergarten  ${log.sectionName}` : `Grade ${log.gradeLevel}  ${log.sectionName}`}
-                                    </p>
-                                    <p className="text-[10px] text-slate-400">SY: {log.schoolYear}</p>
+                                    {log.personType === 'teacher' ? (
+                                      <>
+                                        <p className="font-bold uppercase text-indigo-800">{log.position || log.sectionName || 'Faculty / Staff'}</p>
+                                        <p className="text-[10px] text-slate-400">DTR • {log.period || ''} Scan</p>
+                                      </>
+                                    ) : (
+                                      <>
+                                        <p className="font-bold uppercase text-slate-800">
+                                          {Number(log.gradeLevel) === 0 ? `Kindergarten  ${log.sectionName}` : `Grade ${log.gradeLevel}  ${log.sectionName}`}
+                                        </p>
+                                        <p className="text-[10px] text-slate-400">SY: {log.schoolYear}</p>
+                                      </>
+                                    )}
                                   </td>
                                   <td className="p-3.5">
                                     <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider ${
                                       log.scanType === 'IN' ? 'bg-emerald-100 text-emerald-800' : 'bg-amber-100 text-amber-800'
                                     }`}>
-                                      {log.scanType || 'IN'}
+                                      {log.dtrSlot ? log.dtrSlot.replace('_', ' ') : (log.scanType || 'IN')}
                                     </span>
                                   </td>
                                   <td className="p-3.5">
@@ -6502,6 +6910,47 @@ export default function App() {
                   <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start flex-1 overflow-y-auto lg:overflow-hidden">
                   {/* Left Part: Input Mode Switcher & Camera / Scanner Equipment */}
                   <div className="lg:col-span-5 flex flex-col items-center justify-start border-b lg:border-b-0 lg:border-r border-slate-100 pb-6 lg:pb-0 lg:pr-8">
+                    {/* Scan Mode Selector: Auto / IN / OUT (AM & PM resolved by Official Office Hours) */}
+                    <div className="w-full max-w-sm sm:max-w-md mx-auto mb-3 bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-2.5">
+                      <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
+                        <p className="text-[10px] font-black uppercase tracking-wider text-indigo-800">
+                          Time In / Out Mode
+                        </p>
+                        <span className="text-[9px] font-bold text-indigo-600">
+                          {officialOfficeHoursLoaded ? 'Official Hours Active' : 'Default 8–12 / 1–5'}
+                        </span>
+                      </div>
+                      <div className="grid grid-cols-3 gap-1.5">
+                        {([
+                          { key: 'AUTO', label: 'Auto (Official)' },
+                          { key: 'IN', label: 'Time In' },
+                          { key: 'OUT', label: 'Time Out' }
+                        ] as const).map(opt => (
+                          <button
+                            key={opt.key}
+                            type="button"
+                            onClick={() => setGlobalScanDirection(opt.key)}
+                            className={`py-2 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
+                              globalScanDirection === opt.key
+                                ? opt.key === 'OUT'
+                                  ? 'bg-amber-500 text-white shadow-xs'
+                                  : opt.key === 'IN'
+                                  ? 'bg-emerald-600 text-white shadow-xs'
+                                  : 'bg-indigo-600 text-white shadow-xs'
+                                : 'bg-white text-slate-600 hover:bg-indigo-100/70 border border-indigo-100'
+                            }`}
+                          >
+                            {opt.label}
+                          </button>
+                        ))}
+                      </div>
+                      <p className="text-[10px] text-indigo-700/80 font-semibold mt-2 px-0.5 text-center">
+                        Official Hours: <span className="font-bold text-indigo-900">{formatScheduleTime12(officialOfficeHours.amIn)}–{formatScheduleTime12(officialOfficeHours.amOut)}</span>
+                        {' | '}
+                        <span className="font-bold text-indigo-900">{formatScheduleTime12(officialOfficeHours.pmIn)}–{formatScheduleTime12(officialOfficeHours.pmOut)}</span>
+                      </p>
+                    </div>
+
                     {/* Scanner Source Switcher: Camera vs Scanner Equipment */}
                     <div className="w-full max-w-sm sm:max-w-md mx-auto mb-4 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 grid grid-cols-2 gap-1">
                       <button
@@ -6837,7 +7286,7 @@ export default function App() {
 
                   {/* Right Part: Learner Info and Validity check */}
                   <div className="lg:col-span-7 w-full flex flex-col justify-start pl-0 lg:pl-2">
-                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-4">Scan Status & Learner Info</h4>
+                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-4">Scan Status &amp; Profile Info</h4>
                     {globalRecentScan ? (
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
                         {/* Scan Status Banner */}
@@ -6935,6 +7384,76 @@ export default function App() {
                             </div>
                           </div>
                         )}
+
+                        {/* Teacher / Staff DTR Verification Card */}
+                        {globalRecentScan.teacher && (
+                          <div className="bg-slate-50 border border-indigo-200 rounded-2xl p-6 relative overflow-hidden shadow-sm text-left">
+                            <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/50 rounded-full blur-2xl pointer-events-none"></div>
+                            <div className="flex flex-col sm:flex-row gap-4 items-center sm:items-start relative z-10 text-center sm:text-left">
+                              {globalRecentScan.teacher.photoURL ? (
+                                <img
+                                  src={globalRecentScan.teacher.photoURL}
+                                  alt={globalRecentScan.teacher.displayName}
+                                  className="w-24 h-24 rounded-3xl object-cover border border-indigo-200 shadow-sm"
+                                  referrerPolicy="no-referrer"
+                                />
+                              ) : (
+                                <div className="w-24 h-24 rounded-3xl flex items-center justify-center font-black text-4xl text-white bg-indigo-600 shadow-sm">
+                                  {globalRecentScan.teacher.displayName.charAt(0).toUpperCase()}
+                                </div>
+                              )}
+                              <div className="space-y-1.5 min-w-0 flex-1">
+                                <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
+                                  <span className="text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800 border border-indigo-200">
+                                    Teacher / Staff
+                                  </span>
+                                  {globalRecentScan.dtrSlot && (
+                                    <span className={`text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full text-white shadow-xs ${
+                                      globalRecentScan.scanType === 'IN' ? 'bg-emerald-600' : 'bg-amber-600'
+                                    }`}>
+                                      LOGGED {globalRecentScan.dtrSlot.replace('_', ' ')}
+                                    </span>
+                                  )}
+                                  {globalRecentScan.teacher.dtrSynced && (
+                                    <span className="text-[9px] font-black uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-50 border border-emerald-200 text-emerald-700">
+                                      Synced to DTR
+                                    </span>
+                                  )}
+                                </div>
+                                <h4 className="text-base font-black text-slate-800 tracking-tight truncate">
+                                  {globalRecentScan.teacher.displayName}
+                                </h4>
+                                <p className="text-xs font-bold text-slate-500">
+                                  ID: <span className="text-slate-800 font-mono font-bold">{globalRecentScan.teacher.employeeId}</span>
+                                  {globalRecentScan.teacher.position ? <span className="text-slate-400"> • {globalRecentScan.teacher.position}</span> : null}
+                                </p>
+                              </div>
+                            </div>
+
+                            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mt-5 pt-5 border-t border-indigo-200/70 relative z-10">
+                              {([
+                                { key: 'AM_IN', label: 'AM Time In', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+                                { key: 'AM_OUT', label: 'AM Time Out', tone: 'text-amber-700 bg-amber-50 border-amber-200' },
+                                { key: 'PM_IN', label: 'PM Time In', tone: 'text-emerald-700 bg-emerald-50 border-emerald-200' },
+                                { key: 'PM_OUT', label: 'PM Time Out', tone: 'text-amber-700 bg-amber-50 border-amber-200' }
+                              ] as const).map(slot => {
+                                const val = globalRecentScan.teacher?.todaySlots?.[slot.key];
+                                const isCurrent = globalRecentScan.dtrSlot === slot.key;
+                                return (
+                                  <div
+                                    key={slot.key}
+                                    className={`rounded-xl border p-2.5 text-center ${
+                                      val ? slot.tone : 'bg-white border-slate-200 text-slate-400'
+                                    } ${isCurrent ? 'ring-2 ring-indigo-500 ring-offset-1' : ''}`}
+                                  >
+                                    <p className="text-[9px] font-black uppercase tracking-wider">{slot.label}</p>
+                                    <p className="text-xs font-mono font-black mt-1">{val || '--:--'}</p>
+                                  </div>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center flex flex-col items-center justify-center h-full min-h-[280px]">
@@ -6945,8 +7464,8 @@ export default function App() {
                           <p className="text-sm font-black text-slate-700">Waiting for scan...</p>
                           <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">
                             {globalScannerMode === 'equipment'
-                              ? 'Scan Student ID barcode/QR with scanner equipment or enter LRN'
-                              : 'Position Student ID QR inside the camera view'}
+                              ? 'Scan Student LRN or Teacher/Staff DTR ID with scanner equipment'
+                              : 'Position Student or Teacher ID QR inside the camera view'}
                           </p>
                         </div>
                       </div>
