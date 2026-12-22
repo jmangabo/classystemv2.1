@@ -3224,7 +3224,11 @@ export default function App() {
       setIsAdminTaskManager(true);
       return;
     }
-    if (userProfile.role === 'school_head') {
+    if (
+      userProfile.role === 'school_head' ||
+      userProfile.role === 'admin_staff' ||
+      ['ADAS', 'AO', 'PDO', 'PO', 'Bookkeeper', 'Disbursing Officer', 'Property Custodian', 'BAC Secretariat'].includes(userProfile.adminDesignation || '')
+    ) {
       setIsAssignedFinanceEditor(true);
       setIsAssignedFinanceViewer(true);
       setIsAdminTaskManager(true);
@@ -13204,7 +13208,7 @@ function SectionsView({
                         </div>
                         <h4 className="text-sm font-black text-slate-800">MOOE &amp; Liquidation</h4>
                         <p className="text-[11px] text-slate-500 mt-1">
-                          {isAssignedFinanceEditor ? 'Assigned Editor: LR, DV, PR, AOQ, IAR, RER, CDR & MRD.' : 'Assigned Viewer: Inspect school MOOE & financial forms.'}
+                          {isAssignedFinanceEditor ? 'Auto-Assigned: LR, DV, PR, AOQ, PO, IAR, RIS, RER, CDR & MRD.' : 'Assigned Viewer: Inspect school MOOE & financial forms.'}
                         </p>
                       </button>
                     ) : (
@@ -32574,6 +32578,7 @@ function RoleSelectionView({ user, onComplete }: { user: FirebaseUser, onComplet
                 <option value="ADAS">ADAS (Administrative Assistant)</option>
                 <option value="AO">AO (Administrative Officer)</option>
                 <option value="PDO">PDO (Project Development Officer)</option>
+                <option value="PO">PO (Procurement / Property Officer)</option>
                 <option value="Bookkeeper">Bookkeeper</option>
                 <option value="Disbursing Officer">Disbursing Officer</option>
                 <option value="Property Custodian">Property Custodian</option>
@@ -35215,6 +35220,7 @@ function AdminUsersView({
                       <option value="ADAS">ADAS (Administrative Assistant)</option>
                       <option value="AO">AO (Administrative Officer)</option>
                       <option value="PDO">PDO (Project Development Officer)</option>
+                      <option value="PO">PO (Procurement / Property Officer)</option>
                       <option value="Bookkeeper">Bookkeeper</option>
                       <option value="Disbursing Officer">Disbursing Officer</option>
                       <option value="Property Custodian">Property Custodian</option>

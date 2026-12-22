@@ -1684,6 +1684,41 @@ export function MOOELiquidationView({
                 </div>
               ))}
             </div>
+
+            {(() => {
+              const autoAssigned = schoolUsers.filter(
+                u =>
+                  u.role === 'admin_staff' ||
+                  ['ADAS', 'AO', 'PDO', 'PO', 'Bookkeeper', 'Disbursing Officer', 'Property Custodian', 'BAC Secretariat'].includes(u.adminDesignation || '')
+              );
+              return (
+                <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-5 shadow-sm">
+                  <div className="mb-3">
+                    <h3 className="text-sm font-black text-sky-900">Auto-Assigned by Role (ADAS / AO / PDO / PO)</h3>
+                    <p className="text-[11px] text-sky-700 mt-0.5">
+                      Users logging in with these designations automatically receive Finance Editor, Finance Viewer, and Admin Task Manager access.
+                    </p>
+                  </div>
+                  {autoAssigned.length === 0 ? (
+                    <p className="text-xs text-sky-600/80 italic">No ADAS, AO, PDO, or PO users registered in this school yet.</p>
+                  ) : (
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
+                      {autoAssigned.map(u => (
+                        <div key={u.uid} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-sky-200/80">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-800 truncate">{u.displayName || u.email}</p>
+                            <p className="text-[10px] text-slate-500 truncate">{u.email}</p>
+                          </div>
+                          <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-700 border border-sky-200 text-[9px] font-black uppercase shrink-0">
+                            {u.adminDesignation || 'Admin Staff'}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
           </div>
         )}
 

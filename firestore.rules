@@ -75,12 +75,23 @@ service cloud.firestore {
       return isSignedIn() && user != null && user.get('role', null) == 'admin_staff';
     }
 
+    function isAutoAssignedAdminStaff(schoolId) {
+      let user = getAuthUser();
+      return isSignedIn() && user != null &&
+        user.get('schoolId', '') == schoolId &&
+        (
+          user.get('role', null) == 'admin_staff' ||
+          user.get('adminDesignation', '') in ['ADAS', 'AO', 'PDO', 'PO', 'Bookkeeper', 'Disbursing Officer', 'Property Custodian', 'BAC Secretariat']
+        );
+    }
+
     function isFinanceAssigned(schoolId) {
       let docId = 'finance_config_' + schoolId;
       let cfgPath = /databases/$(database)/documents/settings/$(docId);
       let email = request.auth.token.email.lower();
-      return isSignedIn() && exists(cfgPath) && (
-        email in get(cfgPath).data.get('financeEditorEmails', [])
+      return isSignedIn() && (
+        isAutoAssignedAdminStaff(schoolId) ||
+        (exists(cfgPath) && email in get(cfgPath).data.get('financeEditorEmails', []))
       );
     }
 
@@ -88,9 +99,12 @@ service cloud.firestore {
       let docId = 'finance_config_' + schoolId;
       let cfgPath = /databases/$(database)/documents/settings/$(docId);
       let email = request.auth.token.email.lower();
-      return isSignedIn() && exists(cfgPath) && (
-        email in get(cfgPath).data.get('financeViewerEmails', []) ||
-        email in get(cfgPath).data.get('financeEditorEmails', [])
+      return isSignedIn() && (
+        isAutoAssignedAdminStaff(schoolId) ||
+        (exists(cfgPath) && (
+          email in get(cfgPath).data.get('financeViewerEmails', []) ||
+          email in get(cfgPath).data.get('financeEditorEmails', [])
+        ))
       );
     }
 
@@ -98,8 +112,9 @@ service cloud.firestore {
       let docId = 'finance_config_' + schoolId;
       let cfgPath = /databases/$(database)/documents/settings/$(docId);
       let email = request.auth.token.email.lower();
-      return isSignedIn() && exists(cfgPath) && (
-        email in get(cfgPath).data.get('adminTaskManagerEmails', [])
+      return isSignedIn() && (
+        isAutoAssignedAdminStaff(schoolId) ||
+        (exists(cfgPath) && email in get(cfgPath).data.get('adminTaskManagerEmails', []))
       );
     }
 

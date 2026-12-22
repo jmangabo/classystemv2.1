@@ -236,7 +236,7 @@ export interface Section {
 
 import type { SystemThemeSettings } from './components/ThemeCustomizerModal';
 
-export type AdminDesignation = 'ADAS' | 'AO' | 'PDO' | 'Bookkeeper' | 'Disbursing Officer' | 'Property Custodian' | 'BAC Secretariat' | 'Other';
+export type AdminDesignation = 'ADAS' | 'AO' | 'PDO' | 'PO' | 'Bookkeeper' | 'Disbursing Officer' | 'Property Custodian' | 'BAC Secretariat' | 'Other';
 
 export interface UserProfile {
   uid: string;

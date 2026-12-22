@@ -289,7 +289,17 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
   isAdminTaskManager,
   onBack
 }) => {
-  const [activeTab, setActiveTab] = useState<ActiveTab>('ALL');
+  const resolveDefaultTrack = (designation?: string): 'ADAS' | 'AO' | 'PDO' => {
+    const d = String(designation || '').trim().toUpperCase();
+    if (d === 'PDO') return 'PDO';
+    if (d === 'AO' || d === 'PO' || d === 'PROPERTY CUSTODIAN' || d === 'BAC SECRETARIAT') return 'AO';
+    return 'ADAS';
+  };
+  const isDedicatedAdminTrack =
+    userProfile?.role === 'admin_staff' &&
+    Boolean(userProfile?.adminDesignation);
+  const initialTrack = isDedicatedAdminTrack ? resolveDefaultTrack(userProfile?.adminDesignation) : 'ALL';
+  const [activeTab, setActiveTab] = useState<ActiveTab>(initialTrack);
   const [tasks, setTasks] = useState<AdminTask[]>([]);
   const [schoolUsers, setSchoolUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -308,7 +318,9 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
   const [showTaskModal, setShowTaskModal] = useState(false);
   const [editingTask, setEditingTask] = useState<AdminTask | null>(null);
   const [showTemplateModal, setShowTemplateModal] = useState(false);
-  const [templateTrack, setTemplateTrack] = useState<'ADAS' | 'AO' | 'PDO'>('ADAS');
+  const [templateTrack, setTemplateTrack] = useState<'ADAS' | 'AO' | 'PDO'>(
+    resolveDefaultTrack(userProfile?.adminDesignation)
+  );
 
   // Form state
   const [formTitle, setFormTitle] = useState('');
@@ -374,7 +386,7 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
         const q = query(collection(db, 'users'), where('schoolId', '==', schoolId), limit(200));
         const snap = await getDocs(q);
         const ADMIN_DESIGNATIONS = new Set([
-          'ADAS', 'AO', 'PDO', 'Bookkeeper', 'Disbursing Officer',
+          'ADAS', 'AO', 'PDO', 'PO', 'Bookkeeper', 'Disbursing Officer',
           'Property Custodian', 'BAC Secretariat', 'Other'
         ]);
         const list = snap.docs
@@ -382,7 +394,7 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
           .filter((u) => {
             if (u.role === 'admin_staff') return true;
             const desig = String(u.adminDesignation || '').trim();
-            return desig.length > 0 && (ADMIN_DESIGNATIONS.has(desig) || /adas|ao|pdo|bookkeeper|disburs|property|custodian|bac/i.test(desig));
+            return desig.length > 0 && (ADMIN_DESIGNATIONS.has(desig) || /adas|ao|pdo|\bpo\b|bookkeeper|disburs|property|custodian|bac/i.test(desig));
           });
         list.sort((a, b) => (a.displayName || a.email).localeCompare(b.displayName || b.email));
         setSchoolUsers(list);
@@ -452,7 +464,7 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
       defaultTrack ||
       (activeTab === 'ADAS' || activeTab === 'AO' || activeTab === 'PDO'
         ? activeTab
-        : (userProfile?.adminDesignation === 'AO' ? 'AO' : userProfile?.adminDesignation === 'PDO' ? 'PDO' : 'ADAS'));
+        : resolveDefaultTrack(userProfile?.adminDesignation));
     setEditingTask(null);
     setFormTitle('');
     setFormDescription('');
