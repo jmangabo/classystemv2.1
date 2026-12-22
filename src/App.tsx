@@ -6112,7 +6112,8 @@ export default function App() {
       const subjectDoc = await getDoc(subjectDocRef);
       if (!subjectDoc.exists()) return;
       
-      const currentFinalized = (subjectDoc.data() as Subject).finalizedTerms || [];
+      const subjectData = subjectDoc.data() as Subject;
+      const currentFinalized = subjectData.finalizedTerms || [];
       let updatedFinalized: TermNumber[] = [];
       if (finalize) {
         if (!currentFinalized.includes(term)) {
@@ -6123,10 +6124,61 @@ export default function App() {
       } else {
         updatedFinalized = currentFinalized.filter(t => t !== term);
       }
-      
-      await updateDoc(subjectDocRef, {
+
+      if (!finalize) {
+        await updateDoc(subjectDocRef, {
+          finalizedTerms: updatedFinalized
+        });
+        return;
+      }
+
+      // Automatically release eligible learners' grades for this term when finalized.
+      const sourceStudents = combinedTleStudents.length > 0 ? combinedTleStudents : enrolledStudents;
+      const isSHS = Number(selectedSection.gradeLevel) > 10;
+      const isTle = isTleSubject(subjectData.name || '');
+      const eligibleStudents = (isSHS || isTle)
+        ? sourceStudents.filter(s => s.enrolledSubjectIds?.includes(subjectId))
+        : sourceStudents;
+
+      const studentsToRelease = eligibleStudents.filter(s => {
+        if (!s?.id || !s.name?.trim()) return false;
+        const alreadyPublished = Boolean(s.publishGrades?.[term]);
+        const alreadySigEnabled = Boolean(s.parentSignatureEnabled?.[term]);
+        return !alreadyPublished || !alreadySigEnabled;
+      });
+
+      const releaseUpdates = {
+        [`publishGrades.${term}`]: true,
+        [`parentSignatureEnabled.${term}`]: true
+      };
+
+      const BATCH_LIMIT = 450;
+      let batch = writeBatch(db);
+      let opCount = 0;
+
+      batch.update(subjectDocRef, {
         finalizedTerms: updatedFinalized
       });
+      opCount++;
+
+      for (const st of studentsToRelease) {
+        const targetStudent = combinedTleStudents.find(cs => cs.id === st.id);
+        const secId = targetStudent?.sectionId || st.sectionId || selectedSection.id;
+        if (!secId) continue;
+
+        if (opCount >= BATCH_LIMIT) {
+          await batch.commit();
+          batch = writeBatch(db);
+          opCount = 0;
+        }
+
+        batch.update(doc(db, `sections/${secId}/students`, st.id), releaseUpdates);
+        opCount++;
+      }
+
+      if (opCount > 0) {
+        await batch.commit();
+      }
     } catch (error) {
       console.error(error);
       handleFirestoreError(error, 'write', `sections/${selectedSection.id}/subjects/${subjectId}`);
@@ -9050,6 +9102,7 @@ export default function App() {
                   onUnfinalizeYearEnd={handleUnfinalizeYearEnd}
                   onCalculateYearEnd={handleCalculateYearEnd}
                   onToggleFinalizeSubjectTerm={handleToggleFinalizeSubjectTerm}
+                  onTogglePublishGrades={handleTogglePublishGrades}
                   currentUser={userProfile}
                   globalSettings={globalSettings}
                 />
@@ -22160,6 +22213,7 @@ function GradebookView({
   onUnfinalizeYearEnd,
   onCalculateYearEnd,
   onToggleFinalizeSubjectTerm,
+  onTogglePublishGrades,
   currentUser,
   globalSettings
 }: { 
@@ -22178,6 +22232,7 @@ function GradebookView({
   onUnfinalizeYearEnd?: () => void,
   onCalculateYearEnd?: () => void,
   onToggleFinalizeSubjectTerm?: (subjectId: string, term: TermNumber, finalize: boolean) => void,
+  onTogglePublishGrades?: (studentId: string, term: number, val: boolean) => void | Promise<void>,
   currentUser?: any,
   globalSettings?: any
 }) {
@@ -22210,6 +22265,8 @@ function GradebookView({
   const [showClassRecordReport, setShowClassRecordReport] = useState(false);
   const [selectedStudentForGradeEdit, setSelectedStudentForGradeEdit] = useState<Student | null>(null);
   const [isSavingStudentGrade, setIsSavingStudentGrade] = useState(false);
+  const [releasingStudentIds, setReleasingStudentIds] = useState<Record<string, boolean>>({});
+  const [releaseNotice, setReleaseNotice] = useState<{ type: 'success' | 'warning' | 'error'; message: string } | null>(null);
 
   const [headOfSchool, setHeadOfSchool] = useState<string>(selectedSection?.headOfSchool || '');
 
@@ -22484,7 +22541,16 @@ function GradebookView({
   const recordConfig = useMemo(() => getSubjectRecordConfig(selectedSubject), [selectedSubject]);
   const wwIndices = useMemo(() => Array.from({ length: recordConfig.wwCount }, (_, i) => i), [recordConfig.wwCount]);
   const ptIndices = useMemo(() => Array.from({ length: recordConfig.ptCount }, (_, i) => i), [recordConfig.ptCount]);
-  const totalTableCols = 1 + (recordConfig.wwCount + 3) + (recordConfig.ptCount + 3) + 8 + 2;
+  const releaseEligibleStudents = useMemo(
+    () => memoSortedStudents.filter(s => Boolean(s.name?.trim())),
+    [memoSortedStudents]
+  );
+  const releasedStudentsCount = useMemo(
+    () => releaseEligibleStudents.filter(s => Boolean(s.publishGrades?.[activeTerm])).length,
+    [releaseEligibleStudents, activeTerm]
+  );
+  const showReleaseCol = Boolean(onTogglePublishGrades);
+  const totalTableCols = 1 + (recordConfig.wwCount + 3) + (recordConfig.ptCount + 3) + 8 + 2 + (showReleaseCol ? 1 : 0);
 
   const eClassTableRef = useRef<HTMLTableElement | null>(null);
   const individualGradeModalRef = useRef<HTMLDivElement | null>(null);
@@ -23441,6 +23507,42 @@ function GradebookView({
   const refStudent = students[0] || { grades: {} };
   const refData = getStudentTermData(refStudent as Student);
 
+  const handleToggleLearnerRelease = async (student: Student) => {
+    if (!onTogglePublishGrades || !selectedSubject || isNotOffered || isYearEndFinalized) return;
+    const isCurrentlyPublished = Boolean(student.publishGrades?.[activeTerm]);
+    const hasStudentUnsaved = Boolean(localGrades?.[student.id]?.[selectedSubject.id]?.[activeTerm]);
+    if (!isCurrentlyPublished && hasStudentUnsaved) {
+      setReleaseNotice({
+        type: 'warning',
+        message: `Save ${formatStudentName(student)}'s edited scores first before releasing their Term ${activeTerm} grade.`
+      });
+      return;
+    }
+    setReleasingStudentIds(prev => ({ ...prev, [student.id]: true }));
+    setReleaseNotice(null);
+    try {
+      await onTogglePublishGrades(student.id, activeTerm, !isCurrentlyPublished);
+      setReleaseNotice({
+        type: 'success',
+        message: !isCurrentlyPublished
+          ? `Released Term ${activeTerm} grade for ${formatStudentName(student)}.`
+          : `Unreleased Term ${activeTerm} grade for ${formatStudentName(student)}.`
+      });
+    } catch (err) {
+      console.error('Error toggling learner grade release:', err);
+      setReleaseNotice({
+        type: 'error',
+        message: `Unable to update grade release status for ${formatStudentName(student)}. Please try again.`
+      });
+    } finally {
+      setReleasingStudentIds(prev => {
+        const next = { ...prev };
+        delete next[student.id];
+        return next;
+      });
+    }
+  };
+
   const renderGroup = (label: string, groupStudents: Student[], colorClass: string = "slate") => {
     const validStudents = groupStudents.filter(s => s.name?.trim());
     if (validStudents.length === 0) return null;
@@ -23617,6 +23719,43 @@ function GradebookView({
                 grades.final > 0 ? grades.final : '--'
               }
             </td>
+            {showReleaseCol && (() => {
+              const isPublished = Boolean(student.publishGrades?.[activeTerm]);
+              const isTogglingRelease = Boolean(releasingStudentIds[student.id]);
+              const isReleaseDisabled = isNotOffered || isYearEndFinalized || isTogglingRelease;
+              return (
+                <td className={`px-2 py-1.5 text-center border border-slate-200 dark:border-slate-700 border-l-0 w-28 min-w-[112px] ${isNotOffered ? '!bg-black !text-black' : 'bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800'}`}>
+                  {!isNotOffered && (
+                    <button
+                      type="button"
+                      disabled={isReleaseDisabled}
+                      onClick={() => handleToggleLearnerRelease(student)}
+                      title={
+                        isYearEndFinalized
+                          ? 'School year is finalized'
+                          : isPublished
+                            ? `Term ${activeTerm} grade released — click to unrelease`
+                            : `Release Term ${activeTerm} grade for ${formatStudentName(student)}`
+                      }
+                      className={`inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition-colors whitespace-nowrap ${
+                        isPublished
+                          ? 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-xs'
+                          : 'bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/50'
+                      } ${isReleaseDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                    >
+                      {isTogglingRelease ? (
+                        <Loader2 size={12} className="animate-spin" />
+                      ) : isPublished ? (
+                        <CheckCircle size={12} />
+                      ) : (
+                        <Unlock size={12} />
+                      )}
+                      {isTogglingRelease ? 'Saving...' : isPublished ? 'Released' : 'Release'}
+                    </button>
+                  )}
+                </td>
+              );
+            })()}
           </tr>
         );
       })}
@@ -23843,6 +23982,36 @@ function GradebookView({
            </div>
         </div>
       )}
+      {releaseNotice && (
+        <div className="mx-6 mt-2">
+          <div
+            className={`px-3 py-2 rounded-lg border flex items-center justify-between gap-3 text-xs ${
+              releaseNotice.type === 'success'
+                ? 'bg-emerald-50 border-emerald-200 text-emerald-800 dark:bg-emerald-950/40 dark:border-emerald-800 dark:text-emerald-200'
+                : releaseNotice.type === 'warning'
+                  ? 'bg-amber-50 border-amber-200 text-amber-800 dark:bg-amber-950/40 dark:border-amber-800 dark:text-amber-200'
+                  : 'bg-rose-50 border-rose-200 text-rose-800 dark:bg-rose-950/40 dark:border-rose-800 dark:text-rose-200'
+            }`}
+          >
+            <div className="flex items-center gap-2">
+              {releaseNotice.type === 'success' ? (
+                <CheckCircle size={14} className="shrink-0" />
+              ) : (
+                <AlertTriangle size={14} className="shrink-0" />
+              )}
+              <span>{releaseNotice.message}</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => setReleaseNotice(null)}
+              className="p-0.5 rounded hover:bg-black/5 dark:hover:bg-white/10 cursor-pointer"
+              aria-label="Dismiss notice"
+            >
+              <X size={13} />
+            </button>
+          </div>
+        </div>
+      )}
       </div>
 
       {/* Main Table Container */}
@@ -23973,7 +24142,7 @@ function GradebookView({
 
         <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
           <div className="relative">
-            <table ref={eClassTableRef} className={`w-full border-collapse text-xs border border-slate-200 dark:border-slate-800 ${recordConfig.isGmrc ? 'min-w-[2650px]' : 'min-w-[1800px]'}`}>
+            <table ref={eClassTableRef} className={`w-full border-collapse text-xs border border-slate-200 dark:border-slate-800 ${recordConfig.isGmrc ? (showReleaseCol ? 'min-w-[2760px]' : 'min-w-[2650px]') : (showReleaseCol ? 'min-w-[1910px]' : 'min-w-[1800px]')}`}>
                <thead className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
                  {/* Visual Header Grouping */}
                  <tr className="bg-slate-50 dark:bg-slate-800 text-[10px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
@@ -23989,6 +24158,11 @@ function GradebookView({
                   </th>
                   <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 w-22 min-w-[88px] text-[10px] font-semibold" rowSpan={recordConfig.isGmrc ? 3 : 2}>Initial Grade</th>
                   <th className="px-4 py-2 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 w-24 min-w-[96px] font-bold text-xs" rowSpan={recordConfig.isGmrc ? 3 : 2}>Term Grade</th>
+                  {showReleaseCol && (
+                    <th className="px-2 py-2 border border-slate-200 dark:border-slate-700 bg-slate-100 dark:bg-slate-700 text-slate-800 dark:text-slate-100 w-28 min-w-[112px] font-bold text-[10px] uppercase tracking-wider" rowSpan={recordConfig.isGmrc ? 3 : 2}>
+                      Release Grade
+                    </th>
+                  )}
                 </tr>
 
                 {recordConfig.isGmrc && (
@@ -24234,6 +24408,14 @@ function GradebookView({
                   <td className="bg-slate-100 dark:bg-slate-700 text-center font-black">{selectedSubject.taWeight}%</td>
                   <td className="bg-slate-50 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700"></td>
                   <td className="bg-slate-50 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700"></td>
+                  {showReleaseCol && (
+                    <td
+                      className="bg-slate-50 dark:bg-slate-800 border-r border-slate-200 dark:border-slate-700 text-center text-[10px] font-bold text-slate-600 dark:text-slate-300 px-2"
+                      title={`${releasedStudentsCount} of ${releaseEligibleStudents.length} learners released for Term ${activeTerm}`}
+                    >
+                      {releaseEligibleStudents.length > 0 ? `${releasedStudentsCount}/${releaseEligibleStudents.length}` : ''}
+                    </td>
+                  )}
                 </tr>
               </thead>
               <tbody className="bg-white dark:bg-slate-900 divide-y divide-slate-100 dark:divide-slate-800">
@@ -24723,7 +24905,40 @@ function GradebookView({
                 <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-amber-600">All Examinations ({selectedSubject.taWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.ta.ps.toFixed(2)} • WS {grades.ta.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[0,1].map(i => <React.Fragment key={`ind-st-${i}`}>{field('summative',i,data.summativeTests?.names?.[i] || `ST${i+1}`)}</React.Fragment>)}<div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3"><div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-slate-500">Term Examination</span><span className="text-[10px] font-bold text-slate-400">HPS: {Number(data.termExam?.maxScore)||'-'}</span></div><input type="text" inputMode="numeric" disabled={readOnly || !(Number(data.termExam?.maxScore)>0)} value={data.termExam?.score ?? ''} placeholder={Number(data.termExam?.maxScore)>0 ? '-' : ''} data-ind-score="true" onKeyDown={handleIndividualScoreKeyDown} onChange={e => handleExamChange(modalStudent.id,e.target.value)} className="w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400"/></div></div></div>
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4 text-center border border-slate-200 dark:border-slate-700"><div className="text-[9px] font-black uppercase text-slate-400">Initial Grade</div><div className="text-2xl font-black mt-1 text-slate-900 dark:text-white">{grades.initial.toFixed(2)}</div></div><div className="rounded-xl bg-indigo-50 dark:bg-indigo-900/20 p-4 text-center border border-indigo-200 dark:border-indigo-900"><div className="text-[9px] font-black uppercase text-indigo-500">Term Grade</div><div className="text-2xl font-black mt-1 text-indigo-700 dark:text-indigo-300">{grades.final > 0 ? grades.final : '--'}</div></div><div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-4 text-center border border-amber-200 dark:border-amber-900"><div className="text-[9px] font-black uppercase text-amber-600">EXs PS</div><div className="text-2xl font-black mt-1 text-amber-700 dark:text-amber-300">{grades.ta.ps.toFixed(2)}</div></div></div>
               </div>
-              <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex justify-end gap-2 bg-slate-50/80 dark:bg-slate-900"><button type="button" onClick={closeStudentGradeEditor} className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">Close</button><button type="button" onClick={saveSelectedStudentGrades} disabled={isSavingStudentGrade || readOnly} className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-2">{isSavingStudentGrade ? <Loader2 size={14} className="animate-spin"/> : <Save size={14}/>} {isSavingStudentGrade ? 'Saving...' : 'Update & Save Grades'}</button></div>
+              <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-900">
+                <div>
+                  {showReleaseCol && !isNotOffered && (() => {
+                    const isPublished = Boolean(modalStudent.publishGrades?.[activeTerm]);
+                    const isTogglingRelease = Boolean(releasingStudentIds[modalStudent.id]);
+                    const isReleaseDisabled = isYearEndFinalized || isTogglingRelease;
+                    return (
+                      <button
+                        type="button"
+                        disabled={isReleaseDisabled}
+                        onClick={() => handleToggleLearnerRelease(modalStudent)}
+                        className={`px-4 py-2 rounded-lg text-xs font-bold flex items-center gap-1.5 transition-colors ${
+                          isPublished
+                            ? 'bg-emerald-600 hover:bg-emerald-700 text-white'
+                            : 'bg-white dark:bg-slate-900 border border-indigo-200 dark:border-indigo-700 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/50'
+                        } ${isReleaseDisabled ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'}`}
+                      >
+                        {isTogglingRelease ? (
+                          <Loader2 size={14} className="animate-spin" />
+                        ) : isPublished ? (
+                          <CheckCircle size={14} />
+                        ) : (
+                          <Unlock size={14} />
+                        )}
+                        {isTogglingRelease ? 'Saving...' : isPublished ? `Term ${activeTerm} Released` : `Release Term ${activeTerm} Grade`}
+                      </button>
+                    );
+                  })()}
+                </div>
+                <div className="flex justify-end gap-2">
+                  <button type="button" onClick={closeStudentGradeEditor} className="px-4 py-2 rounded-lg border border-slate-200 dark:border-slate-700 text-xs font-bold text-slate-600 dark:text-slate-300">Close</button>
+                  <button type="button" onClick={saveSelectedStudentGrades} disabled={isSavingStudentGrade || readOnly} className="px-5 py-2 rounded-lg bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold flex items-center gap-2">{isSavingStudentGrade ? <Loader2 size={14} className="animate-spin"/> : <Save size={14}/>} {isSavingStudentGrade ? 'Saving...' : 'Update & Save Grades'}</button>
+                </div>
+              </div>
             </motion.div>
           </div>;
         })()}
@@ -34606,7 +34821,9 @@ function AdminUsersView({
   const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
   const [editUserName, setEditUserName] = useState("");
+  const [editUserRole, setEditUserRole] = useState<UserProfile['role']>("teacher");
   const [editUserDesignation, setEditUserDesignation] = useState<AdminDesignation>("ADAS");
+  const [editUserError, setEditUserError] = useState<string | null>(null);
   const [editUserLoading, setEditUserLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [showPendingOnly, setShowPendingOnly] = useState(false);
@@ -35150,15 +35367,23 @@ function AdminUsersView({
     e.preventDefault();
     if (!userToEdit) return;
     setEditUserLoading(true);
+    setEditUserError(null);
     try {
-      const payload: Record<string, any> = { displayName: editUserName };
-      if (userToEdit.role === 'admin_staff') {
-        payload.adminDesignation = editUserDesignation;
+      const canChangeRole = currentUser.role === 'admin' || currentUser.role === 'system_admin';
+      const payload: Record<string, any> = { displayName: editUserName.trim() };
+      if (canChangeRole) {
+        payload.role = editUserRole;
+        if (editUserRole === 'admin_staff') {
+          payload.adminDesignation = editUserDesignation;
+        } else if (userToEdit.adminDesignation) {
+          payload.adminDesignation = deleteField();
+        }
       }
       await updateDoc(doc(db, "users", userToEdit.uid), payload);
       setUserToEdit(null);
-    } catch (err) {
-      handleFirestoreError(err, 'update', `users/${userToEdit.uid}`);
+    } catch (err: any) {
+      setEditUserError(err?.message || "Failed to update user role/profile. Please check your permissions.");
+      console.error("Failed to update user:", err);
     } finally {
       setEditUserLoading(false);
     }
@@ -35188,10 +35413,15 @@ function AdminUsersView({
           >
             <h3 className="text-xl font-black text-slate-800 uppercase italic tracking-tighter mb-4 flex items-center gap-2">
               <Edit size={20} className="text-indigo-600" />
-              Edit Profile Name
+              Edit User Role &amp; Profile
             </h3>
             <form onSubmit={handleEditUserSubmit}>
               <div className="space-y-4 mb-6">
+                {editUserError && (
+                  <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-semibold">
+                    {editUserError}
+                  </div>
+                )}
                 <div>
                   <label className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1.5">Registered Email</label>
                   <p className="text-sm font-semibold text-slate-700 bg-slate-50 border border-slate-100 rounded-xl px-4 py-3">{userToEdit.email}</p>
@@ -35208,7 +35438,27 @@ function AdminUsersView({
                     autoFocus
                   />
                 </div>
-                {userToEdit.role === 'admin_staff' && (
+                {(currentUser.role === 'admin' || currentUser.role === 'system_admin') && (
+                  <div>
+                    <label htmlFor="editUserRoleAdmin" className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1.5">Assigned Role</label>
+                    <select
+                      id="editUserRoleAdmin"
+                      value={editUserRole}
+                      onChange={(e) => setEditUserRole(e.target.value as UserProfile['role'])}
+                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all font-semibold text-slate-800"
+                    >
+                      <option value="teacher">Teacher</option>
+                      <option value="admin_staff">Admin Staff (ADAS / AO / PDO / PO)</option>
+                      <option value="school_head">School Head / Principal</option>
+                      <option value="guidance_designate">Guidance Designate</option>
+                      <option value="student">Student / Parent</option>
+                      {currentUser.role === 'admin' && (
+                        <option value="system_admin">System Admin</option>
+                      )}
+                    </select>
+                  </div>
+                )}
+                {(currentUser.role === 'admin' || currentUser.role === 'system_admin') && editUserRole === 'admin_staff' && (
                   <div>
                     <label htmlFor="editUserDesignationAdmin" className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1.5">Administrative Designation</label>
                     <select
@@ -35227,13 +35477,19 @@ function AdminUsersView({
                       <option value="BAC Secretariat">BAC Secretariat</option>
                       <option value="Other">Other Administrative Staff</option>
                     </select>
+                    <p className="text-[11px] text-sky-700 font-medium mt-1.5">
+                      Auto-grants Finance Editor, Finance Viewer, and Admin Task Manager access.
+                    </p>
                   </div>
                 )}
               </div>
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={() => setUserToEdit(null)}
+                  onClick={() => {
+                    setUserToEdit(null);
+                    setEditUserError(null);
+                  }}
                   className="flex-1 px-4 py-3 border border-slate-200 text-slate-600 font-bold rounded-xl active:scale-95 transition-all outline-none"
                   disabled={editUserLoading}
                 >
@@ -36757,10 +37013,12 @@ function AdminUsersView({
                               onClick={() => {
                                 setUserToEdit(u);
                                 setEditUserName(u.displayName || '');
+                                setEditUserRole(u.role);
                                 setEditUserDesignation(u.adminDesignation || 'ADAS');
+                                setEditUserError(null);
                               }}
                               className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                              title="Edit User"
+                              title="Edit User Role & Profile"
                             >
                               <Edit size={14} />
                             </button>

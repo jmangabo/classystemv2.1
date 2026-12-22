@@ -157,9 +157,18 @@ service cloud.firestore {
       
       allow update: if (isAdmin() || (isSignedIn() && request.auth.uid == userId) || (isSystemAdmin() && resource.data.get('schoolId', '') == getSchoolId()) || (isTeacher() && existing().get('role', '') == 'student' && existing().get('schoolId', '') == getSchoolId())) && isValidUser(incoming()) && (
         isAdmin() || isHardcodedAdmin() || (
-            (isSystemAdmin() || (isTeacher() && existing().get('role', '') == 'student')) && incoming().role == existing().role && existing().role != 'admin' && existing().role != 'system_admin' && (incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'expiresAt', 'lrn', 'adminDesignation']))
+            isSystemAdmin() &&
+            existing().role != 'admin' &&
+            existing().role != 'system_admin' &&
+            incoming().role in ['teacher', 'student', 'school_head', 'guidance_designate', 'admin_staff'] &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'expiresAt', 'lrn', 'displayName', 'role', 'adminDesignation'])
         ) || (
-            incoming().role == existing().role && 
+            isTeacher() &&
+            existing().get('role', '') == 'student' &&
+            incoming().role == existing().role &&
+            incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'expiresAt', 'lrn'])
+        ) || (
+            incoming().role == existing().role &&
             incoming().get('approvalStatus', existing().get('approvalStatus', 'pending')) == existing().get('approvalStatus', 'pending')
         )
       );
