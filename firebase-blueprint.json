@@ -6,7 +6,8 @@
       "type": "object",
       "properties": {
         "email": { "type": "string" },
-        "role": { "type": "string", "enum": ["admin", "teacher", "student", "system_admin"] },
+        "role": { "type": "string", "enum": ["admin", "teacher", "student", "system_admin", "school_head", "guidance_designate", "admin_staff"] },
+        "adminDesignation": { "type": "string", "maxLength": 64 },
         "displayName": { "type": "string" },
         "uid": { "type": "string" },
         "schoolId": { "type": "string" },
@@ -438,6 +439,90 @@
         "requestedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["submissionId", "type", "status", "teacherEmail", "requestedAt"]
+    },
+    "MOOEAllotment": {
+      "title": "MOOE Allotment",
+      "description": "DepEd school financial budget allotment (MOOE, SBFP, SEF, etc.)",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "fiscalYear": { "type": "string", "maxLength": 16 },
+        "schoolYear": { "type": "string", "maxLength": 32 },
+        "month": { "type": "string", "maxLength": 32 },
+        "fundSource": { "type": "string", "maxLength": 64 },
+        "category": { "type": "string", "maxLength": 120 },
+        "uacsCode": { "type": "string", "maxLength": 32 },
+        "allottedAmount": { "type": "number" },
+        "releasedAmount": { "type": "number" },
+        "referenceNo": { "type": "string", "maxLength": 100 },
+        "remarks": { "type": "string", "maxLength": 500 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByName": { "type": "string", "maxLength": 120 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "fiscalYear", "schoolYear", "fundSource", "category", "allottedAmount", "createdBy", "createdAt"]
+    },
+    "SchoolFinancialForm": {
+      "title": "School Financial Form",
+      "description": "DepEd financial & procurement forms including LR, DV, PR, AOQ, PO, IAR, RIS, RER, and CDR",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "schoolYear": { "type": "string", "maxLength": 32 },
+        "fiscalYear": { "type": "string", "maxLength": 16 },
+        "formType": { "type": "string", "enum": ["LR", "DV", "PR", "AOQ", "PO", "IAR", "RIS", "RER", "CDR"] },
+        "referenceNo": { "type": "string", "maxLength": 100 },
+        "date": { "type": "string", "format": "date" },
+        "fundSource": { "type": "string", "maxLength": 64 },
+        "requestedByName": { "type": "string", "maxLength": 120 },
+        "requestedByUnit": { "type": "string", "maxLength": 120 },
+        "purpose": { "type": "string", "maxLength": 1000 },
+        "totalAmount": { "type": "number" },
+        "status": { "type": "string", "enum": ["Draft", "Submitted", "Reviewed", "Approved", "Returned"] },
+        "items": { "type": "array" },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "formType", "referenceNo", "date", "fundSource", "totalAmount", "status", "createdBy", "createdAt"]
+    },
+    "SchoolFinanceAuditLog": {
+      "title": "School Finance Audit Log",
+      "description": "Audit trail for MOOE allotments, liquidation reports, financial forms, and role assignments",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "actionType": { "type": "string", "maxLength": 64 },
+        "details": { "type": "string", "maxLength": 1000 },
+        "performedByEmail": { "type": "string", "maxLength": 160 },
+        "performedByName": { "type": "string", "maxLength": 120 },
+        "timestamp": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "actionType", "details", "performedByEmail", "timestamp"]
+    },
+    "AdminTask": {
+      "title": "Administrative Task",
+      "description": "DepEd administrative tasks for ADAS, AO, and PDO personnel",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "schoolYear": { "type": "string", "maxLength": 32 },
+        "title": { "type": "string", "maxLength": 200 },
+        "description": { "type": "string", "maxLength": 1500 },
+        "track": { "type": "string", "enum": ["ADAS", "AO", "PDO", "General"] },
+        "category": { "type": "string", "maxLength": 100 },
+        "priority": { "type": "string", "enum": ["Low", "Medium", "High", "Urgent"] },
+        "status": { "type": "string", "enum": ["Pending", "In Progress", "For Review", "Completed"] },
+        "recurrence": { "type": "string", "enum": ["One-time", "Weekly", "Monthly", "Quarterly", "Annual"] },
+        "dueDate": { "type": "string", "format": "date" },
+        "assignedToEmail": { "type": "string", "maxLength": 160 },
+        "assignedToName": { "type": "string", "maxLength": 120 },
+        "createdBy": { "type": "string", "maxLength": 128 },
+        "createdByEmail": { "type": "string", "maxLength": 160 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["schoolId", "title", "track", "priority", "status", "recurrence", "createdBy", "createdAt"]
     }
   },
   "firestore": {
@@ -532,6 +617,22 @@
     "ilawLessonPlanChangeRequests/{requestId}": {
       "schema": "ILAWChangeRequest",
       "description": "Requests to modify approved lesson plans"
+    },
+    "mooe_allotments/{allotmentId}": {
+      "schema": "MOOEAllotment",
+      "description": "DepEd school MOOE and fund source allotments"
+    },
+    "school_financial_forms/{formId}": {
+      "schema": "SchoolFinancialForm",
+      "description": "DepEd Liquidation Reports, DVs, PRs, AOQs, IARs, RERs, and CDR entries"
+    },
+    "school_finance_audit_logs/{logId}": {
+      "schema": "SchoolFinanceAuditLog",
+      "description": "Audit logs for school financial forms, allotments, and user assignments"
+    },
+    "admin_tasks/{taskId}": {
+      "schema": "AdminTask",
+      "description": "Administrative task tracker for ADAS, AO, and PDO personnel"
     }
   }
 }

@@ -62,7 +62,45 @@ service cloud.firestore {
       let isH = isHardcodedAdmin();
       let user = getAuthUser();
       let role = user != null ? user.get('role', null) : null;
-      return isH || (isSignedIn() && user != null && (role == 'teacher' || role == 'admin' || role == 'system_admin' || role == 'school_head' || role == 'guidance_designate'));
+      return isH || (isSignedIn() && user != null && (role == 'teacher' || role == 'admin' || role == 'system_admin' || role == 'school_head' || role == 'guidance_designate' || role == 'admin_staff'));
+    }
+
+    function isSchoolHead() {
+      let user = getAuthUser();
+      return isSignedIn() && user != null && user.get('role', null) == 'school_head';
+    }
+
+    function isAdminStaff() {
+      let user = getAuthUser();
+      return isSignedIn() && user != null && user.get('role', null) == 'admin_staff';
+    }
+
+    function isFinanceAssigned(schoolId) {
+      let docId = 'finance_config_' + schoolId;
+      let cfgPath = /databases/$(database)/documents/settings/$(docId);
+      let email = request.auth.token.email.lower();
+      return isSignedIn() && exists(cfgPath) && (
+        email in get(cfgPath).data.get('financeEditorEmails', [])
+      );
+    }
+
+    function isFinanceViewer(schoolId) {
+      let docId = 'finance_config_' + schoolId;
+      let cfgPath = /databases/$(database)/documents/settings/$(docId);
+      let email = request.auth.token.email.lower();
+      return isSignedIn() && exists(cfgPath) && (
+        email in get(cfgPath).data.get('financeViewerEmails', []) ||
+        email in get(cfgPath).data.get('financeEditorEmails', [])
+      );
+    }
+
+    function isAdminTaskManager(schoolId) {
+      let docId = 'finance_config_' + schoolId;
+      let cfgPath = /databases/$(database)/documents/settings/$(docId);
+      let email = request.auth.token.email.lower();
+      return isSignedIn() && exists(cfgPath) && (
+        email in get(cfgPath).data.get('adminTaskManagerEmails', [])
+      );
     }
 
     function isStudent() {
@@ -85,8 +123,9 @@ service cloud.firestore {
       function isValidUser(data) {
         return data.keys().hasAll(['email', 'role', 'uid', 'displayName']) &&
                data.email is string &&
-               data.role in ['admin', 'teacher', 'student', 'system_admin', 'school_head', 'guidance_designate'] &&
+               data.role in ['admin', 'teacher', 'student', 'system_admin', 'school_head', 'guidance_designate', 'admin_staff'] &&
                data.uid == userId &&
+               (!('adminDesignation' in data) || (data.adminDesignation is string && data.adminDesignation.size() <= 64)) &&
                (data.get('approvalStatus', 'pending') in ['pending', 'approved', 'rejected']);
       }
 
@@ -103,7 +142,7 @@ service cloud.firestore {
       
       allow update: if (isAdmin() || (isSignedIn() && request.auth.uid == userId) || (isSystemAdmin() && resource.data.get('schoolId', '') == getSchoolId()) || (isTeacher() && existing().get('role', '') == 'student' && existing().get('schoolId', '') == getSchoolId())) && isValidUser(incoming()) && (
         isAdmin() || isHardcodedAdmin() || (
-            (isSystemAdmin() || (isTeacher() && existing().get('role', '') == 'student')) && incoming().role == existing().role && existing().role != 'admin' && existing().role != 'system_admin' && (incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'expiresAt', 'lrn']))
+            (isSystemAdmin() || (isTeacher() && existing().get('role', '') == 'student')) && incoming().role == existing().role && existing().role != 'admin' && existing().role != 'system_admin' && (incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'expiresAt', 'lrn', 'adminDesignation']))
         ) || (
             incoming().role == existing().role && 
             incoming().get('approvalStatus', existing().get('approvalStatus', 'pending')) == existing().get('approvalStatus', 'pending')
@@ -360,6 +399,172 @@ service cloud.firestore {
       allow read, get, list: if isSignedIn();
       allow create, update: if isSignedIn();
       allow delete: if isAdmin() || isSystemAdmin();
+    }
+
+    // 13. DepEd School Finance — MOOE Allotments
+    match /mooe_allotments/{allotmentId} {
+      function isValidAllotment(data) {
+        return data.keys().hasAll(['schoolId', 'fiscalYear', 'schoolYear', 'fundSource', 'category', 'allottedAmount', 'createdBy', 'createdAt']) &&
+               data.schoolId is string && data.schoolId.size() <= 128 &&
+               data.fiscalYear is string && data.fiscalYear.size() <= 16 &&
+               data.schoolYear is string && data.schoolYear.size() <= 32 &&
+               data.fundSource is string && data.fundSource.size() <= 64 &&
+               data.category is string && data.category.size() <= 120 &&
+               data.allottedAmount is number && data.allottedAmount >= 0 &&
+               (!('releasedAmount' in data) || (data.releasedAmount is number && data.releasedAmount >= 0)) &&
+               (!('month' in data) || (data.month is string && data.month.size() <= 32)) &&
+               (!('uacsCode' in data) || (data.uacsCode is string && data.uacsCode.size() <= 32)) &&
+               (!('referenceNo' in data) || (data.referenceNo is string && data.referenceNo.size() <= 100)) &&
+               (!('remarks' in data) || (data.remarks is string && data.remarks.size() <= 500)) &&
+               data.createdBy is string && data.createdBy.size() <= 128 &&
+               data.createdAt is string && data.createdAt.size() <= 64;
+      }
+
+      allow get: if isValidId(allotmentId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isFinanceViewer(existing().schoolId)) && existing().schoolId == getSchoolId())
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().schoolId == getSchoolId()
+      );
+      allow create: if isValidId(allotmentId) && isSignedIn() && isValidAllotment(incoming()) && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isFinanceAssigned(incoming().schoolId)) && incoming().schoolId == getSchoolId() && incoming().createdBy == request.auth.uid)
+      );
+      allow update: if isValidId(allotmentId) && isSignedIn() && isValidAllotment(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().createdBy == existing().createdBy && (
+          isAdmin() ||
+          ((isSystemAdmin() || isSchoolHead() || isFinanceAssigned(existing().schoolId)) && existing().schoolId == getSchoolId())
+        );
+      allow delete: if isValidId(allotmentId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead()) && existing().schoolId == getSchoolId())
+      );
+    }
+
+    // 14. DepEd School Financial & Procurement Forms (LR, DV, PR, AOQ, PO, IAR, RIS, RER, CDR)
+    match /school_financial_forms/{formId} {
+      function isValidFinancialForm(data) {
+        return data.keys().hasAll(['schoolId', 'formType', 'referenceNo', 'date', 'fundSource', 'totalAmount', 'status', 'createdBy', 'createdAt']) &&
+               data.schoolId is string && data.schoolId.size() <= 128 &&
+               data.formType in ['LR', 'DV', 'PR', 'AOQ', 'PO', 'IAR', 'RIS', 'RER', 'CDR'] &&
+               data.referenceNo is string && data.referenceNo.size() <= 100 &&
+               data.date is string && data.date.size() <= 32 &&
+               data.fundSource is string && data.fundSource.size() <= 64 &&
+               (!('requestedByName' in data) || (data.requestedByName is string && data.requestedByName.size() <= 120)) &&
+               (!('requestedByUnit' in data) || (data.requestedByUnit is string && data.requestedByUnit.size() <= 120)) &&
+               (!('purpose' in data) || (data.purpose is string && data.purpose.size() <= 1000)) &&
+               (!('items' in data) || (data.items is list && data.items.size() <= 100)) &&
+               data.totalAmount is number && data.totalAmount >= 0 &&
+               data.status in ['Draft', 'Submitted', 'Reviewed', 'Approved', 'Returned'] &&
+               data.createdBy is string && data.createdBy.size() <= 128 &&
+               data.createdAt is string && data.createdAt.size() <= 64;
+      }
+
+      allow get: if isValidId(formId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isFinanceViewer(existing().schoolId)) && existing().schoolId == getSchoolId()) ||
+        (isTeacher() && existing().schoolId == getSchoolId() && existing().createdBy == request.auth.uid && existing().formType in ['PR', 'RIS'])
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().schoolId == getSchoolId()
+      );
+      allow create: if isValidId(formId) && isSignedIn() && isValidFinancialForm(incoming()) && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isFinanceAssigned(incoming().schoolId)) && incoming().schoolId == getSchoolId() && incoming().createdBy == request.auth.uid) ||
+        (isTeacher() && incoming().schoolId == getSchoolId() && incoming().createdBy == request.auth.uid && incoming().formType in ['PR', 'RIS'] && incoming().status in ['Draft', 'Submitted'])
+      );
+      allow update: if isValidId(formId) && isSignedIn() && isValidFinancialForm(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().createdBy == existing().createdBy && (
+          isAdmin() ||
+          ((isSystemAdmin() || isSchoolHead()) && existing().schoolId == getSchoolId()) ||
+          (isFinanceAssigned(existing().schoolId) && existing().schoolId == getSchoolId() && existing().status != 'Approved' && incoming().status in ['Draft', 'Submitted']) ||
+          (isTeacher() && existing().schoolId == getSchoolId() && existing().createdBy == request.auth.uid && existing().formType in ['PR', 'RIS'] && incoming().formType in ['PR', 'RIS'] && existing().status in ['Draft', 'Returned'] && incoming().status in ['Draft', 'Submitted'])
+        );
+      allow delete: if isValidId(formId) && isSignedIn() && (
+        isAdmin() ||
+        (isSystemAdmin() && existing().schoolId == getSchoolId()) ||
+        (isSchoolHead() && existing().schoolId == getSchoolId() && existing().status != 'Approved') ||
+        (isFinanceAssigned(existing().schoolId) && existing().schoolId == getSchoolId() && existing().status == 'Draft' && existing().createdBy == request.auth.uid) ||
+        (isTeacher() && existing().schoolId == getSchoolId() && existing().createdBy == request.auth.uid && existing().formType in ['PR', 'RIS'] && existing().status == 'Draft')
+      );
+    }
+
+    // 15. School Finance Audit Logs
+    match /school_finance_audit_logs/{logId} {
+      function isValidFinanceAuditLog(data) {
+        return data.keys().hasAll(['schoolId', 'actionType', 'details', 'performedByEmail', 'timestamp']) &&
+               data.schoolId is string && data.schoolId.size() <= 128 &&
+               data.actionType is string && data.actionType.size() <= 64 &&
+               data.details is string && data.details.size() <= 1000 &&
+               data.performedByEmail is string && data.performedByEmail.size() <= 160 &&
+               data.timestamp is string && data.timestamp.size() <= 64;
+      }
+
+      allow get: if isValidId(logId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isFinanceViewer(existing().schoolId)) && existing().schoolId == getSchoolId())
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().schoolId == getSchoolId()
+      );
+      allow create: if isValidId(logId) && isSignedIn() && isValidFinanceAuditLog(incoming()) && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isFinanceAssigned(incoming().schoolId)) && incoming().schoolId == getSchoolId())
+      );
+      allow update: if false;
+      allow delete: if isAdmin() || (isSystemAdmin() && existing().schoolId == getSchoolId());
+    }
+
+    // 16. Administrative Tasks (ADAS, AO, PDO)
+    match /admin_tasks/{taskId} {
+      function isValidAdminTask(data) {
+        return data.keys().hasAll(['schoolId', 'title', 'track', 'priority', 'status', 'recurrence', 'createdBy', 'createdAt']) &&
+               data.schoolId is string && data.schoolId.size() <= 128 &&
+               data.title is string && data.title.size() >= 1 && data.title.size() <= 200 &&
+               (!('description' in data) || (data.description is string && data.description.size() <= 1500)) &&
+               data.track in ['ADAS', 'AO', 'PDO', 'General'] &&
+               (!('category' in data) || (data.category is string && data.category.size() <= 100)) &&
+               data.priority in ['Low', 'Medium', 'High', 'Urgent'] &&
+               data.status in ['Pending', 'In Progress', 'For Review', 'Completed'] &&
+               data.recurrence in ['One-time', 'Weekly', 'Monthly', 'Quarterly', 'Annual'] &&
+               (!('dueDate' in data) || (data.dueDate is string && data.dueDate.size() <= 32)) &&
+               (!('assignedToEmail' in data) || (data.assignedToEmail is string && data.assignedToEmail.size() <= 160)) &&
+               (!('assignedToName' in data) || (data.assignedToName is string && data.assignedToName.size() <= 120)) &&
+               (!('accomplishmentNotes' in data) || (data.accomplishmentNotes is string && data.accomplishmentNotes.size() <= 1500)) &&
+               data.createdBy is string && data.createdBy.size() <= 128 &&
+               data.createdAt is string && data.createdAt.size() <= 64;
+      }
+
+      allow get: if isValidId(taskId) && isSignedIn() && (
+        isAdmin() ||
+        existing().schoolId == getSchoolId()
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().schoolId == getSchoolId()
+      );
+      allow create: if isValidId(taskId) && isSignedIn() && isValidAdminTask(incoming()) && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isAdminStaff() || isAdminTaskManager(incoming().schoolId) || isFinanceAssigned(incoming().schoolId)) && incoming().schoolId == getSchoolId() && incoming().createdBy == request.auth.uid)
+      );
+      allow update: if isValidId(taskId) && isSignedIn() && isValidAdminTask(incoming()) &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().createdBy == existing().createdBy && (
+          isAdmin() ||
+          ((isSystemAdmin() || isSchoolHead() || isAdminTaskManager(existing().schoolId)) && existing().schoolId == getSchoolId()) ||
+          ((existing().createdBy == request.auth.uid || existing().get('assignedToEmail', '').lower() == request.auth.token.email.lower()) && existing().schoolId == getSchoolId())
+        );
+      allow delete: if isValidId(taskId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isAdminTaskManager(existing().schoolId)) && existing().schoolId == getSchoolId()) ||
+        (existing().createdBy == request.auth.uid && existing().schoolId == getSchoolId())
+      );
     }
   }
 }

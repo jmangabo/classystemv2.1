@@ -1,0 +1,2039 @@
+import React, { useState, useEffect, useMemo } from 'react';
+import {
+  Landmark, Plus, Search, FileText, Printer, Download, Trash2, Edit2, CheckCircle,
+  Clock, AlertCircle, Users, History, ArrowLeft, X, Shield, Eye, Send, RotateCcw,
+  Coins, Wallet, Receipt, FileSpreadsheet, ClipboardCheck, Layers, Save, Check, Loader2
+} from 'lucide-react';
+import {
+  collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot,
+  query, where, limit, getDocs
+} from 'firebase/firestore';
+import { db, handleFirestoreError } from '../firebase';
+import {
+  UserProfile, MOOEAllotment, SchoolFinancialForm, SchoolFinanceAuditLog,
+  DepEdFundSource, DepEdFinancialFormType, FinancialFormStatus, FinancialFormLineItem
+} from '../types';
+import * as XLSX from 'xlsx-js-style';
+import {
+  ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend
+} from 'recharts';
+
+export const DEPED_FUND_SOURCES: DepEdFundSource[] = [
+  'MOOE - Regular',
+  'MOOE - Supplemental',
+  'SBFP',
+  'Canteen Fund',
+  'IGP',
+  'Special Education Fund (SEF)',
+  'Donated / Grants',
+  'Other School Funds'
+];
+
+export const DEPED_EXPENSE_CATEGORIES: { name: string; uacs: string }[] = [
+  { name: 'Travelling Expenses - Local', uacs: '5020101000' },
+  { name: 'Training Expenses', uacs: '5020201000' },
+  { name: 'Office Supplies Expenses', uacs: '5020301000' },
+  { name: 'Accountable Forms / Printing', uacs: '5020302000' },
+  { name: 'Fuel, Oil and Lubricants', uacs: '5020309000' },
+  { name: 'Semi-Expendable Machinery & Eqpt.', uacs: '5020321000' },
+  { name: 'Other Supplies & Materials (Instructional)', uacs: '5020399000' },
+  { name: 'Water Expenses', uacs: '5020401000' },
+  { name: 'Electricity Expenses', uacs: '5020402000' },
+  { name: 'Postage & Courier Services', uacs: '5020501000' },
+  { name: 'Telephone / Mobile Expenses', uacs: '5020502000' },
+  { name: 'Internet Subscription Expenses', uacs: '5020503000' },
+  { name: 'Janitorial & General Services', uacs: '5021202000' },
+  { name: 'Security Services', uacs: '5021203000' },
+  { name: 'Repairs & Maint. - School Buildings', uacs: '5021304002' },
+  { name: 'Repairs & Maint. - Equipment', uacs: '5021305000' },
+  { name: 'Taxes, Duties, Insurance & Fidelity Bond', uacs: '5021501000' },
+  { name: 'Representation / Meals & Snacks', uacs: '5029903000' },
+  { name: 'School Feeding / SBFP Expenses', uacs: '5029999001' },
+  { name: 'Other MOOE Expenses', uacs: '5029999099' }
+];
+
+const MONTHS = [
+  'January', 'February', 'March', 'April', 'May', 'June',
+  'July', 'August', 'September', 'October', 'November', 'December'
+];
+
+export const FORM_TYPE_META: Record<DepEdFinancialFormType, { label: string; short: string; appendix: string; desc: string; color: string }> = {
+  LR: {
+    label: 'Liquidation Report',
+    short: 'LR',
+    appendix: 'Appendix 44',
+    desc: 'Liquidate cash advances for MOOE and other school funds',
+    color: 'bg-emerald-50 text-emerald-700 border-emerald-200'
+  },
+  DV: {
+    label: 'Disbursement Voucher',
+    short: 'DV',
+    appendix: 'Appendix 32',
+    desc: 'Authorize checks, ADA, or cash payments with tax deductions',
+    color: 'bg-indigo-50 text-indigo-700 border-indigo-200'
+  },
+  PR: {
+    label: 'Purchase Request',
+    short: 'PR',
+    appendix: 'Appendix 60',
+    desc: 'Request procurement of supplies, materials, or services',
+    color: 'bg-sky-50 text-sky-700 border-sky-200'
+  },
+  AOQ: {
+    label: 'Abstract of Quotations',
+    short: 'AOQ',
+    appendix: 'Canvass Summary',
+    desc: 'Compare up to 3 supplier quotations transparently',
+    color: 'bg-violet-50 text-violet-700 border-violet-200'
+  },
+  IAR: {
+    label: 'Inspection & Acceptance Report',
+    short: 'IAR',
+    appendix: 'Appendix 62',
+    desc: 'Certify delivery, quantity, and quality of procured items',
+    color: 'bg-amber-50 text-amber-700 border-amber-200'
+  },
+  RER: {
+    label: 'Reimbursement Expense Receipt',
+    short: 'RER',
+    appendix: 'Appendix 46',
+    desc: 'Document petty/travel expenses without formal OR',
+    color: 'bg-rose-50 text-rose-700 border-rose-200'
+  },
+  CDR: {
+    label: 'Cash Disbursement Register',
+    short: 'CDR',
+    appendix: 'Appendix 36',
+    desc: 'Daily ledger of cash advances, disbursements, and balances',
+    color: 'bg-teal-50 text-teal-700 border-teal-200'
+  }
+};
+
+const formatPHP = (val: number | undefined | null) =>
+  `₱${Number(val || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
+
+const emptyItem = (): FinancialFormLineItem => ({
+  id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+  date: new Date().toISOString().split('T')[0],
+  orNo: '',
+  stockNo: '',
+  unit: 'pc',
+  supplierOrPayee: '',
+  description: '',
+  category: 'Office Supplies Expenses',
+  uacsCode: '5020301000',
+  quantity: 1,
+  unitCost: 0,
+  amount: 0,
+  quote1: 0,
+  quote2: 0,
+  quote3: 0,
+  inspectionStatus: 'Complete'
+});
+
+const statusBadge = (status: FinancialFormStatus) => {
+  switch (status) {
+    case 'Approved':
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+    case 'Submitted':
+      return 'bg-indigo-50 text-indigo-700 border-indigo-200';
+    case 'Reviewed':
+      return 'bg-sky-50 text-sky-700 border-sky-200';
+    case 'Returned':
+      return 'bg-rose-50 text-rose-700 border-rose-200';
+    default:
+      return 'bg-slate-100 text-slate-600 border-slate-200';
+  }
+};
+
+interface MOOELiquidationViewProps {
+  currentUser: any;
+  userProfile: UserProfile | null;
+  schoolId: string;
+  schoolName?: string;
+  division?: string;
+  region?: string;
+  headOfSchool?: string;
+  activeSchoolYear: string;
+  onBack?: () => void;
+  isAssignedFinanceEditor?: boolean;
+  isAssignedFinanceViewer?: boolean;
+  initialTab?: 'overview' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit';
+}
+
+export function MOOELiquidationView({
+  currentUser,
+  userProfile,
+  schoolId,
+  schoolName = '',
+  division = '',
+  region = '',
+  headOfSchool = '',
+  activeSchoolYear,
+  onBack,
+  isAssignedFinanceEditor = false,
+  isAssignedFinanceViewer = false,
+  initialTab = 'overview'
+}: MOOELiquidationViewProps) {
+  const role = userProfile?.role || '';
+  const isAdmin = role === 'admin' || role === 'system_admin' || userProfile?.email === 'jessiemangabo@gmail.com';
+  const isSchoolHead = role === 'school_head';
+  const canApprove = isAdmin || isSchoolHead;
+  const canManageAssignments = isAdmin || isSchoolHead;
+  const canEdit = isAdmin || isSchoolHead || isAssignedFinanceEditor;
+  const canView = canEdit || isAssignedFinanceViewer;
+
+  const [tab, setTab] = useState<'overview' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit'>(initialTab);
+  const [selectedFiscalYear, setSelectedFiscalYear] = useState<string>(String(new Date().getFullYear()));
+  const [selectedFundFilter, setSelectedFundFilter] = useState<string>('ALL');
+  const [selectedFormTypeTab, setSelectedFormTypeTab] = useState<DepEdFinancialFormType>('DV');
+  const [searchQuery, setSearchQuery] = useState('');
+
+  // Firestore data
+  const [allotments, setAllotments] = useState<MOOEAllotment[]>([]);
+  const [forms, setForms] = useState<SchoolFinancialForm[]>([]);
+  const [auditLogs, setAuditLogs] = useState<SchoolFinanceAuditLog[]>([]);
+  const [schoolUsers, setSchoolUsers] = useState<UserProfile[]>([]);
+  const [financeConfig, setFinanceConfig] = useState<{
+    financeEditorEmails: string[];
+    financeViewerEmails: string[];
+    adminTaskManagerEmails: string[];
+  }>({ financeEditorEmails: [], financeViewerEmails: [], adminTaskManagerEmails: [] });
+
+  // UI feedback
+  const [toast, setToast] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  // Allotment Modal
+  const [showAllotmentModal, setShowAllotmentModal] = useState(false);
+  const [editingAllotment, setEditingAllotment] = useState<MOOEAllotment | null>(null);
+  const [allotmentForm, setAllotmentForm] = useState({
+    fiscalYear: String(new Date().getFullYear()),
+    month: 'Annual',
+    fundSource: 'MOOE - Regular' as DepEdFundSource,
+    category: 'Office Supplies Expenses',
+    uacsCode: '5020301000',
+    allottedAmount: '',
+    releasedAmount: '',
+    referenceNo: '',
+    remarks: ''
+  });
+
+  // Financial Form Modal
+  const [showFormModal, setShowFormModal] = useState(false);
+  const [editingForm, setEditingForm] = useState<SchoolFinancialForm | null>(null);
+  const [formState, setFormState] = useState<{
+    formType: DepEdFinancialFormType;
+    referenceNo: string;
+    date: string;
+    period: string;
+    fundSource: DepEdFundSource;
+    responsibilityCenter: string;
+    payee: string;
+    payeeAddress: string;
+    tin: string;
+    modeOfPayment: 'MDS Check' | 'Commercial Check' | 'ADA' | 'Cash' | 'Petty Cash';
+    purpose: string;
+    cashAdvanceAmount: string;
+    withholdingTax: string;
+    deductions: string;
+    linkedRefNo: string;
+    supplier1Name: string;
+    supplier2Name: string;
+    supplier3Name: string;
+    awardedSupplier: string;
+    inspectionResult: 'Complete' | 'Partial' | 'Rejected';
+    preparedByName: string;
+    preparedByDesignation: string;
+    certifiedByName: string;
+    certifiedByDesignation: string;
+    approvedByName: string;
+    approvedByDesignation: string;
+    status: FinancialFormStatus;
+    reviewRemarks: string;
+    items: FinancialFormLineItem[];
+  }>({
+    formType: 'LR',
+    referenceNo: '',
+    date: new Date().toISOString().split('T')[0],
+    period: `${MONTHS[new Date().getMonth()]} ${new Date().getFullYear()}`,
+    fundSource: 'MOOE - Regular',
+    responsibilityCenter: schoolName || `School ${schoolId}`,
+    payee: '',
+    payeeAddress: '',
+    tin: '',
+    modeOfPayment: 'Cash',
+    purpose: '',
+    cashAdvanceAmount: '',
+    withholdingTax: '',
+    deductions: '',
+    linkedRefNo: '',
+    supplier1Name: '',
+    supplier2Name: '',
+    supplier3Name: '',
+    awardedSupplier: '',
+    inspectionResult: 'Complete',
+    preparedByName: userProfile?.displayName || currentUser?.displayName || '',
+    preparedByDesignation: userProfile?.adminDesignation || (role === 'admin_staff' ? 'ADAS' : 'Disbursing Officer'),
+    certifiedByName: headOfSchool || '',
+    certifiedByDesignation: 'School Head / Principal',
+    approvedByName: headOfSchool || '',
+    approvedByDesignation: 'School Head / Approving Authority',
+    status: 'Draft',
+    reviewRemarks: '',
+    items: [emptyItem()]
+  });
+
+  // Print Preview Modal
+  const [printingForm, setPrintingForm] = useState<SchoolFinancialForm | null>(null);
+
+  // Assignment selector state
+  const [assignEmailInput, setAssignEmailInput] = useState('');
+  const [assignGroup, setAssignGroup] = useState<'editor' | 'viewer' | 'task_manager'>('editor');
+
+  const effectiveSchoolId = schoolId || userProfile?.schoolId || 'default_school';
+
+  const notify = (type: 'success' | 'error', text: string) => {
+    setToast({ type, text });
+    setTimeout(() => setToast(null), 3500);
+  };
+
+  // Load Allotments
+  useEffect(() => {
+    if (!currentUser || !effectiveSchoolId || !canView) return;
+    const q = query(
+      collection(db, 'mooe_allotments'),
+      where('schoolId', '==', effectiveSchoolId),
+      limit(200)
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as MOOEAllotment));
+      list.sort((a, b) => (b.createdAt || '').localeCompare(a.createdAt || ''));
+      setAllotments(list);
+    }, (err) => {
+      console.error('Error loading MOOE allotments:', err);
+      handleFirestoreError(err, 'list', 'mooe_allotments');
+    });
+    return unsub;
+  }, [currentUser, effectiveSchoolId, canView]);
+
+  // Load Financial Forms
+  useEffect(() => {
+    if (!currentUser || !effectiveSchoolId || !canView) return;
+    const q = query(
+      collection(db, 'school_financial_forms'),
+      where('schoolId', '==', effectiveSchoolId),
+      limit(300)
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as SchoolFinancialForm));
+      list.sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
+      setForms(list);
+    }, (err) => {
+      console.error('Error loading financial forms:', err);
+      handleFirestoreError(err, 'list', 'school_financial_forms');
+    });
+    return unsub;
+  }, [currentUser, effectiveSchoolId, canView]);
+
+  // Load Finance Audit Logs
+  useEffect(() => {
+    if (!currentUser || !effectiveSchoolId || !canView) return;
+    const q = query(
+      collection(db, 'school_finance_audit_logs'),
+      where('schoolId', '==', effectiveSchoolId),
+      limit(150)
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as SchoolFinanceAuditLog));
+      list.sort((a, b) => (b.timestamp || '').localeCompare(a.timestamp || ''));
+      setAuditLogs(list);
+    }, (err) => {
+      console.error('Error loading finance audit logs:', err);
+    });
+    return unsub;
+  }, [currentUser, effectiveSchoolId, canView]);
+
+  // Load Finance Config (assignments)
+  useEffect(() => {
+    if (!currentUser || !effectiveSchoolId) return;
+    const configDocId = `finance_config_${effectiveSchoolId}`;
+    const unsub = onSnapshot(doc(db, 'settings', configDocId), (snap) => {
+      if (snap.exists()) {
+        const data = snap.data() || {};
+        setFinanceConfig({
+          financeEditorEmails: (data.financeEditorEmails || []).map((e: string) => String(e).trim().toLowerCase()),
+          financeViewerEmails: (data.financeViewerEmails || []).map((e: string) => String(e).trim().toLowerCase()),
+          adminTaskManagerEmails: (data.adminTaskManagerEmails || []).map((e: string) => String(e).trim().toLowerCase())
+        });
+      } else {
+        setFinanceConfig({ financeEditorEmails: [], financeViewerEmails: [], adminTaskManagerEmails: [] });
+      }
+    }, (err) => {
+      console.error('Error loading finance_config:', err);
+    });
+    return unsub;
+  }, [currentUser, effectiveSchoolId]);
+
+  // Load school users for assignment dropdown
+  useEffect(() => {
+    if (!currentUser || !effectiveSchoolId || !canManageAssignments) return;
+    const loadUsers = async () => {
+      try {
+        const q = query(collection(db, 'users'), where('schoolId', '==', effectiveSchoolId), limit(200));
+        const snap = await getDocs(q);
+        const list = snap.docs
+          .map(d => ({ uid: d.id, ...d.data() } as UserProfile))
+          .filter(u => u.role !== 'student');
+        list.sort((a, b) => (a.displayName || a.email || '').localeCompare(b.displayName || b.email || ''));
+        setSchoolUsers(list);
+      } catch (err) {
+        console.error('Error loading school users:', err);
+      }
+    };
+    loadUsers();
+  }, [currentUser, effectiveSchoolId, canManageAssignments]);
+
+  const logAudit = async (actionType: SchoolFinanceAuditLog['actionType'], details: string, formType?: string, referenceNo?: string) => {
+    try {
+      const ref = doc(collection(db, 'school_finance_audit_logs'));
+      await setDoc(ref, {
+        schoolId: effectiveSchoolId,
+        actionType,
+        ...(formType ? { formType } : {}),
+        ...(referenceNo ? { referenceNo } : {}),
+        details: details.slice(0, 990),
+        performedByEmail: (currentUser?.email || userProfile?.email || 'unknown').slice(0, 160),
+        performedByName: (userProfile?.displayName || currentUser?.displayName || currentUser?.email || 'User').slice(0, 120),
+        timestamp: new Date().toISOString()
+      });
+    } catch (err) {
+      console.error('Audit log error:', err);
+    }
+  };
+
+  // Filtered datasets
+  const filteredAllotments = useMemo(() => allotments.filter(a =>
+    (selectedFiscalYear === 'ALL' || a.fiscalYear === selectedFiscalYear) &&
+    (selectedFundFilter === 'ALL' || a.fundSource === selectedFundFilter)
+  ), [allotments, selectedFiscalYear, selectedFundFilter]);
+
+  const filteredForms = useMemo(() => forms.filter(f =>
+    (selectedFiscalYear === 'ALL' || f.fiscalYear === selectedFiscalYear) &&
+    (selectedFundFilter === 'ALL' || f.fundSource === selectedFundFilter)
+  ), [forms, selectedFiscalYear, selectedFundFilter]);
+
+  // KPI calculations
+  const kpis = useMemo(() => {
+    const totalAllotted = filteredAllotments.reduce((s, a) => s + Number(a.allottedAmount || 0), 0);
+    const totalReleased = filteredAllotments.reduce((s, a) => s + Number(a.releasedAmount || 0), 0);
+    const lrForms = filteredForms.filter(f => f.formType === 'LR');
+    const dvForms = filteredForms.filter(f => f.formType === 'DV');
+    const totalLiquidated = lrForms.reduce((s, f) => s + Number(f.totalAmount || 0), 0);
+    const totalApprovedLiquidated = lrForms.filter(f => f.status === 'Approved').reduce((s, f) => s + Number(f.totalAmount || 0), 0);
+    const totalDisbursed = dvForms.reduce((s, f) => s + Number(f.netAmount ?? f.totalAmount ?? 0), 0);
+    const totalCashAdvance = lrForms.reduce((s, f) => s + Number(f.cashAdvanceAmount || 0), 0);
+    const remainingBalance = Math.max(0, (totalReleased || totalAllotted) - totalLiquidated);
+    const liquidationRate = (totalReleased || totalAllotted) > 0
+      ? Math.min(100, (totalLiquidated / (totalReleased || totalAllotted)) * 100)
+      : 0;
+    const pendingReview = filteredForms.filter(f => f.status === 'Submitted' || f.status === 'Reviewed').length;
+    return {
+      totalAllotted,
+      totalReleased,
+      totalLiquidated,
+      totalApprovedLiquidated,
+      totalDisbursed,
+      totalCashAdvance,
+      remainingBalance,
+      liquidationRate,
+      pendingReview,
+      totalForms: filteredForms.length
+    };
+  }, [filteredAllotments, filteredForms]);
+
+  // Monthly utilization chart data
+  const monthlyChartData = useMemo(() => {
+    return MONTHS.map((monthName, idx) => {
+      const mPrefix = `${selectedFiscalYear}-${String(idx + 1).padStart(2, '0')}`;
+      const released = filteredAllotments
+        .filter(a => a.month === monthName)
+        .reduce((s, a) => s + Number(a.releasedAmount || a.allottedAmount || 0), 0);
+      const liquidated = filteredForms
+        .filter(f => f.formType === 'LR' && (f.date || '').startsWith(mPrefix))
+        .reduce((s, f) => s + Number(f.totalAmount || 0), 0);
+      const disbursed = filteredForms
+        .filter(f => f.formType === 'DV' && (f.date || '').startsWith(mPrefix))
+        .reduce((s, f) => s + Number(f.totalAmount || 0), 0);
+      return { month: monthName.slice(0, 3), released, liquidated, disbursed };
+    });
+  }, [filteredAllotments, filteredForms, selectedFiscalYear]);
+
+  // MRD / FAR No. 4 Summary by expense category
+  const categorySummary = useMemo(() => {
+    const map: Record<string, { category: string; uacs: string; allotted: number; liquidated: number; disbursed: number }> = {};
+    filteredAllotments.forEach(a => {
+      const key = a.category;
+      if (!map[key]) map[key] = { category: key, uacs: a.uacsCode || '', allotted: 0, liquidated: 0, disbursed: 0 };
+      map[key].allotted += Number(a.releasedAmount || a.allottedAmount || 0);
+    });
+    filteredForms.forEach(f => {
+      if (f.formType !== 'LR' && f.formType !== 'DV' && f.formType !== 'RER') return;
+      (f.items || []).forEach(item => {
+        const key = item.category || 'Other MOOE Expenses';
+        if (!map[key]) map[key] = { category: key, uacs: item.uacsCode || '', allotted: 0, liquidated: 0, disbursed: 0 };
+        if (f.formType === 'LR' || f.formType === 'RER') map[key].liquidated += Number(item.amount || 0);
+        if (f.formType === 'DV') map[key].disbursed += Number(item.amount || 0);
+      });
+    });
+    return Object.values(map).sort((a, b) => (b.liquidated + b.disbursed + b.allotted) - (a.liquidated + a.disbursed + a.allotted));
+  }, [filteredAllotments, filteredForms]);
+
+  // Open new form modal
+  const openNewForm = (type: DepEdFinancialFormType) => {
+    const countForType = forms.filter(f => f.formType === type).length + 1;
+    const yr = selectedFiscalYear === 'ALL' ? String(new Date().getFullYear()) : selectedFiscalYear;
+    const mo = String(new Date().getMonth() + 1).padStart(2, '0');
+    setEditingForm(null);
+    setFormState({
+      formType: type,
+      referenceNo: `${type}-${yr}-${mo}-${String(countForType).padStart(3, '0')}`,
+      date: new Date().toISOString().split('T')[0],
+      period: `${MONTHS[new Date().getMonth()]} ${yr}`,
+      fundSource: selectedFundFilter !== 'ALL' ? (selectedFundFilter as DepEdFundSource) : 'MOOE - Regular',
+      responsibilityCenter: schoolName || `School ${effectiveSchoolId}`,
+      payee: '',
+      payeeAddress: '',
+      tin: '',
+      modeOfPayment: type === 'DV' ? 'MDS Check' : 'Cash',
+      purpose: '',
+      cashAdvanceAmount: '',
+      withholdingTax: '',
+      deductions: '',
+      linkedRefNo: '',
+      supplier1Name: 'Supplier A',
+      supplier2Name: 'Supplier B',
+      supplier3Name: 'Supplier C',
+      awardedSupplier: '',
+      inspectionResult: 'Complete',
+      preparedByName: userProfile?.displayName || currentUser?.displayName || '',
+      preparedByDesignation: userProfile?.adminDesignation || 'ADAS / Disbursing Officer',
+      certifiedByName: headOfSchool || '',
+      certifiedByDesignation: 'School Head / Principal',
+      approvedByName: headOfSchool || '',
+      approvedByDesignation: 'School Head / Approving Authority',
+      status: 'Draft',
+      reviewRemarks: '',
+      items: [emptyItem()]
+    });
+    setShowFormModal(true);
+  };
+
+  const openEditForm = (f: SchoolFinancialForm) => {
+    setEditingForm(f);
+    setFormState({
+      formType: f.formType,
+      referenceNo: f.referenceNo,
+      date: f.date,
+      period: f.period || '',
+      fundSource: f.fundSource,
+      responsibilityCenter: f.responsibilityCenter || schoolName || `School ${effectiveSchoolId}`,
+      payee: f.payee || '',
+      payeeAddress: f.payeeAddress || '',
+      tin: f.tin || '',
+      modeOfPayment: f.modeOfPayment || 'Cash',
+      purpose: f.purpose || '',
+      cashAdvanceAmount: f.cashAdvanceAmount !== undefined ? String(f.cashAdvanceAmount) : '',
+      withholdingTax: f.withholdingTax !== undefined ? String(f.withholdingTax) : '',
+      deductions: f.deductions !== undefined ? String(f.deductions) : '',
+      linkedRefNo: f.linkedRefNo || '',
+      supplier1Name: f.supplier1Name || 'Supplier A',
+      supplier2Name: f.supplier2Name || 'Supplier B',
+      supplier3Name: f.supplier3Name || 'Supplier C',
+      awardedSupplier: f.awardedSupplier || '',
+      inspectionResult: f.inspectionResult || 'Complete',
+      preparedByName: f.preparedByName || '',
+      preparedByDesignation: f.preparedByDesignation || '',
+      certifiedByName: f.certifiedByName || headOfSchool || '',
+      certifiedByDesignation: f.certifiedByDesignation || 'School Head / Principal',
+      approvedByName: f.approvedByName || headOfSchool || '',
+      approvedByDesignation: f.approvedByDesignation || 'School Head / Approving Authority',
+      status: f.status,
+      reviewRemarks: f.reviewRemarks || '',
+      items: (f.items && f.items.length > 0) ? f.items : [emptyItem()]
+    });
+    setShowFormModal(true);
+  };
+
+  // Line item helpers
+  const updateItem = (idx: number, patch: Partial<FinancialFormLineItem>) => {
+    setFormState(prev => {
+      const next = [...prev.items];
+      const merged = { ...next[idx], ...patch };
+      if ('quantity' in patch || 'unitCost' in patch) {
+        merged.amount = Number(merged.quantity || 0) * Number(merged.unitCost || 0);
+      }
+      if (patch.category) {
+        const cat = DEPED_EXPENSE_CATEGORIES.find(c => c.name === patch.category);
+        if (cat) merged.uacsCode = cat.uacs;
+      }
+      next[idx] = merged;
+      return { ...prev, items: next };
+    });
+  };
+
+  const formTotals = useMemo(() => {
+    const itemsTotal = formState.items.reduce((s, it) => s + Number(it.amount || 0), 0);
+    const cashAdv = Number(formState.cashAdvanceAmount || 0);
+    const wht = Number(formState.withholdingTax || 0);
+    const ded = Number(formState.deductions || 0);
+    const netAmount = Math.max(0, itemsTotal - wht - ded);
+    const diff = cashAdv - itemsTotal;
+    const amountRefunded = diff > 0 ? diff : 0;
+    const amountReimbursed = diff < 0 ? Math.abs(diff) : 0;
+    return { itemsTotal, cashAdv, wht, ded, netAmount, amountRefunded, amountReimbursed };
+  }, [formState.items, formState.cashAdvanceAmount, formState.withholdingTax, formState.deductions]);
+
+  // Save Financial Form
+  const handleSaveForm = async (submitStatus?: FinancialFormStatus) => {
+    if (!canEdit) return;
+    if (!formState.referenceNo.trim()) {
+      notify('error', 'Please enter a Reference / Serial Number.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const targetStatus: FinancialFormStatus = submitStatus || formState.status || 'Draft';
+      const fiscalYear = (formState.date || '').slice(0, 4) || String(new Date().getFullYear());
+      const docRef = editingForm
+        ? doc(db, 'school_financial_forms', editingForm.id)
+        : doc(collection(db, 'school_financial_forms'));
+
+      const payload: SchoolFinancialForm = {
+        id: docRef.id,
+        schoolId: effectiveSchoolId,
+        schoolName,
+        division,
+        schoolYear: activeSchoolYear,
+        fiscalYear,
+        formType: formState.formType,
+        referenceNo: formState.referenceNo.trim().slice(0, 100),
+        date: formState.date,
+        period: formState.period.trim().slice(0, 64),
+        fundSource: formState.fundSource,
+        responsibilityCenter: formState.responsibilityCenter.trim().slice(0, 120),
+        payee: formState.payee.trim().slice(0, 160),
+        payeeAddress: formState.payeeAddress.trim().slice(0, 240),
+        tin: formState.tin.trim().slice(0, 40),
+        modeOfPayment: formState.modeOfPayment,
+        purpose: formState.purpose.trim().slice(0, 990),
+        cashAdvanceAmount: formTotals.cashAdv,
+        totalAmount: formTotals.itemsTotal,
+        withholdingTax: formTotals.wht,
+        deductions: formTotals.ded,
+        netAmount: formTotals.netAmount,
+        amountRefunded: formTotals.amountRefunded,
+        amountReimbursed: formTotals.amountReimbursed,
+        linkedRefNo: formState.linkedRefNo.trim().slice(0, 100),
+        supplier1Name: formState.supplier1Name.trim().slice(0, 120),
+        supplier2Name: formState.supplier2Name.trim().slice(0, 120),
+        supplier3Name: formState.supplier3Name.trim().slice(0, 120),
+        awardedSupplier: formState.awardedSupplier.trim().slice(0, 120),
+        inspectionResult: formState.inspectionResult,
+        items: formState.items.slice(0, 100),
+        preparedByName: formState.preparedByName.trim().slice(0, 120),
+        preparedByDesignation: formState.preparedByDesignation.trim().slice(0, 120),
+        certifiedByName: formState.certifiedByName.trim().slice(0, 120),
+        certifiedByDesignation: formState.certifiedByDesignation.trim().slice(0, 120),
+        approvedByName: formState.approvedByName.trim().slice(0, 120),
+        approvedByDesignation: formState.approvedByDesignation.trim().slice(0, 120),
+        status: targetStatus,
+        reviewRemarks: formState.reviewRemarks.trim().slice(0, 500),
+        createdBy: editingForm ? editingForm.createdBy : currentUser.uid,
+        createdByEmail: editingForm ? editingForm.createdByEmail : (currentUser.email || ''),
+        createdByName: editingForm ? editingForm.createdByName : (userProfile?.displayName || currentUser.displayName || ''),
+        createdAt: editingForm ? editingForm.createdAt : nowIso,
+        updatedAt: nowIso
+      };
+
+      await setDoc(docRef, payload);
+      await logAudit(
+        editingForm ? (targetStatus === 'Submitted' ? 'form_submit' : 'form_update') : 'form_create',
+        `${editingForm ? 'Updated' : 'Created'} ${FORM_TYPE_META[payload.formType].label} (${payload.referenceNo}) — ${formatPHP(payload.totalAmount)} [${targetStatus}]`,
+        payload.formType,
+        payload.referenceNo
+      );
+      setShowFormModal(false);
+      notify('success', `${FORM_TYPE_META[payload.formType].label} saved as ${targetStatus}.`);
+    } catch (err: any) {
+      console.error('Save financial form error:', err);
+      notify('error', `Failed to save form: ${err.message || 'Check permissions.'}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleStatusChange = async (f: SchoolFinancialForm, status: FinancialFormStatus, remarks = '') => {
+    if (!canApprove && !(canEdit && status === 'Submitted' && f.status !== 'Approved')) return;
+    try {
+      await updateDoc(doc(db, 'school_financial_forms', f.id), {
+        status,
+        reviewRemarks: remarks,
+        updatedAt: new Date().toISOString()
+      });
+      await logAudit(
+        status === 'Approved' ? 'form_approve' : status === 'Returned' ? 'form_return' : 'form_submit',
+        `Changed status of ${f.formType} (${f.referenceNo}) to ${status}${remarks ? ` — ${remarks}` : ''}`,
+        f.formType,
+        f.referenceNo
+      );
+      notify('success', `${f.referenceNo} marked as ${status}.`);
+    } catch (err: any) {
+      notify('error', `Status update failed: ${err.message || 'Permission denied.'}`);
+    }
+  };
+
+  const handleDeleteForm = async (f: SchoolFinancialForm) => {
+    if (!window.confirm(`Delete ${FORM_TYPE_META[f.formType].label} (${f.referenceNo})? This cannot be undone.`)) return;
+    try {
+      await deleteDoc(doc(db, 'school_financial_forms', f.id));
+      await logAudit('form_delete', `Deleted ${f.formType} (${f.referenceNo}) — ${formatPHP(f.totalAmount)}`, f.formType, f.referenceNo);
+      notify('success', 'Form deleted.');
+    } catch (err: any) {
+      notify('error', `Delete failed: ${err.message || 'Permission denied.'}`);
+    }
+  };
+
+  // Save Allotment
+  const handleSaveAllotment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit) return;
+    const allotted = Number(allotmentForm.allottedAmount || 0);
+    const released = allotmentForm.releasedAmount === '' ? allotted : Number(allotmentForm.releasedAmount || 0);
+    if (allotted <= 0) {
+      notify('error', 'Please enter a valid allotted amount.');
+      return;
+    }
+    setSaving(true);
+    try {
+      const nowIso = new Date().toISOString();
+      const docRef = editingAllotment
+        ? doc(db, 'mooe_allotments', editingAllotment.id)
+        : doc(collection(db, 'mooe_allotments'));
+      const payload: MOOEAllotment = {
+        id: docRef.id,
+        schoolId: effectiveSchoolId,
+        fiscalYear: allotmentForm.fiscalYear,
+        schoolYear: activeSchoolYear,
+        month: allotmentForm.month,
+        fundSource: allotmentForm.fundSource,
+        category: allotmentForm.category,
+        uacsCode: allotmentForm.uacsCode,
+        allottedAmount: allotted,
+        releasedAmount: released,
+        referenceNo: allotmentForm.referenceNo.trim().slice(0, 100),
+        remarks: allotmentForm.remarks.trim().slice(0, 500),
+        createdBy: editingAllotment ? editingAllotment.createdBy : currentUser.uid,
+        createdByName: editingAllotment ? editingAllotment.createdByName : (userProfile?.displayName || currentUser.displayName || ''),
+        createdAt: editingAllotment ? editingAllotment.createdAt : nowIso,
+        updatedAt: nowIso
+      };
+      await setDoc(docRef, payload);
+      await logAudit(
+        editingAllotment ? 'allotment_update' : 'allotment_create',
+        `${editingAllotment ? 'Updated' : 'Added'} ${payload.fundSource} allotment (${payload.category}, ${payload.month} ${payload.fiscalYear}): ${formatPHP(payload.allottedAmount)}`
+      );
+      setShowAllotmentModal(false);
+      setEditingAllotment(null);
+      notify('success', 'Allotment saved successfully.');
+    } catch (err: any) {
+      notify('error', `Failed to save allotment: ${err.message || 'Check permissions.'}`);
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const handleDeleteAllotment = async (a: MOOEAllotment) => {
+    if (!canApprove) return;
+    if (!window.confirm(`Delete allotment for ${a.category} (${formatPHP(a.allottedAmount)})?`)) return;
+    try {
+      await deleteDoc(doc(db, 'mooe_allotments', a.id));
+      await logAudit('allotment_delete', `Deleted allotment ${a.category} (${formatPHP(a.allottedAmount)})`);
+      notify('success', 'Allotment deleted.');
+    } catch (err: any) {
+      notify('error', `Delete failed: ${err.message || 'Permission denied.'}`);
+    }
+  };
+
+  // Save Finance User Assignments
+  const saveFinanceConfig = async (next: typeof financeConfig, message: string) => {
+    try {
+      await setDoc(doc(db, 'settings', `finance_config_${effectiveSchoolId}`), {
+        id: `finance_config_${effectiveSchoolId}`,
+        schoolId: effectiveSchoolId,
+        financeEditorEmails: next.financeEditorEmails,
+        financeViewerEmails: next.financeViewerEmails,
+        adminTaskManagerEmails: next.adminTaskManagerEmails,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+      await logAudit('assignment_update', message);
+      notify('success', 'Assignments updated.');
+    } catch (err: any) {
+      notify('error', `Failed to update assignments: ${err.message || 'System Admin access required.'}`);
+    }
+  };
+
+  const handleAssignUser = async () => {
+    const email = assignEmailInput.trim().toLowerCase();
+    if (!email || !email.includes('@')) {
+      notify('error', 'Select or enter a valid user email.');
+      return;
+    }
+    const next = { ...financeConfig };
+    if (assignGroup === 'editor') {
+      if (!next.financeEditorEmails.includes(email)) next.financeEditorEmails = [...next.financeEditorEmails, email];
+    } else if (assignGroup === 'viewer') {
+      if (!next.financeViewerEmails.includes(email)) next.financeViewerEmails = [...next.financeViewerEmails, email];
+    } else {
+      if (!next.adminTaskManagerEmails.includes(email)) next.adminTaskManagerEmails = [...next.adminTaskManagerEmails, email];
+    }
+    await saveFinanceConfig(next, `Assigned ${email} to ${assignGroup}`);
+    setAssignEmailInput('');
+  };
+
+  const handleRemoveAssigned = async (email: string, group: 'editor' | 'viewer' | 'task_manager') => {
+    const next = { ...financeConfig };
+    if (group === 'editor') next.financeEditorEmails = next.financeEditorEmails.filter(e => e !== email);
+    else if (group === 'viewer') next.financeViewerEmails = next.financeViewerEmails.filter(e => e !== email);
+    else next.adminTaskManagerEmails = next.adminTaskManagerEmails.filter(e => e !== email);
+    await saveFinanceConfig(next, `Removed ${email} from ${group}`);
+  };
+
+  // Excel Export
+  const handleExportMRDExcel = () => {
+    const rows = categorySummary.map(r => ({
+      'UACS Code': r.uacs,
+      'Object of Expenditure / Category': r.category,
+      'Allotted / Released (PHP)': r.allotted,
+      'Disbursed (DV) (PHP)': r.disbursed,
+      'Liquidated (LR/RER) (PHP)': r.liquidated,
+      'Balance (PHP)': Math.max(0, r.allotted - r.liquidated)
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, 'Monthly Disbursements');
+    XLSX.writeFile(wb, `DepEd_MOOE_MRD_${effectiveSchoolId}_${selectedFiscalYear}.xlsx`);
+  };
+
+  const handleExportFormExcel = (f: SchoolFinancialForm) => {
+    const rows = (f.items || []).map((it, idx) => ({
+      '#': idx + 1,
+      Date: it.date || f.date,
+      'OR / Invoice No.': it.orNo || '',
+      'Supplier / Payee': it.supplierOrPayee || f.payee || '',
+      Description: it.description,
+      Category: it.category,
+      'UACS Code': it.uacsCode || '',
+      Qty: it.quantity || 1,
+      Unit: it.unit || '',
+      'Unit Cost': it.unitCost || 0,
+      'Amount (PHP)': it.amount || 0
+    }));
+    const ws = XLSX.utils.json_to_sheet(rows);
+    const wb = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(wb, ws, f.formType);
+    XLSX.writeFile(wb, `DepEd_${f.formType}_${f.referenceNo.replace(/[^a-zA-Z0-9_-]/g, '_')}.xlsx`);
+  };
+
+  const renderFormTable = (list: SchoolFinancialForm[], emptyLabel: string) => {
+    const q = searchQuery.trim().toLowerCase();
+    const visible = list.filter(f =>
+      !q ||
+      f.referenceNo.toLowerCase().includes(q) ||
+      (f.payee || '').toLowerCase().includes(q) ||
+      (f.purpose || '').toLowerCase().includes(q) ||
+      f.fundSource.toLowerCase().includes(q)
+    );
+
+    if (visible.length === 0) {
+      return (
+        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
+          <FileText size={32} className="mx-auto text-slate-300 mb-3" />
+          <p className="text-sm font-black text-slate-700">{emptyLabel}</p>
+          <p className="text-xs text-slate-500 mt-1">
+            {canEdit ? 'Click the button above to encode a new official DepEd form.' : 'Records created by assigned finance personnel will appear here.'}
+          </p>
+        </div>
+      );
+    }
+
+    return (
+      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left border-collapse">
+            <thead>
+              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                <th className="px-4 py-3">Ref / Serial No.</th>
+                <th className="px-4 py-3">Date & Period</th>
+                <th className="px-4 py-3">Fund Source</th>
+                <th className="px-4 py-3">Payee / Purpose</th>
+                <th className="px-4 py-3 text-right">Amount</th>
+                <th className="px-4 py-3">Status</th>
+                <th className="px-4 py-3 text-right">Actions</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-xs">
+              {visible.map(f => (
+                <tr key={f.id} className="hover:bg-slate-50/70 transition-colors">
+                  <td className="px-4 py-3">
+                    <div className="font-mono font-black text-slate-900">{f.referenceNo}</div>
+                    <div className="text-[10px] text-slate-400 font-bold uppercase">{FORM_TYPE_META[f.formType].appendix}</div>
+                  </td>
+                  <td className="px-4 py-3 whitespace-nowrap">
+                    <div className="font-bold text-slate-800">{f.date}</div>
+                    <div className="text-[10px] text-slate-400">{f.period || f.fiscalYear}</div>
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className="inline-flex px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] whitespace-nowrap">
+                      {f.fundSource}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 max-w-xs">
+                    <div className="font-bold text-slate-800 truncate">{f.payee || f.awardedSupplier || '—'}</div>
+                    <div className="text-[11px] text-slate-500 truncate">{f.purpose || `${f.items?.length || 0} line item(s)`}</div>
+                  </td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <div className="font-mono font-black text-slate-900">{formatPHP(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount) : f.totalAmount)}</div>
+                    {f.formType === 'LR' && Number(f.cashAdvanceAmount || 0) > 0 && (
+                      <div className="text-[10px] text-slate-400">CA: {formatPHP(f.cashAdvanceAmount)}</div>
+                    )}
+                  </td>
+                  <td className="px-4 py-3">
+                    <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
+                      {f.status}
+                    </span>
+                  </td>
+                  <td className="px-4 py-3 text-right whitespace-nowrap">
+                    <div className="inline-flex items-center gap-1">
+                      <button
+                        onClick={() => setPrintingForm(f)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                        title="Print Official DepEd Form"
+                      >
+                        <Printer size={14} />
+                      </button>
+                      <button
+                        onClick={() => handleExportFormExcel(f)}
+                        className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                        title="Export Excel"
+                      >
+                        <FileSpreadsheet size={14} />
+                      </button>
+                      {canEdit && (f.status !== 'Approved' || canApprove) && (
+                        <button
+                          onClick={() => openEditForm(f)}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                          title="Edit"
+                        >
+                          <Edit2 size={14} />
+                        </button>
+                      )}
+                      {canEdit && f.status === 'Draft' && (
+                        <button
+                          onClick={() => handleStatusChange(f, 'Submitted')}
+                          className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                          title="Submit for Approval"
+                        >
+                          <Send size={14} />
+                        </button>
+                      )}
+                      {canApprove && (f.status === 'Submitted' || f.status === 'Reviewed') && (
+                        <>
+                          <button
+                            onClick={() => handleStatusChange(f, 'Approved')}
+                            className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                            title="Approve"
+                          >
+                            <CheckCircle size={14} />
+                          </button>
+                          <button
+                            onClick={() => handleStatusChange(f, 'Returned', 'Please review supporting receipts.')}
+                            className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 cursor-pointer"
+                            title="Return for Revision"
+                          >
+                            <RotateCcw size={14} />
+                          </button>
+                        </>
+                      )}
+                      {(canApprove || (canEdit && f.status === 'Draft' && f.createdBy === currentUser?.uid)) && (
+                        <button
+                          onClick={() => handleDeleteForm(f)}
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          title="Delete"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    );
+  };
+
+  if (!canView) {
+    return (
+      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
+          <Shield size={36} className="mx-auto text-slate-300 mb-3" />
+          <h2 className="text-base font-black text-slate-800 mb-1">Restricted Financial Access</h2>
+          <p className="text-xs text-slate-500 leading-relaxed mb-5">
+            DepEd School Finance &amp; MOOE Liquidation records are restricted to the System Administrator, School Head, and users explicitly assigned by the System Admin.
+          </p>
+          {onBack && (
+            <button onClick={onBack} className="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl cursor-pointer">
+              Go Back
+            </button>
+          )}
+        </div>
+      </div>
+    );
+  }
+
+  // Printable Official Form Mode
+  if (printingForm) {
+    const f = printingForm;
+    const meta = FORM_TYPE_META[f.formType];
+    return (
+      <div className="min-h-screen bg-slate-100 p-4 md:p-8 print:bg-white print:p-0">
+        <div className="max-w-4xl mx-auto mb-4 flex items-center justify-between print:hidden">
+          <button
+            onClick={() => setPrintingForm(null)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <ArrowLeft size={15} /> Back to Forms
+          </button>
+          <button
+            onClick={() => window.print()}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-sm"
+          >
+            <Printer size={15} /> Print Official Form
+          </button>
+        </div>
+
+        <div className="max-w-4xl mx-auto bg-white border border-slate-300 p-8 md:p-10 shadow-sm print:shadow-none print:border-0 print:p-4 text-slate-900 font-serif">
+          <div className="text-right text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500 mb-2">
+            {meta.appendix} • GAM for NGAs
+          </div>
+          <div className="text-center border-b-2 border-slate-900 pb-4 mb-5">
+            <p className="text-[11px] tracking-wide">Republic of the Philippines</p>
+            <p className="text-sm font-bold uppercase tracking-wider">Department of Education</p>
+            {(region || division) && (
+              <p className="text-[11px]">{[region, division].filter(Boolean).join(' • ')}</p>
+            )}
+            <p className="text-sm font-bold uppercase mt-0.5">{schoolName || `School ID: ${effectiveSchoolId}`}</p>
+            <h2 className="text-lg font-black uppercase tracking-widest mt-3">{meta.label}</h2>
+          </div>
+
+          <div className="grid grid-cols-2 gap-x-8 gap-y-1.5 text-xs font-sans mb-5">
+            <div><span className="font-bold">Fund Cluster / Source:</span> {f.fundSource}</div>
+            <div><span className="font-bold">Serial / {meta.short} No.:</span> <span className="font-mono font-bold">{f.referenceNo}</span></div>
+            <div><span className="font-bold">Responsibility Center:</span> {f.responsibilityCenter || schoolName || effectiveSchoolId}</div>
+            <div><span className="font-bold">Date:</span> {f.date} {f.period ? `(${f.period})` : ''}</div>
+            {f.payee && <div><span className="font-bold">Payee / Claimant:</span> {f.payee}</div>}
+            {f.tin && <div><span className="font-bold">TIN / Employee No.:</span> {f.tin}</div>}
+            {f.modeOfPayment && f.formType === 'DV' && <div><span className="font-bold">Mode of Payment:</span> {f.modeOfPayment}</div>}
+            {f.linkedRefNo && <div><span className="font-bold">Ref. Document No.:</span> {f.linkedRefNo}</div>}
+            <div className="col-span-2 mt-1"><span className="font-bold">Purpose / Particulars:</span> {f.purpose || '—'}</div>
+          </div>
+
+          <table className="w-full border-collapse border border-slate-800 text-[11px] font-sans mb-5">
+            <thead>
+              <tr className="bg-slate-100">
+                <th className="border border-slate-800 px-2 py-1.5 text-left">#</th>
+                <th className="border border-slate-800 px-2 py-1.5 text-left">{f.formType === 'PR' || f.formType === 'IAR' ? 'Unit' : 'Date / OR No.'}</th>
+                <th className="border border-slate-800 px-2 py-1.5 text-left">Description / Particulars</th>
+                <th className="border border-slate-800 px-2 py-1.5 text-left">UACS / Category</th>
+                {f.formType === 'AOQ' ? (
+                  <>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">{f.supplier1Name || 'Supplier 1'}</th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">{f.supplier2Name || 'Supplier 2'}</th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">{f.supplier3Name || 'Supplier 3'}</th>
+                  </>
+                ) : (
+                  <>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">Qty</th>
+                    <th className="border border-slate-800 px-2 py-1.5 text-right">Amount</th>
+                  </>
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {(f.items || []).map((it, i) => (
+                <tr key={it.id || i}>
+                  <td className="border border-slate-800 px-2 py-1.5">{i + 1}</td>
+                  <td className="border border-slate-800 px-2 py-1.5 whitespace-nowrap">
+                    {f.formType === 'PR' || f.formType === 'IAR' ? (it.unit || 'pc') : [it.date, it.orNo].filter(Boolean).join(' / ') || '—'}
+                  </td>
+                  <td className="border border-slate-800 px-2 py-1.5">
+                    <div className="font-semibold">{it.description || '—'}</div>
+                    {it.supplierOrPayee && <div className="text-[10px] text-slate-600">{it.supplierOrPayee}</div>}
+                  </td>
+                  <td className="border border-slate-800 px-2 py-1.5 text-[10px]">
+                    {it.category}{it.uacsCode ? ` (${it.uacsCode})` : ''}
+                  </td>
+                  {f.formType === 'AOQ' ? (
+                    <>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(it.quote1)}</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(it.quote2)}</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(it.quote3)}</td>
+                    </>
+                  ) : (
+                    <>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right">{it.quantity || 1}</td>
+                      <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(it.amount)}</td>
+                    </>
+                  )}
+                </tr>
+              ))}
+              <tr className="font-bold bg-slate-50">
+                <td colSpan={f.formType === 'AOQ' ? 4 : 5} className="border border-slate-800 px-2 py-2 text-right uppercase">Total Amount</td>
+                <td colSpan={f.formType === 'AOQ' ? 3 : 1} className="border border-slate-800 px-2 py-2 text-right font-mono">{formatPHP(f.totalAmount)}</td>
+              </tr>
+              {f.formType === 'LR' && (
+                <>
+                  <tr>
+                    <td colSpan={5} className="border border-slate-800 px-2 py-1.5 text-right">Amount of Cash Advance</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(f.cashAdvanceAmount)}</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="border border-slate-800 px-2 py-1.5 text-right">Amount Refunded (Excess Cash)</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(f.amountRefunded)}</td>
+                  </tr>
+                  <tr>
+                    <td colSpan={5} className="border border-slate-800 px-2 py-1.5 text-right">Amount to be Reimbursed</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(f.amountReimbursed)}</td>
+                  </tr>
+                </>
+              )}
+              {f.formType === 'DV' && (
+                <>
+                  <tr>
+                    <td colSpan={5} className="border border-slate-800 px-2 py-1.5 text-right">Less: Withholding Tax / Deductions</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(Number(f.withholdingTax || 0) + Number(f.deductions || 0))}</td>
+                  </tr>
+                  <tr className="font-bold">
+                    <td colSpan={5} className="border border-slate-800 px-2 py-1.5 text-right uppercase">Net Amount Paid</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(f.netAmount ?? f.totalAmount)}</td>
+                  </tr>
+                </>
+              )}
+            </tbody>
+          </table>
+
+          {f.formType === 'AOQ' && f.awardedSupplier && (
+            <p className="text-xs font-sans mb-5"><strong>Awarded / Lowest Calculated &amp; Responsive Supplier:</strong> {f.awardedSupplier}</p>
+          )}
+          {f.formType === 'IAR' && f.inspectionResult && (
+            <p className="text-xs font-sans mb-5"><strong>Inspection &amp; Acceptance Status:</strong> {f.inspectionResult}</p>
+          )}
+
+          <div className="grid grid-cols-3 gap-6 mt-10 pt-4 text-center font-sans text-xs">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Prepared / Claimed By:</p>
+              <div className="border-b border-slate-900 font-bold uppercase pb-0.5">{f.preparedByName || '_______________________'}</div>
+              <p className="text-[10px] mt-1">{f.preparedByDesignation || 'Disbursing Officer / ADAS'}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Certified Correct:</p>
+              <div className="border-b border-slate-900 font-bold uppercase pb-0.5">{f.certifiedByName || headOfSchool || '_______________________'}</div>
+              <p className="text-[10px] mt-1">{f.certifiedByDesignation || 'School Head / Principal'}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Approved / Received By:</p>
+              <div className="border-b border-slate-900 font-bold uppercase pb-0.5">{f.approvedByName || headOfSchool || '_______________________'}</div>
+              <p className="text-[10px] mt-1">{f.approvedByDesignation || 'Approving Authority / Auditor'}</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="w-full min-h-screen bg-slate-50 font-sans pb-16">
+      {/* FULL-WIDTH OFFICIAL PAGE HEADER — matches standardized header style across pages */}
+      <header className="w-full bg-white border-b border-slate-200 px-6 md:px-10 py-5 flex flex-col lg:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40 print:hidden">
+        <div className="flex items-center gap-4 min-w-0 w-full lg:w-auto">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer shrink-0"
+              title="Back"
+            >
+              <ArrowLeft size={16} />
+            </button>
+          )}
+          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200 shrink-0">
+            <Landmark size={20} className="stroke-[2.5]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-3">
+              DEPED MOOE &amp; FINANCIAL FORMS
+              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
+            </h1>
+            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5 truncate">
+              Liquidation Reports, Disbursement Vouchers, Procurement &amp; Budgets • SY {activeSchoolYear}
+            </p>
+          </div>
+        </div>
+
+        <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/60 w-full lg:w-auto overflow-x-auto shrink-0">
+          {[
+            { id: 'overview', label: 'Overview', icon: Coins },
+            { id: 'liquidation', label: 'Liquidation (LR)', icon: Receipt },
+            { id: 'forms', label: 'Other Forms', icon: FileText },
+            { id: 'mrd', label: 'MRD / FAR 4', icon: Layers },
+            ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users }] : []),
+            { id: 'audit', label: 'Audit Log', icon: History }
+          ].map(item => {
+            const Icon = item.icon;
+            return (
+              <button
+                key={item.id}
+                onClick={() => setTab(item.id as any)}
+                className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                  tab === item.id ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/40' : 'text-slate-500 hover:text-slate-900'
+                }`}
+              >
+                <Icon size={13} />
+                {item.label}
+              </button>
+            );
+          })}
+        </div>
+      </header>
+
+      {/* Toast Notification */}
+      {toast && (
+        <div className={`fixed bottom-6 right-6 z-[200] px-4 py-3 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 border ${
+          toast.type === 'success' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-rose-600 text-white border-rose-500'
+        }`}>
+          {toast.type === 'success' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
+          <span>{toast.text}</span>
+        </div>
+      )}
+
+      <div className="px-6 md:px-10 py-6 space-y-6">
+        {/* Filter Strip */}
+        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <select
+              value={selectedFiscalYear}
+              onChange={e => setSelectedFiscalYear(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="ALL">All Fiscal Years</option>
+              {[2024, 2025, 2026, 2027, 2028].map(y => (
+                <option key={y} value={String(y)}>FY {y}</option>
+              ))}
+            </select>
+            <select
+              value={selectedFundFilter}
+              onChange={e => setSelectedFundFilter(e.target.value)}
+              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="ALL">All Fund Sources</option>
+              {DEPED_FUND_SOURCES.map(fs => (
+                <option key={fs} value={fs}>{fs}</option>
+              ))}
+            </select>
+            {!canEdit && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-black uppercase tracking-wider">
+                <Eye size={12} /> Read-Only Access
+              </span>
+            )}
+          </div>
+          {canEdit && (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                onClick={() => {
+                  setEditingAllotment(null);
+                  setAllotmentForm({
+                    fiscalYear: selectedFiscalYear === 'ALL' ? String(new Date().getFullYear()) : selectedFiscalYear,
+                    month: 'Annual',
+                    fundSource: 'MOOE - Regular',
+                    category: 'Office Supplies Expenses',
+                    uacsCode: '5020301000',
+                    allottedAmount: '',
+                    releasedAmount: '',
+                    referenceNo: '',
+                    remarks: ''
+                  });
+                  setShowAllotmentModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                <Wallet size={14} className="text-emerald-600" /> Add MOOE Allotment
+              </button>
+              <button
+                onClick={() => openNewForm(tab === 'forms' ? selectedFormTypeTab : 'LR')}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+              >
+                <Plus size={14} /> New {tab === 'forms' ? FORM_TYPE_META[selectedFormTypeTab].short : 'Liquidation Report'}
+              </button>
+            </div>
+          )}
+        </div>
+
+        {/* ================= OVERVIEW TAB ================= */}
+        {tab === 'overview' && (
+          <div className="space-y-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total MOOE Allotment</p>
+                <p className="text-xl font-black text-slate-900 mt-1 font-mono">{formatPHP(kpis.totalAllotted)}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Released: {formatPHP(kpis.totalReleased)}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600">Total Liquidated (LR)</p>
+                <p className="text-xl font-black text-emerald-700 mt-1 font-mono">{formatPHP(kpis.totalLiquidated)}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Approved: {formatPHP(kpis.totalApprovedLiquidated)}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-indigo-600">Total Disbursed (DV)</p>
+                <p className="text-xl font-black text-indigo-700 mt-1 font-mono">{formatPHP(kpis.totalDisbursed)}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Cash Advances: {formatPHP(kpis.totalCashAdvance)}</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-600">Remaining Balance</p>
+                <p className="text-xl font-black text-amber-700 mt-1 font-mono">{formatPHP(kpis.remainingBalance)}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Liquidation Rate: {kpis.liquidationRate.toFixed(1)}%</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Pending Review</p>
+                <p className="text-xl font-black text-slate-900 mt-1">{kpis.pendingReview}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Total Forms: {kpis.totalForms}</p>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+              {/* Utilization Chart */}
+              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+                <div className="flex items-center justify-between mb-4">
+                  <div>
+                    <h3 className="text-sm font-black text-slate-900">Monthly Fund Utilization</h3>
+                    <p className="text-[11px] text-slate-500">Released allotment vs. Liquidated (LR) &amp; Disbursed (DV)</p>
+                  </div>
+                </div>
+                <div className="h-72 w-full">
+                  <ResponsiveContainer width="100%" height="100%">
+                    <BarChart data={monthlyChartData}>
+                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
+                      <Tooltip formatter={(v: any) => formatPHP(Number(v))} />
+                      <Legend wrapperStyle={{ fontSize: 11 }} />
+                      <Bar dataKey="released" name="Released" fill="#94a3b8" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="liquidated" name="Liquidated (LR)" fill="#10b981" radius={[4, 4, 0, 0]} />
+                      <Bar dataKey="disbursed" name="Disbursed (DV)" fill="#4f46e5" radius={[4, 4, 0, 0]} />
+                    </BarChart>
+                  </ResponsiveContainer>
+                </div>
+              </div>
+
+              {/* Quick Create DepEd Forms */}
+              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
+                <h3 className="text-sm font-black text-slate-900">Official DepEd Financial Forms</h3>
+                <p className="text-[11px] text-slate-500">Quick-open any standard school financial or procurement form</p>
+                <div className="grid grid-cols-1 gap-2 pt-1">
+                  {(Object.keys(FORM_TYPE_META) as DepEdFinancialFormType[]).map(code => {
+                    const m = FORM_TYPE_META[code];
+                    const count = filteredForms.filter(f => f.formType === code).length;
+                    return (
+                      <div key={code} className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 transition">
+                        <div className="min-w-0">
+                          <div className="flex items-center gap-2">
+                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${m.color}`}>{m.short}</span>
+                            <span className="text-xs font-bold text-slate-800 truncate">{m.label}</span>
+                          </div>
+                          <p className="text-[10px] text-slate-500 truncate mt-0.5">{m.appendix} • {count} record(s)</p>
+                        </div>
+                        <button
+                          onClick={() => {
+                            if (canEdit) {
+                              openNewForm(code);
+                            } else if (code === 'LR') {
+                              setTab('liquidation');
+                            } else {
+                              setSelectedFormTypeTab(code);
+                              setTab('forms');
+                            }
+                          }}
+                          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 hover:text-white text-[10px] font-black uppercase text-slate-700 transition cursor-pointer shrink-0"
+                        >
+                          {canEdit ? '+ New' : 'View'}
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+
+            {/* Allotments Table */}
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                <div>
+                  <h3 className="text-sm font-black text-slate-900">MOOE &amp; School Fund Allotments</h3>
+                  <p className="text-[11px] text-slate-500">Tracked budgets by object of expenditure / UACS</p>
+                </div>
+              </div>
+              {filteredAllotments.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-500">
+                  No budget allotments recorded yet for the selected filters.
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        <th className="px-4 py-3">Period</th>
+                        <th className="px-4 py-3">Fund Source</th>
+                        <th className="px-4 py-3">Category / UACS</th>
+                        <th className="px-4 py-3">Sub-ARO / Ref</th>
+                        <th className="px-4 py-3 text-right">Allotted</th>
+                        <th className="px-4 py-3 text-right">Released</th>
+                        {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {filteredAllotments.map(a => (
+                        <tr key={a.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">{a.month} {a.fiscalYear}</td>
+                          <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">{a.fundSource}</span></td>
+                          <td className="px-4 py-3">
+                            <div className="font-bold text-slate-800">{a.category}</div>
+                            {a.uacsCode && <div className="text-[10px] font-mono text-slate-400">UACS: {a.uacsCode}</div>}
+                          </td>
+                          <td className="px-4 py-3 font-mono text-slate-600">{a.referenceNo || '—'}</td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-slate-800">{formatPHP(a.allottedAmount)}</td>
+                          <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700">{formatPHP(a.releasedAmount)}</td>
+                          {canEdit && (
+                            <td className="px-4 py-3 text-right whitespace-nowrap">
+                              <button
+                                onClick={() => {
+                                  setEditingAllotment(a);
+                                  setAllotmentForm({
+                                    fiscalYear: a.fiscalYear,
+                                    month: a.month,
+                                    fundSource: a.fundSource,
+                                    category: a.category,
+                                    uacsCode: a.uacsCode || '',
+                                    allottedAmount: String(a.allottedAmount),
+                                    releasedAmount: String(a.releasedAmount),
+                                    referenceNo: a.referenceNo || '',
+                                    remarks: a.remarks || ''
+                                  });
+                                  setShowAllotmentModal(true);
+                                }}
+                                className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer"
+                              >
+                                <Edit2 size={14} />
+                              </button>
+                              {canApprove && (
+                                <button onClick={() => handleDeleteAllotment(a)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                                  <Trash2 size={14} />
+                                </button>
+                              )}
+                            </td>
+                          )}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* ================= LIQUIDATION REPORT TAB ================= */}
+        {tab === 'liquidation' && (
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900">DepEd Liquidation Reports (Appendix 44)</h2>
+                <p className="text-xs text-slate-500">Liquidate MOOE, SBFP, SEF, and school cash advances with itemized receipts and printable official format.</p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Search LR no., payee, purpose..."
+                  className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+            {renderFormTable(filteredForms.filter(f => f.formType === 'LR'), 'No Liquidation Reports encoded yet.')}
+          </div>
+        )}
+
+        {/* ================= OTHER DEPED FORMS TAB ================= */}
+        {tab === 'forms' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2">
+              {(['DV', 'PR', 'AOQ', 'IAR', 'RER', 'CDR'] as DepEdFinancialFormType[]).map(code => {
+                const m = FORM_TYPE_META[code];
+                const cnt = filteredForms.filter(f => f.formType === code).length;
+                return (
+                  <button
+                    key={code}
+                    onClick={() => setSelectedFormTypeTab(code)}
+                    className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+                      selectedFormTypeTab === code
+                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
+                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                    }`}
+                  >
+                    <span>{m.short} — {m.label}</span>
+                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${selectedFormTypeTab === code ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                      {cnt}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900">
+                  {FORM_TYPE_META[selectedFormTypeTab].label} ({FORM_TYPE_META[selectedFormTypeTab].appendix})
+                </h2>
+                <p className="text-xs text-slate-500">{FORM_TYPE_META[selectedFormTypeTab].desc}</p>
+              </div>
+              <div className="relative w-full sm:w-64">
+                <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={e => setSearchQuery(e.target.value)}
+                  placeholder="Search reference, payee..."
+                  className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+            {renderFormTable(
+              filteredForms.filter(f => f.formType === selectedFormTypeTab),
+              `No ${FORM_TYPE_META[selectedFormTypeTab].label} records yet.`
+            )}
+          </div>
+        )}
+
+        {/* ================= MRD / FAR NO. 4 SUMMARY TAB ================= */}
+        {tab === 'mrd' && (
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-black text-slate-900">Monthly Report of Disbursements (FAR No. 4 Summary)</h2>
+                <p className="text-xs text-slate-500">Auto-consolidated totals by UACS object of expenditure across allotments, DVs, RERs, and Liquidation Reports.</p>
+              </div>
+              <button
+                onClick={handleExportMRDExcel}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+              >
+                <Download size={14} /> Export Excel
+              </button>
+            </div>
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3">UACS Code</th>
+                      <th className="px-4 py-3">Object of Expenditure</th>
+                      <th className="px-4 py-3 text-right">Allotted / Released</th>
+                      <th className="px-4 py-3 text-right">Disbursed (DV)</th>
+                      <th className="px-4 py-3 text-right">Liquidated (LR/RER)</th>
+                      <th className="px-4 py-3 text-right">Balance</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {categorySummary.length === 0 ? (
+                      <tr><td colSpan={6} className="p-8 text-center text-slate-500">No financial records yet to summarize.</td></tr>
+                    ) : categorySummary.map(row => (
+                      <tr key={row.category} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 font-mono text-slate-500">{row.uacs || '—'}</td>
+                        <td className="px-4 py-3 font-bold text-slate-800">{row.category}</td>
+                        <td className="px-4 py-3 text-right font-mono">{formatPHP(row.allotted)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-indigo-700">{formatPHP(row.disbursed)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-emerald-700 font-bold">{formatPHP(row.liquidated)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">{formatPHP(Math.max(0, row.allotted - row.liquidated))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= ASSIGNED USERS TAB (System Admin) ================= */}
+        {tab === 'assignments' && canManageAssignments && (
+          <div className="space-y-6">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+              <div>
+                <h2 className="text-base font-black text-slate-900">Assign Authorized Users (System Admin Control)</h2>
+                <p className="text-xs text-slate-500 mt-0.5">
+                  Delegate who can create/edit/submit MOOE Liquidation &amp; DepEd financial forms, view read-only reports, or manage school-wide ADAS/AO/PDO tasks.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
+                <div className="md:col-span-5">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">Select Registered School User</label>
+                  <select
+                    value={assignEmailInput}
+                    onChange={e => setAssignEmailInput(e.target.value)}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="">-- Choose staff / teacher --</option>
+                    {schoolUsers.map(u => (
+                      <option key={u.uid} value={u.email}>
+                        {u.displayName || u.email} ({u.role.replace('_', ' ')}{u.adminDesignation ? ` • ${u.adminDesignation}` : ''}) — {u.email}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+                <div className="md:col-span-4">
+                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">Permission Role</label>
+                  <select
+                    value={assignGroup}
+                    onChange={e => setAssignGroup(e.target.value as any)}
+                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="editor">Finance Editor (Create, Edit &amp; Submit MOOE Forms)</option>
+                    <option value="viewer">Finance Viewer (Read-Only &amp; Exports)</option>
+                    <option value="task_manager">Admin Task Manager (Manage ADAS/AO/PDO Tasks)</option>
+                  </select>
+                </div>
+                <div className="md:col-span-3">
+                  <button
+                    onClick={handleAssignUser}
+                    className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
+                  >
+                    <Plus size={14} /> Assign User
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+              {[
+                { key: 'editor' as const, title: 'Assigned Finance Editors', desc: 'Can encode allotments, Liquidation Reports, DV, PR, AOQ, IAR, RER & CDR', emails: financeConfig.financeEditorEmails, badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
+                { key: 'viewer' as const, title: 'Assigned Finance Viewers', desc: 'Read-only access to MOOE balances, forms, prints, and exports', emails: financeConfig.financeViewerEmails, badge: 'bg-sky-50 text-sky-700 border-sky-200' },
+                { key: 'task_manager' as const, title: 'Admin Task Managers', desc: 'Can assign, review, and oversee ADAS, AO, and PDO tasks', emails: financeConfig.adminTaskManagerEmails, badge: 'bg-violet-50 text-violet-700 border-violet-200' }
+              ].map(group => (
+                <div key={group.key} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col">
+                  <div className="mb-3">
+                    <h3 className="text-sm font-black text-slate-900">{group.title}</h3>
+                    <p className="text-[11px] text-slate-500 mt-0.5">{group.desc}</p>
+                  </div>
+                  <div className="space-y-2 flex-1">
+                    {group.emails.length === 0 ? (
+                      <p className="text-xs text-slate-400 italic py-4 text-center">No users assigned yet.</p>
+                    ) : group.emails.map(em => {
+                      const matched = schoolUsers.find(u => (u.email || '').toLowerCase() === em);
+                      return (
+                        <div key={em} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                          <div className="min-w-0">
+                            <p className="text-xs font-bold text-slate-800 truncate">{matched?.displayName || em}</p>
+                            <p className="text-[10px] text-slate-500 truncate">{em}</p>
+                          </div>
+                          <button
+                            onClick={() => handleRemoveAssigned(em, group.key)}
+                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer shrink-0"
+                            title="Remove assignment"
+                          >
+                            <Trash2 size={14} />
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* ================= AUDIT LOG TAB ================= */}
+        {tab === 'audit' && (
+          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="px-5 py-4 border-b border-slate-100">
+              <h2 className="text-sm font-black text-slate-900">School Finance Audit Trail</h2>
+              <p className="text-xs text-slate-500">Immutable record of allotments, financial form changes, approvals, and user assignments.</p>
+            </div>
+            {auditLogs.length === 0 ? (
+              <div className="p-10 text-center text-xs text-slate-500">No audit entries yet.</div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3">Timestamp</th>
+                      <th className="px-4 py-3">Action</th>
+                      <th className="px-4 py-3">Details</th>
+                      <th className="px-4 py-3">Performed By</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {auditLogs.map(log => (
+                      <tr key={log.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                          {new Date(log.timestamp).toLocaleString()}
+                        </td>
+                        <td className="px-4 py-3">
+                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-black uppercase">
+                            {log.actionType.replace(/_/g, ' ')}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-slate-700">{log.details}</td>
+                        <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{log.performedByName}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
+      {/* ================= ALLOTMENT MODAL ================= */}
+      {showAllotmentModal && (
+        <div className="fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
+          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+                {editingAllotment ? 'Edit MOOE Allotment' : 'Add MOOE / Fund Allotment'}
+              </h3>
+              <button onClick={() => setShowAllotmentModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 cursor-pointer"><X size={18} /></button>
+            </div>
+            <form onSubmit={handleSaveAllotment} className="p-6 space-y-4 text-xs">
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Fiscal Year</label>
+                  <select value={allotmentForm.fiscalYear} onChange={e => setAllotmentForm(p => ({ ...p, fiscalYear: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                    {[2024, 2025, 2026, 2027, 2028].map(y => <option key={y} value={String(y)}>{y}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Month / Period</label>
+                  <select value={allotmentForm.month} onChange={e => setAllotmentForm(p => ({ ...p, month: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                    <option value="Annual">Annual</option>
+                    {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Fund Source</label>
+                <select value={allotmentForm.fundSource} onChange={e => setAllotmentForm(p => ({ ...p, fundSource: e.target.value as DepEdFundSource }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                  {DEPED_FUND_SOURCES.map(fs => <option key={fs} value={fs}>{fs}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Object of Expenditure / Category</label>
+                <select
+                  value={allotmentForm.category}
+                  onChange={e => {
+                    const cat = DEPED_EXPENSE_CATEGORIES.find(c => c.name === e.target.value);
+                    setAllotmentForm(p => ({ ...p, category: e.target.value, uacsCode: cat?.uacs || '' }));
+                  }}
+                  className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold"
+                >
+                  {DEPED_EXPENSE_CATEGORIES.map(c => <option key={c.name} value={c.name}>{c.name} ({c.uacs})</option>)}
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Allotted Amount (PHP) *</label>
+                  <input type="number" step="0.01" required value={allotmentForm.allottedAmount} onChange={e => setAllotmentForm(p => ({ ...p, allottedAmount: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl font-mono" placeholder="0.00" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Released Amount (PHP)</label>
+                  <input type="number" step="0.01" value={allotmentForm.releasedAmount} onChange={e => setAllotmentForm(p => ({ ...p, releasedAmount: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl font-mono" placeholder="Defaults to allotted" />
+                </div>
+              </div>
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Sub-ARO / Check / Reference No.</label>
+                <input type="text" value={allotmentForm.referenceNo} onChange={e => setAllotmentForm(p => ({ ...p, referenceNo: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl" placeholder="e.g., Sub-ARO-2026-001" />
+              </div>
+              <div className="flex justify-end gap-2 pt-2">
+                <button type="button" onClick={() => setShowAllotmentModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 cursor-pointer">Cancel</button>
+                <button type="submit" disabled={saving} className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer flex items-center gap-1.5">
+                  {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save Allotment
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* ================= FINANCIAL FORM BUILDER MODAL ================= */}
+      {showFormModal && (
+        <div className="fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-2 md:p-4">
+          <div className="bg-white rounded-3xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+                  {editingForm ? 'Edit' : 'New'} {FORM_TYPE_META[formState.formType].label} ({FORM_TYPE_META[formState.formType].appendix})
+                </h3>
+                <p className="text-[11px] text-slate-500">{FORM_TYPE_META[formState.formType].desc}</p>
+              </div>
+              <button onClick={() => setShowFormModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 cursor-pointer"><X size={18} /></button>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Form Type</label>
+                  <select value={formState.formType} onChange={e => setFormState(p => ({ ...p, formType: e.target.value as DepEdFinancialFormType }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                    {(Object.keys(FORM_TYPE_META) as DepEdFinancialFormType[]).map(k => <option key={k} value={k}>{k} — {FORM_TYPE_META[k].label}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Serial / Reference No. *</label>
+                  <input type="text" value={formState.referenceNo} onChange={e => setFormState(p => ({ ...p, referenceNo: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl font-mono font-bold" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Date</label>
+                  <input type="date" value={formState.date} onChange={e => setFormState(p => ({ ...p, date: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Fund Source</label>
+                  <select value={formState.fundSource} onChange={e => setFormState(p => ({ ...p, fundSource: e.target.value as DepEdFundSource }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                    {DEPED_FUND_SOURCES.map(fs => <option key={fs} value={fs}>{fs}</option>)}
+                  </select>
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">{formState.formType === 'AOQ' ? 'Awarded Supplier' : 'Payee / Claimant / Supplier'}</label>
+                  <input
+                    type="text"
+                    value={formState.formType === 'AOQ' ? formState.awardedSupplier : formState.payee}
+                    onChange={e => setFormState(p => formState.formType === 'AOQ' ? { ...p, awardedSupplier: e.target.value } : { ...p, payee: e.target.value })}
+                    className="w-full p-2.5 border border-slate-200 rounded-xl"
+                    placeholder="Name of payee or supplier"
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">TIN / Reference Doc No.</label>
+                  <input
+                    type="text"
+                    value={formState.formType === 'AOQ' || formState.formType === 'IAR' ? formState.linkedRefNo : formState.tin}
+                    onChange={e => setFormState(p => (formState.formType === 'AOQ' || formState.formType === 'IAR') ? { ...p, linkedRefNo: e.target.value } : { ...p, tin: e.target.value })}
+                    className="w-full p-2.5 border border-slate-200 rounded-xl font-mono"
+                    placeholder={formState.formType === 'AOQ' ? 'PR No.' : formState.formType === 'IAR' ? 'PO / Invoice No.' : '000-000-000'}
+                  />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Period / Mode</label>
+                  {formState.formType === 'DV' ? (
+                    <select value={formState.modeOfPayment} onChange={e => setFormState(p => ({ ...p, modeOfPayment: e.target.value as any }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                      <option>MDS Check</option>
+                      <option>Commercial Check</option>
+                      <option>ADA</option>
+                      <option>Cash</option>
+                      <option>Petty Cash</option>
+                    </select>
+                  ) : (
+                    <input type="text" value={formState.period} onChange={e => setFormState(p => ({ ...p, period: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl" placeholder="e.g., December 2026" />
+                  )}
+                </div>
+              </div>
+
+              {formState.formType === 'AOQ' && (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-violet-50/60 border border-violet-100 rounded-2xl p-3">
+                  <input value={formState.supplier1Name} onChange={e => setFormState(p => ({ ...p, supplier1Name: e.target.value }))} placeholder="Supplier 1 Name" className="p-2 bg-white border border-violet-200 rounded-xl font-semibold" />
+                  <input value={formState.supplier2Name} onChange={e => setFormState(p => ({ ...p, supplier2Name: e.target.value }))} placeholder="Supplier 2 Name" className="p-2 bg-white border border-violet-200 rounded-xl font-semibold" />
+                  <input value={formState.supplier3Name} onChange={e => setFormState(p => ({ ...p, supplier3Name: e.target.value }))} placeholder="Supplier 3 Name" className="p-2 bg-white border border-violet-200 rounded-xl font-semibold" />
+                </div>
+              )}
+
+              <div>
+                <label className="font-bold text-slate-600 block mb-1">Purpose / Particulars</label>
+                <textarea rows={2} value={formState.purpose} onChange={e => setFormState(p => ({ ...p, purpose: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl" placeholder="Describe the school expense, liquidation purpose, or procurement request..." />
+              </div>
+
+              {/* Line Items Builder */}
+              <div className="border border-slate-200 rounded-2xl overflow-hidden">
+                <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
+                  <span className="font-black uppercase tracking-wider text-[10px] text-slate-600">Itemized Particulars / Receipts ({formState.items.length})</span>
+                  <button
+                    type="button"
+                    onClick={() => setFormState(p => ({ ...p, items: [...p.items, emptyItem()] }))}
+                    className="inline-flex items-center gap-1 px-2.5 py-1 bg-indigo-600 text-white rounded-lg text-[10px] font-black cursor-pointer"
+                  >
+                    <Plus size={12} /> Add Line
+                  </button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse">
+                    <thead>
+                      <tr className="bg-white border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400">
+                        <th className="px-2 py-2">OR / Date</th>
+                        <th className="px-2 py-2">Description</th>
+                        <th className="px-2 py-2">Category</th>
+                        <th className="px-2 py-2 w-16">Qty</th>
+                        <th className="px-2 py-2 w-24">Unit Cost</th>
+                        {formState.formType === 'AOQ' ? (
+                          <>
+                            <th className="px-2 py-2 w-24">Quote 1</th>
+                            <th className="px-2 py-2 w-24">Quote 2</th>
+                            <th className="px-2 py-2 w-24">Quote 3</th>
+                          </>
+                        ) : (
+                          <th className="px-2 py-2 w-28">Amount</th>
+                        )}
+                        <th className="px-2 py-2 w-8"></th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {formState.items.map((it, idx) => (
+                        <tr key={it.id}>
+                          <td className="px-2 py-1.5">
+                            <input type="text" value={it.orNo || ''} onChange={e => updateItem(idx, { orNo: e.target.value })} placeholder="OR #" className="w-24 p-1.5 border border-slate-200 rounded-lg font-mono text-[11px]" />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input type="text" value={it.description} onChange={e => updateItem(idx, { description: e.target.value })} placeholder="Item / Expense description" className="w-full min-w-[160px] p-1.5 border border-slate-200 rounded-lg text-[11px]" />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <select value={it.category} onChange={e => updateItem(idx, { category: e.target.value })} className="p-1.5 border border-slate-200 rounded-lg text-[11px] bg-slate-50 max-w-[165px]">
+                              {DEPED_EXPENSE_CATEGORIES.map(c => <option key={c.name} value={c.name}>{c.name}</option>)}
+                            </select>
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input type="number" min="0" value={it.quantity ?? 1} onChange={e => updateItem(idx, { quantity: Number(e.target.value) })} className="w-16 p-1.5 border border-slate-200 rounded-lg text-right font-mono text-[11px]" />
+                          </td>
+                          <td className="px-2 py-1.5">
+                            <input type="number" step="0.01" min="0" value={it.unitCost ?? 0} onChange={e => updateItem(idx, { unitCost: Number(e.target.value) })} className="w-24 p-1.5 border border-slate-200 rounded-lg text-right font-mono text-[11px]" />
+                          </td>
+                          {formState.formType === 'AOQ' ? (
+                            <>
+                              <td className="px-2 py-1.5"><input type="number" step="0.01" value={it.quote1 ?? 0} onChange={e => updateItem(idx, { quote1: Number(e.target.value), amount: Math.min(Number(e.target.value) || Infinity, it.quote2 || Infinity, it.quote3 || Infinity) === Infinity ? 0 : Math.min(Number(e.target.value) || Infinity, it.quote2 || Infinity, it.quote3 || Infinity) })} className="w-24 p-1.5 border border-slate-200 rounded-lg text-right font-mono text-[11px]" /></td>
+                              <td className="px-2 py-1.5"><input type="number" step="0.01" value={it.quote2 ?? 0} onChange={e => updateItem(idx, { quote2: Number(e.target.value) })} className="w-24 p-1.5 border border-slate-200 rounded-lg text-right font-mono text-[11px]" /></td>
+                              <td className="px-2 py-1.5"><input type="number" step="0.01" value={it.quote3 ?? 0} onChange={e => updateItem(idx, { quote3: Number(e.target.value) })} className="w-24 p-1.5 border border-slate-200 rounded-lg text-right font-mono text-[11px]" /></td>
+                            </>
+                          ) : (
+                            <td className="px-2 py-1.5">
+                              <input type="number" step="0.01" min="0" value={it.amount} onChange={e => updateItem(idx, { amount: Number(e.target.value) })} className="w-28 p-1.5 border border-slate-200 rounded-lg text-right font-mono font-bold text-[11px]" />
+                            </td>
+                          )}
+                          <td className="px-2 py-1.5 text-center">
+                            {formState.items.length > 1 && (
+                              <button type="button" onClick={() => setFormState(p => ({ ...p, items: p.items.filter((_, i) => i !== idx) }))} className="text-slate-400 hover:text-rose-600 cursor-pointer"><Trash2 size={13} /></button>
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* Totals & Calculations */}
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-slate-50 border border-slate-200 rounded-2xl p-4">
+                {formState.formType === 'LR' && (
+                  <>
+                    <div>
+                      <label className="font-bold text-slate-600 block mb-1">Cash Advance Amount</label>
+                      <input type="number" step="0.01" value={formState.cashAdvanceAmount} onChange={e => setFormState(p => ({ ...p, cashAdvanceAmount: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl bg-white font-mono" placeholder="0.00" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-500 text-[10px] uppercase">Total Spent</p>
+                      <p className="text-lg font-black text-slate-900 font-mono mt-1">{formatPHP(formTotals.itemsTotal)}</p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-emerald-600 text-[10px] uppercase">To Refund (Excess)</p>
+                      <p className="text-lg font-black text-emerald-700 font-mono mt-1">{formatPHP(formTotals.amountRefunded)}</p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-rose-600 text-[10px] uppercase">To Reimburse</p>
+                      <p className="text-lg font-black text-rose-700 font-mono mt-1">{formatPHP(formTotals.amountReimbursed)}</p>
+                    </div>
+                  </>
+                )}
+                {formState.formType === 'DV' && (
+                  <>
+                    <div>
+                      <label className="font-bold text-slate-600 block mb-1">Withholding Tax (EWT/VAT)</label>
+                      <input type="number" step="0.01" value={formState.withholdingTax} onChange={e => setFormState(p => ({ ...p, withholdingTax: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl bg-white font-mono" placeholder="0.00" />
+                    </div>
+                    <div>
+                      <label className="font-bold text-slate-600 block mb-1">Other Deductions</label>
+                      <input type="number" step="0.01" value={formState.deductions} onChange={e => setFormState(p => ({ ...p, deductions: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl bg-white font-mono" placeholder="0.00" />
+                    </div>
+                    <div>
+                      <p className="font-bold text-slate-500 text-[10px] uppercase">Gross Amount</p>
+                      <p className="text-lg font-black text-slate-900 font-mono mt-1">{formatPHP(formTotals.itemsTotal)}</p>
+                    </div>
+                    <div>
+                      <p className="font-bold text-indigo-600 text-[10px] uppercase">Net Amount Payable</p>
+                      <p className="text-lg font-black text-indigo-700 font-mono mt-1">{formatPHP(formTotals.netAmount)}</p>
+                    </div>
+                  </>
+                )}
+                {formState.formType !== 'LR' && formState.formType !== 'DV' && (
+                  <div className="md:col-span-4 flex items-center justify-between">
+                    <span className="font-black uppercase tracking-wider text-slate-500">Grand Total</span>
+                    <span className="text-2xl font-black text-slate-900 font-mono">{formatPHP(formTotals.itemsTotal)}</span>
+                  </div>
+                )}
+              </div>
+
+              {/* Signatories */}
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Prepared By</label>
+                  <input value={formState.preparedByName} onChange={e => setFormState(p => ({ ...p, preparedByName: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Certified Correct (School Head)</label>
+                  <input value={formState.certifiedByName} onChange={e => setFormState(p => ({ ...p, certifiedByName: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl" />
+                </div>
+                <div>
+                  <label className="font-bold text-slate-600 block mb-1">Approved / Received By</label>
+                  <input value={formState.approvedByName} onChange={e => setFormState(p => ({ ...p, approvedByName: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl" />
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-end gap-2 shrink-0">
+              <button type="button" onClick={() => setShowFormModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">Cancel</button>
+              <button type="button" disabled={saving} onClick={() => handleSaveForm('Draft')} className="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-800 cursor-pointer">
+                Save as Draft
+              </button>
+              <button type="button" disabled={saving} onClick={() => handleSaveForm('Submitted')} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                <Send size={13} /> Save &amp; Submit
+              </button>
+              {canApprove && (
+                <button type="button" disabled={saving} onClick={() => handleSaveForm('Approved')} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                  <Check size={14} /> Save &amp; Approve
+                </button>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

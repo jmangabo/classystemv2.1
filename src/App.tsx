@@ -95,7 +95,9 @@ import {
   ScanBarcode,
   Usb,
   Volume2,
-  VolumeX
+  VolumeX,
+  Landmark,
+  ClipboardList
 } from "lucide-react";
 
 import { ThemeCustomizerModal, DEFAULT_THEME_SETTINGS, SystemThemeSettings } from "./components/ThemeCustomizerModal";
@@ -114,6 +116,8 @@ import {
   AralRole
 } from "./components/AralData";
 import DTR from "./components/DTR";
+import { MOOELiquidationView } from "./components/MOOELiquidationView";
+import { AdminTasksView } from "./components/AdminTasksView";
 import { getSubjectRecordConfig, getComponentItemInfo } from "./lib/calculations";
 
 const formatGradeSection = (gradeLevel?: string | number, sectionName?: string) => {
@@ -532,7 +536,7 @@ import {
   arrayRemove
 } from "firebase/firestore";
 import { auth, db, handleFirestoreError, safeGetDoc as getDoc, safeGetDocs as getDocs } from "./firebase";
-import { Subject, Student, Course, TermNumber, RatedValue, Section, UserProfile, School, Eligibility, AnecdotalRecord, AralClass, AttendanceScanLog } from "./types";
+import { Subject, Student, Course, TermNumber, RatedValue, Section, UserProfile, School, Eligibility, AnecdotalRecord, AralClass, AttendanceScanLog, AdminDesignation } from "./types";
 import { formatStudentName, capitalizeName, capitalizeFirst, getSubjectSortScore, printHTMLContent, isTleSubject, getTleDisplayName } from "./utils";
 import { INITIAL_STUDENTS, DEFAULT_TERM_DATA } from "./constants";
 import { AttendanceCard } from "./components/AttendanceCard";
@@ -2970,6 +2974,9 @@ export default function App() {
   const [globalSettings, setGlobalSettings] = useState<any>(null);
   const [isAuthorizedCashier, setIsAuthorizedCashier] = useState(false);
   const [isAssignedPtaTeacher, setIsAssignedPtaTeacher] = useState(false);
+  const [isAssignedFinanceEditor, setIsAssignedFinanceEditor] = useState(false);
+  const [isAssignedFinanceViewer, setIsAssignedFinanceViewer] = useState(false);
+  const [isAdminTaskManager, setIsAdminTaskManager] = useState(false);
   const [confirmYearEndUnfinalize, setConfirmYearEndUnfinalize] = useState(false);
   const [confirmFinalizeSection, setConfirmFinalizeSection] = useState(false);
 
@@ -3204,6 +3211,48 @@ export default function App() {
     return unsub;
   }, [currentUser, userProfile]);
 
+  useEffect(() => {
+    if (!currentUser || !userProfile) {
+      setIsAssignedFinanceEditor(false);
+      setIsAssignedFinanceViewer(false);
+      setIsAdminTaskManager(false);
+      return;
+    }
+    if (userProfile.role === 'admin' || userProfile.role === 'system_admin') {
+      setIsAssignedFinanceEditor(true);
+      setIsAssignedFinanceViewer(true);
+      setIsAdminTaskManager(true);
+      return;
+    }
+    if (userProfile.role === 'school_head') {
+      setIsAssignedFinanceEditor(true);
+      setIsAssignedFinanceViewer(true);
+      setIsAdminTaskManager(true);
+      return;
+    }
+    const schoolId = userProfile.schoolId || 'default_school';
+    const userEmail = (currentUser.email || '').trim().toLowerCase();
+    const unsub = onSnapshot(doc(db, 'settings', `finance_config_${schoolId}`), (snap) => {
+      if (snap.exists()) {
+        const cfg = snap.data();
+        const editors = (cfg.financeEditorEmails || []).map((e: string) => String(e).trim().toLowerCase());
+        const viewers = (cfg.financeViewerEmails || []).map((e: string) => String(e).trim().toLowerCase());
+        const taskMgrs = (cfg.adminTaskManagerEmails || []).map((e: string) => String(e).trim().toLowerCase());
+        const canEdit = editors.includes(userEmail);
+        setIsAssignedFinanceEditor(canEdit);
+        setIsAssignedFinanceViewer(canEdit || viewers.includes(userEmail));
+        setIsAdminTaskManager(taskMgrs.includes(userEmail));
+      } else {
+        setIsAssignedFinanceEditor(false);
+        setIsAssignedFinanceViewer(false);
+        setIsAdminTaskManager(false);
+      }
+    }, (err) => {
+      console.error("Error loading finance config settings:", err);
+    });
+    return unsub;
+  }, [currentUser, userProfile]);
+
   // Run once-per-app-session database cleanup to clear defaulted JHS section subjects where adviser was assigned by default
   useEffect(() => {
     if (!currentUser || !currentUser.email || !userProfile) return;
@@ -3324,6 +3373,8 @@ export default function App() {
   const [showAdminFeedback, setShowAdminFeedback] = useState(false);
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showAdminPTA, setShowAdminPTA] = useState(false);
+  const [showMOOE, setShowMOOE] = useState(false);
+  const [showAdminTasks, setShowAdminTasks] = useState(false);
   const [showAdminSF4, setShowAdminSF4] = useState(false);
   const [showAdminSF7, setShowAdminSF7] = useState(false);
   const [pendingUsersCount, setPendingUsersCount] = useState(0);
@@ -3384,11 +3435,14 @@ export default function App() {
     }
   });
   const [globalEquipmentFocused, setGlobalEquipmentFocused] = useState(false);
+  const [globalIsVerifyingScan, setGlobalIsVerifyingScan] = useState(false);
   const [globalLastRawCapture, setGlobalLastRawCapture] = useState<{ code: string; source: 'camera' | 'equipment' | 'manual'; time: string } | null>(null);
   const globalEquipmentInputRef = useRef<HTMLInputElement | null>(null);
   const globalLastScanRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
   const globalKeyBufferRef = useRef<string>('');
   const globalLastKeyTimeRef = useRef<number>(0);
+  const globalInputLastKeyTimeRef = useRef<number>(0);
+  const globalInputRapidCountRef = useRef<number>(0);
   const globalIdleSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scannerViewMode, setScannerViewMode] = useState<'scanner' | 'all_logs'>('scanner');
   const [allLogsSearchQuery, setAllLogsSearchQuery] = useState('');
@@ -3607,9 +3661,11 @@ export default function App() {
 
     const captureTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
     setGlobalLastRawCapture({ code: scannedLrn, source, time: captureTime });
+    setGlobalIsVerifyingScan(true);
 
-    let targetSection = selectedSection;
-    let student = students.find(s => String(s.lrn || '').trim() === scannedLrn);
+    try {
+      let targetSection = selectedSection;
+      let student = students.find(s => String(s.lrn || '').trim() === scannedLrn);
 
     if (!targetSection) {
       // Find the student across all sections of active school year
@@ -3868,6 +3924,9 @@ export default function App() {
         scanTime
       });
     }
+    } finally {
+      setGlobalIsVerifyingScan(false);
+    }
   };
 
   const globalScanRef = useRef(handleGlobalScan);
@@ -3940,7 +3999,13 @@ export default function App() {
       const now = Date.now();
       const gap = now - globalLastKeyTimeRef.current;
 
-      if (e.key === 'Enter' || e.key === 'Tab') {
+      const isSubmitKey =
+        e.key === 'Enter' ||
+        e.code === 'NumpadEnter' ||
+        e.key === 'Tab' ||
+        (e.ctrlKey && e.key.toLowerCase() === 'j');
+
+      if (isSubmitKey) {
         const captured = globalKeyBufferRef.current.trim();
         globalKeyBufferRef.current = '';
         if (globalIdleSubmitTimerRef.current) {
@@ -3973,16 +4038,16 @@ export default function App() {
         globalIdleSubmitTimerRef.current = null;
       }
 
-      // Fallback auto-submit for scanners not configured with an Enter/Tab suffix
-      if (globalScannerAutoSubmit && globalKeyBufferRef.current.length >= 6) {
+      // Fallback auto-submit for scanners not configured with an Enter/Tab/LF suffix
+      if (globalScannerAutoSubmit && globalKeyBufferRef.current.length >= 4) {
         globalIdleSubmitTimerRef.current = setTimeout(() => {
           const captured = globalKeyBufferRef.current.trim();
           globalKeyBufferRef.current = '';
-          if (captured.length >= 6) {
+          if (captured.length >= 4) {
             setGlobalManualLrnInput('');
             globalScanRef.current(captured, 'equipment');
           }
-        }, 220);
+        }, 160);
       }
     };
 
@@ -4850,7 +4915,7 @@ export default function App() {
     }
   };
 
-  const handleDemoLogin = async (demoRole: 'admin' | 'system_admin' | 'school_head' | 'teacher' | 'student') => {
+  const handleDemoLogin = async (demoRole: 'admin' | 'system_admin' | 'school_head' | 'teacher' | 'student' | 'admin_staff') => {
     setIsLoggingIn(true);
     setLoginError(null);
     try {
@@ -4859,6 +4924,7 @@ export default function App() {
       let uid = 'demo-root-admin';
       let schoolId = '10101';
       let lrn = '';
+      let adminDesignation: AdminDesignation | undefined = undefined;
 
       if (demoRole === 'system_admin') {
         email = 'sysadmin@school.edu.ph';
@@ -4872,6 +4938,11 @@ export default function App() {
         email = 'teacher@school.edu.ph';
         name = 'Juan Dela Cruz (Teacher)';
         uid = 'demo-teacher';
+      } else if (demoRole === 'admin_staff') {
+        email = 'adas@school.edu.ph';
+        name = 'Elena Reyes (ADAS II)';
+        uid = 'demo-admin-staff';
+        adminDesignation = 'ADAS';
       } else if (demoRole === 'student') {
         email = 'student@school.edu.ph';
         name = 'Mark Reyes (Student)';
@@ -4894,6 +4965,7 @@ export default function App() {
         role: demoRole === 'admin' ? 'admin' : demoRole,
         approvalStatus: 'approved',
         schoolId,
+        ...(adminDesignation ? { adminDesignation } : {}),
         ...(lrn ? { lrn } : {})
       };
 
@@ -6541,8 +6613,17 @@ export default function App() {
                         <div className="rounded-2xl bg-slate-900 text-white p-5 border border-slate-800 shadow-lg relative overflow-hidden">
                           <div className="flex items-center justify-between gap-2 mb-3">
                             <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
-                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-                              {globalEquipmentFocused ? 'Ready to Scan' : 'Background Listener Active'}
+                              {globalIsVerifyingScan ? (
+                                <>
+                                  <Loader2 size={11} className="animate-spin" />
+                                  <span>Verifying &amp; Logging...</span>
+                                </>
+                              ) : (
+                                <>
+                                  <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                                  {globalEquipmentFocused ? 'Auto-Verify & Log Ready' : 'Background Listener Active'}
+                                </>
+                              )}
                             </div>
                             <button
                               type="button"
@@ -6565,7 +6646,7 @@ export default function App() {
                             <div className="min-w-0">
                               <p className="text-sm font-black tracking-tight">USB / Bluetooth ID Scanner</p>
                               <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-                                Pull the trigger on a Student ID barcode or QR code. Camera is turned off.
+                                Pull the trigger on a Student ID — verifies and logs attendance automatically.
                               </p>
                             </div>
                           </div>
@@ -6584,6 +6665,55 @@ export default function App() {
                                 value={globalManualLrnInput}
                                 onFocus={() => setGlobalEquipmentFocused(true)}
                                 onBlur={() => setGlobalEquipmentFocused(false)}
+                                onKeyDown={(e) => {
+                                  const now = Date.now();
+                                  const gap = now - globalInputLastKeyTimeRef.current;
+
+                                  const isSubmitKey =
+                                    e.key === 'Enter' ||
+                                    e.code === 'NumpadEnter' ||
+                                    e.key === 'Tab' ||
+                                    (e.ctrlKey && e.key.toLowerCase() === 'j');
+
+                                  if (isSubmitKey) {
+                                    const currentVal = (e.currentTarget.value || '').trim();
+                                    if (currentVal.length > 0) {
+                                      e.preventDefault();
+                                      if (globalIdleSubmitTimerRef.current) {
+                                        clearTimeout(globalIdleSubmitTimerRef.current);
+                                        globalIdleSubmitTimerRef.current = null;
+                                      }
+                                      globalInputRapidCountRef.current = 0;
+                                      setGlobalManualLrnInput('');
+                                      globalScanRef.current(currentVal, 'equipment');
+                                      setTimeout(() => globalEquipmentInputRef.current?.focus(), 20);
+                                    }
+                                    return;
+                                  }
+
+                                  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+                                    if (gap < 85) {
+                                      globalInputRapidCountRef.current += 1;
+                                    } else {
+                                      globalInputRapidCountRef.current = 0;
+                                    }
+                                    globalInputLastKeyTimeRef.current = now;
+                                  }
+                                }}
+                                onPaste={(e) => {
+                                  const pasted = e.clipboardData?.getData('text')?.trim() || '';
+                                  if (pasted.length >= 4 && globalScannerAutoSubmit) {
+                                    e.preventDefault();
+                                    if (globalIdleSubmitTimerRef.current) {
+                                      clearTimeout(globalIdleSubmitTimerRef.current);
+                                      globalIdleSubmitTimerRef.current = null;
+                                    }
+                                    globalInputRapidCountRef.current = 0;
+                                    setGlobalManualLrnInput('');
+                                    globalScanRef.current(pasted, 'equipment');
+                                    setTimeout(() => globalEquipmentInputRef.current?.focus(), 20);
+                                  }
+                                }}
                                 onChange={(e) => {
                                   const nextVal = e.target.value;
                                   setGlobalManualLrnInput(nextVal);
@@ -6591,14 +6721,27 @@ export default function App() {
                                     clearTimeout(globalIdleSubmitTimerRef.current);
                                     globalIdleSubmitTimerRef.current = null;
                                   }
-                                  if (globalScannerAutoSubmit && nextVal.trim().length >= 12 && /^\d+$/.test(nextVal.trim())) {
+
+                                  const trimmed = nextVal.trim();
+                                  if (!trimmed) {
+                                    globalInputRapidCountRef.current = 0;
+                                    return;
+                                  }
+
+                                  const isRapidBurst = globalInputRapidCountRef.current >= 2 && trimmed.length >= 4;
+                                  const isFullLrn = trimmed.length >= 12 && /^\d+$/.test(trimmed);
+
+                                  // Always auto-verify & log on rapid scanner bursts (any format/length >= 4),
+                                  // or on complete 12-digit LRNs when Auto-Submit is enabled.
+                                  if (globalScannerAutoSubmit && (isRapidBurst || isFullLrn)) {
+                                    const delayMs = isRapidBurst ? 150 : 250;
                                     globalIdleSubmitTimerRef.current = setTimeout(() => {
-                                      const trimmed = nextVal.trim();
-                                      if (trimmed.length >= 12) {
-                                        setGlobalManualLrnInput('');
-                                        globalScanRef.current(trimmed, 'equipment');
-                                      }
-                                    }, 220);
+                                      const valToVerify = trimmed;
+                                      globalInputRapidCountRef.current = 0;
+                                      setGlobalManualLrnInput('');
+                                      globalScanRef.current(valToVerify, 'equipment');
+                                      setTimeout(() => globalEquipmentInputRef.current?.focus(), 20);
+                                    }, delayMs);
                                   }
                                 }}
                                 placeholder="Scan barcode / QR or type LRN..."
@@ -6609,6 +6752,7 @@ export default function App() {
                                   type="button"
                                   onClick={() => {
                                     setGlobalManualLrnInput('');
+                                    globalInputRapidCountRef.current = 0;
                                     globalEquipmentInputRef.current?.focus();
                                   }}
                                   className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
@@ -6622,11 +6766,11 @@ export default function App() {
                             <div className="flex items-center gap-2">
                               <button
                                 type="submit"
-                                disabled={!globalManualLrnInput.trim()}
+                                disabled={!globalManualLrnInput.trim() || globalIsVerifyingScan}
                                 className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"
                               >
-                                <CheckCircle size={14} />
-                                <span>Verify & Log ID</span>
+                                {globalIsVerifyingScan ? <Loader2 size={14} className="animate-spin" /> : <CheckCircle size={14} />}
+                                <span>{globalIsVerifyingScan ? 'Verifying...' : 'Verify & Log ID'}</span>
                               </button>
                               {!globalEquipmentFocused && (
                                 <button
@@ -6985,6 +7129,41 @@ export default function App() {
           />
         </div>
       </div>
+    );
+  }
+
+  if (showMOOE && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || userProfile?.role === 'admin_staff' || isAssignedFinanceEditor || isAssignedFinanceViewer)) {
+    return (
+      <MOOELiquidationView
+        currentUser={currentUser}
+        userProfile={userProfile}
+        schoolId={userProfile?.schoolId || activeSchool?.schoolId || ''}
+        schoolName={activeSchool?.name}
+        division={activeSchool?.division}
+        region={activeSchool?.region}
+        headOfSchool={activeSchool?.headOfSchool}
+        activeSchoolYear={globalSettings?.activeSchoolYear || ''}
+        isAssignedFinanceEditor={isAssignedFinanceEditor}
+        isAssignedFinanceViewer={isAssignedFinanceViewer}
+        onBack={() => setShowMOOE(false)}
+      />
+    );
+  }
+
+  if (showAdminTasks && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || userProfile?.role === 'admin_staff' || isAdminTaskManager || isAssignedFinanceEditor)) {
+    return (
+      <AdminTasksView
+        currentUser={currentUser}
+        userProfile={userProfile}
+        schoolId={userProfile?.schoolId || activeSchool?.schoolId || ''}
+        schoolName={activeSchool?.name}
+        division={activeSchool?.division}
+        region={activeSchool?.region}
+        headOfSchool={activeSchool?.headOfSchool}
+        activeSchoolYear={globalSettings?.activeSchoolYear || ''}
+        isAdminTaskManager={isAdminTaskManager}
+        onBack={() => setShowAdminTasks(false)}
+      />
     );
   }
 
@@ -7385,8 +7564,13 @@ export default function App() {
           }}
           onShowSF4={() => setShowAdminSF4(true)}
           onShowSF7={() => setShowAdminSF7(true)}
+          onShowMOOE={() => setShowMOOE(true)}
+          onShowAdminTasks={() => setShowAdminTasks(true)}
           isAuthorizedCashier={isAuthorizedCashier}
           isAssignedPtaTeacher={isAssignedPtaTeacher}
+          isAssignedFinanceEditor={isAssignedFinanceEditor}
+          isAssignedFinanceViewer={isAssignedFinanceViewer}
+          isAdminTaskManager={isAdminTaskManager}
           pendingUsersCount={pendingUsersCount}
           isAnySectionAdviser={isAnySectionAdviser}
           onManageSchools={() => setShowAdminSchools(true)}
@@ -9634,7 +9818,7 @@ function LoginView({
   onLogin: () => void; 
   isLoading?: boolean; 
   loginError?: string | null;
-  onDemoLogin?: (role: 'admin' | 'system_admin' | 'school_head' | 'teacher' | 'student') => void;
+  onDemoLogin?: (role: 'admin' | 'system_admin' | 'school_head' | 'teacher' | 'student' | 'admin_staff') => void;
 }) {
   const [showPricing, setShowPricing] = useState(false);
   const [showDemoOptions, setShowDemoOptions] = useState(false);
@@ -9715,9 +9899,61 @@ function LoginView({
           View Pricing &amp; Payment
         </button>
 
-        <div className="mt-6 flex items-center gap-2 justify-center text-[11px] text-slate-500 font-medium">
+        {/* Supported User Roles / Administrative Personnel Notice */}
+        <div className="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
+          <div className="flex items-center justify-between gap-2 mb-2">
+            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Portal Accounts Supported</span>
+            {onDemoLogin && (
+              <button
+                type="button"
+                onClick={() => setShowDemoOptions(v => !v)}
+                className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
+              >
+                {showDemoOptions ? 'Hide Quick Access' : 'Quick Access / Demo'}
+              </button>
+            )}
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              { label: 'Teacher', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
+              { label: 'School Head', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
+              { label: 'Guidance', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
+              { label: 'Admin Staff (ADAS / AO / PDO)', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
+              { label: 'System Admin', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
+              { label: 'Student', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
+            ].map((b) => (
+              <span key={b.label} className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${b.cls}`}>
+                {b.label}
+              </span>
+            ))}
+          </div>
+
+          {showDemoOptions && onDemoLogin && (
+            <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 gap-1.5">
+              {[
+                { role: 'teacher' as const, label: 'Teacher', cls: 'hover:bg-indigo-50 hover:border-indigo-300 text-indigo-700' },
+                { role: 'admin_staff' as const, label: 'Admin Staff (ADAS)', cls: 'hover:bg-sky-50 hover:border-sky-300 text-sky-700' },
+                { role: 'school_head' as const, label: 'School Head', cls: 'hover:bg-purple-50 hover:border-purple-300 text-purple-700' },
+                { role: 'system_admin' as const, label: 'System Admin', cls: 'hover:bg-amber-50 hover:border-amber-300 text-amber-700' },
+                { role: 'student' as const, label: 'Student', cls: 'hover:bg-emerald-50 hover:border-emerald-300 text-emerald-700' }
+              ].map((d) => (
+                <button
+                  key={d.role}
+                  type="button"
+                  disabled={isLoading}
+                  onClick={() => onDemoLogin(d.role)}
+                  className={`px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-[11px] font-bold transition-colors text-left cursor-pointer disabled:opacity-50 ${d.cls}`}
+                >
+                  {d.label}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+
+        <div className="mt-5 flex items-center gap-2 justify-center text-[11px] text-slate-500 font-medium">
           <ShieldCheck size={15} className="text-emerald-500" />
-          Authorized DepEd Academic Access Only
+          Authorized DepEd Academic &amp; Administrative Access Only
         </div>
       </motion.div>
 
@@ -10790,8 +11026,13 @@ function SectionsView({
   onShowSiblingCoverage,
   onShowSF4,
   onShowSF7,
+  onShowMOOE,
+  onShowAdminTasks,
   isAuthorizedCashier,
   isAssignedPtaTeacher,
+  isAssignedFinanceEditor,
+  isAssignedFinanceViewer,
+  isAdminTaskManager,
   onShowFeedback,
   isFeedbackOpen,
   onCloseFeedback,
@@ -10842,8 +11083,13 @@ function SectionsView({
   onShowSiblingCoverage?: () => void,
   onShowSF4?: () => void,
   onShowSF7?: () => void,
+  onShowMOOE?: () => void,
+  onShowAdminTasks?: () => void,
   isAuthorizedCashier?: boolean,
   isAssignedPtaTeacher?: boolean,
+  isAssignedFinanceEditor?: boolean,
+  isAssignedFinanceViewer?: boolean,
+  isAdminTaskManager?: boolean,
   onShowFeedback: () => void,
   isFeedbackOpen: boolean,
   onCloseFeedback: () => void,
@@ -12244,7 +12490,7 @@ function SectionsView({
                 </div>
               )}
 
-              {(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher) && (
+              {(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAuthorizedCashier || isAssignedPtaTeacher || isAssignedFinanceEditor || isAssignedFinanceViewer || isAdminTaskManager) && (
                 <div className="bg-white border border-slate-200 rounded-[14px] p-2.5 shadow-sm mb-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full">
                   {renderAdminDropdown(
                     'financials', 
@@ -12252,7 +12498,14 @@ function SectionsView({
                     <BarChart2 size={16} className="text-emerald-600" />,
                     [
                       {
-                        label: 'Financial Statement',
+                        label: 'MOOE & Liquidation',
+                        icon: <Landmark size={15} className="text-emerald-700" />,
+                        onClick: onShowMOOE,
+                        visible: !!(onShowMOOE && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer)),
+                        textClass: 'text-emerald-800 hover:bg-emerald-50'
+                      },
+                      {
+                        label: 'PTA Financial Statement',
                         icon: <BarChart2 size={15} className="text-emerald-600" />,
                         onClick: onShowFinancialStatement,
                         visible: !!(onShowFinancialStatement && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)),
@@ -12264,6 +12517,28 @@ function SectionsView({
                         onClick: onShowSiblingCoverage,
                         visible: !!(onShowSiblingCoverage && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)),
                         textClass: 'text-purple-700 hover:bg-purple-50'
+                      }
+                    ]
+                  )}
+
+                  {renderAdminDropdown(
+                    'administrative',
+                    'Administrative',
+                    <ClipboardList size={16} className="text-sky-600" />,
+                    [
+                      {
+                        label: 'Admin Tasks (ADAS / AO / PDO)',
+                        icon: <ClipboardList size={15} className="text-sky-600" />,
+                        onClick: onShowAdminTasks,
+                        visible: !!(onShowAdminTasks && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAdminTaskManager || isAssignedFinanceEditor)),
+                        textClass: 'text-sky-700 hover:bg-sky-50'
+                      },
+                      {
+                        label: 'Daily Time Record (DTR)',
+                        icon: <Clock size={15} className="text-indigo-600" />,
+                        onClick: () => onSetActiveTab('dtr'),
+                        visible: !!(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff'),
+                        textClass: 'text-indigo-700 hover:bg-indigo-50'
                       }
                     ]
                   )}
@@ -12365,6 +12640,90 @@ function SectionsView({
                       }
                     ]
                   )}
+                </div>
+              )}
+
+              {user?.role === 'admin_staff' && (
+                <div className="mb-8 space-y-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
+                        <Briefcase className="w-5 h-5 text-sky-600" />
+                        Administrative &amp; School Finance Workspace
+                        {user.adminDesignation && (
+                          <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-sky-100 text-sky-700 border border-sky-200">
+                            {user.adminDesignation}
+                          </span>
+                        )}
+                      </h3>
+                      <p className="text-xs text-slate-500">
+                        Manage ADAS, AO &amp; PDO tasks, daily time records, and assigned DepEd financial forms.
+                      </p>
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+                    <button
+                      type="button"
+                      onClick={onShowAdminTasks}
+                      className="bg-white border border-slate-200 hover:border-sky-300 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center mb-3 group-hover:bg-sky-600 group-hover:text-white transition-colors">
+                        <ClipboardList size={20} />
+                      </div>
+                      <h4 className="text-sm font-black text-slate-800">Admin Tasks</h4>
+                      <p className="text-[11px] text-slate-500 mt-1">ADAS, AO &amp; PDO task tracker and accomplishment reports.</p>
+                    </button>
+
+                    {(isAssignedFinanceEditor || isAssignedFinanceViewer) ? (
+                      <button
+                        type="button"
+                        onClick={onShowMOOE}
+                        className="bg-white border border-emerald-200 hover:border-emerald-400 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                          <Landmark size={20} />
+                        </div>
+                        <h4 className="text-sm font-black text-slate-800">MOOE &amp; Liquidation</h4>
+                        <p className="text-[11px] text-slate-500 mt-1">
+                          {isAssignedFinanceEditor ? 'Assigned Editor: LR, DV, PR, AOQ, IAR, RER, CDR & MRD.' : 'Assigned Viewer: Inspect school MOOE & financial forms.'}
+                        </p>
+                      </button>
+                    ) : (
+                      <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-5 text-left">
+                        <div className="w-10 h-10 rounded-xl bg-slate-200/70 text-slate-400 flex items-center justify-center mb-3">
+                          <Lock size={18} />
+                        </div>
+                        <h4 className="text-sm font-black text-slate-500">MOOE &amp; Liquidation</h4>
+                        <p className="text-[11px] text-slate-400 mt-1">Ask your System Admin to assign you Finance access.</p>
+                      </div>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => onSetActiveTab('dtr')}
+                      className="bg-white border border-slate-200 hover:border-indigo-300 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                    >
+                      <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                        <Clock size={20} />
+                      </div>
+                      <h4 className="text-sm font-black text-slate-800">Daily Time Record</h4>
+                      <p className="text-[11px] text-slate-500 mt-1">View and print your CS Form 48 attendance logs.</p>
+                    </button>
+
+                    {(isAuthorizedCashier || isAssignedPtaTeacher) && (
+                      <button
+                        type="button"
+                        onClick={onShowFinancialStatement}
+                        className="bg-white border border-slate-200 hover:border-purple-300 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                      >
+                        <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-3 group-hover:bg-purple-600 group-hover:text-white transition-colors">
+                          <CreditCard size={20} />
+                        </div>
+                        <h4 className="text-sm font-black text-slate-800">PTA Fees</h4>
+                        <p className="text-[11px] text-slate-500 mt-1">School-wide PTA fees and collections.</p>
+                      </button>
+                    )}
+                  </div>
                 </div>
               )}
               {activeSchool && (user?.role === 'system_admin' || user?.role === 'admin' || user?.role === 'school_head') && (
@@ -31447,7 +31806,8 @@ function TransferFacilityView({
 }
 
 function RoleSelectionView({ user, onComplete }: { user: FirebaseUser, onComplete: (profile: UserProfile) => void }) {
-  const [role, setRole] = useState<'teacher' | 'student' | 'system_admin' | 'school_head' | 'guidance_designate'>('teacher');
+  const [role, setRole] = useState<'teacher' | 'student' | 'system_admin' | 'school_head' | 'guidance_designate' | 'admin_staff'>('teacher');
+  const [adminDesignation, setAdminDesignation] = useState<AdminDesignation>('ADAS');
   const [lrn, setLrn] = useState('');
   const [schoolId, setSchoolId] = useState('');
   const [loading, setLoading] = useState(false);
@@ -31595,6 +31955,7 @@ function RoleSelectionView({ user, onComplete }: { user: FirebaseUser, onComplet
         displayName: user.displayName || user.email?.split('@')[0] || "User",
         schoolId: trimmedSchoolId,
         approvalStatus: isRootAdmin ? 'approved' : (role === 'system_admin' || role === 'school_head' ? 'approved' : 'pending'),
+        ...(role === 'admin_staff' ? { adminDesignation } : {}),
         ...(role === 'student' && lrn.trim() ? { lrn: lrn.trim() } : {})
       };
       
@@ -31657,8 +32018,15 @@ function RoleSelectionView({ user, onComplete }: { user: FirebaseUser, onComplet
             <span className="font-semibold text-[11px] text-center">Guidance Designate</span>
           </button>
           <button 
+            onClick={() => setRole('admin_staff')}
+            className={`p-4 rounded-xl border transition-all flex flex-col items-center justify-center gap-2 ${role === 'admin_staff' ? 'border-sky-600 bg-sky-50 text-sky-600 shadow-sm' : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:border-slate-300'}`}
+          >
+            <Briefcase size={24} />
+            <span className="font-semibold text-[11px] text-center">Admin Staff (ADAS / AO / PDO)</span>
+          </button>
+          <button 
             onClick={() => setRole('system_admin')}
-            className={`p-4 rounded-xl border transition-all flex flex-col items-center justify-center gap-2 lg:col-span-2 col-span-2 ${role === 'system_admin' ? 'border-amber-600 bg-amber-50 text-amber-600 shadow-sm' : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:border-slate-300'}`}
+            className={`p-4 rounded-xl border transition-all flex flex-col items-center justify-center gap-2 ${role === 'system_admin' ? 'border-amber-600 bg-amber-50 text-amber-600 shadow-sm' : 'border-slate-200 text-slate-500 hover:bg-slate-50 hover:border-slate-300'}`}
           >
             <Shield size={24} />
             <span className="font-semibold text-[11px] text-center">System Admin</span>
@@ -31675,6 +32043,26 @@ function RoleSelectionView({ user, onComplete }: { user: FirebaseUser, onComplet
               placeholder="Enter your School ID"
             />
           </div>
+
+          {role === 'admin_staff' && (
+            <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
+              <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider block mb-1.5 ml-1 mt-2">Administrative Designation / Position *</label>
+              <select
+                value={adminDesignation}
+                onChange={e => setAdminDesignation(e.target.value as AdminDesignation)}
+                className="w-full h-12 px-4 bg-white border border-slate-200 rounded-xl outline-none focus:border-sky-500 focus:ring-1 focus:ring-sky-500 transition-colors shadow-sm text-sm font-semibold text-slate-700"
+              >
+                <option value="ADAS">ADAS (Administrative Assistant)</option>
+                <option value="AO">AO (Administrative Officer)</option>
+                <option value="PDO">PDO (Project Development Officer)</option>
+                <option value="Bookkeeper">Bookkeeper</option>
+                <option value="Disbursing Officer">Disbursing Officer</option>
+                <option value="Property Custodian">Property Custodian</option>
+                <option value="BAC Secretariat">BAC Secretariat</option>
+                <option value="Other">Other Administrative Staff</option>
+              </select>
+            </motion.div>
+          )}
 
           {role === 'student' && (
             <motion.div initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }}>
@@ -33694,6 +34082,7 @@ function AdminUsersView({
   const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
   const [editUserName, setEditUserName] = useState("");
+  const [editUserDesignation, setEditUserDesignation] = useState<AdminDesignation>("ADAS");
   const [editUserLoading, setEditUserLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [showPendingOnly, setShowPendingOnly] = useState(false);
@@ -34238,7 +34627,11 @@ function AdminUsersView({
     if (!userToEdit) return;
     setEditUserLoading(true);
     try {
-      await updateDoc(doc(db, "users", userToEdit.uid), { displayName: editUserName });
+      const payload: Record<string, any> = { displayName: editUserName };
+      if (userToEdit.role === 'admin_staff') {
+        payload.adminDesignation = editUserDesignation;
+      }
+      await updateDoc(doc(db, "users", userToEdit.uid), payload);
       setUserToEdit(null);
     } catch (err) {
       handleFirestoreError(err, 'update', `users/${userToEdit.uid}`);
@@ -34291,6 +34684,26 @@ function AdminUsersView({
                     autoFocus
                   />
                 </div>
+                {userToEdit.role === 'admin_staff' && (
+                  <div>
+                    <label htmlFor="editUserDesignationAdmin" className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1.5">Administrative Designation</label>
+                    <select
+                      id="editUserDesignationAdmin"
+                      value={editUserDesignation}
+                      onChange={(e) => setEditUserDesignation(e.target.value as AdminDesignation)}
+                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 focus:ring-4 focus:ring-sky-500/10 focus:border-sky-500 outline-none transition-all font-semibold text-slate-800"
+                    >
+                      <option value="ADAS">ADAS (Administrative Assistant)</option>
+                      <option value="AO">AO (Administrative Officer)</option>
+                      <option value="PDO">PDO (Project Development Officer)</option>
+                      <option value="Bookkeeper">Bookkeeper</option>
+                      <option value="Disbursing Officer">Disbursing Officer</option>
+                      <option value="Property Custodian">Property Custodian</option>
+                      <option value="BAC Secretariat">BAC Secretariat</option>
+                      <option value="Other">Other Administrative Staff</option>
+                    </select>
+                  </div>
+                )}
               </div>
               <div className="flex gap-2">
                 <button
@@ -35771,7 +36184,12 @@ function AdminUsersView({
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <span className="px-2.5 py-0.5 bg-slate-100 text-slate-600 rounded-md text-[10px] font-bold uppercase tracking-wider">{u.role.replace('_', ' ')}</span>
+                      <div className="flex flex-col gap-1 items-start">
+                        <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${u.role === 'admin_staff' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-600'}`}>{u.role.replace('_', ' ')}</span>
+                        {u.role === 'admin_staff' && u.adminDesignation && (
+                          <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[9px] font-black uppercase tracking-wider">{u.adminDesignation}</span>
+                        )}
+                      </div>
                     </td>
                     <td className="px-6 py-4">
                       <span className="text-slate-500 font-mono text-[10px] uppercase font-bold">{u.lrn || '—'}</span>
@@ -35814,6 +36232,7 @@ function AdminUsersView({
                               onClick={() => {
                                 setUserToEdit(u);
                                 setEditUserName(u.displayName || '');
+                                setEditUserDesignation(u.adminDesignation || 'ADAS');
                               }}
                               className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
                               title="Edit User"

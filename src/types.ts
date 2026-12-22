@@ -231,10 +231,13 @@ export interface Section {
 
 import type { SystemThemeSettings } from './components/ThemeCustomizerModal';
 
+export type AdminDesignation = 'ADAS' | 'AO' | 'PDO' | 'Bookkeeper' | 'Disbursing Officer' | 'Property Custodian' | 'BAC Secretariat' | 'Other';
+
 export interface UserProfile {
   uid: string;
   email: string;
-  role: 'admin' | 'teacher' | 'student' | 'system_admin' | 'school_head' | 'guidance_designate';
+  role: 'admin' | 'teacher' | 'student' | 'system_admin' | 'school_head' | 'guidance_designate' | 'admin_staff';
+  adminDesignation?: AdminDesignation;
   displayName?: string;
   lrn?: string; // For student users to link to their record
   schoolId?: string;
@@ -333,3 +336,180 @@ export interface PTAAuditLog {
   schoolId: string;
 }
 
+// ==========================================
+// DepEd School Finance, MOOE & Liquidation
+// ==========================================
+
+export type DepEdFundSource =
+  | 'MOOE - Regular'
+  | 'MOOE - Supplemental'
+  | 'SBFP'
+  | 'Canteen Fund'
+  | 'IGP'
+  | 'Special Education Fund (SEF)'
+  | 'Donated / Grants'
+  | 'Other School Funds';
+
+export type DepEdFinancialFormType =
+  | 'LR'   // Liquidation Report (Appendix 44)
+  | 'DV'   // Disbursement Voucher (Appendix 32)
+  | 'PR'   // Purchase Request (Appendix 60)
+  | 'AOQ'  // Abstract of Quotations / Canvass
+  | 'PO'   // Purchase Order (Appendix 61)
+  | 'IAR'  // Inspection & Acceptance Report (Appendix 62)
+  | 'RIS'  // Requisition and Issue Slip (Appendix 63)
+  | 'RER'  // Reimbursement Expense Receipt (Appendix 46)
+  | 'CDR'; // Cash Disbursement Register (Appendix 36)
+
+export type FinancialFormStatus = 'Draft' | 'Submitted' | 'Reviewed' | 'Approved' | 'Returned';
+
+export interface MOOEAllotment {
+  id: string;
+  schoolId: string;
+  fiscalYear: string; // e.g., "2026"
+  schoolYear: string;
+  month: string; // e.g., "Annual" or "January".."December"
+  fundSource: DepEdFundSource;
+  category: string; // e.g., "Office Supplies", "Electricity", etc.
+  uacsCode?: string;
+  allottedAmount: number;
+  releasedAmount: number;
+  referenceNo?: string; // Sub-ARO / SARO / Check No.
+  remarks?: string;
+  createdBy: string;
+  createdByName?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface FinancialFormLineItem {
+  id: string;
+  date?: string;
+  orNo?: string;
+  stockNo?: string;
+  unit?: string;
+  supplierOrPayee?: string;
+  description: string;
+  category: string;
+  uacsCode?: string;
+  quantity?: number;
+  unitCost?: number;
+  amount: number;
+  // Optional AOQ 3-supplier quotes
+  quote1?: number;
+  quote2?: number;
+  quote3?: number;
+  // Optional IAR inspection status
+  inspectionStatus?: 'Complete' | 'Partial' | 'Rejected';
+  // Optional RIS issued qty / remarks
+  issuedQuantity?: number;
+  remarks?: string;
+}
+
+export interface SchoolFinancialForm {
+  id: string;
+  schoolId: string;
+  schoolName?: string;
+  division?: string;
+  schoolYear: string;
+  fiscalYear: string;
+  formType: DepEdFinancialFormType;
+  referenceNo: string; // Serial No. / LR No. / DV No. / PR No. / PO No. / IAR No. / RIS No.
+  date: string; // YYYY-MM-DD
+  period?: string; // e.g. "December 2026"
+  fundSource: DepEdFundSource;
+  responsibilityCenter?: string;
+  requestedByName?: string; // Teacher / Staff / Head requesting materials
+  requestedByUnit?: string; // e.g. "Grade 7", "Science Dept", "Entire School"
+  payee?: string;
+  payeeAddress?: string;
+  tin?: string;
+  modeOfPayment?: 'MDS Check' | 'Commercial Check' | 'ADA' | 'Cash' | 'Petty Cash';
+  purpose: string;
+  cashAdvanceAmount?: number;
+  totalAmount: number; // Auto-sum of items
+  withholdingTax?: number;
+  deductions?: number;
+  netAmount?: number;
+  amountRefunded?: number;
+  amountReimbursed?: number;
+  linkedRefNo?: string; // e.g. PR Ref for AOQ/PO, PO No. for IAR
+  supplier1Name?: string;
+  supplier2Name?: string;
+  supplier3Name?: string;
+  awardedSupplier?: string;
+  placeOfDelivery?: string;
+  deliveryTerm?: string;
+  paymentTerm?: string;
+  inspectionResult?: 'Complete' | 'Partial' | 'Rejected';
+  items: FinancialFormLineItem[];
+  preparedByName?: string;
+  preparedByDesignation?: string;
+  certifiedByName?: string;
+  certifiedByDesignation?: string;
+  approvedByName?: string;
+  approvedByDesignation?: string;
+  status: FinancialFormStatus;
+  reviewRemarks?: string;
+  createdBy: string; // uid or email
+  createdByEmail: string;
+  createdByName?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
+
+export interface SchoolFinanceAuditLog {
+  id: string;
+  schoolId: string;
+  actionType:
+    | 'allotment_create'
+    | 'allotment_update'
+    | 'allotment_delete'
+    | 'form_create'
+    | 'form_update'
+    | 'form_submit'
+    | 'form_approve'
+    | 'form_return'
+    | 'form_delete'
+    | 'assignment_update';
+  formType?: string;
+  referenceNo?: string;
+  details: string;
+  performedByEmail: string;
+  performedByName: string;
+  timestamp: string;
+}
+
+// ==========================================
+// Administrative Tasks (ADAS, AO, PDO)
+// ==========================================
+
+export type AdminTaskTrack = 'ADAS' | 'AO' | 'PDO' | 'General';
+
+export type AdminTaskStatus = 'Pending' | 'In Progress' | 'For Review' | 'Completed';
+
+export type AdminTaskPriority = 'Low' | 'Medium' | 'High' | 'Urgent';
+
+export interface AdminTask {
+  id: string;
+  schoolId: string;
+  schoolYear?: string;
+  title: string;
+  description?: string;
+  track: AdminTaskTrack;
+  category: string;
+  priority: AdminTaskPriority;
+  status: AdminTaskStatus;
+  recurrence: 'One-time' | 'Weekly' | 'Monthly' | 'Quarterly' | 'Annual';
+  dueDate?: string; // YYYY-MM-DD
+  assignedToEmail?: string;
+  assignedToName?: string;
+  linkedReference?: string; // e.g., LR-2026-12, SF7, AIP
+  accomplishmentNotes?: string;
+  completedAt?: string;
+  createdBy: string; // uid
+  createdByEmail: string;
+  createdByName?: string;
+  createdAt: string;
+  updatedAt?: string;
+}
