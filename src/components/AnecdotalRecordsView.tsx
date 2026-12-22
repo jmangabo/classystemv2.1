@@ -740,29 +740,28 @@ export function AnecdotalRecordsView({
   };
 
   return (
-    <div className="flex-1 flex flex-col min-h-screen bg-slate-50/50">
-      {/* Top Banner Context Title */}
-      <div className="bg-white border-b border-slate-200 px-6 py-5 md:px-8 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="bg-indigo-50 border border-indigo-150 p-2 rounded-xl text-indigo-600 shadow-inner">
-              <MessageSquare size={18} />
-            </span>
-            <div>
-              <h1 className="text-xl md:text-2xl font-black text-slate-900 tracking-tight leading-none uppercase">
-                Anecdotal Records Tracker
-              </h1>
-              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest mt-0.5 block">
-                Manage behavioral, academic, social and classroom developmental evaluations
-              </span>
-            </div>
+    <div className="w-full flex-1 flex flex-col min-h-screen bg-slate-50/50">
+      {/* FULL-WIDTH OFFICIAL PAGE HEADER — matching standardized header style across pages */}
+      <header className="w-full bg-white border-b border-slate-200 px-6 md:px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40">
+        <div className="flex items-center gap-4 min-w-0 w-full md:w-auto">
+          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200 shrink-0">
+            <MessageSquare size={20} className="stroke-[2.5]" />
+          </div>
+          <div className="min-w-0">
+            <h1 className="text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-3">
+              ANECDOTAL RECORDS TRACKER
+              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
+            </h1>
+            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5 truncate">
+              Manage behavioral, academic, social and classroom developmental evaluations
+            </p>
           </div>
         </div>
 
         {/* CTA Actions */}
-        <div className="flex flex-wrap items-center gap-2 self-start md:self-center">
+        <div className="bg-slate-100 p-1 rounded-xl flex flex-wrap items-center justify-end gap-1.5 border border-slate-200/60 w-full md:w-auto shrink-0">
           {/* Dynamic Sandbox Simulator */}
-          <div className="bg-amber-50/70 border border-amber-200/55 px-3 py-1.5 rounded-xl flex items-center gap-2 mr-2">
+          <div className="bg-amber-50/90 border border-amber-200/70 px-2.5 py-1.5 rounded-lg flex items-center gap-2">
             <div className="flex items-center gap-1 shrink-0">
               <Shield size={13} className="text-amber-600 animate-pulse" />
               <span className="text-[9px] font-black uppercase tracking-wider text-amber-800">Evaluating Sandbox Roles</span>
@@ -770,7 +769,7 @@ export function AnecdotalRecordsView({
             <select 
               value={activeRole} 
               onChange={(e) => setActiveRole(e.target.value)}
-              className="bg-white text-slate-800 px-2.5 py-0.5 rounded-lg border border-slate-200 outline-none text-[10px] font-black cursor-pointer hover:bg-slate-50 transition-all text-amber-900 font-sans"
+              className="bg-white text-amber-900 px-2.5 py-1 rounded-md border border-amber-200/80 outline-none text-[10px] font-black cursor-pointer hover:bg-slate-50 transition-all font-sans"
             >
               {allowedRoles.map(opt => (
                 <option key={opt.value} value={opt.value}>{opt.label}</option>
@@ -780,22 +779,22 @@ export function AnecdotalRecordsView({
 
           <button
             onClick={() => setShowGuide(true)}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 text-xs font-semibold rounded-xl transition-all shadow-sm active:scale-95 whitespace-nowrap hidden sm:flex"
+            className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
           >
-            <AlertTriangle size={16} />
+            <AlertTriangle size={15} />
             <span>Disciplinary Interventions Guide</span>
           </button>
           <button
             onClick={openNewRecordForm}
-            className="flex items-center gap-1.5 px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-xl transition-all shadow-md active:scale-95 whitespace-nowrap"
+            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
           >
-            <Plus size={16} />
+            <Plus size={15} />
             <span>Add Behavioral Record</span>
           </button>
         </div>
-      </div>
+      </header>
 
-      <div className="p-6 md:p-8 space-y-6">
+      <div className="px-6 md:px-10 py-8 space-y-6">
         {/* Analytics Bento Area */}
         <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
           <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">

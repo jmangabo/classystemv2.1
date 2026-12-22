@@ -91,7 +91,11 @@ import {
   Copy,
   Type,
   Database,
-  Palette
+  Palette,
+  ScanBarcode,
+  Usb,
+  Volume2,
+  VolumeX
 } from "lucide-react";
 
 import { ThemeCustomizerModal, DEFAULT_THEME_SETTINGS, SystemThemeSettings } from "./components/ThemeCustomizerModal";
@@ -3357,15 +3361,142 @@ export default function App() {
   const [globalRecentScan, setGlobalRecentScan] = useState<{ status: 'success' | 'error', message: string, student?: Student | null, section?: Section | null, scanType?: 'IN' | 'OUT', scanTime?: string } | null>(null);
   const [globalScannerError, setGlobalScannerError] = useState<string | null>(null);
   const [globalManualLrnInput, setGlobalManualLrnInput] = useState('');
+  const [globalScannerMode, setGlobalScannerMode] = useState<'camera' | 'equipment'>(() => {
+    try {
+      const saved = localStorage.getItem('paperlessph_scanner_mode_v1');
+      return saved === 'equipment' ? 'equipment' : 'camera';
+    } catch {
+      return 'camera';
+    }
+  });
+  const [globalScannerBeepEnabled, setGlobalScannerBeepEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('paperlessph_scanner_beep_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [globalScannerAutoSubmit, setGlobalScannerAutoSubmit] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('paperlessph_scanner_autosubmit_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [globalEquipmentFocused, setGlobalEquipmentFocused] = useState(false);
+  const [globalLastRawCapture, setGlobalLastRawCapture] = useState<{ code: string; source: 'camera' | 'equipment' | 'manual'; time: string } | null>(null);
+  const globalEquipmentInputRef = useRef<HTMLInputElement | null>(null);
+  const globalLastScanRef = useRef<{ code: string; at: number }>({ code: '', at: 0 });
+  const globalKeyBufferRef = useRef<string>('');
+  const globalLastKeyTimeRef = useRef<number>(0);
+  const globalIdleSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scannerViewMode, setScannerViewMode] = useState<'scanner' | 'all_logs'>('scanner');
   const [allLogsSearchQuery, setAllLogsSearchQuery] = useState('');
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('paperlessph_scanner_mode_v1', globalScannerMode);
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [globalScannerMode]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('paperlessph_scanner_beep_v1', String(globalScannerBeepEnabled));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [globalScannerBeepEnabled]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('paperlessph_scanner_autosubmit_v1', String(globalScannerAutoSubmit));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [globalScannerAutoSubmit]);
+
+  const playScannerFeedbackTone = useCallback((kind: 'success' | 'error') => {
+    if (!globalScannerBeepEnabled) return;
+    try {
+      const AudioCtx = window.AudioContext || (window as any).webkitAudioContext;
+      if (!AudioCtx) return;
+      const ctx = new AudioCtx();
+      const playTone = (freq: number, startOffset: number, duration: number, gainPeak: number) => {
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = kind === 'success' ? 'sine' : 'triangle';
+        osc.frequency.setValueAtTime(freq, ctx.currentTime + startOffset);
+        gain.gain.setValueAtTime(0.0001, ctx.currentTime + startOffset);
+        gain.gain.exponentialRampToValueAtTime(gainPeak, ctx.currentTime + startOffset + 0.01);
+        gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + startOffset + duration);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(ctx.currentTime + startOffset);
+        osc.stop(ctx.currentTime + startOffset + duration + 0.02);
+      };
+      if (kind === 'success') {
+        playTone(980, 0, 0.11, 0.14);
+      } else {
+        playTone(260, 0, 0.1, 0.16);
+        playTone(210, 0.13, 0.14, 0.16);
+      }
+      setTimeout(() => {
+        ctx.close().catch(() => {});
+      }, 450);
+    } catch {
+      // Ignore blocked audio contexts
+    }
+  }, [globalScannerBeepEnabled]);
+
+  const extractScannedLrn = useCallback((rawValue: string): string => {
+    const cleaned = String(rawValue || '')
+      .replace(/[\u200B-\u200D\uFEFF\r\n\t]/g, '')
+      .trim();
+    if (!cleaned) return '';
+    // Support JSON payloads like {"lrn":"123456789012"}
+    if (cleaned.startsWith('{') && cleaned.endsWith('}')) {
+      try {
+        const parsed = JSON.parse(cleaned);
+        if (parsed?.lrn) return String(parsed.lrn).trim();
+      } catch {
+        // Fall through to raw/pattern checks
+      }
+    }
+    // Support URL payloads containing ?lrn=...
+    if (/lrn=/i.test(cleaned)) {
+      const match = cleaned.match(/[?&]lrn=([^&\s]+)/i);
+      if (match?.[1]) return decodeURIComponent(match[1]).trim();
+    }
+    // Support "LRN: 123456789012" prefix
+    const prefixMatch = cleaned.match(/^lrn\s*[:#-]\s*(.+)$/i);
+    if (prefixMatch?.[1]) return prefixMatch[1].trim();
+    return cleaned;
+  }, []);
 
   const openGlobalScanner = useCallback(() => {
     setIsScannerFullScreen(false);
     setShowGlobalScanner(true);
     setGlobalRecentScan(null);
     setGlobalScannerError(null);
+    setGlobalManualLrnInput('');
+    setScannerViewMode('scanner');
+    globalKeyBufferRef.current = '';
+    if (globalIdleSubmitTimerRef.current) {
+      clearTimeout(globalIdleSubmitTimerRef.current);
+      globalIdleSubmitTimerRef.current = null;
+    }
   }, []);
+
+  // Auto-focus Scanner Equipment input when active so USB / Bluetooth scanners work immediately.
+  useEffect(() => {
+    if (!showGlobalScanner || scannerViewMode !== 'scanner' || globalScannerMode !== 'equipment') return;
+    const focusTimer = setTimeout(() => {
+      globalEquipmentInputRef.current?.focus();
+    }, 80);
+    return () => clearTimeout(focusTimer);
+  }, [showGlobalScanner, scannerViewMode, globalScannerMode]);
 
   // Persist pending scan logs locally so they survive refreshes and temporary internet loss.
   useEffect(() => {
@@ -3463,11 +3594,22 @@ export default function App() {
     finder: true,
   }), []);
 
-  const handleGlobalScan = async (scannedLrn: string) => {
+  const handleGlobalScan = async (rawScannedValue: string, source: 'camera' | 'equipment' | 'manual' = 'camera') => {
+    const scannedLrn = extractScannedLrn(rawScannedValue);
     if (!scannedLrn) return;
 
+    // Duplicate trigger protection (prevents accidental double-scan from logging IN then OUT instantly)
+    const nowMs = Date.now();
+    if (source !== 'manual' && globalLastScanRef.current.code === scannedLrn && (nowMs - globalLastScanRef.current.at) < 2500) {
+      return;
+    }
+    globalLastScanRef.current = { code: scannedLrn, at: nowMs };
+
+    const captureTime = new Date().toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    setGlobalLastRawCapture({ code: scannedLrn, source, time: captureTime });
+
     let targetSection = selectedSection;
-    let student = students.find(s => s.lrn === scannedLrn);
+    let student = students.find(s => String(s.lrn || '').trim() === scannedLrn);
 
     if (!targetSection) {
       // Find the student across all sections of active school year
@@ -3490,6 +3632,7 @@ export default function App() {
     }
 
     if (!targetSection || !student) {
+      playScannerFeedbackTone('error');
       setGlobalRecentScan({
         status: 'error',
         message: targetSection 
@@ -3542,7 +3685,7 @@ export default function App() {
       scanTime,
       scanType,
       timestamp: today.toISOString(),
-      scannedBy: currentUser?.email || 'ID Scanner',
+      scannedBy: `${currentUser?.email || 'ID Scanner'} [${source === 'equipment' ? 'Scanner Equipment' : source === 'manual' ? 'Manual Entry' : 'Camera'}]`.slice(0, 128),
       status: 'On Time'
     };
     setPendingLocalScanLogs(prev => [localScanLog, ...prev]);
@@ -3648,6 +3791,7 @@ export default function App() {
 
     const isDisabled = isDayDisabled(student, currentYear, currentMonthStr, currentDay);
     if (isDisabled) {
+      playScannerFeedbackTone('error');
       setGlobalRecentScan({
         status: 'error',
         message: `${formatStudentName(student)} logged TIME ${scanType} at ${scanTime}, but is marked inactive/dropped out today.`,
@@ -3660,6 +3804,7 @@ export default function App() {
     }
 
     if (!termKeyToUpdate) {
+      playScannerFeedbackTone('success');
       setGlobalRecentScan({
         status: 'success',
         message: `${formatStudentName(student)} logged TIME ${scanType} at ${scanTime} (Section ${targetSection.name}). Note: Today (${currentMonthStr} ${currentDay}) is not a scheduled school day in calendar.`,
@@ -3702,6 +3847,7 @@ export default function App() {
         attendance
       }, { merge: true });
 
+      playScannerFeedbackTone('success');
       setGlobalRecentScan({
         status: 'success',
         message: `${formatStudentName(student)} logged TIME ${scanType} at ${scanTime} (Section ${targetSection.name}).`,
@@ -3712,6 +3858,7 @@ export default function App() {
       });
     } catch (err) {
       console.error(err);
+      playScannerFeedbackTone('error');
       setGlobalRecentScan({
         status: 'error',
         message: `Logged TIME ${scanType} at ${scanTime}, but failed to update daily matrix: ${err instanceof Error ? err.message : String(err)}`,
@@ -3768,9 +3915,101 @@ export default function App() {
 
   const handleGlobalScannerScan = useCallback((result: any[]) => {
     if (result && result.length > 0) {
-      globalScanRef.current(result[0].rawValue);
+      globalScanRef.current(result[0].rawValue, 'camera');
     }
   }, []);
+
+  // Global USB / Bluetooth HID keyboard-wedge scanner listener.
+  // Works seamlessly when the Scan ID modal is open even if the input field is not focused.
+  useEffect(() => {
+    if (!showGlobalScanner || scannerViewMode !== 'scanner') return;
+
+    const handleKeyDown = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const isEquipmentInput = target === globalEquipmentInputRef.current;
+      const isOtherEditable = target && !isEquipmentInput && (
+        target.tagName === 'INPUT' ||
+        target.tagName === 'TEXTAREA' ||
+        target.tagName === 'SELECT' ||
+        target.isContentEditable
+      );
+
+      // Don't hijack typing inside unrelated inputs (e.g., search box)
+      if (isOtherEditable || isEquipmentInput) return;
+
+      const now = Date.now();
+      const gap = now - globalLastKeyTimeRef.current;
+
+      if (e.key === 'Enter' || e.key === 'Tab') {
+        const captured = globalKeyBufferRef.current.trim();
+        globalKeyBufferRef.current = '';
+        if (globalIdleSubmitTimerRef.current) {
+          clearTimeout(globalIdleSubmitTimerRef.current);
+          globalIdleSubmitTimerRef.current = null;
+        }
+        if (captured.length >= 4) {
+          e.preventDefault();
+          setGlobalManualLrnInput('');
+          globalScanRef.current(captured, 'equipment');
+          if (globalScannerMode === 'equipment') {
+            globalEquipmentInputRef.current?.focus();
+          }
+        }
+        return;
+      }
+
+      if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+
+      // Reset buffer if characters arrive too slowly (> 120ms apart = normal human typing)
+      if (gap > 120) {
+        globalKeyBufferRef.current = '';
+      }
+
+      globalKeyBufferRef.current += e.key;
+      globalLastKeyTimeRef.current = now;
+
+      if (globalIdleSubmitTimerRef.current) {
+        clearTimeout(globalIdleSubmitTimerRef.current);
+        globalIdleSubmitTimerRef.current = null;
+      }
+
+      // Fallback auto-submit for scanners not configured with an Enter/Tab suffix
+      if (globalScannerAutoSubmit && globalKeyBufferRef.current.length >= 6) {
+        globalIdleSubmitTimerRef.current = setTimeout(() => {
+          const captured = globalKeyBufferRef.current.trim();
+          globalKeyBufferRef.current = '';
+          if (captured.length >= 6) {
+            setGlobalManualLrnInput('');
+            globalScanRef.current(captured, 'equipment');
+          }
+        }, 220);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => {
+      window.removeEventListener('keydown', handleKeyDown);
+      if (globalIdleSubmitTimerRef.current) {
+        clearTimeout(globalIdleSubmitTimerRef.current);
+        globalIdleSubmitTimerRef.current = null;
+      }
+    };
+  }, [showGlobalScanner, scannerViewMode, globalScannerMode, globalScannerAutoSubmit]);
+
+  const handleEquipmentScanSubmit = useCallback((e?: React.FormEvent, overrideSource: 'equipment' | 'manual' = 'equipment') => {
+    if (e) e.preventDefault();
+    if (globalIdleSubmitTimerRef.current) {
+      clearTimeout(globalIdleSubmitTimerRef.current);
+      globalIdleSubmitTimerRef.current = null;
+    }
+    const raw = globalManualLrnInput.trim();
+    if (!raw) return;
+    setGlobalManualLrnInput('');
+    globalScanRef.current(raw, overrideSource);
+    setTimeout(() => {
+      globalEquipmentInputRef.current?.focus();
+    }, 30);
+  }, [globalManualLrnInput]);
 
   const [enrollAllModalOpen, setEnrollAllModalOpen] = useState(false);
   const [enrollAllProcessing, setEnrollAllProcessing] = useState(false);
@@ -6041,7 +6280,8 @@ export default function App() {
                     onClick={() => setScannerViewMode('scanner')}
                     className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${scannerViewMode === 'scanner' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'}`}
                   >
-                    <span> Camera Scanner & Verify</span>
+                    <ScanBarcode size={14} />
+                    <span>ID Scanner & Verify</span>
                   </button>
                   <button
                     type="button"
@@ -6188,64 +6428,267 @@ export default function App() {
                   </div>
                 ) : (
                   <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start flex-1 overflow-y-auto lg:overflow-hidden">
-                  {/* Left Part: Scanner Controls & Camera */}
+                  {/* Left Part: Input Mode Switcher & Camera / Scanner Equipment */}
                   <div className="lg:col-span-5 flex flex-col items-center justify-start border-b lg:border-b-0 lg:border-r border-slate-100 pb-6 lg:pb-0 lg:pr-8">
-                    {/* Camera Selection */}
-                    <div className="flex justify-center gap-2 w-full max-w-sm sm:max-w-md mx-auto mb-4">
+                    {/* Scanner Source Switcher: Camera vs Scanner Equipment */}
+                    <div className="w-full max-w-sm sm:max-w-md mx-auto mb-4 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 grid grid-cols-2 gap-1">
                       <button
                         type="button"
-                        onClick={() => setGlobalScannerFacingMode('environment')}
-                        className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${globalScannerFacingMode === 'environment' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                        onClick={() => {
+                          setGlobalScannerMode('camera');
+                          setGlobalScannerError(null);
+                        }}
+                        className={`px-3 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          globalScannerMode === 'camera'
+                            ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/60'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
                         <Camera size={14} />
-                        <span>Back Camera</span>
+                        <span>Camera</span>
                       </button>
                       <button
                         type="button"
-                        onClick={() => setGlobalScannerFacingMode('user')}
-                        className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${globalScannerFacingMode === 'user' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                        onClick={() => {
+                          setGlobalScannerMode('equipment');
+                          setGlobalScannerError(null);
+                        }}
+                        className={`px-3 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                          globalScannerMode === 'equipment'
+                            ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/60'
+                            : 'text-slate-600 hover:text-slate-900'
+                        }`}
                       >
-                        <User size={14} />
-                        <span>Front Camera</span>
+                        <ScanBarcode size={14} />
+                        <span>Scanner Equipment</span>
                       </button>
                     </div>
 
-                    {/* Scanner Camera Frame */}
-                    <div className="w-full max-w-sm sm:max-w-md aspect-square rounded-2xl overflow-hidden bg-black shadow-inner border-4 border-slate-100 relative shrink-0 mx-auto">
-                      <Scanner
-                        onScan={handleGlobalScannerScan}
-                        onError={handleGlobalScannerError}
-                        constraints={globalScannerConstraints}
-                        components={globalScannerComponents}
-                        allowMultiple={true}
-                        scanDelay={2500}
-                      />
-
-                      {globalScannerError && (
-                        <div className="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center p-6 text-center z-10 animate-in fade-in duration-200">
-                          <div className="w-12 h-12 bg-amber-500/10 text-amber-500 rounded-xl flex items-center justify-center mb-2">
-                            <AlertTriangle size={24} />
-                          </div>
-                          <p className="text-sm font-bold text-white mb-1">Camera Access Issue</p>
-                          <p className="text-xs text-slate-300 leading-normal max-w-[280px] mb-3">{globalScannerError}</p>
-                          <div className="bg-white/10 p-3 rounded-lg text-[10px] text-slate-300 text-left max-w-sm border border-white/5 space-y-1">
-                            <p className="font-bold text-indigo-300"> Troubleshooting Guide:</p>
-                            <p>1. Check if another application is using your camera.</p>
-                            <p>2. Click the camera or lock icon in your browser's address bar, choose <b>"Allow"</b>, and refresh.</p>
-                            <p>3. If you're on mobile, verify camera permissions are enabled in system settings.</p>
-                            <p className="pt-1 border-t border-white/10 text-indigo-200 font-semibold"><b>Backup Option:</b> Use the <b>Manual Entry</b> section below!</p>
-                          </div>
+                    {globalScannerMode === 'camera' ? (
+                      <>
+                        {/* Camera Selection */}
+                        <div className="flex justify-center gap-2 w-full max-w-sm sm:max-w-md mx-auto mb-4">
+                          <button
+                            type="button"
+                            onClick={() => setGlobalScannerFacingMode('environment')}
+                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${globalScannerFacingMode === 'environment' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                          >
+                            <Camera size={14} />
+                            <span>Back Camera</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setGlobalScannerFacingMode('user')}
+                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${globalScannerFacingMode === 'user' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
+                          >
+                            <User size={14} />
+                            <span>Front Camera</span>
+                          </button>
                         </div>
-                      )}
 
-                      {/* Scanner overlay corners */}
-                      <div className="absolute top-6 left-6 w-10 h-10 border-t-4 border-l-4 border-white/70 rounded-tl-xl"></div>
-                      <div className="absolute top-6 right-6 w-10 h-10 border-t-4 border-r-4 border-white/70 rounded-tr-xl"></div>
-                      <div className="absolute bottom-6 left-6 w-10 h-10 border-b-4 border-l-4 border-white/70 rounded-bl-xl"></div>
-                      <div className="absolute bottom-6 right-6 w-10 h-10 border-b-4 border-r-4 border-white/70 rounded-br-xl"></div>
-                    </div>
+                        {/* Scanner Camera Frame */}
+                        <div className="w-full max-w-sm sm:max-w-md aspect-square rounded-2xl overflow-hidden bg-black shadow-inner border-4 border-slate-100 relative shrink-0 mx-auto">
+                          <Scanner
+                            onScan={handleGlobalScannerScan}
+                            onError={handleGlobalScannerError}
+                            constraints={globalScannerConstraints}
+                            components={globalScannerComponents}
+                            allowMultiple={true}
+                            scanDelay={2500}
+                          />
 
-            
+                          {globalScannerError && (
+                            <div className="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center p-6 text-center z-10 animate-in fade-in duration-200">
+                              <div className="w-12 h-12 bg-amber-500/10 text-amber-500 rounded-xl flex items-center justify-center mb-2">
+                                <AlertTriangle size={24} />
+                              </div>
+                              <p className="text-sm font-bold text-white mb-1">Camera Access Issue</p>
+                              <p className="text-xs text-slate-300 leading-normal max-w-[280px] mb-3">{globalScannerError}</p>
+                              <div className="bg-white/10 p-3 rounded-lg text-[10px] text-slate-300 text-left max-w-sm border border-white/5 space-y-1">
+                                <p className="font-bold text-indigo-300">Troubleshooting Guide:</p>
+                                <p>1. Check if another application is using your camera.</p>
+                                <p>2. Click the camera or lock icon in your browser&apos;s address bar, choose <b>&quot;Allow&quot;</b>, and refresh.</p>
+                                <p>3. If you&apos;re on mobile, verify camera permissions are enabled in system settings.</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => {
+                                  setGlobalScannerMode('equipment');
+                                  setGlobalScannerError(null);
+                                }}
+                                className="mt-3 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
+                              >
+                                <ScanBarcode size={14} />
+                                <span>Use Scanner Equipment Instead</span>
+                              </button>
+                            </div>
+                          )}
+
+                          {/* Scanner overlay corners */}
+                          <div className="absolute top-6 left-6 w-10 h-10 border-t-4 border-l-4 border-white/70 rounded-tl-xl"></div>
+                          <div className="absolute top-6 right-6 w-10 h-10 border-t-4 border-r-4 border-white/70 rounded-tr-xl"></div>
+                          <div className="absolute bottom-6 left-6 w-10 h-10 border-b-4 border-l-4 border-white/70 rounded-bl-xl"></div>
+                          <div className="absolute bottom-6 right-6 w-10 h-10 border-b-4 border-r-4 border-white/70 rounded-br-xl"></div>
+                        </div>
+
+                        <p className="mt-3 text-[11px] text-slate-500 font-medium text-center max-w-sm">
+                          Have a USB or Bluetooth scanner plugged in? You can scan directly or switch to <button type="button" onClick={() => setGlobalScannerMode('equipment')} className="text-indigo-600 font-bold underline cursor-pointer">Scanner Equipment</button> to turn off the camera.
+                        </p>
+                      </>
+                    ) : (
+                      <div className="w-full max-w-sm sm:max-w-md mx-auto space-y-4">
+                        {/* Ready Status Card */}
+                        <div className="rounded-2xl bg-slate-900 text-white p-5 border border-slate-800 shadow-lg relative overflow-hidden">
+                          <div className="flex items-center justify-between gap-2 mb-3">
+                            <div className="inline-flex items-center gap-2 px-2.5 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[10px] font-black uppercase tracking-wider">
+                              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
+                              {globalEquipmentFocused ? 'Ready to Scan' : 'Background Listener Active'}
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setGlobalScannerBeepEnabled(v => !v)}
+                              className={`p-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                                globalScannerBeepEnabled
+                                  ? 'bg-white/10 border-white/20 text-white hover:bg-white/20'
+                                  : 'bg-transparent border-white/10 text-slate-400 hover:text-white'
+                              }`}
+                              title={globalScannerBeepEnabled ? 'Mute scanner beep' : 'Enable scanner beep'}
+                            >
+                              {globalScannerBeepEnabled ? <Volume2 size={14} /> : <VolumeX size={14} />}
+                            </button>
+                          </div>
+
+                          <div className="flex items-center gap-3.5">
+                            <div className="w-12 h-12 rounded-2xl bg-indigo-500/20 border border-indigo-400/30 text-indigo-300 flex items-center justify-center shrink-0">
+                              <ScanBarcode size={26} />
+                            </div>
+                            <div className="min-w-0">
+                              <p className="text-sm font-black tracking-tight">USB / Bluetooth ID Scanner</p>
+                              <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
+                                Pull the trigger on a Student ID barcode or QR code. Camera is turned off.
+                              </p>
+                            </div>
+                          </div>
+
+                          {/* Equipment Scan Input */}
+                          <form onSubmit={(e) => handleEquipmentScanSubmit(e, 'equipment')} className="mt-4 space-y-2.5">
+                            <div className="relative">
+                              <ScanBarcode size={16} className="absolute left-3.5 top-1/2 -translate-y-1/2 text-indigo-400 pointer-events-none" />
+                              <input
+                                ref={globalEquipmentInputRef}
+                                type="text"
+                                inputMode="text"
+                                autoComplete="off"
+                                autoCorrect="off"
+                                spellCheck={false}
+                                value={globalManualLrnInput}
+                                onFocus={() => setGlobalEquipmentFocused(true)}
+                                onBlur={() => setGlobalEquipmentFocused(false)}
+                                onChange={(e) => {
+                                  const nextVal = e.target.value;
+                                  setGlobalManualLrnInput(nextVal);
+                                  if (globalIdleSubmitTimerRef.current) {
+                                    clearTimeout(globalIdleSubmitTimerRef.current);
+                                    globalIdleSubmitTimerRef.current = null;
+                                  }
+                                  if (globalScannerAutoSubmit && nextVal.trim().length >= 12 && /^\d+$/.test(nextVal.trim())) {
+                                    globalIdleSubmitTimerRef.current = setTimeout(() => {
+                                      const trimmed = nextVal.trim();
+                                      if (trimmed.length >= 12) {
+                                        setGlobalManualLrnInput('');
+                                        globalScanRef.current(trimmed, 'equipment');
+                                      }
+                                    }, 220);
+                                  }
+                                }}
+                                placeholder="Scan barcode / QR or type LRN..."
+                                className="w-full pl-10 pr-9 py-3 rounded-xl bg-white text-slate-900 font-mono text-sm font-bold placeholder:text-slate-400 placeholder:font-sans placeholder:font-medium border-2 border-indigo-400 focus:border-emerald-400 focus:outline-none focus:ring-2 focus:ring-emerald-400/30 shadow-inner"
+                              />
+                              {globalManualLrnInput && (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setGlobalManualLrnInput('');
+                                    globalEquipmentInputRef.current?.focus();
+                                  }}
+                                  className="absolute right-2.5 top-1/2 -translate-y-1/2 p-1 text-slate-400 hover:text-slate-700 cursor-pointer"
+                                  title="Clear input"
+                                >
+                                  <X size={14} />
+                                </button>
+                              )}
+                            </div>
+
+                            <div className="flex items-center gap-2">
+                              <button
+                                type="submit"
+                                disabled={!globalManualLrnInput.trim()}
+                                className="flex-1 py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-500 disabled:opacity-40 disabled:cursor-not-allowed text-white text-xs font-black uppercase tracking-wider transition-colors cursor-pointer flex items-center justify-center gap-1.5"
+                              >
+                                <CheckCircle size={14} />
+                                <span>Verify & Log ID</span>
+                              </button>
+                              {!globalEquipmentFocused && (
+                                <button
+                                  type="button"
+                                  onClick={() => globalEquipmentInputRef.current?.focus()}
+                                  className="py-2.5 px-3 rounded-xl bg-white/10 hover:bg-white/20 text-white text-xs font-bold border border-white/15 transition-colors cursor-pointer whitespace-nowrap"
+                                >
+                                  Focus Input
+                                </button>
+                              )}
+                            </div>
+                          </form>
+                        </div>
+
+                        {/* Scanner Settings Row */}
+                        <div className="bg-slate-50 border border-slate-200 rounded-2xl p-3.5 space-y-2.5">
+                          <div className="flex items-center justify-between gap-3">
+                            <span className="text-[11px] font-bold text-slate-700">Auto-Submit on Scan</span>
+                            <button
+                              type="button"
+                              onClick={() => setGlobalScannerAutoSubmit(v => !v)}
+                              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${globalScannerAutoSubmit ? 'bg-indigo-600' : 'bg-slate-300'}`}
+                              title="Automatically submit scanned LRN without pressing Enter"
+                            >
+                              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${globalScannerAutoSubmit ? 'translate-x-4.5' : 'translate-x-1'}`} />
+                            </button>
+                          </div>
+
+                          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70">
+                            <span className="text-[11px] font-bold text-slate-700">Sound Beep Feedback</span>
+                            <button
+                              type="button"
+                              onClick={() => setGlobalScannerBeepEnabled(v => !v)}
+                              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${globalScannerBeepEnabled ? 'bg-emerald-600' : 'bg-slate-300'}`}
+                              title="Play audio tone on scan success or error"
+                            >
+                              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${globalScannerBeepEnabled ? 'translate-x-4.5' : 'translate-x-1'}`} />
+                            </button>
+                          </div>
+
+                          {globalLastRawCapture && (
+                            <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px]">
+                              <span className="text-slate-500 font-semibold">Last captured</span>
+                              <span className="font-mono font-bold text-slate-800">
+                                {globalLastRawCapture.code} <span className="font-sans font-medium text-slate-400">• {globalLastRawCapture.time}</span>
+                              </span>
+                            </div>
+                          )}
+                        </div>
+
+                        {/* Quick Setup Tips */}
+                        <div className="bg-indigo-50/70 border border-indigo-100 rounded-2xl p-3.5 text-[11px] text-slate-600 space-y-1.5">
+                          <p className="font-black text-indigo-800 uppercase tracking-wider text-[10px] flex items-center gap-1.5">
+                            <Usb size={12} />
+                            <span>Scanner Equipment Tips</span>
+                          </p>
+                          <p>1. Connect your <b>USB</b>, <b>Bluetooth</b>, or <b>2.4GHz</b> handheld barcode/QR scanner in <b>HID (Keyboard)</b> mode.</p>
+                          <p>2. Aim at the Student ID barcode or QR code and press the trigger — attendance logs instantly.</p>
+                          <p>3. You can also type an LRN directly in the box above and press <b>Enter</b>.</p>
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   {/* Right Part: Learner Info and Validity check */}
@@ -6352,12 +6795,14 @@ export default function App() {
                     ) : (
                       <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center flex flex-col items-center justify-center h-full min-h-[280px]">
                         <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-500 mb-3 animate-pulse">
-                          <QrCode size={28} />
+                          {globalScannerMode === 'equipment' ? <ScanBarcode size={28} /> : <QrCode size={28} />}
                         </div>
                         <div>
                           <p className="text-sm font-black text-slate-700">Waiting for scan...</p>
                           <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">
-                            Position Student ID QR inside the camera view
+                            {globalScannerMode === 'equipment'
+                              ? 'Scan Student ID barcode/QR with scanner equipment or enter LRN'
+                              : 'Position Student ID QR inside the camera view'}
                           </p>
                         </div>
                       </div>
@@ -7813,8 +8258,8 @@ export default function App() {
       </AnimatePresence>
 
       {/* Workspace Area */}
-      <main className={`flex-1 overflow-auto bg-[#fcfdfe] scroll-smooth custom-scrollbar ${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr'].includes(activeTab) ? 'p-0' : 'p-6 md:p-12'}`}>
-        <div className={`${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr'].includes(activeTab) ? 'w-full' : 'max-w-full 2xl:max-w-[1600px] mx-auto w-full'}`}>
+      <main className={`flex-1 overflow-auto bg-[#fcfdfe] scroll-smooth custom-scrollbar ${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr', 'anecdotes'].includes(activeTab) ? 'p-0' : 'p-6 md:p-12'}`}>
+        <div className={`${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr', 'anecdotes'].includes(activeTab) ? 'w-full' : 'max-w-full 2xl:max-w-[1600px] mx-auto w-full'}`}>
           <AnimatePresence mode="wait">
             {activeTab === 'tle-dashboard' && (
               <motion.div
