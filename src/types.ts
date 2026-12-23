@@ -462,6 +462,8 @@ export interface SchoolFinancialForm {
   isLiquidated?: boolean;
   liquidatedAt?: string;
   liquidatedByName?: string;
+  liquidationOrNo?: string;
+  liquidationOrDate?: string;
   createdBy: string; // uid or email
   createdByEmail: string;
   createdByName?: string;

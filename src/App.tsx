@@ -3378,7 +3378,7 @@ export default function App() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showAdminPTA, setShowAdminPTA] = useState(false);
   const [showMOOE, setShowMOOE] = useState(false);
-  const [mooeInitialTab, setMooeInitialTab] = useState<'overview' | 'approvals'>('overview');
+  const [mooeInitialTab, setMooeInitialTab] = useState<'overview' | 'approvals' | 'forms'>('overview');
   const [showAdminTasks, setShowAdminTasks] = useState(false);
   const [showAdminSF4, setShowAdminSF4] = useState(false);
   const [showAdminSF7, setShowAdminSF7] = useState(false);
@@ -7708,7 +7708,7 @@ export default function App() {
     );
   }
 
-  if (showMOOE && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || userProfile?.role === 'admin_staff' || isAssignedFinanceEditor || isAssignedFinanceViewer)) {
+  if (showMOOE && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || userProfile?.role === 'admin_staff' || userProfile?.role === 'teacher' || isAssignedFinanceEditor || isAssignedFinanceViewer)) {
     return (
       <MOOELiquidationView
         currentUser={currentUser}
@@ -7722,6 +7722,7 @@ export default function App() {
         isAssignedFinanceEditor={isAssignedFinanceEditor}
         isAssignedFinanceViewer={isAssignedFinanceViewer}
         initialTab={mooeInitialTab}
+        initialFormType={mooeInitialTab === 'forms' ? 'PR' : undefined}
         onBack={() => setShowMOOE(false)}
       />
     );
@@ -8147,6 +8148,10 @@ export default function App() {
           }}
           onShowMOOEApprovals={() => {
             setMooeInitialTab('approvals');
+            setShowMOOE(true);
+          }}
+          onShowPurchaseRequests={() => {
+            setMooeInitialTab('forms');
             setShowMOOE(true);
           }}
           onShowAdminTasks={() => setShowAdminTasks(true)}
@@ -11639,6 +11644,7 @@ function SectionsView({
   onShowSF7,
   onShowMOOE,
   onShowMOOEApprovals,
+  onShowPurchaseRequests,
   onShowAdminTasks,
   isAuthorizedCashier,
   isAssignedPtaTeacher,
@@ -11697,6 +11703,7 @@ function SectionsView({
   onShowSF7?: () => void,
   onShowMOOE?: () => void,
   onShowMOOEApprovals?: () => void,
+  onShowPurchaseRequests?: () => void,
   onShowAdminTasks?: () => void,
   isAuthorizedCashier?: boolean,
   isAssignedPtaTeacher?: boolean,
@@ -12930,6 +12937,17 @@ function SectionsView({
            )}
 
            {/* Keep Verify Students button separate for Advisers */}
+           {user?.role === 'teacher' && onShowPurchaseRequests && (
+              <button
+                type="button"
+                onClick={onShowPurchaseRequests}
+                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
+                title="Submit and track your Purchase Requests (PR) for AO / ADAS / PO approval"
+              >
+                 <FileText size={14} /> <span className="hidden sm:inline">Purchase Request</span>
+                 <span className="sm:hidden">PR</span>
+              </button>
+           )}
            {user?.role === 'teacher' && isAnySectionAdviser && onManageUsers && (
               <button onClick={onManageUsers} className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
                  Verify Students
@@ -13141,14 +13159,14 @@ function SectionsView({
                     ]
                   )}
 
-                  {(onShowMOOEApprovals || onShowMOOE) && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head') && (
+                  {(onShowMOOEApprovals || onShowMOOE) && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAssignedFinanceEditor) && (
                     <button
                       type="button"
                       onClick={onShowMOOEApprovals || onShowMOOE}
                       className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-[10px] bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
                     >
                       <ClipboardCheck size={15} className="text-amber-600" />
-                      MOOE Approvals
+                      MOOE &amp; PR Approvals
                     </button>
                   )}
 
@@ -13328,9 +13346,9 @@ function SectionsView({
                           <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3 group-hover:bg-amber-600 group-hover:text-white transition-colors">
                             <ClipboardCheck size={20} />
                           </div>
-                          <h4 className="text-sm font-black text-slate-800">MOOE Approvals</h4>
+                          <h4 className="text-sm font-black text-slate-800">MOOE &amp; PR Approvals</h4>
                           <p className="text-[11px] text-slate-500 mt-1">
-                            Track submitted, approved, and returned MOOE &amp; procurement forms.
+                            Review &amp; approve teacher Purchase Requests (PR) and track MOOE &amp; procurement forms.
                           </p>
                         </button>
                       </>

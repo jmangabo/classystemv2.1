@@ -489,6 +489,8 @@ service cloud.firestore {
                (!('isLiquidated' in data) || data.isLiquidated is bool) &&
                (!('liquidatedAt' in data) || (data.liquidatedAt is string && data.liquidatedAt.size() <= 64)) &&
                (!('liquidatedByName' in data) || (data.liquidatedByName is string && data.liquidatedByName.size() <= 120)) &&
+               (!('liquidationOrNo' in data) || (data.liquidationOrNo is string && data.liquidationOrNo.size() <= 100)) &&
+               (!('liquidationOrDate' in data) || (data.liquidationOrDate is string && data.liquidationOrDate.size() <= 32)) &&
                data.createdBy is string && data.createdBy.size() <= 128 &&
                data.createdAt is string && data.createdAt.size() <= 64;
       }
@@ -513,7 +515,8 @@ service cloud.firestore {
           isAdmin() ||
           ((isSystemAdmin() || isSchoolHead()) && existing().schoolId == getSchoolId()) ||
           (isFinanceAssigned(existing().schoolId) && existing().schoolId == getSchoolId() && existing().status != 'Approved' && incoming().status in ['Draft', 'Submitted']) ||
-          (isFinanceAssigned(existing().schoolId) && existing().schoolId == getSchoolId() && existing().formType in ['PO', 'PR', 'DV'] && incoming().formType == existing().formType && incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['isPurchased', 'purchasedAt', 'purchasedByName', 'isLiquidated', 'liquidatedAt', 'liquidatedByName', 'updatedAt'])) ||
+          (isFinanceAssigned(existing().schoolId) && existing().schoolId == getSchoolId() && existing().formType in ['PR', 'RIS'] && incoming().formType == existing().formType && incoming().status in ['Submitted', 'Reviewed', 'Approved', 'Returned']) ||
+          (isFinanceAssigned(existing().schoolId) && existing().schoolId == getSchoolId() && existing().formType in ['PO', 'PR', 'DV'] && incoming().formType == existing().formType && incoming().status == existing().status && incoming().diff(existing()).affectedKeys().hasOnly(['isPurchased', 'purchasedAt', 'purchasedByName', 'isLiquidated', 'liquidatedAt', 'liquidatedByName', 'liquidationOrNo', 'liquidationOrDate', 'updatedAt'])) ||
           (isTeacher() && existing().schoolId == getSchoolId() && existing().createdBy == request.auth.uid && existing().formType in ['PR', 'RIS'] && incoming().formType in ['PR', 'RIS'] && existing().status in ['Draft', 'Returned'] && incoming().status in ['Draft', 'Submitted'])
         );
       allow delete: if isValidId(formId) && isSignedIn() && (

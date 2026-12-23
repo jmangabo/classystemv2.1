@@ -173,6 +173,7 @@ interface MOOELiquidationViewProps {
   isAssignedFinanceEditor?: boolean;
   isAssignedFinanceViewer?: boolean;
   initialTab?: 'overview' | 'approvals' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit';
+  initialFormType?: DepEdFinancialFormType;
 }
 
 export function MOOELiquidationView({
@@ -187,30 +188,45 @@ export function MOOELiquidationView({
   onBack,
   isAssignedFinanceEditor = false,
   isAssignedFinanceViewer = false,
-  initialTab = 'overview'
+  initialTab = 'overview',
+  initialFormType
 }: MOOELiquidationViewProps) {
   const role = userProfile?.role || '';
   const isAdmin = role === 'admin' || role === 'system_admin' || userProfile?.email === 'jessiemangabo@gmail.com';
   const isSchoolHead = role === 'school_head';
+  const isAdminStaffRole = role === 'admin_staff' || ['ADAS', 'AO', 'PDO', 'PO', 'Bookkeeper', 'Disbursing Officer', 'Property Custodian', 'BAC Secretariat'].includes(userProfile?.adminDesignation || '');
   const canApprove = isAdmin || isSchoolHead;
+  const canApproveTeacherPR = canApprove || isAssignedFinanceEditor || isAdminStaffRole;
+  const canApproveForm = (f: SchoolFinancialForm) => canApprove || (canApproveTeacherPR && (f.formType === 'PR' || f.formType === 'RIS'));
   const canManageAssignments = isAdmin || isSchoolHead;
-  const canEdit = isAdmin || isSchoolHead || isAssignedFinanceEditor;
+  const canEdit = isAdmin || isSchoolHead || isAssignedFinanceEditor || isAdminStaffRole;
   const canView = canEdit || isAssignedFinanceViewer;
+  const isTeacherOnly = !canView && role === 'teacher';
+  const canAccess = canView || isTeacherOnly;
 
-  const [tab, setTab] = useState<'overview' | 'approvals' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit'>(initialTab);
+  const [tab, setTab] = useState<'overview' | 'approvals' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit'>(isTeacherOnly ? 'forms' : initialTab);
   const [selectedFiscalYear, setSelectedFiscalYear] = useState<string>(String(new Date().getFullYear()));
   const [selectedFundFilter, setSelectedFundFilter] = useState<string>('ALL');
-  const [selectedFormTypeTab, setSelectedFormTypeTab] = useState<DepEdFinancialFormType>('DV');
+  const [selectedFormTypeTab, setSelectedFormTypeTab] = useState<DepEdFinancialFormType>(isTeacherOnly ? 'PR' : (initialFormType || 'DV'));
   const [searchQuery, setSearchQuery] = useState('');
   const [approvalStatusFilter, setApprovalStatusFilter] = useState<'pending' | 'Approved' | 'Returned' | 'all'>('pending');
   const [approvalTypeFilter, setApprovalTypeFilter] = useState<'ALL' | DepEdFinancialFormType>('ALL');
   const [returningForm, setReturningForm] = useState<SchoolFinancialForm | null>(null);
   const [returnRemarks, setReturnRemarks] = useState('');
   const [togglingFulfillment, setTogglingFulfillment] = useState<Record<string, boolean>>({});
+  const [liquidatingForm, setLiquidatingForm] = useState<SchoolFinancialForm | null>(null);
+  const [liquidateOrNo, setLiquidateOrNo] = useState('');
+  const [liquidateOrDate, setLiquidateOrDate] = useState(new Date().toISOString().slice(0, 10));
 
   useEffect(() => {
+    if (isTeacherOnly) {
+      setTab('forms');
+      setSelectedFormTypeTab(prev => (prev === 'PR' || prev === 'RIS' ? prev : 'PR'));
+      return;
+    }
     setTab(initialTab);
-  }, [initialTab]);
+    if (initialFormType) setSelectedFormTypeTab(initialFormType);
+  }, [initialTab, initialFormType, isTeacherOnly]);
 
   // Firestore data
   const [allotments, setAllotments] = useState<MOOEAllotment[]>([]);
@@ -266,6 +282,8 @@ export function MOOELiquidationView({
     supplier3Name: string;
     awardedSupplier: string;
     inspectionResult: 'Complete' | 'Partial' | 'Rejected';
+    requestedByName: string;
+    requestedByUnit: string;
     preparedByName: string;
     preparedByDesignation: string;
     certifiedByName: string;
@@ -274,9 +292,12 @@ export function MOOELiquidationView({
     approvedByDesignation: string;
     status: FinancialFormStatus;
     reviewRemarks: string;
+    isLiquidated?: boolean;
+    liquidationOrNo?: string;
+    liquidationOrDate?: string;
     items: FinancialFormLineItem[];
   }>({
-    formType: 'LR',
+    formType: isTeacherOnly ? 'PR' : 'LR',
     referenceNo: '',
     date: new Date().toISOString().split('T')[0],
     period: `${MONTHS[new Date().getMonth()]} ${new Date().getFullYear()}`,
@@ -296,22 +317,32 @@ export function MOOELiquidationView({
     supplier3Name: '',
     awardedSupplier: '',
     inspectionResult: 'Complete',
+    requestedByName: userProfile?.displayName || currentUser?.displayName || '',
+    requestedByUnit: '',
     preparedByName: userProfile?.displayName || currentUser?.displayName || '',
-    preparedByDesignation: userProfile?.adminDesignation || (role === 'admin_staff' ? 'ADAS' : 'Disbursing Officer'),
+    preparedByDesignation: userProfile?.adminDesignation || (role === 'admin_staff' ? 'ADAS' : isTeacherOnly ? 'Teacher' : 'Disbursing Officer'),
     certifiedByName: headOfSchool || '',
     certifiedByDesignation: 'School Head / Principal',
     approvedByName: headOfSchool || '',
     approvedByDesignation: 'School Head / Approving Authority',
     status: 'Draft',
     reviewRemarks: '',
+    isLiquidated: false,
+    liquidationOrNo: '',
+    liquidationOrDate: '',
     items: [emptyItem()]
   });
 
   // Print Preview Modal
   const [printingForm, setPrintingForm] = useState<SchoolFinancialForm | null>(null);
+  const [prPrintCertifiedName, setPrPrintCertifiedName] = useState('');
+  const [prPrintCertifiedDesig, setPrPrintCertifiedDesig] = useState('Administrative Assistant (ADAS)');
   const [showConsolidatedPrint, setShowConsolidatedPrint] = useState(false);
   const [reportStatusScope, setReportStatusScope] = useState<'all' | 'approved'>('all');
-  const [includeDvInExpenses, setIncludeDvInExpenses] = useState(true);
+  const [reportFulfillmentScope, setReportFulfillmentScope] = useState<'all' | 'liquidated' | 'purchased'>('all');
+  const [includePrInReport, setIncludePrInReport] = useState(true);
+  const [includePoInReport, setIncludePoInReport] = useState(true);
+  const [includeDvInReport, setIncludeDvInReport] = useState(true);
 
   // Assignment selector state
   const [assignEmailInput, setAssignEmailInput] = useState('');
@@ -379,16 +410,19 @@ export function MOOELiquidationView({
     return unsub;
   }, [currentUser, effectiveSchoolId, canView]);
 
-  // Load Financial Forms
+  // Load Financial Forms (teachers only see their own PR / RIS requests)
   useEffect(() => {
-    if (!currentUser || !effectiveSchoolId || !canView) return;
+    if (!currentUser || !effectiveSchoolId || !canAccess) return;
     const q = query(
       collection(db, 'school_financial_forms'),
       where('schoolId', '==', effectiveSchoolId),
       limit(300)
     );
     const unsub = onSnapshot(q, (snap) => {
-      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as SchoolFinancialForm));
+      let list = snap.docs.map(d => ({ id: d.id, ...d.data() } as SchoolFinancialForm));
+      if (isTeacherOnly) {
+        list = list.filter(f => f.createdBy === currentUser.uid && (f.formType === 'PR' || f.formType === 'RIS'));
+      }
       list.sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
       setForms(list);
     }, (err) => {
@@ -396,7 +430,7 @@ export function MOOELiquidationView({
       handleFirestoreError(err, 'list', 'school_financial_forms');
     });
     return unsub;
-  }, [currentUser, effectiveSchoolId, canView]);
+  }, [currentUser, effectiveSchoolId, canAccess, isTeacherOnly]);
 
   // Load Finance Audit Logs
   useEffect(() => {
@@ -418,7 +452,7 @@ export function MOOELiquidationView({
 
   // Load Finance Config (assignments)
   useEffect(() => {
-    if (!currentUser || !effectiveSchoolId) return;
+    if (!currentUser || !effectiveSchoolId || !canView) return;
     const configDocId = `finance_config_${effectiveSchoolId}`;
     const unsub = onSnapshot(doc(db, 'settings', configDocId), (snap) => {
       if (snap.exists()) {
@@ -435,11 +469,11 @@ export function MOOELiquidationView({
       console.error('Error loading finance_config:', err);
     });
     return unsub;
-  }, [currentUser, effectiveSchoolId]);
+  }, [currentUser, effectiveSchoolId, canView]);
 
-  // Load school users for assignment dropdown
+  // Load school users for assignment dropdown & ADAS signatory lookup on Purchase Requests
   useEffect(() => {
-    if (!currentUser || !effectiveSchoolId || !canManageAssignments) return;
+    if (!currentUser || !effectiveSchoolId || !canAccess) return;
     const loadUsers = async () => {
       try {
         const q = query(collection(db, 'users'), where('schoolId', '==', effectiveSchoolId), limit(200));
@@ -454,9 +488,37 @@ export function MOOELiquidationView({
       }
     };
     loadUsers();
-  }, [currentUser, effectiveSchoolId, canManageAssignments]);
+  }, [currentUser, effectiveSchoolId, canAccess]);
+
+  // Resolve ADAS signatory user(s) from the school user directory for PR "Certified Correct"
+  const adasUsers = useMemo(() => {
+    const isAdasDesig = (u: UserProfile) =>
+      String(u.adminDesignation || '').trim().toUpperCase().includes('ADAS');
+    const exactAdminAdas = schoolUsers.filter(u => u.role === 'admin_staff' && isAdasDesig(u));
+    if (exactAdminAdas.length > 0) return exactAdminAdas;
+    const anyDesigAdas = schoolUsers.filter(isAdasDesig);
+    if (anyDesigAdas.length > 0) return anyDesigAdas;
+    return schoolUsers.filter(u => u.role === 'admin_staff' && !String(u.adminDesignation || '').trim());
+  }, [schoolUsers]);
+
+  const defaultAdasUser = adasUsers[0] || null;
+  const defaultAdasName = (defaultAdasUser?.displayName || '').trim();
+  const defaultAdasDesignation = defaultAdasUser?.adminDesignation?.trim()
+    ? `${defaultAdasUser.adminDesignation.trim()}`
+    : 'Administrative Assistant (ADAS)';
+
+  useEffect(() => {
+    if (!printingForm || printingForm.formType !== 'PR') return;
+    setPrPrintCertifiedName(printingForm.certifiedByName || defaultAdasName || '');
+    setPrPrintCertifiedDesig(
+      printingForm.certifiedByDesignation && printingForm.certifiedByDesignation !== 'School Head / Principal'
+        ? printingForm.certifiedByDesignation
+        : defaultAdasDesignation
+    );
+  }, [printingForm, defaultAdasName, defaultAdasDesignation]);
 
   const logAudit = async (actionType: SchoolFinanceAuditLog['actionType'], details: string, formType?: string, referenceNo?: string) => {
+    if (!canEdit) return;
     try {
       const ref = doc(collection(db, 'school_finance_audit_logs'));
       await setDoc(ref, {
@@ -500,6 +562,7 @@ export function MOOELiquidationView({
       ? Math.min(100, (totalLiquidated / (totalReleased || totalAllotted)) * 100)
       : 0;
     const pendingReview = filteredForms.filter(f => f.status === 'Submitted' || f.status === 'Reviewed').length;
+    const pendingPrReview = filteredForms.filter(f => (f.formType === 'PR' || f.formType === 'RIS') && (f.status === 'Submitted' || f.status === 'Reviewed')).length;
     const approvedCount = filteredForms.filter(f => f.status === 'Approved').length;
     const returnedCount = filteredForms.filter(f => f.status === 'Returned').length;
     const pendingAmount = filteredForms
@@ -515,6 +578,7 @@ export function MOOELiquidationView({
       remainingBalance,
       liquidationRate,
       pendingReview,
+      pendingPrReview,
       approvedCount,
       returnedCount,
       pendingAmount,
@@ -530,7 +594,7 @@ export function MOOELiquidationView({
       if (approvalStatusFilter === 'Returned' && f.status !== 'Returned') return false;
       if (approvalTypeFilter !== 'ALL' && f.formType !== approvalTypeFilter) return false;
       if (q) {
-        const hay = `${f.referenceNo} ${f.formType} ${f.payee || ''} ${f.particulars || ''} ${f.preparedByName || ''} ${f.fundSource || ''} ${f.reviewRemarks || ''}`.toLowerCase();
+        const hay = `${f.referenceNo} ${f.formType} ${f.payee || ''} ${f.purpose || ''} ${f.requestedByName || ''} ${f.requestedByUnit || ''} ${f.createdByName || ''} ${f.preparedByName || ''} ${f.fundSource || ''} ${f.reviewRemarks || ''}`.toLowerCase();
         if (!hay.includes(q)) return false;
       }
       return true;
@@ -574,11 +638,20 @@ export function MOOELiquidationView({
     return Object.values(map).sort((a, b) => (b.liquidated + b.disbursed + b.allotted) - (a.liquidated + a.disbursed + a.allotted));
   }, [filteredAllotments, filteredForms]);
 
-  // Consolidated printable Liquidation Report computed against MOOE Allotment & running balances
+  // Consolidated printable Liquidation Report computed against MOOE Allotment, based on PR, PO, and DV
   const consolidatedReport = useMemo(() => {
-    const scopedForms = reportStatusScope === 'approved'
-      ? filteredForms.filter(f => f.status === 'Approved')
-      : filteredForms;
+    const scopedForms = filteredForms.filter(f => {
+      if (f.formType !== 'PR' && f.formType !== 'PO' && f.formType !== 'DV') return false;
+      if (reportStatusScope === 'approved' && f.status !== 'Approved') return false;
+      if (reportFulfillmentScope === 'liquidated' && !f.isLiquidated) return false;
+      if (reportFulfillmentScope === 'purchased' && !f.isPurchased) return false;
+      return true;
+    });
+
+    const isFormIncluded = (ft: DepEdFinancialFormType) =>
+      (ft === 'PR' && includePrInReport) ||
+      (ft === 'PO' && includePoInReport) ||
+      (ft === 'DV' && includeDvInReport);
 
     const totalAllotted = filteredAllotments.reduce((s, a) => s + Number(a.allottedAmount || 0), 0);
     const totalReleased = filteredAllotments.reduce((s, a) => s + Number(a.releasedAmount || a.allottedAmount || 0), 0);
@@ -588,14 +661,15 @@ export function MOOELiquidationView({
       uacs: string;
       allotted: number;
       released: number;
-      disbursed: number;
-      liquidated: number;
+      prAmount: number;
+      poAmount: number;
+      dvAmount: number;
     }> = {};
 
     filteredAllotments.forEach(a => {
       const key = a.category || 'Other MOOE Expenses';
       if (!catMap[key]) {
-        catMap[key] = { category: key, uacs: a.uacsCode || '', allotted: 0, released: 0, disbursed: 0, liquidated: 0 };
+        catMap[key] = { category: key, uacs: a.uacsCode || '', allotted: 0, released: 0, prAmount: 0, poAmount: 0, dvAmount: 0 };
       }
       catMap[key].allotted += Number(a.allottedAmount || 0);
       catMap[key].released += Number(a.releasedAmount || a.allottedAmount || 0);
@@ -606,40 +680,60 @@ export function MOOELiquidationView({
       id: string;
       date: string;
       refNo: string;
-      formType: DepEdFinancialFormType;
+      formType: 'PR' | 'PO' | 'DV';
       orNo: string;
+      orDate: string;
       payee: string;
       description: string;
       category: string;
       uacs: string;
       status: FinancialFormStatus;
+      isPurchased: boolean;
+      isLiquidated: boolean;
       amount: number;
     }[] = [];
 
+    let countPR = 0;
+    let countPO = 0;
+    let countDV = 0;
+    let purchasedCount = 0;
+    let liquidatedCount = 0;
+
     scopedForms.forEach(f => {
-      if (f.formType !== 'LR' && f.formType !== 'RER' && f.formType !== 'DV') return;
+      const ft = f.formType as 'PR' | 'PO' | 'DV';
+      const included = isFormIncluded(ft);
+      if (included) {
+        if (ft === 'PR') countPR++;
+        if (ft === 'PO') countPO++;
+        if (ft === 'DV') countDV++;
+        if (f.isPurchased) purchasedCount++;
+        if (f.isLiquidated) liquidatedCount++;
+      }
+
       const items = f.items || [];
       if (items.length === 0) {
-        const amt = f.formType === 'DV' ? Number(f.netAmount ?? f.totalAmount ?? 0) : Number(f.totalAmount || 0);
+        const amt = ft === 'DV' ? Number(f.netAmount ?? f.totalAmount ?? 0) : Number(f.totalAmount || 0);
         const key = 'Other MOOE Expenses';
-        if (!catMap[key]) catMap[key] = { category: key, uacs: '', allotted: 0, released: 0, disbursed: 0, liquidated: 0 };
-        if (f.formType === 'DV') {
-          catMap[key].disbursed += amt;
-        } else {
-          catMap[key].liquidated += amt;
-        }
-        if (f.formType !== 'DV' || includeDvInExpenses) {
+        if (!catMap[key]) catMap[key] = { category: key, uacs: '', allotted: 0, released: 0, prAmount: 0, poAmount: 0, dvAmount: 0 };
+        if (ft === 'PR') catMap[key].prAmount += amt;
+        if (ft === 'PO') catMap[key].poAmount += amt;
+        if (ft === 'DV') catMap[key].dvAmount += amt;
+
+        if (included) {
           rawEntries.push({
             id: `${f.id}-summary`,
             date: f.date || '',
             refNo: f.referenceNo,
-            formType: f.formType,
-            orNo: '',
+            formType: ft,
+            orNo: f.isLiquidated ? (f.liquidationOrNo || '') : '',
+            orDate: f.isLiquidated ? (f.liquidationOrDate || '') : '',
             payee: f.payee || '',
-            description: f.purpose || f.particulars || FORM_TYPE_META[f.formType].label,
+            description: f.purpose || f.particulars || FORM_TYPE_META[ft].label,
             category: key,
             uacs: '',
             status: f.status,
+            isPurchased: Boolean(f.isPurchased),
+            isLiquidated: Boolean(f.isLiquidated),
             amount: amt
           });
         }
@@ -650,27 +744,29 @@ export function MOOELiquidationView({
         const key = item.category || 'Other MOOE Expenses';
         const amt = Number(item.amount || 0);
         if (!catMap[key]) {
-          catMap[key] = { category: key, uacs: item.uacsCode || '', allotted: 0, released: 0, disbursed: 0, liquidated: 0 };
+          catMap[key] = { category: key, uacs: item.uacsCode || '', allotted: 0, released: 0, prAmount: 0, poAmount: 0, dvAmount: 0 };
         }
         if (!catMap[key].uacs && item.uacsCode) catMap[key].uacs = item.uacsCode;
 
-        if (f.formType === 'DV') {
-          catMap[key].disbursed += amt;
-        } else {
-          catMap[key].liquidated += amt;
-        }
-        if (f.formType !== 'DV' || includeDvInExpenses) {
+        if (ft === 'PR') catMap[key].prAmount += amt;
+        if (ft === 'PO') catMap[key].poAmount += amt;
+        if (ft === 'DV') catMap[key].dvAmount += amt;
+
+        if (included) {
           rawEntries.push({
             id: `${f.id}-${item.id || idx}`,
             date: item.date || f.date || '',
             refNo: f.referenceNo,
-            formType: f.formType,
-            orNo: item.orNo || '',
+            formType: ft,
+            orNo: f.isLiquidated ? (item.orNo || f.liquidationOrNo || '') : (ft === 'DV' ? (item.orNo || '') : ''),
+            orDate: f.isLiquidated ? (f.liquidationOrDate || '') : '',
             payee: item.supplierOrPayee || f.payee || '',
             description: item.description || f.purpose || f.particulars || '—',
             category: key,
             uacs: item.uacsCode || catMap[key].uacs || '',
             status: f.status,
+            isPurchased: Boolean(f.isPurchased),
+            isLiquidated: Boolean(f.isLiquidated),
             amount: amt
           });
         }
@@ -689,12 +785,12 @@ export function MOOELiquidationView({
       return { ...entry, runningBalance: running };
     });
 
-    const totalLR = rawEntries.filter(e => e.formType === 'LR').reduce((s, e) => s + e.amount, 0);
-    const totalRER = rawEntries.filter(e => e.formType === 'RER').reduce((s, e) => s + e.amount, 0);
-
     const categories = Object.values(catMap)
       .map(row => {
-        const totalExp = row.liquidated + (includeDvInExpenses ? row.disbursed : 0);
+        const totalExp =
+          (includePrInReport ? row.prAmount : 0) +
+          (includePoInReport ? row.poAmount : 0) +
+          (includeDvInReport ? row.dvAmount : 0);
         return {
           ...row,
           totalExpenses: totalExp,
@@ -702,21 +798,29 @@ export function MOOELiquidationView({
           utilizationPct: row.released > 0 ? (totalExp / row.released) * 100 : 0
         };
       })
-      .sort((a, b) => (b.released + b.liquidated + b.disbursed) - (a.released + a.liquidated + a.disbursed));
+      .sort((a, b) => (b.released + b.prAmount + b.poAmount + b.dvAmount) - (a.released + a.prAmount + a.poAmount + a.dvAmount));
 
-    const totalDisbursed = categories.reduce((s, r) => s + r.disbursed, 0);
-    const totalLiquidated = categories.reduce((s, r) => s + r.liquidated, 0);
-    const totalExpenses = totalLiquidated + (includeDvInExpenses ? totalDisbursed : 0);
+    const totalPR = categories.reduce((s, r) => s + r.prAmount, 0);
+    const totalPO = categories.reduce((s, r) => s + r.poAmount, 0);
+    const totalDV = categories.reduce((s, r) => s + r.dvAmount, 0);
+    const totalExpenses =
+      (includePrInReport ? totalPR : 0) +
+      (includePoInReport ? totalPO : 0) +
+      (includeDvInReport ? totalDV : 0);
     const remainingBalance = totalReleased - totalExpenses;
     const utilizationPct = totalReleased > 0 ? (totalExpenses / totalReleased) * 100 : 0;
 
     return {
       totalAllotted,
       totalReleased,
-      totalLR,
-      totalRER,
-      totalDisbursed,
-      totalLiquidated,
+      totalPR,
+      totalPO,
+      totalDV,
+      countPR,
+      countPO,
+      countDV,
+      purchasedCount,
+      liquidatedCount,
       totalExpenses,
       remainingBalance,
       utilizationPct,
@@ -724,7 +828,7 @@ export function MOOELiquidationView({
       categories,
       ledger
     };
-  }, [filteredAllotments, filteredForms, reportStatusScope, includeDvInExpenses]);
+  }, [filteredAllotments, filteredForms, reportStatusScope, reportFulfillmentScope, includePrInReport, includePoInReport, includeDvInReport]);
 
   // Open new form modal
   const openNewForm = (type: DepEdFinancialFormType) => {
@@ -753,14 +857,19 @@ export function MOOELiquidationView({
       supplier3Name: 'Supplier C',
       awardedSupplier: '',
       inspectionResult: 'Complete',
+      requestedByName: userProfile?.displayName || currentUser?.displayName || '',
+      requestedByUnit: '',
       preparedByName: userProfile?.displayName || currentUser?.displayName || '',
-      preparedByDesignation: userProfile?.adminDesignation || 'ADAS / Disbursing Officer',
-      certifiedByName: headOfSchool || '',
-      certifiedByDesignation: 'School Head / Principal',
+      preparedByDesignation: userProfile?.adminDesignation || (isTeacherOnly ? 'Teacher' : 'ADAS / Disbursing Officer'),
+      certifiedByName: type === 'PR' ? defaultAdasName : (headOfSchool || ''),
+      certifiedByDesignation: type === 'PR' ? defaultAdasDesignation : 'School Head / Principal',
       approvedByName: headOfSchool || '',
-      approvedByDesignation: 'School Head / Approving Authority',
+      approvedByDesignation: isTeacherOnly ? 'AO / ADAS / PO / School Head' : 'School Head / Approving Authority',
       status: 'Draft',
       reviewRemarks: '',
+      isLiquidated: false,
+      liquidationOrNo: '',
+      liquidationOrDate: '',
       items: [emptyItem()]
     });
     setShowFormModal(true);
@@ -789,14 +898,21 @@ export function MOOELiquidationView({
       supplier3Name: f.supplier3Name || 'Supplier C',
       awardedSupplier: f.awardedSupplier || '',
       inspectionResult: f.inspectionResult || 'Complete',
+      requestedByName: f.requestedByName || f.createdByName || '',
+      requestedByUnit: f.requestedByUnit || '',
       preparedByName: f.preparedByName || '',
       preparedByDesignation: f.preparedByDesignation || '',
-      certifiedByName: f.certifiedByName || headOfSchool || '',
-      certifiedByDesignation: f.certifiedByDesignation || 'School Head / Principal',
+      certifiedByName: f.formType === 'PR' ? (f.certifiedByName || defaultAdasName) : (f.certifiedByName || headOfSchool || ''),
+      certifiedByDesignation: f.formType === 'PR'
+        ? (f.certifiedByDesignation && f.certifiedByDesignation !== 'School Head / Principal' ? f.certifiedByDesignation : defaultAdasDesignation)
+        : (f.certifiedByDesignation || 'School Head / Principal'),
       approvedByName: f.approvedByName || headOfSchool || '',
       approvedByDesignation: f.approvedByDesignation || 'School Head / Approving Authority',
       status: f.status,
       reviewRemarks: f.reviewRemarks || '',
+      isLiquidated: Boolean(f.isLiquidated),
+      liquidationOrNo: f.liquidationOrNo || '',
+      liquidationOrDate: f.liquidationOrDate || '',
       items: (f.items && f.items.length > 0) ? f.items : [emptyItem()]
     });
     setShowFormModal(true);
@@ -833,7 +949,8 @@ export function MOOELiquidationView({
 
   // Save Financial Form
   const handleSaveForm = async (submitStatus?: FinancialFormStatus) => {
-    if (!canEdit) return;
+    const allowedTypeForTeacher = formState.formType === 'PR' || formState.formType === 'RIS';
+    if (!canEdit && !(isTeacherOnly && allowedTypeForTeacher)) return;
     if (!formState.referenceNo.trim()) {
       notify('error', 'Please enter a Reference / Serial Number.');
       return;
@@ -841,7 +958,10 @@ export function MOOELiquidationView({
     setSaving(true);
     try {
       const nowIso = new Date().toISOString();
-      const targetStatus: FinancialFormStatus = submitStatus || formState.status || 'Draft';
+      let targetStatus: FinancialFormStatus = submitStatus || formState.status || 'Draft';
+      if (isTeacherOnly && targetStatus !== 'Draft' && targetStatus !== 'Submitted') {
+        targetStatus = 'Submitted';
+      }
       const fiscalYear = (formState.date || '').slice(0, 4) || String(new Date().getFullYear());
       const docRef = editingForm
         ? doc(db, 'school_financial_forms', editingForm.id)
@@ -860,6 +980,8 @@ export function MOOELiquidationView({
         period: formState.period.trim().slice(0, 64),
         fundSource: formState.fundSource,
         responsibilityCenter: formState.responsibilityCenter.trim().slice(0, 120),
+        requestedByName: (formState.requestedByName || (isTeacherOnly ? (userProfile?.displayName || currentUser?.displayName || '') : '')).trim().slice(0, 120),
+        requestedByUnit: (formState.requestedByUnit || '').trim().slice(0, 120),
         payee: formState.payee.trim().slice(0, 160),
         payeeAddress: formState.payeeAddress.trim().slice(0, 240),
         tin: formState.tin.trim().slice(0, 40),
@@ -887,6 +1009,14 @@ export function MOOELiquidationView({
         approvedByDesignation: formState.approvedByDesignation.trim().slice(0, 120),
         status: targetStatus,
         reviewRemarks: formState.reviewRemarks.trim().slice(0, 500),
+        isPurchased: editingForm ? Boolean(editingForm.isPurchased) : false,
+        purchasedAt: editingForm?.purchasedAt || '',
+        purchasedByName: editingForm?.purchasedByName || '',
+        isLiquidated: editingForm ? Boolean(editingForm.isLiquidated) : false,
+        liquidatedAt: editingForm?.liquidatedAt || '',
+        liquidatedByName: editingForm?.liquidatedByName || '',
+        liquidationOrNo: (formState.isLiquidated ? formState.liquidationOrNo : editingForm?.liquidationOrNo || '').trim().slice(0, 100),
+        liquidationOrDate: (formState.isLiquidated ? formState.liquidationOrDate : editingForm?.liquidationOrDate || '').trim().slice(0, 32),
         createdBy: editingForm ? editingForm.createdBy : currentUser.uid,
         createdByEmail: editingForm ? editingForm.createdByEmail : (currentUser.email || ''),
         createdByName: editingForm ? editingForm.createdByName : (userProfile?.displayName || currentUser.displayName || ''),
@@ -912,7 +1042,8 @@ export function MOOELiquidationView({
   };
 
   const handleStatusChange = async (f: SchoolFinancialForm, status: FinancialFormStatus, remarks = '') => {
-    if (!canApprove && !(canEdit && status === 'Submitted' && f.status !== 'Approved')) return;
+    const teacherCanSubmit = isTeacherOnly && f.createdBy === currentUser?.uid && (f.formType === 'PR' || f.formType === 'RIS') && (f.status === 'Draft' || f.status === 'Returned') && status === 'Submitted';
+    if (!canApproveForm(f) && !(canEdit && status === 'Submitted' && f.status !== 'Approved') && !teacherCanSubmit) return;
     try {
       await updateDoc(doc(db, 'school_financial_forms', f.id), {
         status,
@@ -931,12 +1062,25 @@ export function MOOELiquidationView({
     }
   };
 
-  const handleToggleFulfillment = async (f: SchoolFinancialForm, kind: 'purchased' | 'liquidated') => {
+  const handleToggleFulfillment = async (
+    f: SchoolFinancialForm,
+    kind: 'purchased' | 'liquidated',
+    orDetails?: { orNo: string; orDate: string }
+  ) => {
     if (!canEdit || !['PO', 'PR', 'DV'].includes(f.formType)) return;
+    const isCurrentlySet = kind === 'purchased' ? Boolean(f.isPurchased) : Boolean(f.isLiquidated);
+
+    // When liquidating a PO, PR, or DV for the first time, open the modal to capture the OR / Invoice No.
+    if (kind === 'liquidated' && !isCurrentlySet && !orDetails) {
+      setLiquidatingForm(f);
+      setLiquidateOrNo(f.liquidationOrNo || '');
+      setLiquidateOrDate(f.liquidationOrDate || new Date().toISOString().slice(0, 10));
+      return;
+    }
+
     const key = `${f.id}_${kind}`;
     const actorName = (userProfile?.displayName || currentUser?.email || 'Staff').slice(0, 120);
     const nowIso = new Date().toISOString();
-    const isCurrentlySet = kind === 'purchased' ? Boolean(f.isPurchased) : Boolean(f.isLiquidated);
     const nextVal = !isCurrentlySet;
 
     setTogglingFulfillment(prev => ({ ...prev, [key]: true }));
@@ -953,19 +1097,25 @@ export function MOOELiquidationView({
               isLiquidated: nextVal,
               liquidatedAt: nextVal ? nowIso : '',
               liquidatedByName: nextVal ? actorName : '',
+              liquidationOrNo: nextVal ? (orDetails?.orNo || '').trim().slice(0, 100) : '',
+              liquidationOrDate: nextVal ? (orDetails?.orDate || '').trim().slice(0, 32) : '',
               updatedAt: nowIso
             };
 
       await updateDoc(doc(db, 'school_financial_forms', f.id), updates);
       await logAudit(
         'form_fulfillment_update',
-        `Marked ${f.formType} (${f.referenceNo}) as ${nextVal ? '' : 'NOT '}${kind === 'purchased' ? 'Purchased' : 'Liquidated'}`,
+        `Marked ${f.formType} (${f.referenceNo}) as ${nextVal ? '' : 'NOT '}${kind === 'purchased' ? 'Purchased' : `Liquidated${orDetails?.orNo ? ` — OR: ${orDetails.orNo.trim()}` : ''}`}`,
         f.formType,
         f.referenceNo
       );
       notify(
         'success',
-        `${f.referenceNo} marked as ${nextVal ? (kind === 'purchased' ? 'Purchased' : 'Liquidated') : (kind === 'purchased' ? 'Not Purchased' : 'Not Liquidated')}.`
+        kind === 'purchased'
+          ? `${f.referenceNo} marked as ${nextVal ? 'Purchased' : 'Not Purchased'}.`
+          : nextVal
+            ? `${f.referenceNo} marked as Liquidated${orDetails?.orNo ? ` (OR: ${orDetails.orNo.trim()})` : ''}.`
+            : `${f.referenceNo} marked as Not Liquidated.`
       );
     } catch (err: any) {
       notify('error', `Update failed: ${err.message || 'Permission denied.'}`);
@@ -1114,7 +1264,7 @@ export function MOOELiquidationView({
     const rows = (f.items || []).map((it, idx) => ({
       '#': idx + 1,
       Date: it.date || f.date,
-      'OR / Invoice No.': it.orNo || '',
+      'OR / Invoice No.': f.isLiquidated ? (it.orNo || f.liquidationOrNo || '') : (it.orNo || ''),
       'Supplier / Payee': it.supplierOrPayee || f.payee || '',
       Description: it.description,
       Category: it.category,
@@ -1137,6 +1287,9 @@ export function MOOELiquidationView({
       f.referenceNo.toLowerCase().includes(q) ||
       (f.payee || '').toLowerCase().includes(q) ||
       (f.purpose || '').toLowerCase().includes(q) ||
+      (f.requestedByName || '').toLowerCase().includes(q) ||
+      (f.requestedByUnit || '').toLowerCase().includes(q) ||
+      (f.createdByName || '').toLowerCase().includes(q) ||
       f.fundSource.toLowerCase().includes(q)
     );
 
@@ -1146,7 +1299,11 @@ export function MOOELiquidationView({
           <FileText size={32} className="mx-auto text-slate-300 mb-3" />
           <p className="text-sm font-black text-slate-700">{emptyLabel}</p>
           <p className="text-xs text-slate-500 mt-1">
-            {canEdit ? 'Click the button above to encode a new official DepEd form.' : 'Records created by assigned finance personnel will appear here.'}
+            {isTeacherOnly
+              ? 'Click "+ New Purchase Request" above to submit a request for AO / ADAS / PO approval.'
+              : canEdit
+                ? 'Click the button above to encode a new official DepEd form.'
+                : 'Records created by assigned finance personnel will appear here.'}
           </p>
         </div>
       );
@@ -1186,6 +1343,16 @@ export function MOOELiquidationView({
                   <td className="px-4 py-3 max-w-xs">
                     <div className="font-bold text-slate-800 truncate">{f.payee || f.awardedSupplier || '—'}</div>
                     <div className="text-[11px] text-slate-500 truncate">{f.purpose || `${f.items?.length || 0} line item(s)`}</div>
+                    {(f.formType === 'PR' || f.formType === 'RIS') && (f.requestedByName || f.createdByName) && (
+                      <div className="text-[10px] text-indigo-700 font-semibold mt-0.5 truncate">
+                        Requested by: {f.requestedByName || f.createdByName}{f.requestedByUnit ? ` (${f.requestedByUnit})` : ''}
+                      </div>
+                    )}
+                    {f.reviewRemarks && (
+                      <div className="mt-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-medium">
+                        Remarks: {f.reviewRemarks}
+                      </div>
+                    )}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <div className="font-mono font-black text-slate-900">{formatPHP(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount) : f.totalAmount)}</div>
@@ -1211,9 +1378,9 @@ export function MOOELiquidationView({
                           {f.isLiquidated && (
                             <span
                               className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase tracking-wider"
-                              title={f.liquidatedAt ? `Liquidated on ${new Date(f.liquidatedAt).toLocaleDateString()}${f.liquidatedByName ? ` by ${f.liquidatedByName}` : ''}` : 'Liquidated'}
+                              title={f.liquidatedAt ? `Liquidated on ${new Date(f.liquidatedAt).toLocaleDateString()}${f.liquidatedByName ? ` by ${f.liquidatedByName}` : ''}${f.liquidationOrNo ? ` • OR: ${f.liquidationOrNo}` : ''}` : 'Liquidated'}
                             >
-                              <Receipt size={10} /> Liquidated
+                              <Receipt size={10} /> Liquidated{f.liquidationOrNo ? ` • OR: ${f.liquidationOrNo}` : ''}
                             </span>
                           )}
                         </div>
@@ -1268,7 +1435,7 @@ export function MOOELiquidationView({
                       >
                         <FileSpreadsheet size={14} />
                       </button>
-                      {canEdit && (f.status !== 'Approved' || canApprove) && (
+                      {((canEdit && (f.status !== 'Approved' || canApprove)) || (isTeacherOnly && f.createdBy === currentUser?.uid && (f.formType === 'PR' || f.formType === 'RIS') && (f.status === 'Draft' || f.status === 'Returned'))) && (
                         <button
                           onClick={() => openEditForm(f)}
                           className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
@@ -1277,7 +1444,7 @@ export function MOOELiquidationView({
                           <Edit2 size={14} />
                         </button>
                       )}
-                      {canEdit && f.status === 'Draft' && (
+                      {((canEdit && f.status === 'Draft') || (isTeacherOnly && f.createdBy === currentUser?.uid && (f.formType === 'PR' || f.formType === 'RIS') && (f.status === 'Draft' || f.status === 'Returned'))) && (
                         <button
                           onClick={() => handleStatusChange(f, 'Submitted')}
                           className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
@@ -1286,7 +1453,7 @@ export function MOOELiquidationView({
                           <Send size={14} />
                         </button>
                       )}
-                      {canApprove && (f.status === 'Submitted' || f.status === 'Reviewed') && (
+                      {canApproveForm(f) && (f.status === 'Submitted' || f.status === 'Reviewed') && (
                         <>
                           <button
                             onClick={() => handleStatusChange(f, 'Approved')}
@@ -1307,7 +1474,7 @@ export function MOOELiquidationView({
                           </button>
                         </>
                       )}
-                      {(canApprove || (canEdit && f.status === 'Draft' && f.createdBy === currentUser?.uid)) && (
+                      {(canApprove || ((canEdit || isTeacherOnly) && f.status === 'Draft' && f.createdBy === currentUser?.uid)) && (
                         <button
                           onClick={() => handleDeleteForm(f)}
                           className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
@@ -1327,7 +1494,7 @@ export function MOOELiquidationView({
     );
   };
 
-  if (!canView) {
+  if (!canAccess) {
     return (
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
@@ -1399,19 +1566,39 @@ export function MOOELiquidationView({
                 Approved Only
               </button>
             </div>
-            <button
-              type="button"
-              onClick={() => setIncludeDvInExpenses(v => !v)}
-              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
-                includeDvInExpenses
-                  ? 'bg-indigo-50 border-indigo-300 text-indigo-800'
-                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-              }`}
-              title="Toggle whether Disbursement Voucher (DV) expenses are deducted from MOOE Allotment"
+            <select
+              value={reportFulfillmentScope}
+              onChange={e => setReportFulfillmentScope(e.target.value as 'all' | 'liquidated' | 'purchased')}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              title="Filter PR, PO, and DV records by fulfillment status"
             >
-              <Check size={13} className={includeDvInExpenses ? 'opacity-100' : 'opacity-25'} />
-              Deduct DV Expenses
-            </button>
+              <option value="all">All PR / PO / DV</option>
+              <option value="liquidated">Liquidated Only</option>
+              <option value="purchased">Purchased Only</option>
+            </select>
+            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-0.5" title="Toggle which forms are deducted from MOOE Allotment (e.g. uncheck PR/PO to avoid double-counting with DV)">
+              <button
+                type="button"
+                onClick={() => setIncludePrInReport(v => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${includePrInReport ? 'bg-sky-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+              >
+                <Check size={12} className={includePrInReport ? 'opacity-100' : 'opacity-25'} /> PR
+              </button>
+              <button
+                type="button"
+                onClick={() => setIncludePoInReport(v => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${includePoInReport ? 'bg-amber-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+              >
+                <Check size={12} className={includePoInReport ? 'opacity-100' : 'opacity-25'} /> PO
+              </button>
+              <button
+                type="button"
+                onClick={() => setIncludeDvInReport(v => !v)}
+                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${includeDvInReport ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+              >
+                <Check size={12} className={includeDvInReport ? 'opacity-100' : 'opacity-25'} /> DV
+              </button>
+            </div>
             <button
               type="button"
               onClick={() => window.print()}
@@ -1426,9 +1613,11 @@ export function MOOELiquidationView({
           <div className="flex items-start justify-between text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500 mb-2">
             <span>
               {reportStatusScope === 'approved' ? 'Scope: Approved Forms Only' : 'Scope: All Encoded Forms'}
-              {includeDvInExpenses ? ' • Includes DV' : ' • LR & RER Only'}
+              {' • Basis: '}
+              {[includePrInReport && 'PR', includePoInReport && 'PO', includeDvInReport && 'DV'].filter(Boolean).join(', ') || 'None Selected'}
+              {reportFulfillmentScope === 'liquidated' ? ' • Liquidated Only' : reportFulfillmentScope === 'purchased' ? ' • Purchased Only' : ''}
             </span>
-            <span>Consolidated MOOE Liquidation • Appendix 44 / FAR 4</span>
+            <span>Consolidated MOOE Liquidation (PR / PO / DV)</span>
           </div>
 
           <div className="text-center border-b-2 border-slate-900 pb-4 mb-5">
@@ -1442,14 +1631,14 @@ export function MOOELiquidationView({
               Consolidated MOOE Liquidation &amp; Remaining Balance Report
             </h2>
             <p className="text-[11px] font-sans text-slate-600 mt-1">
-              {fyLabel} &nbsp;•&nbsp; {fundLabel} &nbsp;•&nbsp; As of {generatedDate}
+              {fyLabel} &nbsp;•&nbsp; {fundLabel} &nbsp;•&nbsp; Based on PR, PO &amp; DV &nbsp;•&nbsp; As of {generatedDate}
             </p>
           </div>
 
           {/* Section A: MOOE Allotment Less Expenses Statement */}
           <div className="mb-6 break-inside-avoid font-sans">
             <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-800 mb-2">
-              I. MOOE Allotment Less Expenses Summary
+              I. MOOE Allotment Less Expenses Summary (PR, PO &amp; DV)
             </h3>
             <table className="w-full border-collapse border border-slate-800 text-xs">
               <tbody>
@@ -1463,25 +1652,43 @@ export function MOOELiquidationView({
                 </tr>
                 <tr>
                   <td colSpan={2} className="border border-slate-800 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-600 bg-white">
-                    Less: Expenses
+                    Less: Expenses (Based on PR, PO &amp; DV)
                   </td>
                 </tr>
-                <tr>
-                  <td className="border border-slate-800 px-3 py-1.5 pl-7">Liquidation Reports (LR)</td>
-                  <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalLR)})</td>
-                </tr>
-                <tr>
-                  <td className="border border-slate-800 px-3 py-1.5 pl-7">Reimbursement Expense Receipts (RER)</td>
-                  <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalRER)})</td>
-                </tr>
-                {includeDvInExpenses && (
+                {includePrInReport && (
                   <tr>
-                    <td className="border border-slate-800 px-3 py-1.5 pl-7">Disbursement Vouchers (DV)</td>
-                    <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalDisbursed)})</td>
+                    <td className="border border-slate-800 px-3 py-1.5 pl-7">
+                      Purchase Requests (PR)
+                      <span className="ml-2 text-[10px] text-slate-500">({r.countPR} form{r.countPR === 1 ? '' : 's'})</span>
+                    </td>
+                    <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalPR)})</td>
+                  </tr>
+                )}
+                {includePoInReport && (
+                  <tr>
+                    <td className="border border-slate-800 px-3 py-1.5 pl-7">
+                      Purchase Orders (PO)
+                      <span className="ml-2 text-[10px] text-slate-500">({r.countPO} form{r.countPO === 1 ? '' : 's'})</span>
+                    </td>
+                    <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalPO)})</td>
+                  </tr>
+                )}
+                {includeDvInReport && (
+                  <tr>
+                    <td className="border border-slate-800 px-3 py-1.5 pl-7">
+                      Disbursement Vouchers (DV)
+                      <span className="ml-2 text-[10px] text-slate-500">({r.countDV} form{r.countDV === 1 ? '' : 's'})</span>
+                    </td>
+                    <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalDV)})</td>
                   </tr>
                 )}
                 <tr className="bg-slate-50">
-                  <td className="border border-slate-800 px-3 py-2 font-black uppercase">Total Expenses (Deducted from MOOE Allotment)</td>
+                  <td className="border border-slate-800 px-3 py-2 font-black uppercase">
+                    Total Expenses (Deducted from MOOE Allotment)
+                    <span className="ml-2 text-[10px] font-semibold normal-case text-slate-500">
+                      {r.purchasedCount} Purchased • {r.liquidatedCount} Liquidated
+                    </span>
+                  </td>
                   <td className="border border-slate-800 px-3 py-2 text-right font-mono font-black text-rose-800">({formatPHP(r.totalExpenses)})</td>
                 </tr>
                 <tr className="bg-slate-200/80">
@@ -1511,7 +1718,8 @@ export function MOOELiquidationView({
                   <th className="border border-slate-800 px-2 py-1.5 text-left">Object of Expenditure / Category</th>
                   <th className="border border-slate-800 px-2 py-1.5 text-right">Allotted</th>
                   <th className="border border-slate-800 px-2 py-1.5 text-right">Released</th>
-                  <th className="border border-slate-800 px-2 py-1.5 text-right">LR / RER</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">PR</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">PO</th>
                   <th className="border border-slate-800 px-2 py-1.5 text-right">DV</th>
                   <th className="border border-slate-800 px-2 py-1.5 text-right">Total Expenses</th>
                   <th className="border border-slate-800 px-2 py-1.5 text-right">Remaining Balance</th>
@@ -1521,8 +1729,8 @@ export function MOOELiquidationView({
               <tbody>
                 {r.categories.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="border border-slate-800 px-3 py-4 text-center text-slate-500">
-                      No allotment or expense records found for this filter.
+                    <td colSpan={10} className="border border-slate-800 px-3 py-4 text-center text-slate-500">
+                      No allotment or PR / PO / DV records found for this filter.
                     </td>
                   </tr>
                 ) : r.categories.map(row => (
@@ -1531,9 +1739,14 @@ export function MOOELiquidationView({
                     <td className="border border-slate-800 px-2 py-1.5 font-semibold">{row.category}</td>
                     <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(row.allotted)}</td>
                     <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(row.released)}</td>
-                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(row.liquidated)}</td>
-                    <td className={`border border-slate-800 px-2 py-1.5 text-right font-mono ${!includeDvInExpenses ? 'text-slate-400 line-through' : ''}`}>
-                      {formatPHP(row.disbursed)}
+                    <td className={`border border-slate-800 px-2 py-1.5 text-right font-mono ${!includePrInReport ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(row.prAmount)}
+                    </td>
+                    <td className={`border border-slate-800 px-2 py-1.5 text-right font-mono ${!includePoInReport ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(row.poAmount)}
+                    </td>
+                    <td className={`border border-slate-800 px-2 py-1.5 text-right font-mono ${!includeDvInReport ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(row.dvAmount)}
                     </td>
                     <td className="border border-slate-800 px-2 py-1.5 text-right font-mono font-semibold text-rose-800">{formatPHP(row.totalExpenses)}</td>
                     <td className={`border border-slate-800 px-2 py-1.5 text-right font-mono font-bold ${row.remaining < 0 ? 'text-rose-700' : ''}`}>
@@ -1549,9 +1762,14 @@ export function MOOELiquidationView({
                     <td colSpan={2} className="border border-slate-800 px-2 py-2 text-right uppercase">Total</td>
                     <td className="border border-slate-800 px-2 py-2 text-right font-mono">{formatPHP(r.totalAllotted)}</td>
                     <td className="border border-slate-800 px-2 py-2 text-right font-mono">{formatPHP(r.totalReleased)}</td>
-                    <td className="border border-slate-800 px-2 py-2 text-right font-mono">{formatPHP(r.totalLiquidated)}</td>
-                    <td className={`border border-slate-800 px-2 py-2 text-right font-mono ${!includeDvInExpenses ? 'text-slate-400 line-through' : ''}`}>
-                      {formatPHP(r.totalDisbursed)}
+                    <td className={`border border-slate-800 px-2 py-2 text-right font-mono ${!includePrInReport ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(r.totalPR)}
+                    </td>
+                    <td className={`border border-slate-800 px-2 py-2 text-right font-mono ${!includePoInReport ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(r.totalPO)}
+                    </td>
+                    <td className={`border border-slate-800 px-2 py-2 text-right font-mono ${!includeDvInReport ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(r.totalDV)}
                     </td>
                     <td className="border border-slate-800 px-2 py-2 text-right font-mono text-rose-800">{formatPHP(r.totalExpenses)}</td>
                     <td className={`border border-slate-800 px-2 py-2 text-right font-mono ${r.remainingBalance < 0 ? 'text-rose-700' : ''}`}>
@@ -1566,10 +1784,10 @@ export function MOOELiquidationView({
             </table>
           </div>
 
-          {/* Section C: Itemized Expenses Ledger with Running MOOE Balance */}
+          {/* Section C: Itemized PR, PO & DV Expenses Ledger with Running MOOE Balance */}
           <div className="mb-8 font-sans">
             <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-800 mb-2">
-              III. Itemized Expenses (Less from MOOE Allotment) &amp; Running Balance
+              III. Itemized PR, PO &amp; DV Expenses (Less from MOOE Allotment) &amp; Running Balance
             </h3>
             <table className="w-full border-collapse border border-slate-800 text-[10px]">
               <thead>
@@ -1580,6 +1798,7 @@ export function MOOELiquidationView({
                   <th className="border border-slate-800 px-1.5 py-1.5 text-left">OR / Inv.</th>
                   <th className="border border-slate-800 px-1.5 py-1.5 text-left">Payee / Description</th>
                   <th className="border border-slate-800 px-1.5 py-1.5 text-left">Category</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-center">Fulfillment</th>
                   <th className="border border-slate-800 px-1.5 py-1.5 text-center">Status</th>
                   <th className="border border-slate-800 px-1.5 py-1.5 text-right">Less: Expense</th>
                   <th className="border border-slate-800 px-1.5 py-1.5 text-right">Running Balance</th>
@@ -1587,7 +1806,7 @@ export function MOOELiquidationView({
               </thead>
               <tbody>
                 <tr className="bg-slate-50 font-bold">
-                  <td colSpan={7} className="border border-slate-800 px-2 py-1.5 uppercase">
+                  <td colSpan={8} className="border border-slate-800 px-2 py-1.5 uppercase">
                     Opening MOOE Released Allotment ({fyLabel} • {fundLabel})
                   </td>
                   <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono">—</td>
@@ -1595,8 +1814,8 @@ export function MOOELiquidationView({
                 </tr>
                 {r.ledger.length === 0 ? (
                   <tr>
-                    <td colSpan={9} className="border border-slate-800 px-3 py-4 text-center text-slate-500">
-                      No itemized expense entries match the selected filters.
+                    <td colSpan={10} className="border border-slate-800 px-3 py-4 text-center text-slate-500">
+                      No PR, PO, or DV entries match the selected filters.
                     </td>
                   </tr>
                 ) : r.ledger.map((item, idx) => (
@@ -1607,7 +1826,16 @@ export function MOOELiquidationView({
                       <span className="font-mono font-bold">{item.refNo}</span>
                       <span className="ml-1 text-[9px] text-slate-600">({item.formType})</span>
                     </td>
-                    <td className="border border-slate-800 px-1.5 py-1 whitespace-nowrap font-mono">{item.orNo || '—'}</td>
+                    <td className="border border-slate-800 px-1.5 py-1 whitespace-nowrap font-mono">
+                      {item.orNo ? (
+                        <div>
+                          <span>{item.orNo}</span>
+                          {item.orDate && <span className="block text-[8px] text-slate-500">{item.orDate}</span>}
+                        </div>
+                      ) : !item.isLiquidated && (item.formType === 'PR' || item.formType === 'PO') ? (
+                        <span className="text-[9px] font-sans italic text-slate-400">Pending OR</span>
+                      ) : '—'}
+                    </td>
                     <td className="border border-slate-800 px-1.5 py-1">
                       {item.payee && <span className="font-bold">{item.payee} — </span>}
                       <span>{item.description}</span>
@@ -1615,6 +1843,14 @@ export function MOOELiquidationView({
                     <td className="border border-slate-800 px-1.5 py-1">
                       {item.category}
                       {item.uacs ? <span className="text-[9px] text-slate-500 block font-mono">{item.uacs}</span> : null}
+                    </td>
+                    <td className="border border-slate-800 px-1.5 py-1 text-center text-[8px] font-bold uppercase whitespace-nowrap">
+                      {item.isPurchased || item.isLiquidated ? (
+                        <div className="flex flex-col items-center gap-0.5">
+                          {item.isPurchased && <span className="text-sky-800">Purchased</span>}
+                          {item.isLiquidated && <span className="text-emerald-800">Liquidated</span>}
+                        </div>
+                      ) : '—'}
                     </td>
                     <td className="border border-slate-800 px-1.5 py-1 text-center text-[9px] font-bold uppercase">{item.status}</td>
                     <td className="border border-slate-800 px-1.5 py-1 text-right font-mono text-rose-800 whitespace-nowrap">({formatPHP(item.amount)})</td>
@@ -1624,7 +1860,7 @@ export function MOOELiquidationView({
                   </tr>
                 ))}
                 <tr className="bg-slate-100 font-black">
-                  <td colSpan={7} className="border border-slate-800 px-2 py-2 text-right uppercase">
+                  <td colSpan={8} className="border border-slate-800 px-2 py-2 text-right uppercase">
                     Total Expenses Deducted &amp; Ending Remaining Balance
                   </td>
                   <td className="border border-slate-800 px-1.5 py-2 text-right font-mono text-rose-800 whitespace-nowrap">({formatPHP(r.totalExpenses)})</td>
@@ -1702,6 +1938,48 @@ export function MOOELiquidationView({
           </button>
         </div>
 
+        {f.formType === 'PR' && (
+          <div className="max-w-4xl mx-auto mb-4 bg-white border border-indigo-200 rounded-2xl p-4 shadow-sm print:hidden">
+            <div className="flex flex-col md:flex-row md:items-end gap-3">
+              <div className="flex-1">
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                  Certified Correct (ADAS Name)
+                  <span className="ml-2 text-[10px] font-semibold text-slate-400">
+                    {defaultAdasName
+                      ? `Auto-filled from ADAS role`
+                      : `No ADAS user found — enter manually`}
+                  </span>
+                </label>
+                <input
+                  type="text"
+                  list="pr-adas-print-options"
+                  value={prPrintCertifiedName}
+                  onChange={e => setPrPrintCertifiedName(e.target.value)}
+                  placeholder="Enter ADAS name manually..."
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+                {adasUsers.length > 0 && (
+                  <datalist id="pr-adas-print-options">
+                    {adasUsers.map(u => (
+                      <option key={u.uid} value={u.displayName || u.email || ''} />
+                    ))}
+                  </datalist>
+                )}
+              </div>
+              <div className="w-full md:w-64">
+                <label className="text-[11px] font-bold text-slate-700 block mb-1">Designation</label>
+                <input
+                  type="text"
+                  value={prPrintCertifiedDesig}
+                  onChange={e => setPrPrintCertifiedDesig(e.target.value)}
+                  placeholder="Administrative Assistant (ADAS)"
+                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                />
+              </div>
+            </div>
+          </div>
+        )}
+
         <div className="max-w-4xl mx-auto bg-white border border-slate-300 p-8 md:p-10 shadow-sm print:shadow-none print:border-0 print:p-4 text-slate-900 font-serif">
           <div className="text-right text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500 mb-2">
             {meta.appendix} • GAM for NGAs
@@ -1722,6 +2000,9 @@ export function MOOELiquidationView({
             <div><span className="font-bold">Responsibility Center:</span> {f.responsibilityCenter || schoolName || effectiveSchoolId}</div>
             <div><span className="font-bold">Date:</span> {f.date} {f.period ? `(${f.period})` : ''}</div>
             {f.payee && <div><span className="font-bold">Payee / Claimant:</span> {f.payee}</div>}
+            {(f.formType === 'PR' || f.formType === 'RIS') && (f.requestedByName || f.createdByName) && (
+              <div><span className="font-bold">Requested By:</span> {f.requestedByName || f.createdByName}{f.requestedByUnit ? ` — ${f.requestedByUnit}` : ''}</div>
+            )}
             {f.tin && <div><span className="font-bold">TIN / Employee No.:</span> {f.tin}</div>}
             {f.modeOfPayment && f.formType === 'DV' && <div><span className="font-bold">Mode of Payment:</span> {f.modeOfPayment}</div>}
             {f.linkedRefNo && <div><span className="font-bold">Ref. Document No.:</span> {f.linkedRefNo}</div>}
@@ -1734,7 +2015,7 @@ export function MOOELiquidationView({
                 )}
                 {f.isLiquidated && (
                   <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold uppercase">
-                    Liquidated {f.liquidatedAt ? `(${new Date(f.liquidatedAt).toLocaleDateString()})` : ''}
+                    Liquidated {f.liquidationOrNo ? `— OR #: ${f.liquidationOrNo}` : ''}{f.liquidationOrDate ? ` (${f.liquidationOrDate})` : f.liquidatedAt ? ` (${new Date(f.liquidatedAt).toLocaleDateString()})` : ''}
                   </span>
                 )}
               </div>
@@ -1746,7 +2027,7 @@ export function MOOELiquidationView({
             <thead>
               <tr className="bg-slate-100">
                 <th className="border border-slate-800 px-2 py-1.5 text-left">#</th>
-                <th className="border border-slate-800 px-2 py-1.5 text-left">{f.formType === 'PR' || f.formType === 'IAR' ? 'Unit' : 'Date / OR No.'}</th>
+                <th className="border border-slate-800 px-2 py-1.5 text-left">{f.formType === 'PR' || f.formType === 'PO' || f.formType === 'IAR' ? 'Unit' : 'Date / OR No.'}</th>
                 <th className="border border-slate-800 px-2 py-1.5 text-left">Description / Particulars</th>
                 <th className="border border-slate-800 px-2 py-1.5 text-left">UACS / Category</th>
                 {f.formType === 'AOQ' ? (
@@ -1768,7 +2049,7 @@ export function MOOELiquidationView({
                 <tr key={it.id || i}>
                   <td className="border border-slate-800 px-2 py-1.5">{i + 1}</td>
                   <td className="border border-slate-800 px-2 py-1.5 whitespace-nowrap">
-                    {f.formType === 'PR' || f.formType === 'IAR' ? (it.unit || 'pc') : [it.date, it.orNo].filter(Boolean).join(' / ') || '—'}
+                    {f.formType === 'PR' || f.formType === 'PO' || f.formType === 'IAR' ? (it.unit || 'pc') : [it.date, it.orNo].filter(Boolean).join(' / ') || '—'}
                   </td>
                   <td className="border border-slate-800 px-2 py-1.5">
                     <div className="font-semibold">{it.description || '—'}</div>
@@ -1841,8 +2122,16 @@ export function MOOELiquidationView({
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Certified Correct:</p>
-              <div className="border-b border-slate-900 font-bold uppercase pb-0.5">{f.certifiedByName || headOfSchool || '_______________________'}</div>
-              <p className="text-[10px] mt-1">{f.certifiedByDesignation || 'School Head / Principal'}</p>
+              <div className="border-b border-slate-900 font-bold uppercase pb-0.5">
+                {f.formType === 'PR'
+                  ? (prPrintCertifiedName.trim() || '_______________________')
+                  : (f.certifiedByName || headOfSchool || '_______________________')}
+              </div>
+              <p className="text-[10px] mt-1">
+                {f.formType === 'PR'
+                  ? (prPrintCertifiedDesig.trim() || 'Administrative Assistant (ADAS)')
+                  : (f.certifiedByDesignation || 'School Head / Principal')}
+              </p>
             </div>
             <div>
               <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Approved / Received By:</p>
@@ -1875,45 +2164,51 @@ export function MOOELiquidationView({
           </div>
           <div className="min-w-0">
             <h1 className="text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-3">
-              DEPED MOOE &amp; FINANCIAL FORMS
-              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
+              {isTeacherOnly ? 'MY PURCHASE REQUESTS (PR)' : 'DEPED MOOE & FINANCIAL FORMS'}
+              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">
+                {isTeacherOnly ? 'Teacher' : 'Official'}
+              </span>
             </h1>
             <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5 truncate">
-              Liquidation Reports, Disbursement Vouchers, Procurement &amp; Budgets • SY {activeSchoolYear}
+              {isTeacherOnly
+                ? `Submit & track Purchase Requests for AO / ADAS / PO approval • SY ${activeSchoolYear}`
+                : `Liquidation Reports, Disbursement Vouchers, Procurement & Budgets • SY ${activeSchoolYear}`}
             </p>
           </div>
         </div>
 
-        <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/60 w-full lg:w-auto overflow-x-auto shrink-0">
-          {[
-            { id: 'overview', label: 'Overview', icon: Coins, badge: 0 },
-            { id: 'approvals', label: 'Approvals', icon: ClipboardCheck, badge: kpis.pendingReview },
-            { id: 'liquidation', label: 'Liquidation (LR)', icon: Receipt, badge: 0 },
-            { id: 'forms', label: 'Other Forms', icon: FileText, badge: 0 },
-            { id: 'mrd', label: 'MRD / FAR 4', icon: Layers, badge: 0 },
-            ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users, badge: 0 }] : []),
-            { id: 'audit', label: 'Audit Log', icon: History, badge: 0 }
-          ].map(item => {
-            const Icon = item.icon;
-            return (
-              <button
-                key={item.id}
-                onClick={() => setTab(item.id as any)}
-                className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                  tab === item.id ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/40' : 'text-slate-500 hover:text-slate-900'
-                }`}
-              >
-                <Icon size={13} />
-                {item.label}
-                {item.badge > 0 && (
-                  <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md bg-amber-500 text-white text-[9px] font-black leading-none">
-                    {item.badge}
-                  </span>
-                )}
-              </button>
-            );
-          })}
-        </div>
+        {!isTeacherOnly && (
+          <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/60 w-full lg:w-auto overflow-x-auto shrink-0">
+            {[
+              { id: 'overview', label: 'Overview', icon: Coins, badge: 0 },
+              { id: 'approvals', label: 'Approvals', icon: ClipboardCheck, badge: kpis.pendingReview },
+              { id: 'liquidation', label: 'Liquidation (LR)', icon: Receipt, badge: 0 },
+              { id: 'forms', label: 'Other Forms', icon: FileText, badge: 0 },
+              { id: 'mrd', label: 'MRD / FAR 4', icon: Layers, badge: 0 },
+              ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users, badge: 0 }] : []),
+              { id: 'audit', label: 'Audit Log', icon: History, badge: 0 }
+            ].map(item => {
+              const Icon = item.icon;
+              return (
+                <button
+                  key={item.id}
+                  onClick={() => setTab(item.id as any)}
+                  className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
+                    tab === item.id ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/40' : 'text-slate-500 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon size={13} />
+                  {item.label}
+                  {item.badge > 0 && (
+                    <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md bg-amber-500 text-white text-[9px] font-black leading-none">
+                      {item.badge}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        )}
       </header>
 
       {/* Toast Notification */}
@@ -1950,49 +2245,58 @@ export function MOOELiquidationView({
                 <option key={fs} value={fs}>{fs}</option>
               ))}
             </select>
-            {!canEdit && (
+            {!canEdit && !isTeacherOnly && (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-black uppercase tracking-wider">
                 <Eye size={12} /> Read-Only Access
               </span>
             )}
+            {isTeacherOnly && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
+                <Send size={12} /> Reviewed by AO / ADAS / PO
+              </span>
+            )}
           </div>
           <div className="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setShowConsolidatedPrint(true)}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer"
-            >
-              <Printer size={14} /> Print Liquidation Report
-            </button>
+            {!isTeacherOnly && (
+              <button
+                type="button"
+                onClick={() => setShowConsolidatedPrint(true)}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+              >
+                <Printer size={14} /> Print Liquidation Report
+              </button>
+            )}
             {canEdit && (
-              <>
-                <button
-                  onClick={() => {
-                    setEditingAllotment(null);
-                    setAllotmentForm({
-                      fiscalYear: selectedFiscalYear === 'ALL' ? String(new Date().getFullYear()) : selectedFiscalYear,
-                      month: 'Annual',
-                      fundSource: 'MOOE - Regular',
-                      category: 'Office Supplies Expenses',
-                      uacsCode: '5020301000',
-                      allottedAmount: '',
-                      releasedAmount: '',
-                      referenceNo: '',
-                      remarks: ''
-                    });
-                    setShowAllotmentModal(true);
-                  }}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-                >
-                  <Wallet size={14} className="text-emerald-600" /> Add MOOE Allotment
-                </button>
-                <button
-                  onClick={() => openNewForm(tab === 'forms' ? selectedFormTypeTab : 'LR')}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
-                >
-                  <Plus size={14} /> New {tab === 'forms' ? FORM_TYPE_META[selectedFormTypeTab].short : 'Liquidation Report'}
-                </button>
-              </>
+              <button
+                onClick={() => {
+                  setEditingAllotment(null);
+                  setAllotmentForm({
+                    fiscalYear: selectedFiscalYear === 'ALL' ? String(new Date().getFullYear()) : selectedFiscalYear,
+                    month: 'Annual',
+                    fundSource: 'MOOE - Regular',
+                    category: 'Office Supplies Expenses',
+                    uacsCode: '5020301000',
+                    allottedAmount: '',
+                    releasedAmount: '',
+                    referenceNo: '',
+                    remarks: ''
+                  });
+                  setShowAllotmentModal(true);
+                }}
+                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+              >
+                <Wallet size={14} className="text-emerald-600" /> Add MOOE Allotment
+              </button>
+            )}
+            {(canEdit || isTeacherOnly) && (
+              <button
+                onClick={() => openNewForm(isTeacherOnly ? selectedFormTypeTab : (tab === 'forms' ? selectedFormTypeTab : 'LR'))}
+                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+              >
+                <Plus size={14} /> New {isTeacherOnly
+                  ? FORM_TYPE_META[selectedFormTypeTab].label
+                  : (tab === 'forms' ? FORM_TYPE_META[selectedFormTypeTab].short : 'Liquidation Report')}
+              </button>
             )}
           </div>
         </div>
@@ -2200,7 +2504,7 @@ export function MOOELiquidationView({
         {tab === 'forms' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
-              {(['DV', 'PR', 'AOQ', 'PO', 'IAR', 'RIS', 'RER', 'CDR'] as DepEdFinancialFormType[]).map(code => {
+              {((isTeacherOnly ? ['PR', 'RIS'] : ['DV', 'PR', 'AOQ', 'PO', 'IAR', 'RIS', 'RER', 'CDR']) as DepEdFinancialFormType[]).map(code => {
                 const m = FORM_TYPE_META[code];
                 const cnt = filteredForms.filter(f => f.formType === code).length;
                 return (
@@ -2315,16 +2619,29 @@ export function MOOELiquidationView({
                   <h2 className="text-base font-black text-slate-900">MOOE &amp; Procurement Approvals</h2>
                   <p className="text-xs text-slate-500 mt-0.5">
                     {canApprove
-                      ? 'Review, approve, or return submitted Liquidation Reports, Disbursement Vouchers, and procurement forms.'
-                      : 'Track the approval status of submitted forms. Only the School Head, System Admin, or Admin can approve or return forms.'}
+                      ? 'Review, approve, or return submitted Purchase Requests (PR), RIS, Liquidation Reports, Disbursement Vouchers, and procurement forms.'
+                      : canApproveTeacherPR
+                        ? 'Review, approve, or return teacher Purchase Requests (PR) and RIS requests. Other financial forms require School Head or Admin approval.'
+                        : 'Track the approval status of submitted forms. Only the School Head, System Admin, or Admin can approve or return forms.'}
                   </p>
                 </div>
               </div>
-              {!canApprove && (
-                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold shrink-0">
-                  <Shield size={13} /> Approver: School Head / Admin
-                </span>
-              )}
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {kpis.pendingPrReview > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => { setApprovalStatusFilter('pending'); setApprovalTypeFilter('PR'); }}
+                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-bold cursor-pointer"
+                  >
+                    <Send size={13} /> {kpis.pendingPrReview} Pending PR / RIS
+                  </button>
+                )}
+                {!canApprove && (
+                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold shrink-0">
+                    <Shield size={13} /> {canApproveTeacherPR ? 'PR / RIS Approver: AO / ADAS / PO' : 'Approver: School Head / Admin'}
+                  </span>
+                )}
+              </div>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
@@ -2442,7 +2759,12 @@ export function MOOELiquidationView({
                         </td>
                         <td className="px-4 py-3 max-w-xs">
                           <div className="font-bold text-slate-800 truncate">{f.payee || '—'}</div>
-                          <div className="text-[11px] text-slate-500 line-clamp-2">{f.particulars || 'No particulars entered'}</div>
+                          <div className="text-[11px] text-slate-500 line-clamp-2">{f.purpose || f.particulars || 'No particulars entered'}</div>
+                          {(f.formType === 'PR' || f.formType === 'RIS') && (f.requestedByName || f.createdByName) && (
+                            <div className="mt-0.5 text-[10px] font-bold text-indigo-700">
+                              Requested by: {f.requestedByName || f.createdByName}{f.requestedByUnit ? ` (${f.requestedByUnit})` : ''}
+                            </div>
+                          )}
                           {f.reviewRemarks && (
                             <div className="mt-1 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-medium">
                               Remarks: {f.reviewRemarks}
@@ -2466,7 +2788,7 @@ export function MOOELiquidationView({
                                 )}
                                 {f.isLiquidated && (
                                   <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
-                                    <Receipt size={9} /> Liquidated
+                                    <Receipt size={9} /> Liquidated{f.liquidationOrNo ? ` • OR: ${f.liquidationOrNo}` : ''}
                                   </span>
                                 )}
                               </div>
@@ -2534,7 +2856,7 @@ export function MOOELiquidationView({
                                 <Send size={12} /> Submit
                               </button>
                             )}
-                            {canApprove && (f.status === 'Submitted' || f.status === 'Reviewed') && (
+                            {canApproveForm(f) && (f.status === 'Submitted' || f.status === 'Reviewed') && (
                               <>
                                 <button
                                   type="button"
@@ -2820,8 +3142,34 @@ export function MOOELiquidationView({
               <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
                 <div>
                   <label className="font-bold text-slate-600 block mb-1">Form Type</label>
-                  <select value={formState.formType} onChange={e => setFormState(p => ({ ...p, formType: e.target.value as DepEdFinancialFormType }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
-                    {(Object.keys(FORM_TYPE_META) as DepEdFinancialFormType[]).map(k => <option key={k} value={k}>{k} — {FORM_TYPE_META[k].label}</option>)}
+                  <select
+                    value={formState.formType}
+                    onChange={e => {
+                      const nextType = e.target.value as DepEdFinancialFormType;
+                      setFormState(p => {
+                        if (editingForm) return { ...p, formType: nextType };
+                        if (nextType === 'PR') {
+                          return {
+                            ...p,
+                            formType: nextType,
+                            certifiedByName: defaultAdasName,
+                            certifiedByDesignation: defaultAdasDesignation
+                          };
+                        }
+                        if (p.formType === 'PR') {
+                          return {
+                            ...p,
+                            formType: nextType,
+                            certifiedByName: headOfSchool || '',
+                            certifiedByDesignation: 'School Head / Principal'
+                          };
+                        }
+                        return { ...p, formType: nextType };
+                      });
+                    }}
+                    className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold"
+                  >
+                    {((isTeacherOnly ? ['PR', 'RIS'] : Object.keys(FORM_TYPE_META)) as DepEdFinancialFormType[]).map(k => <option key={k} value={k}>{k} — {FORM_TYPE_META[k].label}</option>)}
                   </select>
                 </div>
                 <div>
@@ -2839,6 +3187,31 @@ export function MOOELiquidationView({
                   </select>
                 </div>
               </div>
+
+              {(formState.formType === 'PR' || formState.formType === 'RIS') && (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3 bg-indigo-50/60 border border-indigo-100 rounded-2xl p-3">
+                  <div>
+                    <label className="font-bold text-indigo-800 block mb-1">Requested By (Teacher / Staff Name)</label>
+                    <input
+                      type="text"
+                      value={formState.requestedByName}
+                      onChange={e => setFormState(p => ({ ...p, requestedByName: e.target.value }))}
+                      className="w-full p-2.5 border border-indigo-200 rounded-xl bg-white"
+                      placeholder="Full name of requester"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-indigo-800 block mb-1">Department / Grade Level / Unit</label>
+                    <input
+                      type="text"
+                      value={formState.requestedByUnit}
+                      onChange={e => setFormState(p => ({ ...p, requestedByUnit: e.target.value }))}
+                      className="w-full p-2.5 border border-indigo-200 rounded-xl bg-white"
+                      placeholder="e.g., Grade 7 - English / Science Dept."
+                    />
+                  </div>
+                </div>
+              )}
 
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 <div>
@@ -2892,8 +3265,19 @@ export function MOOELiquidationView({
 
               {/* Line Items Builder */}
               <div className="border border-slate-200 rounded-2xl overflow-hidden">
-                <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex items-center justify-between">
-                  <span className="font-black uppercase tracking-wider text-[10px] text-slate-600">Itemized Particulars / Receipts ({formState.items.length})</span>
+                <div className="bg-slate-50 px-4 py-2.5 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-col gap-0.5">
+                    <span className="font-black uppercase tracking-wider text-[10px] text-slate-600">
+                      {(formState.formType === 'PR' || formState.formType === 'PO') && !formState.isLiquidated
+                        ? `Itemized ${formState.formType} Lines (${formState.items.length})`
+                        : `Itemized Particulars / Receipts (${formState.items.length})`}
+                    </span>
+                    {(formState.formType === 'PR' || formState.formType === 'PO') && !formState.isLiquidated && (
+                      <span className="text-[10px] text-amber-700 font-medium">
+                        No Official Receipt (OR) yet for {formState.formType} — click <strong>Liquidate</strong> once paid to record the OR / Sales Invoice No.
+                      </span>
+                    )}
+                  </div>
                   <button
                     type="button"
                     onClick={() => setFormState(p => ({ ...p, items: [...p.items, emptyItem()] }))}
@@ -2902,11 +3286,33 @@ export function MOOELiquidationView({
                     <Plus size={12} /> Add Line
                   </button>
                 </div>
+                {(formState.formType === 'PR' || formState.formType === 'PO' || formState.formType === 'DV') && formState.isLiquidated && (
+                  <div className="px-4 py-2.5 bg-emerald-50/70 border-b border-emerald-200 flex flex-wrap items-center gap-3 text-[11px]">
+                    <span className="inline-flex items-center gap-1 font-black uppercase text-[10px] text-emerald-800">
+                      <Receipt size={12} /> Liquidation OR Details
+                    </span>
+                    <input
+                      type="text"
+                      value={formState.liquidationOrNo}
+                      onChange={e => setFormState(p => ({ ...p, liquidationOrNo: e.target.value }))}
+                      placeholder="OR / Sales Invoice No."
+                      className="px-2.5 py-1 bg-white border border-emerald-300 rounded-lg font-mono text-[11px] font-semibold text-slate-800 w-44"
+                    />
+                    <input
+                      type="date"
+                      value={formState.liquidationOrDate}
+                      onChange={e => setFormState(p => ({ ...p, liquidationOrDate: e.target.value }))}
+                      className="px-2.5 py-1 bg-white border border-emerald-300 rounded-lg text-[11px] text-slate-800"
+                    />
+                  </div>
+                )}
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse">
                     <thead>
                       <tr className="bg-white border-b border-slate-100 text-[10px] font-bold uppercase text-slate-400">
-                        <th className="px-2 py-2">OR / Date</th>
+                        <th className="px-2 py-2">
+                          {(formState.formType === 'PR' || formState.formType === 'PO') && !formState.isLiquidated ? 'Unit' : 'OR / Date'}
+                        </th>
                         <th className="px-2 py-2">Description</th>
                         <th className="px-2 py-2">Category</th>
                         <th className="px-2 py-2 w-16">Qty</th>
@@ -2927,7 +3333,11 @@ export function MOOELiquidationView({
                       {formState.items.map((it, idx) => (
                         <tr key={it.id}>
                           <td className="px-2 py-1.5">
-                            <input type="text" value={it.orNo || ''} onChange={e => updateItem(idx, { orNo: e.target.value })} placeholder="OR #" className="w-24 p-1.5 border border-slate-200 rounded-lg font-mono text-[11px]" />
+                            {(formState.formType === 'PR' || formState.formType === 'PO') && !formState.isLiquidated ? (
+                              <input type="text" value={it.unit || ''} onChange={e => updateItem(idx, { unit: e.target.value })} placeholder="pc / box" className="w-20 p-1.5 border border-slate-200 rounded-lg text-[11px]" />
+                            ) : (
+                              <input type="text" value={it.orNo || ''} onChange={e => updateItem(idx, { orNo: e.target.value })} placeholder="OR #" className="w-24 p-1.5 border border-slate-200 rounded-lg font-mono text-[11px]" />
+                            )}
                           </td>
                           <td className="px-2 py-1.5">
                             <input type="text" value={it.description} onChange={e => updateItem(idx, { description: e.target.value })} placeholder="Item / Expense description" className="w-full min-w-[160px] p-1.5 border border-slate-200 rounded-lg text-[11px]" />
@@ -3023,8 +3433,32 @@ export function MOOELiquidationView({
                   <input value={formState.preparedByName} onChange={e => setFormState(p => ({ ...p, preparedByName: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl" />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1">Certified Correct (School Head)</label>
-                  <input value={formState.certifiedByName} onChange={e => setFormState(p => ({ ...p, certifiedByName: e.target.value }))} className="w-full p-2 border border-slate-200 rounded-xl" />
+                  <label className="font-bold text-slate-600 block mb-1">
+                    {formState.formType === 'PR' ? 'Certified Correct (ADAS)' : 'Certified Correct (School Head)'}
+                  </label>
+                  <input
+                    list={formState.formType === 'PR' && adasUsers.length > 0 ? 'pr-adas-modal-options' : undefined}
+                    value={formState.certifiedByName}
+                    onChange={e => setFormState(p => ({ ...p, certifiedByName: e.target.value }))}
+                    placeholder={formState.formType === 'PR' ? 'Enter ADAS name manually' : ''}
+                    className="w-full p-2 border border-slate-200 rounded-xl"
+                  />
+                  {formState.formType === 'PR' && (
+                    <>
+                      {adasUsers.length > 0 && (
+                        <datalist id="pr-adas-modal-options">
+                          {adasUsers.map(u => (
+                            <option key={u.uid} value={u.displayName || u.email || ''} />
+                          ))}
+                        </datalist>
+                      )}
+                      <p className="text-[10px] text-slate-400 mt-1">
+                        {defaultAdasName
+                          ? `Auto-filled from ADAS role (${defaultAdasName}). You may edit manually.`
+                          : 'No ADAS user account found — enter name manually.'}
+                      </p>
+                    </>
+                  )}
                 </div>
                 <div>
                   <label className="font-bold text-slate-600 block mb-1">Approved / Received By</label>
@@ -3041,7 +3475,7 @@ export function MOOELiquidationView({
               <button type="button" disabled={saving} onClick={() => handleSaveForm('Submitted')} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
                 <Send size={13} /> Save &amp; Submit
               </button>
-              {canApprove && (
+              {(canApprove || (canApproveTeacherPR && (formState.formType === 'PR' || formState.formType === 'RIS'))) && (
                 <button type="button" disabled={saving} onClick={() => handleSaveForm('Approved')} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
                   <Check size={14} /> Save &amp; Approve
                 </button>
@@ -3100,6 +3534,82 @@ export function MOOELiquidationView({
                 className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw size={13} /> Return Form
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* LIQUIDATE FORM MODAL — CAPTURE OFFICIAL RECEIPT (OR) / SALES INVOICE NO. */}
+      {liquidatingForm && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50/60">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                  <Receipt size={15} className="text-emerald-600" /> Liquidate {liquidatingForm.formType}
+                </h3>
+                <p className="text-[11px] text-slate-600">
+                  {liquidatingForm.referenceNo} • {formatPHP(liquidatingForm.formType === 'DV' ? (liquidatingForm.netAmount ?? liquidatingForm.totalAmount) : liquidatingForm.totalAmount)}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setLiquidatingForm(null); setLiquidateOrNo(''); }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              <p className="text-xs text-slate-600 leading-relaxed">
+                Enter the <strong>Official Receipt (OR) / Sales Invoice No.</strong> issued upon payment. This receipt will automatically appear on the form, badges, and Consolidated MOOE Liquidation Report.
+              </p>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  OR / Sales Invoice No. {(liquidatingForm.formType === 'PR' || liquidatingForm.formType === 'PO') && <span className="text-rose-500">*</span>}
+                </label>
+                <input
+                  type="text"
+                  autoFocus
+                  value={liquidateOrNo}
+                  onChange={e => setLiquidateOrNo(e.target.value)}
+                  placeholder="e.g. OR-2026-00123 / SI-4567"
+                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-xs font-semibold outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">OR / Receipt Date</label>
+                <input
+                  type="date"
+                  value={liquidateOrDate}
+                  onChange={e => setLiquidateOrDate(e.target.value)}
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-500"
+                />
+              </div>
+            </div>
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setLiquidatingForm(null); setLiquidateOrNo(''); }}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={(liquidatingForm.formType === 'PR' || liquidatingForm.formType === 'PO') && !liquidateOrNo.trim()}
+                onClick={async () => {
+                  const target = liquidatingForm;
+                  const orNo = liquidateOrNo.trim();
+                  const orDate = liquidateOrDate.trim();
+                  setLiquidatingForm(null);
+                  setLiquidateOrNo('');
+                  await handleToggleFulfillment(target, 'liquidated', { orNo, orDate });
+                }}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <Receipt size={13} /> Confirm Liquidate
               </button>
             </div>
           </div>

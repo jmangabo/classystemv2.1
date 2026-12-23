@@ -491,6 +491,8 @@
         "isLiquidated": { "type": "boolean" },
         "liquidatedAt": { "type": "string", "format": "date-time" },
         "liquidatedByName": { "type": "string", "maxLength": 120 },
+        "liquidationOrNo": { "type": "string", "maxLength": 100 },
+        "liquidationOrDate": { "type": "string", "maxLength": 32 },
         "items": { "type": "array" },
         "createdBy": { "type": "string", "maxLength": 128 },
         "createdByEmail": { "type": "string", "maxLength": 160 },
