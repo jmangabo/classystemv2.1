@@ -596,6 +596,26 @@
         "useCalendarCoverage": { "type": "boolean" }
       },
       "required": ["schoolId"]
+    },
+    "TeacherBiometric": {
+      "title": "Teacher Fingerprint Biometric Credential",
+      "description": "Public WebAuthn passkey credential metadata for teacher-only DTR attendance (no raw biometric data stored)",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "teacherUid": { "type": "string", "maxLength": 128 },
+        "employeeId": { "type": "string", "maxLength": 128 },
+        "displayName": { "type": "string", "maxLength": 160 },
+        "email": { "type": "string", "maxLength": 160 },
+        "position": { "type": "string", "maxLength": 160 },
+        "photoURL": { "type": "string", "maxLength": 500 },
+        "credentialId": { "type": "string", "maxLength": 512 },
+        "authenticatorType": { "type": "string", "enum": ["platform", "cross-platform"] },
+        "deviceLabel": { "type": "string", "maxLength": 120 },
+        "registeredAt": { "type": "string", "format": "date-time" },
+        "registeredBy": { "type": "string", "maxLength": 128 }
+      },
+      "required": ["schoolId", "teacherUid", "employeeId", "displayName", "credentialId", "registeredAt", "registeredBy"]
     }
   },
   "firestore": {
@@ -722,6 +742,10 @@
     "dtrMonthlyRecords/{recordId}": {
       "schema": "DtrMonthlyRecord",
       "description": "Monthly employee DTR attendance records per school"
+    },
+    "teacher_biometrics/{bioId}": {
+      "schema": "TeacherBiometric",
+      "description": "Teacher-only WebAuthn fingerprint biometric credential metadata per school"
     }
   }
 }

@@ -744,5 +744,44 @@ service cloud.firestore {
         (isSystemAdmin() && existing().schoolId == getSchoolId())
       );
     }
+
+    // 21. Teacher-Only Fingerprint Biometric Credentials (WebAuthn public metadata only)
+    match /teacher_biometrics/{bioId} {
+      function isValidTeacherBiometric(data) {
+        return data.keys().hasAll(['schoolId', 'teacherUid', 'employeeId', 'displayName', 'credentialId', 'registeredAt', 'registeredBy']) &&
+               data.schoolId is string && data.schoolId.size() >= 1 && data.schoolId.size() <= 128 &&
+               data.teacherUid is string && data.teacherUid.size() >= 1 && data.teacherUid.size() <= 128 &&
+               data.employeeId is string && data.employeeId.size() >= 1 && data.employeeId.size() <= 128 &&
+               data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 160 &&
+               (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+               (!('position' in data) || (data.position is string && data.position.size() <= 160)) &&
+               (!('photoURL' in data) || (data.photoURL is string && data.photoURL.size() <= 500)) &&
+               data.credentialId is string && data.credentialId.size() >= 8 && data.credentialId.size() <= 512 &&
+               (!('authenticatorType' in data) || data.authenticatorType in ['platform', 'cross-platform']) &&
+               (!('deviceLabel' in data) || (data.deviceLabel is string && data.deviceLabel.size() <= 120)) &&
+               data.registeredAt is string && data.registeredAt.size() <= 64 &&
+               data.registeredBy is string && data.registeredBy.size() <= 128;
+      }
+
+      allow get: if isValidId(bioId) && isSignedIn() && (
+        isAdmin() ||
+        (isTeacher() && (resource == null || existing().schoolId == getSchoolId()))
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        (isTeacher() && existing().schoolId == getSchoolId())
+      );
+      allow create: if isValidId(bioId) && isSignedIn() && isValidTeacherBiometric(incoming()) && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead()) && incoming().schoolId == getSchoolId()) ||
+        (isTeacher() && incoming().schoolId == getSchoolId() && incoming().teacherUid == request.auth.uid)
+      );
+      allow update: if false;
+      allow delete: if isValidId(bioId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead()) && existing().schoolId == getSchoolId()) ||
+        (isTeacher() && existing().schoolId == getSchoolId() && existing().teacherUid == request.auth.uid)
+      );
+    }
   }
 }

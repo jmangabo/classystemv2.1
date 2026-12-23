@@ -3,7 +3,8 @@ import React, { useState, useEffect, useMemo, useRef, useCallback } from "react"
 import { createPortal } from "react-dom";
 import { motion, AnimatePresence } from "motion/react";
 import { Scanner } from "@yudiel/react-qr-scanner";
-import { QrCode } from "lucide-react";
+import { QrCode, Fingerprint } from "lucide-react";
+import { TeacherFingerprintPanel, BiometricMatchedTeacher } from "./components/TeacherFingerprintPanel";
 import QRCode from "react-qr-code";
 import * as XLSX from "xlsx-js-style";
 import jsPDF from "jspdf";
@@ -3450,10 +3451,11 @@ export default function App() {
   const [officialOfficeHoursLoaded, setOfficialOfficeHoursLoaded] = useState(false);
   const [globalScannerError, setGlobalScannerError] = useState<string | null>(null);
   const [globalManualLrnInput, setGlobalManualLrnInput] = useState('');
-  const [globalScannerMode, setGlobalScannerMode] = useState<'camera' | 'equipment'>(() => {
+  const [globalScannerMode, setGlobalScannerMode] = useState<'camera' | 'equipment' | 'fingerprint'>(() => {
     try {
       const saved = localStorage.getItem('paperlessph_scanner_mode_v1');
-      return saved === 'equipment' ? 'equipment' : 'camera';
+      if (saved === 'equipment' || saved === 'fingerprint') return saved;
+      return 'camera';
     } catch {
       return 'camera';
     }
@@ -3779,8 +3781,192 @@ export default function App() {
 
   const globalScannerComponents = useMemo(() => ({
     audio: false,
-    finder: true,
+    finder: false,
   }), []);
+
+  const globalScannerStyles = useMemo(() => ({
+    container: {
+      width: '100%',
+      height: '100%',
+      position: 'relative' as const,
+      overflow: 'hidden',
+    },
+    video: {
+      width: '100%',
+      height: '100%',
+      objectFit: 'cover' as const,
+      position: 'absolute' as const,
+      inset: 0,
+    },
+  }), []);
+
+  const recordTeacherDtrScan = async (
+    matchedTeacher: BiometricMatchedTeacher,
+    source: 'camera' | 'equipment' | 'manual' | 'fingerprint'
+  ) => {
+    const activeSchoolId = String(matchedTeacher.schoolId || userProfile?.schoolId || selectedSection?.schoolId || '').trim();
+    const today = new Date();
+    const currentYear = today.getFullYear();
+    const monthIdx = today.getMonth();
+    const monthVal = String(monthIdx + 1).padStart(2, '0');
+    const dayVal = String(today.getDate()).padStart(2, '0');
+    const scanDate = `${currentYear}-${monthVal}-${dayVal}`;
+    const scanTime = today.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
+    const time24 = `${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}`;
+
+    const empIdLower = matchedTeacher.employeeId.toLowerCase();
+    const nameUpper = matchedTeacher.displayName.trim().toUpperCase();
+    const teacherTodayLogs = [...scanLogs, ...pendingLocalScanLogs]
+      .filter(l => {
+        if (l.scanDate !== scanDate) return false;
+        const sameId = empIdLower && (
+          String(l.employeeId || '').trim().toLowerCase() === empIdLower ||
+          String(l.lrn || '').trim().toLowerCase() === empIdLower ||
+          (matchedTeacher?.uid && l.studentId === matchedTeacher.uid)
+        );
+        const sameName = String(l.studentName || '').trim().toUpperCase() === nameUpper;
+        return Boolean((l.personType === 'teacher' || l.employeeId) && (sameId || sameName));
+      })
+      .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
+
+    const todaySlots: { AM_IN?: string; AM_OUT?: string; PM_IN?: string; PM_OUT?: string } = {};
+    teacherTodayLogs.forEach(l => {
+      if (l.dtrSlot === 'AM_IN') todaySlots.AM_IN = l.scanTime;
+      else if (l.dtrSlot === 'AM_OUT') todaySlots.AM_OUT = l.scanTime;
+      else if (l.dtrSlot === 'PM_IN') todaySlots.PM_IN = l.scanTime;
+      else if (l.dtrSlot === 'PM_OUT') todaySlots.PM_OUT = l.scanTime;
+    });
+
+    const {
+      dtrSlot: resolvedSlot,
+      scanType,
+      period,
+      status: attendanceStatus
+    } = resolveByOfficialHours(today, todaySlots, globalScanDirection);
+    const slotLabel =
+      resolvedSlot === 'AM_IN' ? 'AM TIME IN' :
+      resolvedSlot === 'AM_OUT' ? 'AM TIME OUT' :
+      resolvedSlot === 'PM_IN' ? 'PM TIME IN' : 'PM TIME OUT';
+    todaySlots[resolvedSlot] = scanTime;
+
+    const sourceLabel =
+      source === 'fingerprint' ? 'Fingerprint Biometric' :
+      source === 'equipment' ? 'Scanner Equipment' :
+      source === 'manual' ? 'Manual Entry' : 'Camera';
+
+    const safeEmp = matchedTeacher.employeeId.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const logId = `teacher_${safeEmp}_${scanDate}_${resolvedSlot}_${today.getTime()}`;
+    const teacherScanLog: AttendanceScanLog = {
+      id: logId,
+      studentId: matchedTeacher.uid || matchedTeacher.employeeId,
+      studentName: matchedTeacher.displayName,
+      lrn: matchedTeacher.employeeId,
+      employeeId: matchedTeacher.employeeId,
+      position: matchedTeacher.position || 'TEACHER',
+      sectionId: 'FACULTY',
+      sectionName: matchedTeacher.position || 'Faculty / Staff',
+      schoolId: matchedTeacher.schoolId || activeSchoolId || '',
+      schoolYear: `${today.getMonth() >= 5 ? currentYear : currentYear - 1}-${today.getMonth() >= 5 ? currentYear + 1 : currentYear}`,
+      scanDate,
+      scanTime,
+      scanType,
+      personType: 'teacher',
+      dtrSlot: resolvedSlot,
+      period,
+      timestamp: today.toISOString(),
+      scannedBy: `${currentUser?.email || 'ID Scanner'} [${sourceLabel}]`.slice(0, 128),
+      status: attendanceStatus,
+      remarks: `Teacher DTR ${slotLabel} (${attendanceStatus}${source === 'fingerprint' ? ' • Biometric' : ''})`
+    };
+
+    try {
+      await setDoc(doc(db, 'attendance_scan_logs', logId), teacherScanLog);
+    } catch (err) {
+      console.error('Unable to save teacher scan log to Firestore, queuing locally:', err);
+      setPendingLocalScanLogs(prev => [teacherScanLog, ...prev]);
+    }
+
+    let dtrSynced = false;
+    const targetSchoolId = matchedTeacher.schoolId || activeSchoolId;
+    if (targetSchoolId) {
+      try {
+        const safeDocPart = (v: string) => encodeURIComponent(v).replace(/%/g, '_');
+        const mKey = `${(matchedTeacher.employeeId || 'NO_ID').trim()}|${matchedTeacher.displayName.trim().toUpperCase()}|${currentYear}-${monthVal}`;
+        const monthlyRef = doc(db, 'dtrMonthlyRecords', `${safeDocPart(targetSchoolId)}__${safeDocPart(mKey)}`);
+        const monthlySnap = await getDoc(monthlyRef);
+        const daysInMonth = new Date(currentYear, monthIdx + 1, 0).getDate();
+        let nextRecords: Array<{ date: string; morningIn: string; morningOut: string; afternoonIn: string; afternoonOut: string; remarks: string }> =
+          monthlySnap.exists() && Array.isArray(monthlySnap.data().records)
+            ? [...monthlySnap.data().records]
+            : Array.from({ length: daysInMonth }, (_, i) => ({
+                date: `${currentYear}-${monthVal}-${String(i + 1).padStart(2, '0')}`,
+                morningIn: '',
+                morningOut: '',
+                afternoonIn: '',
+                afternoonOut: '',
+                remarks: ''
+              }));
+
+        const slotField =
+          resolvedSlot === 'AM_IN' ? 'morningIn' :
+          resolvedSlot === 'AM_OUT' ? 'morningOut' :
+          resolvedSlot === 'PM_IN' ? 'afternoonIn' : 'afternoonOut';
+
+        const remarkTag = source === 'fingerprint' ? 'Present (Fingerprint)' : 'Present (ID Scan)';
+        let foundDay = false;
+        nextRecords = nextRecords.map(r => {
+          if (r.date === scanDate) {
+            foundDay = true;
+            return {
+              ...r,
+              [slotField]: time24,
+              remarks: r.remarks || remarkTag
+            };
+          }
+          return r;
+        });
+        if (!foundDay) {
+          nextRecords.push({
+            date: scanDate,
+            morningIn: resolvedSlot === 'AM_IN' ? time24 : '',
+            morningOut: resolvedSlot === 'AM_OUT' ? time24 : '',
+            afternoonIn: resolvedSlot === 'PM_IN' ? time24 : '',
+            afternoonOut: resolvedSlot === 'PM_OUT' ? time24 : '',
+            remarks: remarkTag
+          });
+        }
+
+        await setDoc(monthlyRef, {
+          schoolId: targetSchoolId,
+          employeeId: matchedTeacher.employeeId,
+          employeeName: matchedTeacher.displayName,
+          position: matchedTeacher.position || 'TEACHER',
+          office: activeSchool?.name || 'DEPARTMENT OF EDUCATION',
+          year: currentYear,
+          month: monthIdx,
+          records: nextRecords,
+          updatedAt: today.toISOString(),
+          updatedBy: currentUser?.uid || ''
+        }, { merge: true });
+        dtrSynced = true;
+      } catch (syncErr) {
+        console.error('Could not auto-sync teacher scan to dtrMonthlyRecords:', syncErr);
+      }
+    }
+
+    playScannerFeedbackTone('success');
+    setGlobalRecentScan({
+      status: 'success',
+      personType: 'teacher',
+      dtrSlot: resolvedSlot,
+      message: `${matchedTeacher.displayName} logged ${slotLabel} at ${scanTime} via ${sourceLabel}${dtrSynced ? ' (synced to DTR).' : '.'}`,
+      student: null,
+      section: null,
+      teacher: { ...matchedTeacher, todaySlots, dtrSynced },
+      scanType,
+      scanTime
+    });
+  };
 
   const handleGlobalScan = async (rawScannedValue: string, source: 'camera' | 'equipment' | 'manual' = 'camera') => {
     const scannedLrn = extractScannedLrn(rawScannedValue);
@@ -3901,163 +4087,7 @@ export default function App() {
       }
 
       if (matchedTeacher) {
-        const today = new Date();
-        const currentYear = today.getFullYear();
-        const monthIdx = today.getMonth();
-        const monthVal = String(monthIdx + 1).padStart(2, '0');
-        const dayVal = String(today.getDate()).padStart(2, '0');
-        const scanDate = `${currentYear}-${monthVal}-${dayVal}`;
-        const scanTime = today.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', second: '2-digit', hour12: true });
-        const time24 = `${String(today.getHours()).padStart(2, '0')}:${String(today.getMinutes()).padStart(2, '0')}`;
-
-        // Gather teacher's existing logs for today
-        const empIdLower = matchedTeacher.employeeId.toLowerCase();
-        const nameUpper = matchedTeacher.displayName.trim().toUpperCase();
-        const teacherTodayLogs = [...scanLogs, ...pendingLocalScanLogs]
-          .filter(l => {
-            if (l.scanDate !== scanDate) return false;
-            const sameId = empIdLower && (
-              String(l.employeeId || '').trim().toLowerCase() === empIdLower ||
-              String(l.lrn || '').trim().toLowerCase() === empIdLower ||
-              (matchedTeacher?.uid && l.studentId === matchedTeacher.uid)
-            );
-            const sameName = String(l.studentName || '').trim().toUpperCase() === nameUpper;
-            return Boolean((l.personType === 'teacher' || l.employeeId) && (sameId || sameName));
-          })
-          .sort((a, b) => new Date(a.timestamp).getTime() - new Date(b.timestamp).getTime());
-
-        const todaySlots: { AM_IN?: string; AM_OUT?: string; PM_IN?: string; PM_OUT?: string } = {};
-        teacherTodayLogs.forEach(l => {
-          if (l.dtrSlot === 'AM_IN') todaySlots.AM_IN = l.scanTime;
-          else if (l.dtrSlot === 'AM_OUT') todaySlots.AM_OUT = l.scanTime;
-          else if (l.dtrSlot === 'PM_IN') todaySlots.PM_IN = l.scanTime;
-          else if (l.dtrSlot === 'PM_OUT') todaySlots.PM_OUT = l.scanTime;
-        });
-
-        const {
-          dtrSlot: resolvedSlot,
-          scanType,
-          period,
-          status: attendanceStatus
-        } = resolveByOfficialHours(today, todaySlots, globalScanDirection);
-        const slotLabel =
-          resolvedSlot === 'AM_IN' ? 'AM TIME IN' :
-          resolvedSlot === 'AM_OUT' ? 'AM TIME OUT' :
-          resolvedSlot === 'PM_IN' ? 'PM TIME IN' : 'PM TIME OUT';
-        todaySlots[resolvedSlot] = scanTime;
-
-        const safeEmp = matchedTeacher.employeeId.replace(/[^a-zA-Z0-9_-]/g, '_');
-        const logId = `teacher_${safeEmp}_${scanDate}_${resolvedSlot}_${today.getTime()}`;
-        const teacherScanLog: AttendanceScanLog = {
-          id: logId,
-          studentId: matchedTeacher.uid || matchedTeacher.employeeId,
-          studentName: matchedTeacher.displayName,
-          lrn: matchedTeacher.employeeId,
-          employeeId: matchedTeacher.employeeId,
-          position: matchedTeacher.position || 'TEACHER',
-          sectionId: 'FACULTY',
-          sectionName: matchedTeacher.position || 'Faculty / Staff',
-          schoolId: matchedTeacher.schoolId || activeSchoolId || '',
-          schoolYear: `${today.getMonth() >= 5 ? currentYear : currentYear - 1}-${today.getMonth() >= 5 ? currentYear + 1 : currentYear}`,
-          scanDate,
-          scanTime,
-          scanType,
-          personType: 'teacher',
-          dtrSlot: resolvedSlot,
-          period,
-          timestamp: today.toISOString(),
-          scannedBy: `${currentUser?.email || 'ID Scanner'} [${source === 'equipment' ? 'Scanner Equipment' : source === 'manual' ? 'Manual Entry' : 'Camera'}]`.slice(0, 128),
-          status: attendanceStatus,
-          remarks: `Teacher DTR ${slotLabel} (${attendanceStatus})`
-        };
-
-        try {
-          await setDoc(doc(db, 'attendance_scan_logs', logId), teacherScanLog);
-        } catch (err) {
-          console.error('Unable to save teacher scan log to Firestore, queuing locally:', err);
-          setPendingLocalScanLogs(prev => [teacherScanLog, ...prev]);
-        }
-
-        // Sync directly to dtrMonthlyRecords so DTR reflects AM/PM Time In & Out immediately
-        let dtrSynced = false;
-        const targetSchoolId = matchedTeacher.schoolId || activeSchoolId;
-        if (targetSchoolId) {
-          try {
-            const safeDocPart = (v: string) => encodeURIComponent(v).replace(/%/g, '_');
-            const mKey = `${(matchedTeacher.employeeId || 'NO_ID').trim()}|${matchedTeacher.displayName.trim().toUpperCase()}|${currentYear}-${monthVal}`;
-            const monthlyRef = doc(db, 'dtrMonthlyRecords', `${safeDocPart(targetSchoolId)}__${safeDocPart(mKey)}`);
-            const monthlySnap = await getDoc(monthlyRef);
-            const daysInMonth = new Date(currentYear, monthIdx + 1, 0).getDate();
-            let nextRecords: Array<{ date: string; morningIn: string; morningOut: string; afternoonIn: string; afternoonOut: string; remarks: string }> =
-              monthlySnap.exists() && Array.isArray(monthlySnap.data().records)
-                ? [...monthlySnap.data().records]
-                : Array.from({ length: daysInMonth }, (_, i) => ({
-                    date: `${currentYear}-${monthVal}-${String(i + 1).padStart(2, '0')}`,
-                    morningIn: '',
-                    morningOut: '',
-                    afternoonIn: '',
-                    afternoonOut: '',
-                    remarks: ''
-                  }));
-
-            const slotField =
-              resolvedSlot === 'AM_IN' ? 'morningIn' :
-              resolvedSlot === 'AM_OUT' ? 'morningOut' :
-              resolvedSlot === 'PM_IN' ? 'afternoonIn' : 'afternoonOut';
-
-            let foundDay = false;
-            nextRecords = nextRecords.map(r => {
-              if (r.date === scanDate) {
-                foundDay = true;
-                return {
-                  ...r,
-                  [slotField]: time24,
-                  remarks: r.remarks || 'Present (ID Scan)'
-                };
-              }
-              return r;
-            });
-            if (!foundDay) {
-              nextRecords.push({
-                date: scanDate,
-                morningIn: resolvedSlot === 'AM_IN' ? time24 : '',
-                morningOut: resolvedSlot === 'AM_OUT' ? time24 : '',
-                afternoonIn: resolvedSlot === 'PM_IN' ? time24 : '',
-                afternoonOut: resolvedSlot === 'PM_OUT' ? time24 : '',
-                remarks: 'Present (ID Scan)'
-              });
-            }
-
-            await setDoc(monthlyRef, {
-              schoolId: targetSchoolId,
-              employeeId: matchedTeacher.employeeId,
-              employeeName: matchedTeacher.displayName,
-              position: matchedTeacher.position || 'TEACHER',
-              office: activeSchool?.name || 'DEPARTMENT OF EDUCATION',
-              year: currentYear,
-              month: monthIdx,
-              records: nextRecords,
-              updatedAt: today.toISOString(),
-              updatedBy: currentUser?.uid || ''
-            }, { merge: true });
-            dtrSynced = true;
-          } catch (syncErr) {
-            console.error('Could not auto-sync teacher scan to dtrMonthlyRecords:', syncErr);
-          }
-        }
-
-        playScannerFeedbackTone('success');
-        setGlobalRecentScan({
-          status: 'success',
-          personType: 'teacher',
-          dtrSlot: resolvedSlot,
-          message: `${matchedTeacher.displayName} logged ${slotLabel} at ${scanTime}${dtrSynced ? ' (synced to DTR).' : '.'}`,
-          student: null,
-          section: null,
-          teacher: { ...matchedTeacher, todaySlots, dtrSynced },
-          scanType,
-          scanTime
-        });
+        await recordTeacherDtrScan(matchedTeacher, source);
         return;
       }
 
@@ -6741,28 +6771,28 @@ export default function App() {
       {/* Render Global Scanner if open */}
         <AnimatePresence>
           {showGlobalScanner && (
-            <div className={`fixed inset-0 z-[150] ${isScannerFullScreen ? 'p-0 bg-white' : 'p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center'}`}>
+            <div className={`fixed inset-0 z-[150] ${isScannerFullScreen ? 'p-0 bg-white flex flex-col' : 'p-2 sm:p-4 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center'}`}>
               <motion.div 
                 initial={{ scale: 0.95, opacity: 0 }}
                 animate={{ scale: 1, opacity: 1 }}
                 exit={{ scale: 0.95, opacity: 0 }}
                 className={`bg-white shadow-2xl overflow-hidden flex flex-col transition-all duration-200 ${
                   isScannerFullScreen 
-                    ? 'w-screen h-screen rounded-none border-0' 
-                    : 'rounded-2xl sm:rounded-3xl w-full max-w-[95vw] lg:max-w-6xl xl:max-w-7xl h-auto max-h-[98vh] animate-in zoom-in-95'
+                    ? 'w-screen h-dvh rounded-none border-0' 
+                    : 'rounded-2xl sm:rounded-3xl w-full max-w-[96vw] lg:max-w-5xl xl:max-w-6xl h-[92dvh] max-h-[92dvh] animate-in zoom-in-95'
                 }`}
               >
-                <div className="p-4 sm:p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
-                  <div className="flex items-center gap-3">
-                    <div className="w-10 h-10 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center shrink-0">
-                      <QrCode size={20} />
+                <div className="px-4 py-3 sm:px-5 sm:py-3.5 border-b border-slate-100 flex items-center justify-between gap-2 bg-slate-50 shrink-0">
+                  <div className="flex items-center gap-3 min-w-0">
+                    <div className="w-9 h-9 bg-indigo-100 text-indigo-600 rounded-xl flex items-center justify-center shrink-0">
+                      <QrCode size={18} />
                     </div>
-                    <div>
-                      <h3 className="font-extrabold text-slate-800 tracking-tight text-sm sm:text-base">Scan ID Card</h3>
-                      <p className="text-[10px] text-indigo-600 font-bold uppercase tracking-widest">Student Attendance & Teacher DTR (AM / PM Time In & Out)</p>
+                    <div className="min-w-0">
+                      <h3 className="font-extrabold text-slate-800 tracking-tight text-sm sm:text-base truncate">Scan ID Card</h3>
+                      <p className="text-[10px] text-indigo-600 font-bold uppercase tracking-wider truncate">Student Attendance &amp; Teacher DTR (AM / PM Time In &amp; Out)</p>
                     </div>
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex items-center gap-2 shrink-0">
                     <button
                       type="button"
                       onClick={() => setIsScannerFullScreen(!isScannerFullScreen)}
@@ -6771,12 +6801,12 @@ export default function App() {
                     >
                       {isScannerFullScreen ? (
                         <>
-                          <Minimize2 size={16} className="text-slate-700" />
+                          <Minimize2 size={15} className="text-slate-700" />
                           <span className="hidden sm:inline">Exit Fullscreen</span>
                         </>
                       ) : (
                         <>
-                          <Maximize2 size={16} className="text-slate-700" />
+                          <Maximize2 size={15} className="text-slate-700" />
                           <span className="hidden sm:inline">Full Screen</span>
                         </>
                       )}
@@ -6786,7 +6816,7 @@ export default function App() {
                         setShowGlobalScanner(false);
                         setGlobalRecentScan(null);
                       }}
-                      className="w-10 h-10 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
+                      className="w-9 h-9 flex items-center justify-center text-slate-400 hover:text-rose-500 hover:bg-rose-50 rounded-xl transition-colors cursor-pointer"
                       title="Close Scanner"
                     >
                       <X size={20} />
@@ -6795,33 +6825,34 @@ export default function App() {
                 </div>
 
                 {/* View Mode Tab Switcher */}
-                <div className="px-5 py-2.5 bg-slate-100/80 border-b border-slate-200 flex items-center gap-2 shrink-0">
+                <div className="px-4 py-2 sm:px-5 bg-slate-100/80 border-b border-slate-200 flex flex-wrap items-center gap-2 shrink-0">
                   <button
                     type="button"
                     onClick={() => setScannerViewMode('scanner')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${scannerViewMode === 'scanner' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'}`}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${scannerViewMode === 'scanner' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'}`}
                   >
                     <ScanBarcode size={14} />
-                    <span>ID Scanner & Verify</span>
+                    <span>ID Scanner &amp; Verify</span>
                   </button>
                   <button
                     type="button"
                     onClick={() => setScannerViewMode('all_logs')}
-                    className={`px-3.5 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${scannerViewMode === 'all_logs' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'}`}
+                    className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${scannerViewMode === 'all_logs' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'}`}
                   >
-                    <span> All Scanned QR IDs ({scanLogs.length + pendingLocalScanLogs.length})</span>
+                    <span>All Scanned QR IDs ({scanLogs.length + pendingLocalScanLogs.length})</span>
                   </button>
                   <div className="ml-auto flex items-center gap-2">
-                    <span className="hidden sm:inline text-[10px] font-bold text-slate-500">{pendingLocalScanLogs.length} unsaved locally</span>
+                    <span className="hidden md:inline text-[10px] font-bold text-slate-500">{pendingLocalScanLogs.length} unsaved locally</span>
                     <button
                       type="button"
                       onClick={handleSaveLocalScanLogsToDatabase}
                       disabled={pendingLocalScanLogs.length === 0 || isSavingLocalScanLogs}
-                      className="inline-flex items-center gap-2 px-3.5 py-2 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-colors"
+                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm disabled:opacity-40 disabled:cursor-not-allowed transition-colors cursor-pointer"
                       title="Save locally stored QR scan logs to Firestore"
                     >
                       {isSavingLocalScanLogs ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                      {isSavingLocalScanLogs ? 'Saving...' : 'Save to Database'}
+                      <span className="hidden sm:inline">{isSavingLocalScanLogs ? 'Saving...' : 'Save to Database'}</span>
+                      <span className="sm:hidden">{isSavingLocalScanLogs ? 'Saving' : 'Save'}</span>
                     </button>
                   </div>
                 </div>
@@ -6964,155 +6995,190 @@ export default function App() {
                     </div>
                   </div>
                 ) : (
-                  <div className="p-6 grid grid-cols-1 lg:grid-cols-12 gap-8 items-start flex-1 overflow-y-auto lg:overflow-hidden">
-                  {/* Left Part: Input Mode Switcher & Camera / Scanner Equipment */}
-                  <div className="lg:col-span-5 flex flex-col items-center justify-start border-b lg:border-b-0 lg:border-r border-slate-100 pb-6 lg:pb-0 lg:pr-8">
-                    {/* Scan Mode Selector: Auto / IN / OUT (AM & PM resolved by Official Office Hours) */}
-                    <div className="w-full max-w-sm sm:max-w-md mx-auto mb-3 bg-indigo-50/70 border border-indigo-200/80 rounded-2xl p-2.5">
-                      <div className="flex items-center justify-between gap-2 mb-1.5 px-0.5">
-                        <p className="text-[10px] font-black uppercase tracking-wider text-indigo-800">
-                          Time In / Out Mode
-                        </p>
-                        <span className="text-[9px] font-bold text-indigo-600">
-                          {officialOfficeHoursLoaded ? 'Official Hours Active' : 'Default 8–12 / 1–5'}
-                        </span>
+                  <div className="flex-1 min-h-0 flex flex-col overflow-hidden">
+                    {/* Compact Full-Width Control Strip: Scanner Source + Time In/Out Mode */}
+                    <div className="shrink-0 px-4 py-2.5 sm:px-5 bg-white border-b border-slate-200/80 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-2.5">
+                      {/* Scanner Source Switcher */}
+                      <div className="p-1 bg-slate-100 rounded-xl border border-slate-200/80 grid grid-cols-3 gap-1 w-full lg:w-auto lg:min-w-[340px]">
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGlobalScannerMode('camera');
+                            setGlobalScannerError(null);
+                          }}
+                          className={`px-2.5 py-2 rounded-lg text-[10px] sm:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            globalScannerMode === 'camera'
+                              ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/60'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <Camera size={14} />
+                          <span>Camera</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGlobalScannerMode('equipment');
+                            setGlobalScannerError(null);
+                          }}
+                          className={`px-2.5 py-2 rounded-lg text-[10px] sm:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            globalScannerMode === 'equipment'
+                              ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/60'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <ScanBarcode size={14} />
+                          <span>Equipment</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setGlobalScannerMode('fingerprint');
+                            setGlobalScannerError(null);
+                          }}
+                          className={`px-2.5 py-2 rounded-lg text-[10px] sm:text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
+                            globalScannerMode === 'fingerprint'
+                              ? 'bg-white text-emerald-700 shadow-sm border border-emerald-200/80'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                          title="Fingerprint Biometric Attendance — Teachers Only"
+                        >
+                          <Fingerprint size={14} />
+                          <span>Fingerprint</span>
+                        </button>
                       </div>
-                      <div className="grid grid-cols-3 gap-1.5">
-                        {([
-                          { key: 'AUTO', label: 'Auto (Official)' },
-                          { key: 'IN', label: 'Time In' },
-                          { key: 'OUT', label: 'Time Out' }
-                        ] as const).map(opt => (
-                          <button
-                            key={opt.key}
-                            type="button"
-                            onClick={() => setGlobalScanDirection(opt.key)}
-                            className={`py-2 px-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer ${
-                              globalScanDirection === opt.key
-                                ? opt.key === 'OUT'
-                                  ? 'bg-amber-500 text-white shadow-xs'
-                                  : opt.key === 'IN'
-                                  ? 'bg-emerald-600 text-white shadow-xs'
-                                  : 'bg-indigo-600 text-white shadow-xs'
-                                : 'bg-white text-slate-600 hover:bg-indigo-100/70 border border-indigo-100'
-                            }`}
-                          >
-                            {opt.label}
-                          </button>
-                        ))}
-                      </div>
-                      <p className="text-[10px] text-indigo-700/80 font-semibold mt-2 px-0.5 text-center">
-                        Official Hours: <span className="font-bold text-indigo-900">{formatScheduleTime12(officialOfficeHours.amIn)}–{formatScheduleTime12(officialOfficeHours.amOut)}</span>
-                        {' | '}
-                        <span className="font-bold text-indigo-900">{formatScheduleTime12(officialOfficeHours.pmIn)}–{formatScheduleTime12(officialOfficeHours.pmOut)}</span>
-                      </p>
-                    </div>
 
-                    {/* Scanner Source Switcher: Camera vs Scanner Equipment */}
-                    <div className="w-full max-w-sm sm:max-w-md mx-auto mb-4 p-1 bg-slate-100 rounded-2xl border border-slate-200/80 grid grid-cols-2 gap-1">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGlobalScannerMode('camera');
-                          setGlobalScannerError(null);
-                        }}
-                        className={`px-3 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                          globalScannerMode === 'camera'
-                            ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/60'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <Camera size={14} />
-                        <span>Camera</span>
-                      </button>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setGlobalScannerMode('equipment');
-                          setGlobalScannerError(null);
-                        }}
-                        className={`px-3 py-2.5 rounded-xl text-[11px] font-black uppercase tracking-wider transition-all cursor-pointer flex items-center justify-center gap-1.5 ${
-                          globalScannerMode === 'equipment'
-                            ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/60'
-                            : 'text-slate-600 hover:text-slate-900'
-                        }`}
-                      >
-                        <ScanBarcode size={14} />
-                        <span>Scanner Equipment</span>
-                      </button>
-                    </div>
-
-                    {globalScannerMode === 'camera' ? (
-                      <>
-                        {/* Camera Selection */}
-                        <div className="flex justify-center gap-2 w-full max-w-sm sm:max-w-md mx-auto mb-4">
-                          <button
-                            type="button"
-                            onClick={() => setGlobalScannerFacingMode('environment')}
-                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${globalScannerFacingMode === 'environment' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                          >
-                            <Camera size={14} />
-                            <span>Back Camera</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setGlobalScannerFacingMode('user')}
-                            className={`px-4 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center gap-1.5 ${globalScannerFacingMode === 'user' ? 'bg-indigo-600 text-white shadow-md shadow-indigo-100' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'}`}
-                          >
-                            <User size={14} />
-                            <span>Front Camera</span>
-                          </button>
+                      {/* Time In / Out Mode + Official Hours */}
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2">
+                        <div className="flex items-center gap-1 bg-indigo-50/70 border border-indigo-200/80 rounded-xl p-1">
+                          {([
+                            { key: 'AUTO', label: 'Auto' },
+                            { key: 'IN', label: 'Time In' },
+                            { key: 'OUT', label: 'Time Out' }
+                          ] as const).map(opt => (
+                            <button
+                              key={opt.key}
+                              type="button"
+                              onClick={() => setGlobalScanDirection(opt.key)}
+                              className={`py-1.5 px-3 rounded-lg text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                                globalScanDirection === opt.key
+                                  ? opt.key === 'OUT'
+                                    ? 'bg-amber-500 text-white shadow-xs'
+                                    : opt.key === 'IN'
+                                    ? 'bg-emerald-600 text-white shadow-xs'
+                                    : 'bg-indigo-600 text-white shadow-xs'
+                                  : 'bg-white text-slate-600 hover:bg-indigo-100/70'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
                         </div>
+                        <p className="text-[10px] text-indigo-700/80 font-semibold px-1 whitespace-nowrap">
+                          {officialOfficeHoursLoaded ? 'Official' : 'Default'}:{' '}
+                          <span className="font-bold text-indigo-900">{formatScheduleTime12(officialOfficeHours.amIn)}–{formatScheduleTime12(officialOfficeHours.amOut)}</span>
+                          {' | '}
+                          <span className="font-bold text-indigo-900">{formatScheduleTime12(officialOfficeHours.pmIn)}–{formatScheduleTime12(officialOfficeHours.pmOut)}</span>
+                        </p>
+                      </div>
+                    </div>
 
-                        {/* Scanner Camera Frame */}
-                        <div className="w-full max-w-sm sm:max-w-md aspect-square rounded-2xl overflow-hidden bg-black shadow-inner border-4 border-slate-100 relative shrink-0 mx-auto">
-                          <Scanner
-                            onScan={handleGlobalScannerScan}
-                            onError={handleGlobalScannerError}
-                            constraints={globalScannerConstraints}
-                            components={globalScannerComponents}
-                            allowMultiple={true}
-                            scanDelay={2500}
-                          />
+                    {/* Main Split Body — Independently Scrollable Columns */}
+                    <div className="flex-1 min-h-0 overflow-y-auto lg:overflow-hidden p-4 sm:p-5 custom-scrollbar">
+                      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 lg:gap-6 items-start lg:items-stretch lg:h-full lg:min-h-0">
+                        {/* Left Part: Active Scanner Panel */}
+                        <div className="lg:col-span-5 min-w-0 flex flex-col items-center justify-start border-b lg:border-b-0 lg:border-r border-slate-100 pb-5 lg:pb-2 lg:pr-5 lg:h-full lg:min-h-0 lg:overflow-y-auto custom-scrollbar">
+                          {globalScannerMode === 'fingerprint' ? (
+                            <TeacherFingerprintPanel
+                              currentUser={currentUser}
+                              userProfile={userProfile}
+                              schoolId={String(userProfile?.schoolId || selectedSection?.schoolId || activeSchool?.schoolId || '').trim()}
+                              isVerifying={globalIsVerifyingScan}
+                              onVerifiedTeacher={async (teacher) => {
+                                setGlobalIsVerifyingScan(true);
+                                try {
+                                  await recordTeacherDtrScan(teacher, 'fingerprint');
+                                } finally {
+                                  setGlobalIsVerifyingScan(false);
+                                }
+                              }}
+                            />
+                          ) : globalScannerMode === 'camera' ? (
+                            <div className="w-full max-w-md mx-auto rounded-2xl border border-slate-200 bg-slate-50/70 p-3.5 space-y-3 flex flex-col items-center">
+                              {/* Camera Selection */}
+                              <div className="grid grid-cols-2 gap-2 w-full">
+                                <button
+                                  type="button"
+                                  onClick={() => setGlobalScannerFacingMode('environment')}
+                                  className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${globalScannerFacingMode === 'environment' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'}`}
+                                >
+                                  <Camera size={14} />
+                                  <span>Back Camera</span>
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => setGlobalScannerFacingMode('user')}
+                                  className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${globalScannerFacingMode === 'user' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'}`}
+                                >
+                                  <User size={14} />
+                                  <span>Front Camera</span>
+                                </button>
+                              </div>
 
-                          {globalScannerError && (
-                            <div className="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center p-6 text-center z-10 animate-in fade-in duration-200">
-                              <div className="w-12 h-12 bg-amber-500/10 text-amber-500 rounded-xl flex items-center justify-center mb-2">
-                                <AlertTriangle size={24} />
+                              {/* Strictly Contained Scanner Camera Frame */}
+                              <div className="relative w-full max-w-[360px] aspect-[4/3] max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] rounded-xl overflow-hidden bg-slate-950 shadow-inner border-2 border-slate-200 isolate shrink-0 mx-auto">
+                                <Scanner
+                                  onScan={handleGlobalScannerScan}
+                                  onError={handleGlobalScannerError}
+                                  constraints={globalScannerConstraints}
+                                  components={globalScannerComponents}
+                                  styles={globalScannerStyles}
+                                  allowMultiple={true}
+                                  scanDelay={2500}
+                                />
+
+                                {globalScannerError && (
+                                  <div className="absolute inset-0 bg-slate-900/95 flex flex-col items-center justify-center p-4 text-center z-20 overflow-y-auto animate-in fade-in duration-200">
+                                    <div className="w-10 h-10 bg-amber-500/10 text-amber-500 rounded-xl flex items-center justify-center mb-2 shrink-0">
+                                      <AlertTriangle size={20} />
+                                    </div>
+                                    <p className="text-xs font-bold text-white mb-1">Camera Access Issue</p>
+                                    <p className="text-[11px] text-slate-300 leading-snug max-w-[280px] mb-2">{globalScannerError}</p>
+                                    <div className="bg-white/10 p-2.5 rounded-lg text-[10px] text-slate-300 text-left max-w-xs border border-white/5 space-y-0.5">
+                                      <p className="font-bold text-indigo-300">Troubleshooting:</p>
+                                      <p>1. Close other apps using your camera.</p>
+                                      <p>2. Click the browser lock/camera icon, choose <b>Allow</b>, and refresh.</p>
+                                      <p>3. On mobile, enable camera permission in settings.</p>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setGlobalScannerMode('equipment');
+                                        setGlobalScannerError(null);
+                                      }}
+                                      className="mt-2.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                    >
+                                      <ScanBarcode size={13} />
+                                      <span>Use Equipment Instead</span>
+                                    </button>
+                                  </div>
+                                )}
+
+                                {/* Scanner overlay corners */}
+                                <div className="pointer-events-none absolute top-4 left-4 w-8 h-8 border-t-4 border-l-4 border-white/75 rounded-tl-lg z-10"></div>
+                                <div className="pointer-events-none absolute top-4 right-4 w-8 h-8 border-t-4 border-r-4 border-white/75 rounded-tr-lg z-10"></div>
+                                <div className="pointer-events-none absolute bottom-4 left-4 w-8 h-8 border-b-4 border-l-4 border-white/75 rounded-bl-lg z-10"></div>
+                                <div className="pointer-events-none absolute bottom-4 right-4 w-8 h-8 border-b-4 border-r-4 border-white/75 rounded-br-lg z-10"></div>
                               </div>
-                              <p className="text-sm font-bold text-white mb-1">Camera Access Issue</p>
-                              <p className="text-xs text-slate-300 leading-normal max-w-[280px] mb-3">{globalScannerError}</p>
-                              <div className="bg-white/10 p-3 rounded-lg text-[10px] text-slate-300 text-left max-w-sm border border-white/5 space-y-1">
-                                <p className="font-bold text-indigo-300">Troubleshooting Guide:</p>
-                                <p>1. Check if another application is using your camera.</p>
-                                <p>2. Click the camera or lock icon in your browser&apos;s address bar, choose <b>&quot;Allow&quot;</b>, and refresh.</p>
-                                <p>3. If you&apos;re on mobile, verify camera permissions are enabled in system settings.</p>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setGlobalScannerMode('equipment');
-                                  setGlobalScannerError(null);
-                                }}
-                                className="mt-3 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-xs font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
-                              >
-                                <ScanBarcode size={14} />
-                                <span>Use Scanner Equipment Instead</span>
-                              </button>
+
+                              <p className="text-[11px] text-slate-500 font-medium text-center leading-snug">
+                                Hold a Student or Teacher ID QR inside the frame. Using a USB/Bluetooth scanner? Switch to{' '}
+                                <button type="button" onClick={() => setGlobalScannerMode('equipment')} className="text-indigo-600 font-bold underline cursor-pointer">
+                                  Equipment
+                                </button>{' '}
+                                to turn off the camera.
+                              </p>
                             </div>
-                          )}
-
-                          {/* Scanner overlay corners */}
-                          <div className="absolute top-6 left-6 w-10 h-10 border-t-4 border-l-4 border-white/70 rounded-tl-xl"></div>
-                          <div className="absolute top-6 right-6 w-10 h-10 border-t-4 border-r-4 border-white/70 rounded-tr-xl"></div>
-                          <div className="absolute bottom-6 left-6 w-10 h-10 border-b-4 border-l-4 border-white/70 rounded-bl-xl"></div>
-                          <div className="absolute bottom-6 right-6 w-10 h-10 border-b-4 border-r-4 border-white/70 rounded-br-xl"></div>
-                        </div>
-
-                        <p className="mt-3 text-[11px] text-slate-500 font-medium text-center max-w-sm">
-                          Have a USB or Bluetooth scanner plugged in? You can scan directly or switch to <button type="button" onClick={() => setGlobalScannerMode('equipment')} className="text-indigo-600 font-bold underline cursor-pointer">Scanner Equipment</button> to turn off the camera.
-                        </p>
-                      </>
                     ) : (
                       <div className="w-full max-w-sm sm:max-w-md mx-auto space-y-4">
                         {/* Ready Status Card */}
@@ -7341,9 +7407,9 @@ export default function App() {
                     )}
                   </div>
 
-                  {/* Right Part: Learner Info and Validity check */}
-                  <div className="lg:col-span-7 w-full flex flex-col justify-start pl-0 lg:pl-2">
-                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-4">Scan Status &amp; Profile Info</h4>
+                  {/* Right Part: Learner / Teacher Info and Validity check */}
+                  <div className="lg:col-span-7 w-full min-w-0 flex flex-col justify-start lg:h-full lg:min-h-0 lg:overflow-y-auto custom-scrollbar lg:pr-1">
+                    <h4 className="text-xs font-black text-slate-400 uppercase tracking-wider mb-3 shrink-0">Scan Status &amp; Profile Info</h4>
                     {globalRecentScan ? (
                       <div className="space-y-4 animate-in fade-in slide-in-from-bottom-2 duration-200">
                         {/* Scan Status Banner */}
@@ -7514,20 +7580,30 @@ export default function App() {
                       </div>
                     ) : (
                       <div className="p-8 rounded-2xl bg-slate-50 border border-slate-200 text-center flex flex-col items-center justify-center h-full min-h-[280px]">
-                        <div className="w-14 h-14 rounded-2xl bg-indigo-50 flex items-center justify-center text-indigo-500 mb-3 animate-pulse">
-                          {globalScannerMode === 'equipment' ? <ScanBarcode size={28} /> : <QrCode size={28} />}
+                        <div className={`w-14 h-14 rounded-2xl flex items-center justify-center mb-3 animate-pulse ${
+                          globalScannerMode === 'fingerprint'
+                            ? 'bg-emerald-50 text-emerald-600'
+                            : 'bg-indigo-50 text-indigo-500'
+                        }`}>
+                          {globalScannerMode === 'fingerprint' ? <Fingerprint size={28} /> : globalScannerMode === 'equipment' ? <ScanBarcode size={28} /> : <QrCode size={28} />}
                         </div>
                         <div>
-                          <p className="text-sm font-black text-slate-700">Waiting for scan...</p>
+                          <p className="text-sm font-black text-slate-700">
+                            {globalScannerMode === 'fingerprint' ? 'Waiting for teacher fingerprint...' : 'Waiting for scan...'}
+                          </p>
                           <p className="text-xs text-slate-400 font-bold uppercase tracking-widest mt-1">
-                            {globalScannerMode === 'equipment'
-                              ? 'Scan Student LRN or Teacher/Staff DTR ID with scanner equipment'
-                              : 'Position Student or Teacher ID QR inside the camera view'}
+                            {globalScannerMode === 'fingerprint'
+                              ? 'Teachers Only — Enroll or touch your fingerprint sensor to log DTR'
+                              : globalScannerMode === 'equipment'
+                                ? 'Scan Student LRN or Teacher/Staff DTR ID with scanner equipment'
+                                : 'Position Student or Teacher ID QR inside the camera view'}
                           </p>
                         </div>
                       </div>
                     )}
                   </div>
+                  </div>
+                </div>
                 </div>
               )}
               </motion.div>
