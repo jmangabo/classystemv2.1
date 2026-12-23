@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
-  Fingerprint, ShieldCheck, UserPlus, Trash2, Loader2, AlertTriangle, CheckCircle, Usb, Search, Copy, Check
+  Fingerprint, ShieldCheck, UserPlus, Trash2, Loader2, AlertTriangle, CheckCircle, Usb, Search, Copy, Check, Pause, Play
 } from 'lucide-react';
 import {
   collection, deleteDoc, doc, getDocs, limit, query, setDoc, where, onSnapshot
@@ -178,9 +178,65 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
   const [searchQuery, setSearchQuery] = useState('');
 
   const [busyAction, setBusyAction] = useState<'enroll' | 'scan' | null>(null);
+  const [isAutoScanning, setIsAutoScanning] = useState(false);
+  const [autoDetectEnabled, setAutoDetectEnabled] = useState<boolean>(() => {
+    try {
+      const saved = localStorage.getItem('paperlessph_fingerprint_autodetect_v1');
+      return saved === null ? true : saved === 'true';
+    } catch {
+      return true;
+    }
+  });
+  const [autoPaused, setAutoPaused] = useState(false);
+  const [scanCycle, setScanCycle] = useState(0);
   const [deletingId, setDeletingId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   const [panelFeedback, setPanelFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
+
+  const mountedRef = useRef(true);
+  const scanAbortRef = useRef<AbortController | null>(null);
+  const rearmTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const busyActionRef = useRef<'enroll' | 'scan' | null>(null);
+  const autoDetectRef = useRef(autoDetectEnabled);
+  const autoPausedRef = useRef(autoPaused);
+  const credentialsRef = useRef<TeacherBiometricDoc[]>([]);
+  const onVerifiedTeacherRef = useRef(onVerifiedTeacher);
+
+  useEffect(() => { busyActionRef.current = busyAction; }, [busyAction]);
+  useEffect(() => {
+    autoDetectRef.current = autoDetectEnabled;
+    try {
+      localStorage.setItem('paperlessph_fingerprint_autodetect_v1', String(autoDetectEnabled));
+    } catch {
+      // ignore storage quota errors
+    }
+  }, [autoDetectEnabled]);
+  useEffect(() => { autoPausedRef.current = autoPaused; }, [autoPaused]);
+  useEffect(() => { credentialsRef.current = credentials; }, [credentials]);
+  useEffect(() => { onVerifiedTeacherRef.current = onVerifiedTeacher; }, [onVerifiedTeacher]);
+
+  const abortActiveScan = useCallback(() => {
+    if (rearmTimerRef.current) {
+      clearTimeout(rearmTimerRef.current);
+      rearmTimerRef.current = null;
+    }
+    if (scanAbortRef.current) {
+      try {
+        scanAbortRef.current.abort();
+      } catch {
+        // ignore abort errors
+      }
+      scanAbortRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      abortActiveScan();
+    };
+  }, [abortActiveScan]);
 
   useEffect(() => {
     const inIframe = checkIsInIframe();
@@ -344,7 +400,10 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
       return;
     }
 
+    abortActiveScan();
+    setAutoPaused(true);
     setBusyAction('enroll');
+    setIsAutoScanning(false);
     let created: PublicKeyCredential | null = null;
     try {
       const challenge = randomBytes(32);
@@ -415,8 +474,10 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
       await setDoc(doc(db, 'teacher_biometrics', bioId), docData);
       setPanelFeedback({
         type: 'success',
-        text: `Fingerprint registered for ${targetTeacher.displayName}. You can now tap "Scan Fingerprint" to log DTR attendance.`
+        text: `Fingerprint registered for ${targetTeacher.displayName}. Auto-detect is ready to log DTR attendance.`
       });
+      setAutoPaused(false);
+      setScanCycle(c => c + 1);
     } catch (dbErr: any) {
       setPanelFeedback({ type: 'error', text: dbErr?.message || 'Unable to save fingerprint credential.' });
       handleFirestoreError(dbErr, 'create', `teacher_biometrics/${bioId}`);
@@ -425,33 +486,55 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
     }
   };
 
-  const handleScanFingerprint = async (specificCredential?: TeacherBiometricDoc) => {
-    setPanelFeedback(null);
+  const handleScanFingerprint = useCallback(async (
+    specificCredential?: TeacherBiometricDoc,
+    options?: { auto?: boolean }
+  ) => {
+    const isAuto = Boolean(options?.auto);
+    if (!isAuto) {
+      setPanelFeedback(null);
+      setAutoPaused(false);
+    }
     if (!webAuthnSupported) {
-      setPanelFeedback({
-        type: 'error',
-        text: 'WebAuthn fingerprint biometrics are unavailable in this browser or non-HTTPS context.'
-      });
+      if (!isAuto) {
+        setPanelFeedback({
+          type: 'error',
+          text: 'WebAuthn fingerprint biometrics are unavailable in this browser or non-HTTPS context.'
+        });
+      }
       return;
     }
     if (getPolicyAllowed === false) {
-      setPanelFeedback({
-        type: 'error',
-        text: 'Fingerprint scanning is blocked inside this embedded preview window. Copy the app link below and open it directly in its own HTTPS browser tab.'
-      });
+      if (!isAuto) {
+        setPanelFeedback({
+          type: 'error',
+          text: 'Fingerprint scanning is blocked inside this embedded preview window. Copy the app link below and open it directly in its own HTTPS browser tab.'
+        });
+      }
       return;
     }
 
-    const pool = specificCredential ? [specificCredential] : credentials;
+    const pool = specificCredential ? [specificCredential] : credentialsRef.current;
     if (pool.length === 0) {
-      setPanelFeedback({
-        type: 'error',
-        text: 'No teacher fingerprints are enrolled yet. Register a teacher fingerprint below first.'
-      });
+      if (!isAuto) {
+        setPanelFeedback({
+          type: 'error',
+          text: 'No teacher fingerprints are enrolled yet. Register a teacher fingerprint below first.'
+        });
+      }
       return;
     }
+
+    if (isAuto && busyActionRef.current !== null) return;
+
+    abortActiveScan();
+    const controller = new AbortController();
+    scanAbortRef.current = controller;
 
     setBusyAction('scan');
+    setIsAutoScanning(isAuto);
+    busyActionRef.current = 'scan';
+
     let assertion: PublicKeyCredential | null = null;
     try {
       const challenge = randomBytes(32);
@@ -462,21 +545,47 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
       }));
 
       assertion = (await navigator.credentials.get({
+        signal: controller.signal,
         publicKey: {
           challenge: challenge as BufferSource,
           allowCredentials,
           userVerification: 'required',
-          timeout: 60000
+          timeout: isAuto ? 120000 : 60000
         }
       })) as PublicKeyCredential | null;
     } catch (err: any) {
+      if (scanAbortRef.current === controller) scanAbortRef.current = null;
+      // Ignore clean cancellations caused by unmount, pause, mode switch, or manual restart
+      if (!mountedRef.current || controller.signal.aborted || err?.name === 'AbortError') {
+        if (mountedRef.current && busyActionRef.current === 'scan') {
+          setBusyAction(null);
+          setIsAutoScanning(false);
+        }
+        return;
+      }
       if (!isExpectedWebAuthnError(err)) {
         console.warn('Fingerprint scan failed:', err?.name || err);
       }
-      setPanelFeedback({ type: 'error', text: formatWebAuthnError(err, isInIframe) });
       setBusyAction(null);
+      setIsAutoScanning(false);
+      if (isAuto) {
+        // Pause continuous auto-prompting instead of looping when browser blocks or user cancels
+        setAutoPaused(true);
+        setPanelFeedback({
+          type: 'error',
+          text: err?.name === 'NotAllowedError'
+            ? 'Auto-detect paused. Tap "Scan Fingerprint" to start — your browser cancelled or requires a tap before opening the fingerprint prompt.'
+            : formatWebAuthnError(err, isInIframe)
+        });
+      } else {
+        setAutoPaused(true);
+        setPanelFeedback({ type: 'error', text: formatWebAuthnError(err, isInIframe) });
+      }
       return;
     }
+
+    if (scanAbortRef.current === controller) scanAbortRef.current = null;
+    if (!mountedRef.current) return;
 
     try {
       if (!assertion) {
@@ -485,13 +594,13 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
       }
 
       const matchedId = bufferToBase64Url(assertion.rawId);
-      const matched = credentials.find(c => c.credentialId === matchedId) || specificCredential;
+      const matched = credentialsRef.current.find(c => c.credentialId === matchedId) || specificCredential;
       if (!matched) {
         setPanelFeedback({ type: 'error', text: 'Fingerprint did not match any enrolled teacher in this school.' });
         return;
       }
 
-      await onVerifiedTeacher({
+      await onVerifiedTeacherRef.current({
         uid: matched.teacherUid,
         displayName: matched.displayName,
         email: matched.email || '',
@@ -505,15 +614,85 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
         type: 'success',
         text: `Verified ${matched.displayName} via fingerprint and logged DTR attendance.`
       });
+
+      // Automatically re-arm listener after short cooldown for the next teacher
+      if (autoDetectRef.current && !specificCredential && mountedRef.current) {
+        rearmTimerRef.current = setTimeout(() => {
+          rearmTimerRef.current = null;
+          if (mountedRef.current && autoDetectRef.current && !autoPausedRef.current) {
+            setScanCycle(c => c + 1);
+          }
+        }, 1800);
+      }
     } catch (err: any) {
       setPanelFeedback({ type: 'error', text: err?.message || 'Unable to log DTR attendance after verification.' });
     } finally {
-      setBusyAction(null);
+      if (mountedRef.current) {
+        setBusyAction(null);
+        setIsAutoScanning(false);
+      }
     }
+  }, [abortActiveScan, getPolicyAllowed, isInIframe, webAuthnSupported]);
+
+  // Automatically start listening for teacher fingerprints when ready (without needing to click Scan)
+  const hasEnrolledCredentials = credentials.length > 0;
+  useEffect(() => {
+    if (!isTeacherOrStaff) return;
+    if (!autoDetectEnabled || autoPaused) return;
+    if (!webAuthnSupported || getPolicyAllowed === false) return;
+    // Skip unsolicited auto-prompt inside blocked/unknown preview iframes so it doesn't spam errors
+    if (isInIframe && getPolicyAllowed !== true) return;
+    if (!hasEnrolledCredentials) return;
+    if (busyActionRef.current !== null) return;
+
+    const timer = setTimeout(() => {
+      if (
+        mountedRef.current &&
+        autoDetectRef.current &&
+        !autoPausedRef.current &&
+        busyActionRef.current === null
+      ) {
+        handleScanFingerprint(undefined, { auto: true });
+      }
+    }, 350);
+
+    return () => clearTimeout(timer);
+  }, [
+    isTeacherOrStaff,
+    autoDetectEnabled,
+    autoPaused,
+    webAuthnSupported,
+    getPolicyAllowed,
+    isInIframe,
+    hasEnrolledCredentials,
+    scanCycle,
+    handleScanFingerprint
+  ]);
+
+  const handleToggleAutoDetect = () => {
+    if (autoDetectEnabled) {
+      abortActiveScan();
+      setBusyAction(null);
+      setIsAutoScanning(false);
+      setAutoDetectEnabled(false);
+    } else {
+      setAutoDetectEnabled(true);
+      setAutoPaused(false);
+      setPanelFeedback(null);
+      setScanCycle(c => c + 1);
+    }
+  };
+
+  const handlePauseCurrentScan = () => {
+    abortActiveScan();
+    setBusyAction(null);
+    setIsAutoScanning(false);
+    setAutoPaused(true);
   };
 
   const handleDeleteCredential = async (cred: TeacherBiometricDoc) => {
     if (!isAdminManager && cred.teacherUid !== currentUser?.uid) return;
+    abortActiveScan();
     setConfirmDeleteId(null);
     setDeletingId(cred.id);
     try {
@@ -587,36 +766,90 @@ export const TeacherFingerprintPanel: React.FC<TeacherFingerprintPanelProps> = (
           </div>
         )}
 
+        <div className="flex items-center justify-between gap-2 bg-slate-800/70 border border-slate-700/80 rounded-xl px-3 py-2">
+          <div className="flex items-center gap-2 min-w-0">
+            <span className={`w-2 h-2 rounded-full shrink-0 ${
+              busyAction === 'scan' && isAutoScanning
+                ? 'bg-emerald-400 animate-ping'
+                : autoDetectEnabled && !autoPaused && hasEnrolledCredentials
+                  ? 'bg-emerald-400 animate-pulse'
+                  : 'bg-slate-500'
+            }`} />
+            <span className="text-[11px] font-bold text-slate-200 truncate">
+              {busyAction === 'scan' && isAutoScanning
+                ? 'Auto-Detect Listening...'
+                : autoDetectEnabled
+                  ? autoPaused
+                    ? 'Auto-Detect Paused'
+                    : 'Auto-Detect Enabled'
+                  : 'Auto-Detect Off'}
+            </span>
+          </div>
+          <button
+            type="button"
+            onClick={handleToggleAutoDetect}
+            className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${
+              autoDetectEnabled ? 'bg-emerald-500' : 'bg-slate-600'
+            }`}
+            title="Automatically detect teacher fingerprints without clicking Scan"
+          >
+            <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${
+              autoDetectEnabled ? 'translate-x-4.5' : 'translate-x-1'
+            }`} />
+          </button>
+        </div>
+
         <div className="flex items-center gap-3.5">
-          <div className="w-12 h-12 rounded-2xl bg-emerald-500/20 border border-emerald-400/30 text-emerald-300 flex items-center justify-center shrink-0">
+          <div className={`w-12 h-12 rounded-2xl border flex items-center justify-center shrink-0 transition-colors ${
+            busyAction === 'scan' || isVerifying
+              ? 'bg-emerald-500/30 border-emerald-300/60 text-emerald-200 animate-pulse'
+              : 'bg-emerald-500/20 border-emerald-400/30 text-emerald-300'
+          }`}>
             <Fingerprint size={28} />
           </div>
           <div className="min-w-0">
             <p className="text-sm font-black tracking-tight">Teacher Fingerprint Biometric</p>
             <p className="text-[11px] text-slate-300 mt-0.5 leading-snug">
-              Touch your device&apos;s fingerprint sensor (Touch ID, Windows Hello, Android) or FIDO2 USB key to log AM/PM DTR automatically.
+              {busyAction === 'scan'
+                ? 'Sensor active — touch your fingerprint sensor now to log AM/PM DTR automatically.'
+                : 'Auto-detect listens for Touch ID, Windows Hello, Android Fingerprint, or a FIDO2 USB key.'}
             </p>
           </div>
         </div>
 
-        <button
-          type="button"
-          disabled={busyAction !== null || isVerifying || credentials.length === 0}
-          onClick={() => handleScanFingerprint()}
-          className="w-full py-3.5 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-md"
-        >
-          {busyAction === 'scan' || isVerifying ? (
-            <>
-              <Loader2 size={16} className="animate-spin" />
-              <span>Waiting for Fingerprint...</span>
-            </>
-          ) : (
-            <>
-              <Fingerprint size={18} />
-              <span>Scan Fingerprint to Log DTR</span>
-            </>
-          )}
-        </button>
+        {busyAction === 'scan' || isVerifying ? (
+          <div className="flex items-center gap-2">
+            <div className="flex-1 py-3 px-4 rounded-xl bg-emerald-600/25 border border-emerald-400/40 text-emerald-200 font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2">
+              <Loader2 size={15} className="animate-spin" />
+              <span>{isVerifying ? 'Logging DTR...' : 'Listening for Fingerprint...'}</span>
+            </div>
+            {busyAction === 'scan' && !isVerifying && (
+              <button
+                type="button"
+                onClick={handlePauseCurrentScan}
+                className="py-3 px-3 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-bold flex items-center gap-1 cursor-pointer transition"
+                title="Pause auto-detection"
+              >
+                <Pause size={14} />
+                <span>Pause</span>
+              </button>
+            )}
+          </div>
+        ) : (
+          <button
+            type="button"
+            disabled={busyAction !== null || isVerifying || credentials.length === 0}
+            onClick={() => handleScanFingerprint(undefined, { auto: false })}
+            className="w-full py-3 px-4 rounded-xl bg-emerald-600 hover:bg-emerald-500 disabled:opacity-50 disabled:cursor-not-allowed text-white font-black text-xs uppercase tracking-wider flex items-center justify-center gap-2 transition cursor-pointer shadow-md"
+          >
+            {autoPaused && autoDetectEnabled ? <Play size={16} /> : <Fingerprint size={18} />}
+            <span>
+              {autoPaused && autoDetectEnabled
+                ? 'Resume Auto-Detect & Scan'
+                : 'Scan Fingerprint to Log DTR'}
+            </span>
+          </button>
+        )}
 
         {panelFeedback && (
           <div className={`rounded-xl px-3 py-2.5 text-[11px] font-semibold flex items-start gap-2 border ${
