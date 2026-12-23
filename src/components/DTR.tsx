@@ -379,6 +379,100 @@ export interface CustomHoliday {
   kind: "regular" | "special";
 }
 
+export interface SchoolCalendarEntry {
+  id: string;
+  schoolYear: string;
+  year: number;
+  monthIndex: number; // 0..11
+  monthName: string;
+  term: number;
+  days: number;
+  openingDate: number;
+  closingDate: number;
+  localHolidays: number[];
+}
+
+export interface MonthCalendarSummary {
+  schoolYear: string;
+  terms: number[];
+  schoolDays: number;
+  openingDate: number;
+  closingDate: number;
+  localHolidays: number[];
+  hasPartialCoverage: boolean;
+  entryCount: number;
+}
+
+export interface MonthStatusConfig {
+  type: string;
+  customLabel?: string;
+  scope: "all" | "outside_calendar";
+}
+
+interface MonthStatusOption {
+  value: string;
+  label: string;
+  defaultRemark: string;
+  isNonWorking: boolean;
+  defaultScope: "all" | "outside_calendar";
+  description: string;
+}
+
+const MONTH_STATUS_OPTIONS: MonthStatusOption[] = [
+  { value: "auto", label: "Auto (Use School Calendar)", defaultRemark: "", isNonWorking: false, defaultScope: "all", description: "Follow School Calendar Days stored in the database" },
+  { value: "regular", label: "Regular School Month", defaultRemark: "", isNonWorking: false, defaultScope: "all", description: "Standard working school days (weekends and holidays excluded)" },
+  { value: "summer_vacation", label: "Summer Vacation", defaultRemark: "Summer Vacation", isNonWorking: true, defaultScope: "all", description: "Summer break period" },
+  { value: "vacation", label: "Vacation", defaultRemark: "Vacation", isNonWorking: true, defaultScope: "all", description: "General vacation period" },
+  { value: "christmas_break", label: "Christmas Break", defaultRemark: "Christmas Break", isNonWorking: true, defaultScope: "outside_calendar", description: "December holiday break" },
+  { value: "semestral_break", label: "Semestral / Mid-Year Break", defaultRemark: "Semestral / Mid-Year Break", isNonWorking: true, defaultScope: "outside_calendar", description: "Mid-year or term break" },
+  { value: "end_of_sy", label: "End of School Year", defaultRemark: "End of School Year", isNonWorking: true, defaultScope: "outside_calendar", description: "Days after closing of classes" },
+  { value: "pvp", label: "Proportional Vacation Pay (PVP)", defaultRemark: "Proportional Vacation Pay", isNonWorking: true, defaultScope: "all", description: "DepEd proportional vacation pay period" },
+  { value: "no_classes", label: "No Classes / School Break", defaultRemark: "No Classes / Break", isNonWorking: true, defaultScope: "all", description: "Non-class or suspended break days" },
+  { value: "brigada", label: "Brigada Eskwela / Opening Prep", defaultRemark: "Brigada Eskwela / Opening Prep", isNonWorking: false, defaultScope: "outside_calendar", description: "Pre-opening preparation days (time entries editable)" },
+  { value: "inset", label: "INSET / LAC Workshop", defaultRemark: "INSET / LAC", isNonWorking: false, defaultScope: "outside_calendar", description: "In-service training days (time entries editable)" },
+  { value: "custom_non_working", label: "Custom Vacation / Break…", defaultRemark: "Vacation / Break", isNonWorking: true, defaultScope: "all", description: "Custom non-working label" },
+  { value: "custom_working", label: "Custom Working Label…", defaultRemark: "", isNonWorking: false, defaultScope: "all", description: "Custom working month label (time entries editable)" }
+];
+
+const NON_WORKING_STATUS_LABELS = new Set(
+  MONTH_STATUS_OPTIONS.filter(opt => opt.isNonWorking && opt.defaultRemark).map(opt => opt.defaultRemark)
+);
+
+const monthPeriodKey = (year: number, monthIndex: number) => `${year}-${pad(monthIndex + 1)}`;
+
+function getMonthCalendarSummary(
+  entries: SchoolCalendarEntry[],
+  activeSchoolYear: string,
+  year: number,
+  monthIndex: number
+): MonthCalendarSummary | null {
+  const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
+  const matchesAll = entries.filter(e => e.year === year && e.monthIndex === monthIndex);
+  const matchesActiveSY = activeSchoolYear
+    ? matchesAll.filter(e => e.schoolYear === activeSchoolYear)
+    : [];
+  const chosen = matchesActiveSY.length > 0 ? matchesActiveSY : matchesAll;
+  if (chosen.length === 0) return null;
+
+  const openingDate = Math.max(1, Math.min(...chosen.map(e => e.openingDate || 1)));
+  const closingDate = Math.min(daysInMonth, Math.max(...chosen.map(e => e.closingDate || daysInMonth)));
+  const schoolDays = chosen.reduce((sum, e) => sum + (Number.isFinite(e.days) ? e.days : 0), 0);
+  const localHolidays = Array.from(new Set(chosen.flatMap(e => e.localHolidays || []))).sort((a, b) => a - b);
+  const terms = Array.from(new Set(chosen.map(e => e.term).filter(Boolean))).sort((a, b) => a - b);
+  const schoolYear = chosen[0].schoolYear || activeSchoolYear;
+
+  return {
+    schoolYear,
+    terms,
+    schoolDays,
+    openingDate,
+    closingDate,
+    localHolidays,
+    hasPartialCoverage: openingDate > 1 || closingDate < daysInMonth,
+    entryCount: chosen.length
+  };
+}
+
 function getHolidayName(
   year: number,
   month: number,
@@ -412,24 +506,107 @@ interface DayStatus {
   holidayName: string | null;
   holidayKind: "regular" | "special" | null;
   isNonWorking: boolean;
+  isOutsideCoverage?: boolean;
   label: string;
 }
 
-function getDayStatus(dateStr: string, extras: CustomHoliday[] = []): DayStatus {
+function getDayStatus(
+  dateStr: string,
+  extras: CustomHoliday[] = [],
+  options?: {
+    calendar?: MonthCalendarSummary | null;
+    monthStatus?: MonthStatusConfig | null;
+    useCalendarCoverage?: boolean;
+  }
+): DayStatus {
   const d = new Date(dateStr + "T12:00:00");
+  const day = d.getDate();
   const dayOfWeek = d.getDay();
   const isWeekend = dayOfWeek === 0 || dayOfWeek === 6;
-  const holiday = getHolidayName(d.getFullYear(), d.getMonth(), d.getDate(), extras);
+  const holiday = getHolidayName(d.getFullYear(), d.getMonth(), day, extras);
   const holidayName = holiday?.name ?? null;
   const holidayKind = holiday?.kind ?? null;
-  const label = holidayName || (dayOfWeek === 6 ? "Saturday" : dayOfWeek === 0 ? "Sunday" : "");
+
+  const calendar = options?.calendar || null;
+  const monthStatus = options?.monthStatus || null;
+  const useCalendarCoverage = options?.useCalendarCoverage !== false;
+
+  const isOutsideCoverage = Boolean(
+    calendar &&
+    useCalendarCoverage &&
+    (day < calendar.openingDate || day > calendar.closingDate)
+  );
+
+  const statusOption = monthStatus && monthStatus.type && monthStatus.type !== "auto"
+    ? MONTH_STATUS_OPTIONS.find(opt => opt.value === monthStatus.type) || null
+    : null;
+  const customLabel = (monthStatus?.customLabel || "").trim();
+  const statusLabel = statusOption
+    ? (statusOption.value.startsWith("custom_") ? (customLabel || statusOption.defaultRemark) : statusOption.defaultRemark)
+    : "";
+
+  if (holidayName) {
+    return {
+      dayOfWeek,
+      isWeekend,
+      holidayName,
+      holidayKind,
+      isNonWorking: true,
+      isOutsideCoverage,
+      label: holidayName
+    };
+  }
+  if (isWeekend) {
+    return {
+      dayOfWeek,
+      isWeekend,
+      holidayName: null,
+      holidayKind: null,
+      isNonWorking: true,
+      isOutsideCoverage,
+      label: dayOfWeek === 6 ? "Saturday" : "Sunday"
+    };
+  }
+
+  if (statusOption && statusOption.isNonWorking) {
+    const scope = monthStatus?.scope || statusOption.defaultScope;
+    const appliesToAll = scope === "all" || !calendar;
+    if (appliesToAll || isOutsideCoverage) {
+      return {
+        dayOfWeek,
+        isWeekend: false,
+        holidayName: null,
+        holidayKind: null,
+        isNonWorking: true,
+        isOutsideCoverage,
+        label: statusLabel || "Vacation / Break"
+      };
+    }
+  }
+
+  if (isOutsideCoverage && calendar) {
+    const defaultOutsideLabel = day < calendar.openingDate
+      ? "Before School Opening"
+      : "No Classes / Break";
+    return {
+      dayOfWeek,
+      isWeekend: false,
+      holidayName: null,
+      holidayKind: null,
+      isNonWorking: true,
+      isOutsideCoverage: true,
+      label: statusLabel || defaultOutsideLabel
+    };
+  }
+
   return {
     dayOfWeek,
-    isWeekend,
-    holidayName,
-    holidayKind,
-    isNonWorking: isWeekend || Boolean(holidayName),
-    label
+    isWeekend: false,
+    holidayName: null,
+    holidayKind: null,
+    isNonWorking: false,
+    isOutsideCoverage: false,
+    label: statusLabel || ""
   };
 }
 
@@ -509,7 +686,8 @@ function createOfficialDepEdCSCForm48(
   extras: CustomHoliday[] = [],
   schedule: OfficialSchedule = DEFAULT_OFFICIAL_SCHEDULE,
   schoolHeadName: string = "",
-  schoolHeadTitle: string = "In Charge / School Head"
+  schoolHeadTitle: string = "In Charge / School Head",
+  statusResolver?: (dateStr: string) => DayStatus
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   const ws: XLSX.WorkSheet = {};
@@ -581,7 +759,7 @@ function createOfficialDepEdCSCForm48(
 
       if (rec) {
         const undertime = calculateDailyUndertime(rec, schedule);
-        const status = getDayStatus(rec.date, extras);
+        const status = statusResolver ? statusResolver(rec.date) : getDayStatus(rec.date, extras);
         const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
 
         if (status.isNonWorking && !hasTimes) {
@@ -714,7 +892,8 @@ function fillUploadedExcelTemplate(
   extras: CustomHoliday[] = [],
   schedule: OfficialSchedule = DEFAULT_OFFICIAL_SCHEDULE,
   schoolHeadName: string = "",
-  schoolHeadTitle: string = "In Charge / School Head"
+  schoolHeadTitle: string = "In Charge / School Head",
+  statusResolver?: (dateStr: string) => DayStatus
 ): XLSX.WorkBook {
   const wb = XLSX.read(templateBuffer, { type: "array", cellStyles: true });
   const ws = wb.Sheets[sheetName] || wb.Sheets[wb.SheetNames[0]];
@@ -796,7 +975,7 @@ function fillUploadedExcelTemplate(
           const cell = ws[XLSX.utils.encode_cell({ r, c: dayCol })];
           if (cell && (cell.v === dayNum || String(cell.v).trim() === String(dayNum))) {
             const undertime = calculateDailyUndertime(rec, schedule);
-            const status = getDayStatus(rec.date, extras);
+            const status = statusResolver ? statusResolver(rec.date) : getDayStatus(rec.date, extras);
             const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
 
             if (status.isNonWorking && !hasTimes) {
@@ -846,7 +1025,7 @@ function fillUploadedExcelTemplate(
     records.forEach((rec, idx) => {
       const r = startRow + idx;
       const undertime = calculateDailyUndertime(rec, schedule);
-      const status = getDayStatus(rec.date, extras);
+      const status = statusResolver ? statusResolver(rec.date) : getDayStatus(rec.date, extras);
       const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
 
       setCellVal(XLSX.utils.encode_cell({ r, c: startCol }), idx + 1);
@@ -1212,7 +1391,12 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   const [isDeletingYear, setIsDeletingYear] = useState(false);
 
   const [customHolidays, setCustomHolidays] = useState<CustomHoliday[]>([]);
-  const [schoolCalendarHolidays, setSchoolCalendarHolidays] = useState<CustomHoliday[]>([]);
+  const [schoolCalendarEntries, setSchoolCalendarEntries] = useState<SchoolCalendarEntry[]>([]);
+  const [activeSchoolYear, setActiveSchoolYear] = useState<string>("");
+  const [schoolMonthStatuses, setSchoolMonthStatuses] = useState<Record<string, MonthStatusConfig>>({});
+  const [recordMonthStatusOverride, setRecordMonthStatusOverride] = useState<MonthStatusConfig | null>(null);
+  const [useCalendarCoverage, setUseCalendarCoverage] = useState<boolean>(true);
+  const [isSavingMonthStatuses, setIsSavingMonthStatuses] = useState(false);
   const [firestoreReady, setFirestoreReady] = useState(false);
   // Editable official office hours; the saved Firestore schedule is the undertime basis.
   // Defaults to 8:00 AM–12:00 NN / 1:00 PM–5:00 PM when no saved schedule exists.
@@ -1261,6 +1445,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   // and to avoid rewriting values that were only loaded from the database.
   const lastSavedScheduleRef = useRef(JSON.stringify(DEFAULT_OFFICIAL_SCHEDULE));
   const lastSavedHolidaysRef = useRef("");
+  const lastSavedMonthStatusesRef = useRef("{}");
 
   const updateScheduleField = (field: keyof OfficialSchedule, value: string) => {
     setOfficialSchedule((prev: OfficialSchedule) => ({ ...prev, [field]: value }));
@@ -1478,6 +1663,14 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
           if (monthlySnapshot.exists() && Array.isArray(monthlySnapshot.data().records)) {
             latestRecords = monthlySnapshot.data().records as DTRRecord[];
           }
+          if (monthlySnapshot.exists()) {
+            const mData: any = monthlySnapshot.data();
+            setRecordMonthStatusOverride(mData?.monthStatus && typeof mData.monthStatus === "object" ? mData.monthStatus : null);
+            setUseCalendarCoverage(typeof mData?.useCalendarCoverage === "boolean" ? mData.useCalendarCoverage : true);
+          } else {
+            setRecordMonthStatusOverride(null);
+            setUseCalendarCoverage(true);
+          }
           setSelectedImportedStaff(staffKey(mine));
           setEmployee(prev => ({ ...prev, ...mine.employee }));
           setRecords(latestRecords);
@@ -1493,6 +1686,10 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
           setCustomHolidays(holidayData.holidays);
           lastSavedHolidaysRef.current = JSON.stringify(holidayData.holidays);
         }
+        if (holidayData?.monthStatuses && typeof holidayData.monthStatuses === "object") {
+          setSchoolMonthStatuses(holidayData.monthStatuses);
+          lastSavedMonthStatusesRef.current = JSON.stringify(holidayData.monthStatuses);
+        }
         setFirestoreReady(true);
       } catch (err: any) {
         console.error("Unable to load DTR data:", err);
@@ -1503,9 +1700,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     return () => { cancelled = true; };
   }, [schoolId, currentUser?.uid]);
 
-  // Use the exact School Calendar source used by AdminSchoolCalendarView.
-  // Each school_calendar document stores: schoolYear, year, month and
-  // localHolidays (an array of day numbers selected in that month's calendar).
+  // Load full School Calendar entries (days, openingDate, closingDate, term, localHolidays)
+  // from the exact school_calendar source used by AdminSchoolCalendarView.
   useEffect(() => {
     let cancelled = false;
     const loadSchoolCalendar = async () => {
@@ -1521,13 +1717,12 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         const now = new Date();
         const currentSchoolYearStart = now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1;
         const currentSchoolYear = `${currentSchoolYearStart}-${currentSchoolYearStart + 1}`;
-        const activeSchoolYear = String(settings.activeSchoolYear || currentSchoolYear).trim();
+        const resolvedActiveSY = String(settings.activeSchoolYear || currentSchoolYear).trim();
+        setActiveSchoolYear(resolvedActiveSY);
 
-        const calendarHolidays: CustomHoliday[] = [];
+        const parsedEntries: SchoolCalendarEntry[] = [];
         calendarSnapshot.docs.forEach(calendarDoc => {
           const data: any = calendarDoc.data();
-          if (String(data.schoolYear || "").trim() !== activeSchoolYear) return;
-
           const year = Number(data.year);
           const monthIndex = MONTHS.findIndex(
             monthName => monthName.toLowerCase() === String(data.month || "").trim().toLowerCase()
@@ -1535,27 +1730,37 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
           if (!Number.isInteger(year) || year < 1900 || monthIndex < 0) return;
 
           const daysInMonth = new Date(year, monthIndex + 1, 0).getDate();
-          const holidayDays = Array.isArray(data.localHolidays) ? data.localHolidays : [];
-          holidayDays.forEach((rawDay: any) => {
-            const day = Number(rawDay);
-            if (!Number.isInteger(day) || day < 1 || day > daysInMonth) return;
-            calendarHolidays.push({
-              date: createDate(year, monthIndex, day),
-              name: "HOLIDAY",
-              kind: "special"
-            });
+          const openingDate = Math.max(1, Math.min(daysInMonth, parseInt(String(data.openingDate ?? 1), 10) || 1));
+          const closingDate = Math.max(openingDate, Math.min(daysInMonth, parseInt(String(data.closingDate ?? daysInMonth), 10) || daysInMonth));
+          const localHolidays: number[] = Array.isArray(data.localHolidays)
+            ? Array.from(new Set<number>(
+                data.localHolidays
+                  .map((rawDay: any) => Number(rawDay))
+                  .filter((day: number) => Number.isInteger(day) && day >= 1 && day <= daysInMonth)
+              )).sort((a, b) => a - b)
+            : [];
+          const storedDays = Number(data.days);
+
+          parsedEntries.push({
+            id: calendarDoc.id,
+            schoolYear: String(data.schoolYear || "").trim(),
+            year,
+            monthIndex,
+            monthName: MONTHS[monthIndex],
+            term: parseInt(String(data.term ?? 1), 10) || 1,
+            days: Number.isFinite(storedDays) && storedDays >= 0 ? storedDays : 0,
+            openingDate,
+            closingDate,
+            localHolidays
           });
         });
 
-        setSchoolCalendarHolidays(
-          Array.from(new Map(calendarHolidays.map(item => [item.date, item])).values())
-            .sort((a, b) => a.date.localeCompare(b.date))
-        );
+        setSchoolCalendarEntries(parsedEntries);
       } catch (calendarError: any) {
-        console.error("Unable to load the active School Calendar holidays for DTR:", calendarError);
+        console.error("Unable to load the School Calendar database entries for DTR:", calendarError);
         if (!cancelled) {
-          setSchoolCalendarHolidays([]);
-          setError(calendarError?.message || "Unable to load holidays from the active School Calendar.");
+          setSchoolCalendarEntries([]);
+          setError(calendarError?.message || "Unable to load School Calendar entries from the database.");
         }
       }
     };
@@ -1610,11 +1815,76 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     return () => { cancelled = true; };
   }, [schoolId, currentUser?.uid, db]);
 
+  // Derive holidays from the active school year (plus fallback to any matching year/month entry).
+  const schoolCalendarHolidays = useMemo<CustomHoliday[]>(() => {
+    const items: CustomHoliday[] = [];
+    const seenPeriods = new Set<string>();
+    schoolCalendarEntries.forEach(entry => {
+      if (entry.schoolYear && activeSchoolYear && entry.schoolYear !== activeSchoolYear) {
+        // Include non-active school year entries only if no active SY entry exists for that period
+        const hasActive = schoolCalendarEntries.some(
+          other => other.schoolYear === activeSchoolYear && other.year === entry.year && other.monthIndex === entry.monthIndex
+        );
+        if (hasActive) return;
+      }
+      seenPeriods.add(`${entry.year}-${entry.monthIndex}`);
+      entry.localHolidays.forEach(day => {
+        items.push({
+          date: createDate(entry.year, entry.monthIndex, day),
+          name: "HOLIDAY",
+          kind: "special"
+        });
+      });
+    });
+    return Array.from(new Map(items.map(item => [item.date, item])).values())
+      .sort((a, b) => a.date.localeCompare(b.date));
+  }, [schoolCalendarEntries, activeSchoolYear]);
+
   const effectiveHolidays = useMemo(() => {
     const merged = [...schoolCalendarHolidays, ...customHolidays];
     return Array.from(new Map(merged.map(item => [`${item.date}|${item.name}`, item])).values())
       .sort((a, b) => a.date.localeCompare(b.date));
   }, [schoolCalendarHolidays, customHolidays]);
+
+  const currentMonthKey = monthPeriodKey(employee.year, employee.month);
+
+  const activeMonthCalendar = useMemo(
+    () => getMonthCalendarSummary(schoolCalendarEntries, activeSchoolYear, employee.year, employee.month),
+    [schoolCalendarEntries, activeSchoolYear, employee.year, employee.month]
+  );
+
+  // Per-month summaries for the currently selected year (used by Month dropdown & Admin table)
+  const yearMonthCalendarMap = useMemo(() => {
+    const map: Record<number, MonthCalendarSummary | null> = {};
+    for (let m = 0; m < 12; m++) {
+      map[m] = getMonthCalendarSummary(schoolCalendarEntries, activeSchoolYear, employee.year, m);
+    }
+    return map;
+  }, [schoolCalendarEntries, activeSchoolYear, employee.year]);
+
+  const effectiveMonthStatus: MonthStatusConfig = useMemo(() => {
+    if (recordMonthStatusOverride && recordMonthStatusOverride.type && recordMonthStatusOverride.type !== "auto") {
+      return recordMonthStatusOverride;
+    }
+    const schoolWide = schoolMonthStatuses[currentMonthKey];
+    if (schoolWide && schoolWide.type && schoolWide.type !== "auto") {
+      return schoolWide;
+    }
+    return { type: "auto", scope: "all" };
+  }, [recordMonthStatusOverride, schoolMonthStatuses, currentMonthKey]);
+
+  const effectiveMonthStatusOption = useMemo(
+    () => MONTH_STATUS_OPTIONS.find(opt => opt.value === effectiveMonthStatus.type) || MONTH_STATUS_OPTIONS[0],
+    [effectiveMonthStatus.type]
+  );
+
+  const effectiveMonthStatusLabel = useMemo(() => {
+    if (effectiveMonthStatus.type === "auto") return "";
+    if (effectiveMonthStatus.type.startsWith("custom_")) {
+      return (effectiveMonthStatus.customLabel || "").trim() || effectiveMonthStatusOption.defaultRemark;
+    }
+    return effectiveMonthStatusOption.defaultRemark;
+  }, [effectiveMonthStatus, effectiveMonthStatusOption]);
 
   const matchingScanLogsCount = useMemo(() => {
     const targetMonthStr = pad(employee.month + 1);
@@ -1652,10 +1922,17 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     const targetEmployee = { ...employee, month, year };
     const days = new Date(year, month + 1, 0).getDate();
     let nextRecords = Array.from({ length: days }, (_, index) => createRecord(createDate(year, month, index + 1)));
+    let nextMonthStatus: MonthStatusConfig | null = null;
+    let nextUseCoverage = true;
     if (db && schoolId) {
       try {
         const snapshot = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, targetEmployee)));
-        if (snapshot.exists() && Array.isArray(snapshot.data().records)) nextRecords = snapshot.data().records;
+        if (snapshot.exists()) {
+          const data: any = snapshot.data();
+          if (Array.isArray(data.records)) nextRecords = data.records;
+          if (data.monthStatus && typeof data.monthStatus === "object") nextMonthStatus = data.monthStatus;
+          if (typeof data.useCalendarCoverage === "boolean") nextUseCoverage = data.useCalendarCoverage;
+        }
       } catch (err) {
         console.error(err);
         setError("Unable to load this month's DTR records.");
@@ -1663,6 +1940,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     }
     setEmployee(prev => ({ ...prev, month, year }));
     setRecords(nextRecords);
+    setRecordMonthStatusOverride(nextMonthStatus);
+    setUseCalendarCoverage(nextUseCoverage);
   };
 
   const updateRecord = (index: number, field: keyof DTRRecord, value: string) => {
@@ -1861,6 +2140,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         workingDays++;
         const staleNonWorkingRemarks =
           record.remarks === "Saturday" || record.remarks === "Sunday" ||
+          record.remarks === "Before School Opening" || record.remarks === "No Classes / Break" ||
+          NON_WORKING_STATUS_LABELS.has(record.remarks) ||
           FIXED_HOLIDAYS.some(h => record.remarks === h.name) ||
           effectiveHolidays.some(h => record.remarks === h.name);
         return {
@@ -1884,6 +2165,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         year: employee.year,
         month: employee.month,
         records: updatedRecords,
+        monthStatus: recordMonthStatusOverride || null,
+        useCalendarCoverage,
         updatedAt: new Date().toISOString(),
         updatedBy: currentUser?.uid || "",
         autoFilled8HourSchedule: true
@@ -2060,15 +2343,24 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     const staffRecord = importedStaff.find(item => staffKey(item) === value);
     if (!staffRecord) return;
     let nextRecords = staffRecord.records || [];
+    let nextMonthStatus: MonthStatusConfig | null = null;
+    let nextUseCoverage = true;
     if (db && schoolId) {
       try {
         const saved = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, staffRecord.employee)));
-        if (saved.exists() && Array.isArray(saved.data().records)) nextRecords = saved.data().records;
+        if (saved.exists()) {
+          const data: any = saved.data();
+          if (Array.isArray(data.records)) nextRecords = data.records;
+          if (data.monthStatus && typeof data.monthStatus === "object") nextMonthStatus = data.monthStatus;
+          if (typeof data.useCalendarCoverage === "boolean") nextUseCoverage = data.useCalendarCoverage;
+        }
       } catch (err) { console.error(err); setError("Unable to retrieve this employee's saved monthly DTR."); return; }
     }
     setSelectedImportedStaff(value);
     setEmployee(staffRecord.employee);
     setRecords(nextRecords);
+    setRecordMonthStatusOverride(nextMonthStatus);
+    setUseCalendarCoverage(nextUseCoverage);
     setTemplateInfo(prev => prev ? {
       ...prev,
       extractedRecordsCount: nextRecords.filter(record =>
@@ -2160,8 +2452,13 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
 
       // Prefer the latest saved monthly DTR over the original imported copy.
       const savedMonth = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, matchedEmployee)));
-      if (savedMonth.exists() && Array.isArray(savedMonth.data().records)) {
-        nextRecords = savedMonth.data().records as DTRRecord[];
+      let nextMonthStatus: MonthStatusConfig | null = null;
+      let nextUseCoverage = true;
+      if (savedMonth.exists()) {
+        const data: any = savedMonth.data();
+        if (Array.isArray(data.records)) nextRecords = data.records as DTRRecord[];
+        if (data.monthStatus && typeof data.monthStatus === "object") nextMonthStatus = data.monthStatus;
+        if (typeof data.useCalendarCoverage === "boolean") nextUseCoverage = data.useCalendarCoverage;
       }
 
       const matchKey = staffKey(match);
@@ -2173,6 +2470,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
       setSelectedImportedStaff(matchKey);
       setEmployee(prev => ({ ...prev, ...matchedEmployee! }));
       setRecords(nextRecords);
+      setRecordMonthStatusOverride(nextMonthStatus);
+      setUseCalendarCoverage(nextUseCoverage);
       setMessage(`DTR ID verified. Loaded ${nextRecords.length} daily record(s) for ${matchedEmployee.employeeName}.`);
       setError("");
     } catch (err: any) {
@@ -2192,7 +2491,66 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   // TOTALS COMPUTATION
   // ========================================
 
-  const statusFor = (dateStr: string) => getDayStatus(dateStr, effectiveHolidays);
+  const statusFor = (dateStr: string) =>
+    getDayStatus(dateStr, effectiveHolidays, {
+      calendar: activeMonthCalendar,
+      monthStatus: effectiveMonthStatus,
+      useCalendarCoverage
+    });
+
+  const handleMonthStatusChange = (nextType: string) => {
+    if (nextType === "auto") {
+      setRecordMonthStatusOverride(null);
+      return;
+    }
+    const opt = MONTH_STATUS_OPTIONS.find(o => o.value === nextType);
+    setRecordMonthStatusOverride(prev => ({
+      type: nextType,
+      scope: opt?.defaultScope || "all",
+      customLabel: nextType.startsWith("custom_") ? (prev?.customLabel || "") : ""
+    }));
+  };
+
+  const handleSchoolMonthStatusChange = (year: number, monthIndex: number, nextType: string) => {
+    const key = monthPeriodKey(year, monthIndex);
+    setSchoolMonthStatuses(prev => {
+      const next = { ...prev };
+      if (nextType === "auto") {
+        delete next[key];
+      } else {
+        const opt = MONTH_STATUS_OPTIONS.find(o => o.value === nextType);
+        next[key] = {
+          type: nextType,
+          scope: opt?.defaultScope || "all",
+          customLabel: nextType.startsWith("custom_") ? (prev[key]?.customLabel || "") : ""
+        };
+      }
+      return next;
+    });
+  };
+
+  const handleSaveSchoolMonthStatuses = async () => {
+    if (!isSystemAdmin || !db || !schoolId) return;
+    setIsSavingMonthStatuses(true);
+    setError("");
+    setMessage("");
+    try {
+      await setDoc(doc(db, "dtrSchoolCalendars", safeDocId(schoolId)), {
+        schoolId,
+        monthStatuses: schoolMonthStatuses,
+        updatedAt: new Date().toISOString()
+      }, { merge: true });
+      lastSavedMonthStatusesRef.current = JSON.stringify(schoolMonthStatuses);
+      setMessage(`Saved school-wide month classifications (vacation/break labels) for ${employee.year}.`);
+    } catch (err: any) {
+      console.error("Unable to save month classifications:", err);
+      setError(`Unable to save month settings to Firestore (${err?.code || "unknown"}): ${err?.message || "Check dtrSchoolCalendars rules."}`);
+    } finally {
+      setIsSavingMonthStatuses(false);
+    }
+  };
+
+  const schoolMonthStatusesDirty = JSON.stringify(schoolMonthStatuses) !== lastSavedMonthStatusesRef.current;
 
   // Persist DTR-specific school holidays. Admin-only: the holiday editor panel
   // itself is admin-only, and teacher accounts are denied these writes.
@@ -2258,10 +2616,12 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
       record => calculateDailyHours(record) > 0 || (record.morningIn && record.afternoonOut)
     ).length;
 
+    const workingDaysInMonth = printRows.filter(record => !statusFor(record.date).isNonWorking).length;
+
     const totalUndertimeMinutes = printRows.reduce(
       (sum, record) => {
         // Count a fully blank day as a full scheduled-day undertime only on
-        // regular working days. Saturdays, Sundays, and holidays are excluded.
+        // regular working days. Weekends, holidays, outside-calendar days and vacation/break days are excluded.
         if (statusFor(record.date).isNonWorking) return sum;
         return sum + calculateDailyUndertime(record, savedOfficialSchedule).totalMinutes;
       },
@@ -2271,10 +2631,11 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     return {
       total,
       daysPresent,
+      workingDaysInMonth,
       formatted: formatHours(total),
       totalUndertimeMinutes
     };
-  }, [printRows, savedOfficialSchedule]);
+  }, [printRows, savedOfficialSchedule, effectiveHolidays, activeMonthCalendar, effectiveMonthStatus, useCalendarCoverage]);
 
   // ========================================
   // EXPLICIT FIRESTORE SAVE
@@ -2307,6 +2668,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         year: employee.year,
         month: employee.month,
         records: printRows,
+        monthStatus: recordMonthStatusOverride || null,
+        useCalendarCoverage,
         updatedAt: new Date().toISOString(),
         updatedBy: currentUser?.uid || ""
       };
@@ -2357,7 +2720,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
           effectiveHolidays,
           savedOfficialSchedule,
           resolvedSchoolHeadName,
-          resolvedSchoolHeadTitle
+          resolvedSchoolHeadTitle,
+          statusFor
         );
       } else {
         finalWorkbook = createOfficialDepEdCSCForm48(
@@ -2367,7 +2731,8 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
           effectiveHolidays,
           savedOfficialSchedule,
           resolvedSchoolHeadName,
-          resolvedSchoolHeadTitle
+          resolvedSchoolHeadTitle,
+          statusFor
         );
       }
 
@@ -3080,6 +3445,119 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
 No calendar holidays were found for this school. Built-in Philippine Regular Holidays, Lenten dates and weekends are still applied automatically.
               </p>
             )}
+
+            {/* SCHOOL-WIDE MONTH CLASSIFICATIONS (VACATION / BREAKS) */}
+            <div className="mt-6 border-t border-amber-200/80 pt-5">
+              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-800">
+                    Month Classifications for {employee.year} (School Calendar Days & Vacation Months)
+                  </h3>
+                  <p className="text-[11px] text-slate-500 mt-0.5">
+                    Assign vacation, summer break, Christmas break, or other labels per month for all teachers in this school. School Calendar Days are read directly from the database.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleSaveSchoolMonthStatuses}
+                  disabled={!schoolMonthStatusesDirty || isSavingMonthStatuses}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  <Save size={14} />
+                  <span>{isSavingMonthStatuses ? "Saving…" : "Save Month Settings"}</span>
+                </button>
+              </div>
+
+              <div className="overflow-x-auto rounded-xl border border-amber-200 bg-white">
+                <table className="w-full min-w-[640px] text-xs">
+                  <thead>
+                    <tr className="bg-amber-100/70 text-left text-slate-700">
+                      <th className="p-2.5 font-bold">Month</th>
+                      <th className="p-2.5 font-bold">DB School Days</th>
+                      <th className="p-2.5 font-bold">Coverage</th>
+                      <th className="p-2.5 font-bold">Month Status / Vacation</th>
+                      <th className="p-2.5 font-bold">Applies To</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {MONTHS.map((mName, mIdx) => {
+                      const summary = yearMonthCalendarMap[mIdx];
+                      const key = monthPeriodKey(employee.year, mIdx);
+                      const cfg = schoolMonthStatuses[key];
+                      const selectedType = cfg?.type || "auto";
+                      const opt = MONTH_STATUS_OPTIONS.find(o => o.value === selectedType);
+                      return (
+                        <tr key={key} className="border-t border-amber-100 hover:bg-amber-50/40">
+                          <td className="p-2.5 font-bold text-slate-800">{mName}</td>
+                          <td className="p-2.5">
+                            {summary ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
+                                {summary.schoolDays} school day{summary.schoolDays === 1 ? "" : "s"}
+                                {summary.terms.length > 0 && <span className="text-indigo-400 font-semibold">• T{summary.terms.join("&")}</span>}
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
+                                No Calendar Entry
+                              </span>
+                            )}
+                          </td>
+                          <td className="p-2.5 text-slate-600">
+                            {summary ? `${summary.openingDate} – ${summary.closingDate}` : "—"}
+                          </td>
+                          <td className="p-2.5">
+                            <div className="flex flex-col gap-1.5">
+                              <select
+                                value={selectedType}
+                                onChange={e => handleSchoolMonthStatusChange(employee.year, mIdx, e.target.value)}
+                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden"
+                              >
+                                {MONTH_STATUS_OPTIONS.map(option => (
+                                  <option key={option.value} value={option.value}>{option.label}</option>
+                                ))}
+                              </select>
+                              {selectedType.startsWith("custom_") && (
+                                <input
+                                  type="text"
+                                  value={cfg?.customLabel || ""}
+                                  onChange={e => setSchoolMonthStatuses(prev => ({
+                                    ...prev,
+                                    [key]: { ...(prev[key] || { type: selectedType, scope: "all" }), customLabel: e.target.value }
+                                  }))}
+                                  placeholder="Enter custom label…"
+                                  className="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700"
+                                />
+                              )}
+                            </div>
+                          </td>
+                          <td className="p-2.5">
+                            {opt && opt.isNonWorking && summary ? (
+                              <select
+                                value={cfg?.scope || opt.defaultScope}
+                                onChange={e => setSchoolMonthStatuses(prev => ({
+                                  ...prev,
+                                  [key]: {
+                                    ...(prev[key] || { type: selectedType, scope: opt.defaultScope }),
+                                    scope: e.target.value as "all" | "outside_calendar"
+                                  }
+                                }))}
+                                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-700"
+                              >
+                                <option value="all">Whole Month</option>
+                                <option value="outside_calendar">Outside Class Days Only</option>
+                              </select>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">
+                                {selectedType === "auto" ? (summary ? "School calendar" : "Default") : "Whole month"}
+                              </span>
+                            )}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </section>
         )}
 
@@ -3335,11 +3813,46 @@ No calendar holidays were found for this school. Built-in Philippine Regular Hol
                 onChange={e => changePeriod(Number(e.target.value), employee.year)}
                 className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden bg-white"
               >
-                {MONTHS.map((month, index) => (
-                  <option key={month} value={index}>
-                    {month}
-                  </option>
-                ))}
+                {MONTHS.some((_, idx) => Boolean(yearMonthCalendarMap[idx])) ? (
+                  <>
+                    <optgroup label={`School Calendar Months${activeSchoolYear ? ` (SY ${activeSchoolYear})` : ""}`}>
+                      {MONTHS.map((month, index) => {
+                        const cal = yearMonthCalendarMap[index];
+                        if (!cal) return null;
+                        const sCfg = schoolMonthStatuses[monthPeriodKey(employee.year, index)];
+                        const sOpt = sCfg?.type && sCfg.type !== "auto" ? MONTH_STATUS_OPTIONS.find(o => o.value === sCfg.type) : null;
+                        const tag = sOpt ? ` • ${sOpt.value.startsWith("custom_") ? (sCfg?.customLabel || sOpt.defaultRemark) : sOpt.defaultRemark}` : "";
+                        return (
+                          <option key={month} value={index}>
+                            {month} — {cal.schoolDays} school day{cal.schoolDays === 1 ? "" : "s"}{tag}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                    <optgroup label="Vacation / Break / Other Months">
+                      {MONTHS.map((month, index) => {
+                        const cal = yearMonthCalendarMap[index];
+                        if (cal) return null;
+                        const sCfg = schoolMonthStatuses[monthPeriodKey(employee.year, index)];
+                        const sOpt = sCfg?.type && sCfg.type !== "auto" ? MONTH_STATUS_OPTIONS.find(o => o.value === sCfg.type) : null;
+                        const tag = sOpt
+                          ? (sOpt.value.startsWith("custom_") ? (sCfg?.customLabel || sOpt.defaultRemark) : sOpt.defaultRemark)
+                          : "Vacation / No Calendar";
+                        return (
+                          <option key={month} value={index}>
+                            {month} — {tag}
+                          </option>
+                        );
+                      })}
+                    </optgroup>
+                  </>
+                ) : (
+                  MONTHS.map((month, index) => (
+                    <option key={month} value={index}>
+                      {month}
+                    </option>
+                  ))
+                )}
               </select>
             </label>
 
@@ -3352,7 +3865,113 @@ No calendar holidays were found for this school. Built-in Philippine Regular Hol
                 className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
               />
             </label>
+
+            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+              Month Type / Vacation
+              <select
+                value={effectiveMonthStatus.type}
+                onChange={e => handleMonthStatusChange(e.target.value)}
+                title="Classify this month (e.g. Summer Vacation, Christmas Break, Semestral Break) or follow the database School Calendar"
+                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden bg-white"
+              >
+                {MONTH_STATUS_OPTIONS.map(opt => (
+                  <option key={opt.value} value={opt.value}>
+                    {opt.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+
+            {effectiveMonthStatus.type.startsWith("custom_") ? (
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                Custom Label
+                <input
+                  type="text"
+                  value={effectiveMonthStatus.customLabel || ""}
+                  onChange={e => setRecordMonthStatusOverride({
+                    type: effectiveMonthStatus.type,
+                    scope: effectiveMonthStatus.scope,
+                    customLabel: e.target.value
+                  })}
+                  placeholder="e.g. Foundation Break / Leave"
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
+                />
+              </label>
+            ) : effectiveMonthStatusOption.isNonWorking && activeMonthCalendar ? (
+              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
+                Apply Break To
+                <select
+                  value={effectiveMonthStatus.scope}
+                  onChange={e => setRecordMonthStatusOverride({
+                    type: effectiveMonthStatus.type,
+                    customLabel: effectiveMonthStatus.customLabel,
+                    scope: e.target.value as "all" | "outside_calendar"
+                  })}
+                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden bg-white"
+                >
+                  <option value="outside_calendar">Outside class days only</option>
+                  <option value="all">Whole month (weekdays)</option>
+                </select>
+              </label>
+            ) : null}
           </div>
+
+          {/* DATABASE SCHOOL CALENDAR STATUS STRIP */}
+          {activeMonthCalendar ? (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-3 text-xs">
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-700">
+                <span className="inline-flex items-center gap-1.5 font-extrabold text-indigo-800">
+                  <CalendarCheck size={15} className="text-indigo-600" />
+                  School Calendar DB
+                </span>
+                <span>SY <strong>{activeMonthCalendar.schoolYear}</strong></span>
+                {activeMonthCalendar.terms.length > 0 && (
+                  <span>Term <strong>{activeMonthCalendar.terms.join(" & ")}</strong></span>
+                )}
+                <span>School Days: <strong className="text-indigo-700">{activeMonthCalendar.schoolDays}</strong></span>
+                <span>Coverage: <strong>{MONTHS[employee.month]} {activeMonthCalendar.openingDate}–{activeMonthCalendar.closingDate}</strong></span>
+                <span>Special Holidays: <strong>{activeMonthCalendar.localHolidays.length}</strong></span>
+                {effectiveMonthStatusLabel && (
+                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
+                    {effectiveMonthStatusLabel}
+                  </span>
+                )}
+              </div>
+              {activeMonthCalendar.hasPartialCoverage && (
+                <label className="inline-flex items-center gap-2 font-semibold text-indigo-900 cursor-pointer select-none">
+                  <input
+                    type="checkbox"
+                    checked={useCalendarCoverage}
+                    onChange={e => setUseCalendarCoverage(e.target.checked)}
+                    className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>Lock days outside {MONTHS[employee.month]} {activeMonthCalendar.openingDate}–{activeMonthCalendar.closingDate}</span>
+                </label>
+              )}
+            </div>
+          ) : (
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
+              <div className="flex items-center gap-2">
+                <CalendarDays size={15} className="text-amber-600 shrink-0" />
+                <span>
+                  <strong>No School Calendar Entry</strong> for {MONTHS[employee.month]} {employee.year}
+                  {activeSchoolYear ? ` (SY ${activeSchoolYear})` : ""}.{" "}
+                  {effectiveMonthStatusLabel
+                    ? <>Marked as <strong>{effectiveMonthStatusLabel}</strong>.</>
+                    : "Choose a vacation or break label above (e.g. Summer Vacation, Vacation, or Christmas Break) if classes are not in session."}
+                </span>
+              </div>
+              {effectiveMonthStatus.type === "auto" && (
+                <button
+                  type="button"
+                  onClick={() => handleMonthStatusChange("summer_vacation")}
+                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer"
+                >
+                  Mark as Summer Vacation
+                </button>
+              )}
+            </div>
+          )}
         </section>
 
         {/* SUMMARY STATS */}
@@ -3360,7 +3979,13 @@ No calendar holidays were found for this school. Built-in Philippine Regular Hol
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
             <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Days Present</p>
             <h3 className="mt-1 text-2xl font-black text-slate-800">{totals.daysPresent}</h3>
-            <p className="text-[11px] text-slate-400">Out of {records.length} calendar days</p>
+            <p className="text-[11px] text-slate-400">
+              {activeMonthCalendar
+                ? `Out of ${activeMonthCalendar.schoolDays} school day${activeMonthCalendar.schoolDays === 1 ? "" : "s"} (${records.length} cal.)`
+                : effectiveMonthStatusOption.isNonWorking && effectiveMonthStatus.scope === "all"
+                  ? `${effectiveMonthStatusLabel || "Vacation / Break"}`
+                  : `Out of ${totals.workingDaysInMonth} working days`}
+            </p>
           </div>
 
           <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
@@ -3382,7 +4007,13 @@ No calendar holidays were found for this school. Built-in Philippine Regular Hol
             <h3 className="mt-1 text-lg font-black text-slate-800 truncate">
               {MONTHS[employee.month]} {employee.year}
             </h3>
-            <p className="text-[11px] text-slate-400">Form 48 Calendar</p>
+            <p className="text-[11px] text-slate-400 truncate">
+              {effectiveMonthStatusLabel
+                ? effectiveMonthStatusLabel
+                : activeMonthCalendar
+                  ? `SY ${activeMonthCalendar.schoolYear}${activeMonthCalendar.terms.length ? ` • T${activeMonthCalendar.terms.join("&")}` : ""} • ${activeMonthCalendar.schoolDays} days`
+                  : "Form 48 Calendar"}
+            </p>
           </div>
         </section>
 

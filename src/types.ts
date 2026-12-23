@@ -456,6 +456,12 @@ export interface SchoolFinancialForm {
   approvedByDesignation?: string;
   status: FinancialFormStatus;
   reviewRemarks?: string;
+  isPurchased?: boolean;
+  purchasedAt?: string;
+  purchasedByName?: string;
+  isLiquidated?: boolean;
+  liquidatedAt?: string;
+  liquidatedByName?: string;
   createdBy: string; // uid or email
   createdByEmail: string;
   createdByName?: string;
@@ -476,6 +482,7 @@ export interface SchoolFinanceAuditLog {
     | 'form_approve'
     | 'form_return'
     | 'form_delete'
+    | 'form_fulfillment_update'
     | 'assignment_update';
   formType?: string;
   referenceNo?: string;

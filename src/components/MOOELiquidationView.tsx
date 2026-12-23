@@ -2,7 +2,7 @@ import React, { useState, useEffect, useMemo } from 'react';
 import {
   Landmark, Plus, Search, FileText, Printer, Download, Trash2, Edit2, CheckCircle,
   Clock, AlertCircle, Users, History, ArrowLeft, X, Shield, Eye, Send, RotateCcw,
-  Coins, Wallet, Receipt, FileSpreadsheet, ClipboardCheck, Layers, Save, Check, Loader2
+  Coins, Wallet, Receipt, FileSpreadsheet, ClipboardCheck, Layers, Save, Check, Loader2, ShoppingBag
 } from 'lucide-react';
 import {
   collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot,
@@ -206,6 +206,7 @@ export function MOOELiquidationView({
   const [approvalTypeFilter, setApprovalTypeFilter] = useState<'ALL' | DepEdFinancialFormType>('ALL');
   const [returningForm, setReturningForm] = useState<SchoolFinancialForm | null>(null);
   const [returnRemarks, setReturnRemarks] = useState('');
+  const [togglingFulfillment, setTogglingFulfillment] = useState<Record<string, boolean>>({});
 
   useEffect(() => {
     setTab(initialTab);
@@ -930,6 +931,53 @@ export function MOOELiquidationView({
     }
   };
 
+  const handleToggleFulfillment = async (f: SchoolFinancialForm, kind: 'purchased' | 'liquidated') => {
+    if (!canEdit || !['PO', 'PR', 'DV'].includes(f.formType)) return;
+    const key = `${f.id}_${kind}`;
+    const actorName = (userProfile?.displayName || currentUser?.email || 'Staff').slice(0, 120);
+    const nowIso = new Date().toISOString();
+    const isCurrentlySet = kind === 'purchased' ? Boolean(f.isPurchased) : Boolean(f.isLiquidated);
+    const nextVal = !isCurrentlySet;
+
+    setTogglingFulfillment(prev => ({ ...prev, [key]: true }));
+    try {
+      const updates =
+        kind === 'purchased'
+          ? {
+              isPurchased: nextVal,
+              purchasedAt: nextVal ? nowIso : '',
+              purchasedByName: nextVal ? actorName : '',
+              updatedAt: nowIso
+            }
+          : {
+              isLiquidated: nextVal,
+              liquidatedAt: nextVal ? nowIso : '',
+              liquidatedByName: nextVal ? actorName : '',
+              updatedAt: nowIso
+            };
+
+      await updateDoc(doc(db, 'school_financial_forms', f.id), updates);
+      await logAudit(
+        'form_fulfillment_update',
+        `Marked ${f.formType} (${f.referenceNo}) as ${nextVal ? '' : 'NOT '}${kind === 'purchased' ? 'Purchased' : 'Liquidated'}`,
+        f.formType,
+        f.referenceNo
+      );
+      notify(
+        'success',
+        `${f.referenceNo} marked as ${nextVal ? (kind === 'purchased' ? 'Purchased' : 'Liquidated') : (kind === 'purchased' ? 'Not Purchased' : 'Not Liquidated')}.`
+      );
+    } catch (err: any) {
+      notify('error', `Update failed: ${err.message || 'Permission denied.'}`);
+    } finally {
+      setTogglingFulfillment(prev => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+    }
+  };
+
   const handleDeleteForm = async (f: SchoolFinancialForm) => {
     if (!window.confirm(`Delete ${FORM_TYPE_META[f.formType].label} (${f.referenceNo})? This cannot be undone.`)) return;
     try {
@@ -1146,12 +1194,66 @@ export function MOOELiquidationView({
                     )}
                   </td>
                   <td className="px-4 py-3">
-                    <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
-                      {f.status}
-                    </span>
+                    <div className="flex flex-col items-start gap-1">
+                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
+                        {f.status}
+                      </span>
+                      {['PO', 'PR', 'DV'].includes(f.formType) && (f.isPurchased || f.isLiquidated) && (
+                        <div className="flex flex-wrap gap-1">
+                          {f.isPurchased && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-black uppercase tracking-wider"
+                              title={f.purchasedAt ? `Purchased on ${new Date(f.purchasedAt).toLocaleDateString()}${f.purchasedByName ? ` by ${f.purchasedByName}` : ''}` : 'Purchased'}
+                            >
+                              <ShoppingBag size={10} /> Purchased
+                            </span>
+                          )}
+                          {f.isLiquidated && (
+                            <span
+                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase tracking-wider"
+                              title={f.liquidatedAt ? `Liquidated on ${new Date(f.liquidatedAt).toLocaleDateString()}${f.liquidatedByName ? ` by ${f.liquidatedByName}` : ''}` : 'Liquidated'}
+                            >
+                              <Receipt size={10} /> Liquidated
+                            </span>
+                          )}
+                        </div>
+                      )}
+                    </div>
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
                     <div className="inline-flex items-center gap-1">
+                      {canEdit && ['PO', 'PR', 'DV'].includes(f.formType) && (
+                        <>
+                          <button
+                            type="button"
+                            disabled={Boolean(togglingFulfillment[`${f.id}_purchased`])}
+                            onClick={() => handleToggleFulfillment(f, 'purchased')}
+                            title={f.isPurchased ? 'Marked Purchased — click to undo' : `Mark ${f.formType} as Purchased`}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                              f.isPurchased
+                                ? 'bg-sky-600 text-white border-sky-600 hover:bg-sky-700'
+                                : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'
+                            }`}
+                          >
+                            {togglingFulfillment[`${f.id}_purchased`] ? <Loader2 size={11} className="animate-spin" /> : <ShoppingBag size={11} />}
+                            {f.isPurchased ? 'Purchased' : 'Purchase'}
+                          </button>
+                          <button
+                            type="button"
+                            disabled={Boolean(togglingFulfillment[`${f.id}_liquidated`])}
+                            onClick={() => handleToggleFulfillment(f, 'liquidated')}
+                            title={f.isLiquidated ? 'Marked Liquidated — click to undo' : `Mark ${f.formType} as Liquidated`}
+                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                              f.isLiquidated
+                                ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                                : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+                            }`}
+                          >
+                            {togglingFulfillment[`${f.id}_liquidated`] ? <Loader2 size={11} className="animate-spin" /> : <Receipt size={11} />}
+                            {f.isLiquidated ? 'Liquidated' : 'Liquidate'}
+                          </button>
+                        </>
+                      )}
                       <button
                         onClick={() => setPrintingForm(f)}
                         className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
@@ -1623,6 +1725,20 @@ export function MOOELiquidationView({
             {f.tin && <div><span className="font-bold">TIN / Employee No.:</span> {f.tin}</div>}
             {f.modeOfPayment && f.formType === 'DV' && <div><span className="font-bold">Mode of Payment:</span> {f.modeOfPayment}</div>}
             {f.linkedRefNo && <div><span className="font-bold">Ref. Document No.:</span> {f.linkedRefNo}</div>}
+            {['PO', 'PR', 'DV'].includes(f.formType) && (f.isPurchased || f.isLiquidated) && (
+              <div className="col-span-2 flex flex-wrap gap-2 mt-1">
+                {f.isPurchased && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-sky-50 border border-sky-300 text-sky-800 text-[10px] font-bold uppercase">
+                    Purchased {f.purchasedAt ? `(${new Date(f.purchasedAt).toLocaleDateString()})` : ''}
+                  </span>
+                )}
+                {f.isLiquidated && (
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-emerald-50 border border-emerald-300 text-emerald-800 text-[10px] font-bold uppercase">
+                    Liquidated {f.liquidatedAt ? `(${new Date(f.liquidatedAt).toLocaleDateString()})` : ''}
+                  </span>
+                )}
+              </div>
+            )}
             <div className="col-span-2 mt-1"><span className="font-bold">Purpose / Particulars:</span> {f.purpose || '—'}</div>
           </div>
 
@@ -2084,7 +2200,7 @@ export function MOOELiquidationView({
         {tab === 'forms' && (
           <div className="space-y-4">
             <div className="flex flex-wrap gap-2">
-              {(['DV', 'PR', 'AOQ', 'IAR', 'RER', 'CDR'] as DepEdFinancialFormType[]).map(code => {
+              {(['DV', 'PR', 'AOQ', 'PO', 'IAR', 'RIS', 'RER', 'CDR'] as DepEdFinancialFormType[]).map(code => {
                 const m = FORM_TYPE_META[code];
                 const cnt = filteredForms.filter(f => f.formType === code).length;
                 return (
@@ -2337,12 +2453,60 @@ export function MOOELiquidationView({
                           {formatPHP(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount) : f.totalAmount)}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <span className={`inline-flex px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
-                            {f.status}
-                          </span>
+                          <div className="flex flex-col items-start gap-1">
+                            <span className={`inline-flex px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
+                              {f.status}
+                            </span>
+                            {['PO', 'PR', 'DV'].includes(f.formType) && (f.isPurchased || f.isLiquidated) && (
+                              <div className="flex flex-wrap gap-1">
+                                {f.isPurchased && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-black uppercase">
+                                    <ShoppingBag size={9} /> Purchased
+                                  </span>
+                                )}
+                                {f.isLiquidated && (
+                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
+                                    <Receipt size={9} /> Liquidated
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </div>
                         </td>
                         <td className="px-4 py-3 text-right whitespace-nowrap">
                           <div className="inline-flex items-center gap-1.5">
+                            {canEdit && ['PO', 'PR', 'DV'].includes(f.formType) && (
+                              <>
+                                <button
+                                  type="button"
+                                  disabled={Boolean(togglingFulfillment[`${f.id}_purchased`])}
+                                  onClick={() => handleToggleFulfillment(f, 'purchased')}
+                                  title={f.isPurchased ? 'Marked Purchased — click to undo' : `Mark ${f.formType} as Purchased`}
+                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                                    f.isPurchased
+                                      ? 'bg-sky-600 text-white border-sky-600 hover:bg-sky-700'
+                                      : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'
+                                  }`}
+                                >
+                                  {togglingFulfillment[`${f.id}_purchased`] ? <Loader2 size={11} className="animate-spin" /> : <ShoppingBag size={11} />}
+                                  {f.isPurchased ? 'Purchased' : 'Purchase'}
+                                </button>
+                                <button
+                                  type="button"
+                                  disabled={Boolean(togglingFulfillment[`${f.id}_liquidated`])}
+                                  onClick={() => handleToggleFulfillment(f, 'liquidated')}
+                                  title={f.isLiquidated ? 'Marked Liquidated — click to undo' : `Mark ${f.formType} as Liquidated`}
+                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                                    f.isLiquidated
+                                      ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
+                                      : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+                                  }`}
+                                >
+                                  {togglingFulfillment[`${f.id}_liquidated`] ? <Loader2 size={11} className="animate-spin" /> : <Receipt size={11} />}
+                                  {f.isLiquidated ? 'Liquidated' : 'Liquidate'}
+                                </button>
+                              </>
+                            )}
                             <button
                               type="button"
                               onClick={() => setPrintingForm(f)}

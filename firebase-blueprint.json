@@ -485,6 +485,12 @@
         "purpose": { "type": "string", "maxLength": 1000 },
         "totalAmount": { "type": "number" },
         "status": { "type": "string", "enum": ["Draft", "Submitted", "Reviewed", "Approved", "Returned"] },
+        "isPurchased": { "type": "boolean" },
+        "purchasedAt": { "type": "string", "format": "date-time" },
+        "purchasedByName": { "type": "string", "maxLength": 120 },
+        "isLiquidated": { "type": "boolean" },
+        "liquidatedAt": { "type": "string", "format": "date-time" },
+        "liquidatedByName": { "type": "string", "maxLength": 120 },
         "items": { "type": "array" },
         "createdBy": { "type": "string", "maxLength": 128 },
         "createdByEmail": { "type": "string", "maxLength": 160 },
@@ -548,6 +554,7 @@
       "properties": {
         "schoolId": { "type": "string", "maxLength": 128 },
         "holidays": { "type": "array" },
+        "monthStatuses": { "type": "object" },
         "updatedAt": { "type": "string", "format": "date-time" }
       },
       "required": ["schoolId"]
@@ -582,7 +589,9 @@
         "records": { "type": "array" },
         "updatedAt": { "type": "string", "format": "date-time" },
         "updatedBy": { "type": "string", "maxLength": 128 },
-        "autoFilled8HourSchedule": { "type": "boolean" }
+        "autoFilled8HourSchedule": { "type": "boolean" },
+        "monthStatus": { "type": "object" },
+        "useCalendarCoverage": { "type": "boolean" }
       },
       "required": ["schoolId"]
     }
