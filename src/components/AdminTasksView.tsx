@@ -10,8 +10,10 @@ import {
 } from 'firebase/firestore';
 import { db, handleFirestoreError } from '../firebase';
 import {
-  UserProfile, AdminTask, AdminTaskTrack, AdminTaskStatus, AdminTaskPriority
+  UserProfile, AdminTask, AdminTaskTrack, AdminTaskStatus, AdminTaskPriority,
+  SchoolFinancialForm
 } from '../types';
+import { PurchaseItemConsolidation } from './PurchaseItemConsolidation';
 import * as XLSX from 'xlsx-js-style';
 
 interface AdminTasksViewProps {
@@ -301,6 +303,7 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
   const initialTrack = isDedicatedAdminTrack ? resolveDefaultTrack(userProfile?.adminDesignation) : 'ALL';
   const [activeTab, setActiveTab] = useState<ActiveTab>(initialTrack);
   const [tasks, setTasks] = useState<AdminTask[]>([]);
+  const [financialForms, setFinancialForms] = useState<SchoolFinancialForm[]>([]);
   const [schoolUsers, setSchoolUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -378,6 +381,30 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
     );
     return () => unsub();
   }, [schoolId]);
+
+  useEffect(() => {
+    if (!schoolId || activeTab !== 'ADAS') return;
+    const q = query(
+      collection(db, 'school_financial_forms'),
+      where('schoolId', '==', schoolId),
+      limit(300)
+    );
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        const list = snap.docs
+          .map((d) => ({ id: d.id, ...(d.data() as Omit<SchoolFinancialForm, 'id'>) }))
+          .filter((f) => f.formType === 'PR' || f.formType === 'PO');
+        list.sort((a, b) => (b.date || b.createdAt || '').localeCompare(a.date || a.createdAt || ''));
+        setFinancialForms(list);
+      },
+      (err) => {
+        console.error('Failed to load purchase forms for ADAS consolidation:', err);
+        handleFirestoreError(err, 'list', 'school_financial_forms');
+      }
+    );
+    return () => unsub();
+  }, [schoolId, activeTab]);
 
   useEffect(() => {
     if (!schoolId) return;
@@ -808,6 +835,17 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
               Add {activeTab} Standard Tasks
             </button>
           </div>
+        )}
+
+        {/* ADAS Auto-Count Consolidated Purchase Items */}
+        {activeTab === 'ADAS' && (
+          <PurchaseItemConsolidation
+            forms={financialForms}
+            schoolId={schoolId}
+            defaultSourceScope="PR"
+            title="Purchase Items Summary (Auto-Count by Item & pc)"
+            subtitle="Automatically combines and counts pcs/units across identical Purchase Request items submitted by teachers and staff."
+          />
         )}
 
         {/* KPI Cards */}

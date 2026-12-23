@@ -17,6 +17,7 @@ import * as XLSX from 'xlsx-js-style';
 import {
   ResponsiveContainer, BarChart, Bar, XAxis, YAxis, Tooltip, CartesianGrid, Legend
 } from 'recharts';
+import { PurchaseItemConsolidation } from './PurchaseItemConsolidation';
 
 export const DEPED_FUND_SOURCES: DepEdFundSource[] = [
   'MOOE - Regular',
@@ -2543,6 +2544,17 @@ export function MOOELiquidationView({
                 />
               </div>
             </div>
+            {canView && (selectedFormTypeTab === 'PR' || selectedFormTypeTab === 'PO') && (
+              <PurchaseItemConsolidation
+                key={selectedFormTypeTab}
+                forms={filteredForms}
+                schoolId={effectiveSchoolId}
+                defaultSourceScope={selectedFormTypeTab === 'PO' ? 'PO' : 'PR'}
+                title={`Consolidated ${selectedFormTypeTab === 'PO' ? 'PO' : 'Purchase Request'} Items (Auto-Count by Item & pc)`}
+                subtitle="Automatically counts pcs/units for identical purchase items across forms. Click any row to inspect each requester's breakdown."
+                onOpenForm={f => setPrintingForm(f)}
+              />
+            )}
             {renderFormTable(
               filteredForms.filter(f => f.formType === selectedFormTypeTab),
               `No ${FORM_TYPE_META[selectedFormTypeTab].label} records yet.`
