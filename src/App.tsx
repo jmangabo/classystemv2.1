@@ -3378,6 +3378,7 @@ export default function App() {
   const [showFeedbackModal, setShowFeedbackModal] = useState(false);
   const [showAdminPTA, setShowAdminPTA] = useState(false);
   const [showMOOE, setShowMOOE] = useState(false);
+  const [mooeInitialTab, setMooeInitialTab] = useState<'overview' | 'approvals'>('overview');
   const [showAdminTasks, setShowAdminTasks] = useState(false);
   const [showAdminSF4, setShowAdminSF4] = useState(false);
   const [showAdminSF7, setShowAdminSF7] = useState(false);
@@ -7720,6 +7721,7 @@ export default function App() {
         activeSchoolYear={globalSettings?.activeSchoolYear || ''}
         isAssignedFinanceEditor={isAssignedFinanceEditor}
         isAssignedFinanceViewer={isAssignedFinanceViewer}
+        initialTab={mooeInitialTab}
         onBack={() => setShowMOOE(false)}
       />
     );
@@ -8139,7 +8141,14 @@ export default function App() {
           }}
           onShowSF4={() => setShowAdminSF4(true)}
           onShowSF7={() => setShowAdminSF7(true)}
-          onShowMOOE={() => setShowMOOE(true)}
+          onShowMOOE={() => {
+            setMooeInitialTab('overview');
+            setShowMOOE(true);
+          }}
+          onShowMOOEApprovals={() => {
+            setMooeInitialTab('approvals');
+            setShowMOOE(true);
+          }}
           onShowAdminTasks={() => setShowAdminTasks(true)}
           isAuthorizedCashier={isAuthorizedCashier}
           isAssignedPtaTeacher={isAssignedPtaTeacher}
@@ -8605,6 +8614,18 @@ export default function App() {
                                   <Clock size={14} className="text-indigo-600" /> <span className="uppercase tracking-wider">Daily Time Record (DTR)</span>
                                </button>
                                <button
+                                  onClick={() => { setMooeInitialTab('overview'); setShowMOOE(true); setIsSettingsDropdownOpen(false); }}
+                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 border-b border-slate-50 w-full text-left cursor-pointer"
+                               >
+                                  <Landmark size={14} className="text-emerald-600" /> <span className="uppercase tracking-wider">MOOE &amp; Liquidation</span>
+                               </button>
+                               <button
+                                  onClick={() => { setMooeInitialTab('approvals'); setShowMOOE(true); setIsSettingsDropdownOpen(false); }}
+                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-amber-700 hover:text-amber-900 hover:bg-amber-50 border-b border-slate-50 w-full text-left cursor-pointer"
+                               >
+                                  <ClipboardCheck size={14} className="text-amber-600" /> <span className="uppercase tracking-wider">MOOE Approvals</span>
+                               </button>
+                               <button
                                   onClick={() => { setShowAdminUsers(true); setIsSettingsDropdownOpen(false); }}
                                   className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left cursor-pointer"
                                >
@@ -8959,6 +8980,20 @@ export default function App() {
                             >
                               <Clock size={14} className="text-indigo-600" />
                               <span className="truncate">Daily Time Record (DTR)</span>
+                            </button>
+                            <button
+                              onClick={() => { setMooeInitialTab('overview'); setShowMOOE(true); setIsMobileNavOpen(false); }}
+                              className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 cursor-pointer"
+                            >
+                              <Landmark size={14} className="text-emerald-600" />
+                              <span className="truncate">MOOE &amp; Liquidation</span>
+                            </button>
+                            <button
+                              onClick={() => { setMooeInitialTab('approvals'); setShowMOOE(true); setIsMobileNavOpen(false); }}
+                              className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200 cursor-pointer"
+                            >
+                              <ClipboardCheck size={14} className="text-amber-600" />
+                              <span className="truncate">MOOE Approvals</span>
                             </button>
                             <button
                               onClick={() => { setShowAdminUsers(true); setIsMobileNavOpen(false); }}
@@ -11603,6 +11638,7 @@ function SectionsView({
   onShowSF4,
   onShowSF7,
   onShowMOOE,
+  onShowMOOEApprovals,
   onShowAdminTasks,
   isAuthorizedCashier,
   isAssignedPtaTeacher,
@@ -11660,6 +11696,7 @@ function SectionsView({
   onShowSF4?: () => void,
   onShowSF7?: () => void,
   onShowMOOE?: () => void,
+  onShowMOOEApprovals?: () => void,
   onShowAdminTasks?: () => void,
   isAuthorizedCashier?: boolean,
   isAssignedPtaTeacher?: boolean,
@@ -13081,6 +13118,13 @@ function SectionsView({
                         textClass: 'text-emerald-800 hover:bg-emerald-50'
                       },
                       {
+                        label: 'MOOE Approvals',
+                        icon: <ClipboardCheck size={15} className="text-amber-600" />,
+                        onClick: onShowMOOEApprovals || onShowMOOE,
+                        visible: !!((onShowMOOEApprovals || onShowMOOE) && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer)),
+                        textClass: 'text-amber-800 hover:bg-amber-50'
+                      },
+                      {
                         label: 'PTA Financial Statement',
                         icon: <BarChart2 size={15} className="text-emerald-600" />,
                         onClick: onShowFinancialStatement,
@@ -13095,6 +13139,17 @@ function SectionsView({
                         textClass: 'text-purple-700 hover:bg-purple-50'
                       }
                     ]
+                  )}
+
+                  {(onShowMOOEApprovals || onShowMOOE) && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head') && (
+                    <button
+                      type="button"
+                      onClick={onShowMOOEApprovals || onShowMOOE}
+                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-[10px] bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                    >
+                      <ClipboardCheck size={15} className="text-amber-600" />
+                      MOOE Approvals
+                    </button>
                   )}
 
                   {renderAdminDropdown(
@@ -13251,19 +13306,34 @@ function SectionsView({
                     </button>
 
                     {(isAssignedFinanceEditor || isAssignedFinanceViewer) ? (
-                      <button
-                        type="button"
-                        onClick={onShowMOOE}
-                        className="bg-white border border-emerald-200 hover:border-emerald-400 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
-                      >
-                        <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                          <Landmark size={20} />
-                        </div>
-                        <h4 className="text-sm font-black text-slate-800">MOOE &amp; Liquidation</h4>
-                        <p className="text-[11px] text-slate-500 mt-1">
-                          {isAssignedFinanceEditor ? 'Auto-Assigned: LR, DV, PR, AOQ, PO, IAR, RIS, RER, CDR & MRD.' : 'Assigned Viewer: Inspect school MOOE & financial forms.'}
-                        </p>
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          onClick={onShowMOOE}
+                          className="bg-white border border-emerald-200 hover:border-emerald-400 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                        >
+                          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
+                            <Landmark size={20} />
+                          </div>
+                          <h4 className="text-sm font-black text-slate-800">MOOE &amp; Liquidation</h4>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            {isAssignedFinanceEditor ? 'Auto-Assigned: LR, DV, PR, AOQ, PO, IAR, RIS, RER, CDR & MRD.' : 'Assigned Viewer: Inspect school MOOE & financial forms.'}
+                          </p>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={onShowMOOEApprovals || onShowMOOE}
+                          className="bg-white border border-amber-200 hover:border-amber-400 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                        >
+                          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3 group-hover:bg-amber-600 group-hover:text-white transition-colors">
+                            <ClipboardCheck size={20} />
+                          </div>
+                          <h4 className="text-sm font-black text-slate-800">MOOE Approvals</h4>
+                          <p className="text-[11px] text-slate-500 mt-1">
+                            Track submitted, approved, and returned MOOE &amp; procurement forms.
+                          </p>
+                        </button>
+                      </>
                     ) : (
                       <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-5 text-left">
                         <div className="w-10 h-10 rounded-xl bg-slate-200/70 text-slate-400 flex items-center justify-center mb-3">

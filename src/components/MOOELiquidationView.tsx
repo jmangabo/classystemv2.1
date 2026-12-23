@@ -172,7 +172,7 @@ interface MOOELiquidationViewProps {
   onBack?: () => void;
   isAssignedFinanceEditor?: boolean;
   isAssignedFinanceViewer?: boolean;
-  initialTab?: 'overview' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit';
+  initialTab?: 'overview' | 'approvals' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit';
 }
 
 export function MOOELiquidationView({
@@ -197,11 +197,19 @@ export function MOOELiquidationView({
   const canEdit = isAdmin || isSchoolHead || isAssignedFinanceEditor;
   const canView = canEdit || isAssignedFinanceViewer;
 
-  const [tab, setTab] = useState<'overview' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit'>(initialTab);
+  const [tab, setTab] = useState<'overview' | 'approvals' | 'liquidation' | 'forms' | 'mrd' | 'assignments' | 'audit'>(initialTab);
   const [selectedFiscalYear, setSelectedFiscalYear] = useState<string>(String(new Date().getFullYear()));
   const [selectedFundFilter, setSelectedFundFilter] = useState<string>('ALL');
   const [selectedFormTypeTab, setSelectedFormTypeTab] = useState<DepEdFinancialFormType>('DV');
   const [searchQuery, setSearchQuery] = useState('');
+  const [approvalStatusFilter, setApprovalStatusFilter] = useState<'pending' | 'Approved' | 'Returned' | 'all'>('pending');
+  const [approvalTypeFilter, setApprovalTypeFilter] = useState<'ALL' | DepEdFinancialFormType>('ALL');
+  const [returningForm, setReturningForm] = useState<SchoolFinancialForm | null>(null);
+  const [returnRemarks, setReturnRemarks] = useState('');
+
+  useEffect(() => {
+    setTab(initialTab);
+  }, [initialTab]);
 
   // Firestore data
   const [allotments, setAllotments] = useState<MOOEAllotment[]>([]);
@@ -300,12 +308,51 @@ export function MOOELiquidationView({
 
   // Print Preview Modal
   const [printingForm, setPrintingForm] = useState<SchoolFinancialForm | null>(null);
+  const [showConsolidatedPrint, setShowConsolidatedPrint] = useState(false);
+  const [reportStatusScope, setReportStatusScope] = useState<'all' | 'approved'>('all');
+  const [includeDvInExpenses, setIncludeDvInExpenses] = useState(true);
 
   // Assignment selector state
   const [assignEmailInput, setAssignEmailInput] = useState('');
   const [assignGroup, setAssignGroup] = useState<'editor' | 'viewer' | 'task_manager'>('editor');
 
   const effectiveSchoolId = schoolId || userProfile?.schoolId || 'default_school';
+
+  // Manually editable "Reviewed / Noted By" signatory for consolidated print report
+  const [reviewedByName, setReviewedByName] = useState('');
+  const [reviewedByDesignation, setReviewedByDesignation] = useState('Division Accountant / Auditor');
+
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(`mooe_reviewed_by_${effectiveSchoolId}`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        setReviewedByName(typeof parsed?.name === 'string' ? parsed.name : '');
+        setReviewedByDesignation(
+          typeof parsed?.designation === 'string' && parsed.designation.trim()
+            ? parsed.designation
+            : 'Division Accountant / Auditor'
+        );
+      }
+    } catch {
+      // Ignore storage errors
+    }
+  }, [effectiveSchoolId]);
+
+  const handleReviewedByChange = (field: 'name' | 'designation', value: string) => {
+    const nextName = field === 'name' ? value : reviewedByName;
+    const nextDesignation = field === 'designation' ? value : reviewedByDesignation;
+    if (field === 'name') setReviewedByName(value);
+    else setReviewedByDesignation(value);
+    try {
+      localStorage.setItem(
+        `mooe_reviewed_by_${effectiveSchoolId}`,
+        JSON.stringify({ name: nextName, designation: nextDesignation })
+      );
+    } catch {
+      // Ignore storage errors
+    }
+  };
 
   const notify = (type: 'success' | 'error', text: string) => {
     setToast({ type, text });
@@ -452,6 +499,11 @@ export function MOOELiquidationView({
       ? Math.min(100, (totalLiquidated / (totalReleased || totalAllotted)) * 100)
       : 0;
     const pendingReview = filteredForms.filter(f => f.status === 'Submitted' || f.status === 'Reviewed').length;
+    const approvedCount = filteredForms.filter(f => f.status === 'Approved').length;
+    const returnedCount = filteredForms.filter(f => f.status === 'Returned').length;
+    const pendingAmount = filteredForms
+      .filter(f => f.status === 'Submitted' || f.status === 'Reviewed')
+      .reduce((s, f) => s + Number(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount ?? 0) : (f.totalAmount ?? 0)), 0);
     return {
       totalAllotted,
       totalReleased,
@@ -462,9 +514,27 @@ export function MOOELiquidationView({
       remainingBalance,
       liquidationRate,
       pendingReview,
+      approvedCount,
+      returnedCount,
+      pendingAmount,
       totalForms: filteredForms.length
     };
   }, [filteredAllotments, filteredForms]);
+
+  const approvalForms = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    return filteredForms.filter(f => {
+      if (approvalStatusFilter === 'pending' && f.status !== 'Submitted' && f.status !== 'Reviewed') return false;
+      if (approvalStatusFilter === 'Approved' && f.status !== 'Approved') return false;
+      if (approvalStatusFilter === 'Returned' && f.status !== 'Returned') return false;
+      if (approvalTypeFilter !== 'ALL' && f.formType !== approvalTypeFilter) return false;
+      if (q) {
+        const hay = `${f.referenceNo} ${f.formType} ${f.payee || ''} ${f.particulars || ''} ${f.preparedByName || ''} ${f.fundSource || ''} ${f.reviewRemarks || ''}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    });
+  }, [filteredForms, approvalStatusFilter, approvalTypeFilter, searchQuery]);
 
   // Monthly utilization chart data
   const monthlyChartData = useMemo(() => {
@@ -502,6 +572,158 @@ export function MOOELiquidationView({
     });
     return Object.values(map).sort((a, b) => (b.liquidated + b.disbursed + b.allotted) - (a.liquidated + a.disbursed + a.allotted));
   }, [filteredAllotments, filteredForms]);
+
+  // Consolidated printable Liquidation Report computed against MOOE Allotment & running balances
+  const consolidatedReport = useMemo(() => {
+    const scopedForms = reportStatusScope === 'approved'
+      ? filteredForms.filter(f => f.status === 'Approved')
+      : filteredForms;
+
+    const totalAllotted = filteredAllotments.reduce((s, a) => s + Number(a.allottedAmount || 0), 0);
+    const totalReleased = filteredAllotments.reduce((s, a) => s + Number(a.releasedAmount || a.allottedAmount || 0), 0);
+
+    const catMap: Record<string, {
+      category: string;
+      uacs: string;
+      allotted: number;
+      released: number;
+      disbursed: number;
+      liquidated: number;
+    }> = {};
+
+    filteredAllotments.forEach(a => {
+      const key = a.category || 'Other MOOE Expenses';
+      if (!catMap[key]) {
+        catMap[key] = { category: key, uacs: a.uacsCode || '', allotted: 0, released: 0, disbursed: 0, liquidated: 0 };
+      }
+      catMap[key].allotted += Number(a.allottedAmount || 0);
+      catMap[key].released += Number(a.releasedAmount || a.allottedAmount || 0);
+      if (!catMap[key].uacs && a.uacsCode) catMap[key].uacs = a.uacsCode;
+    });
+
+    const rawEntries: {
+      id: string;
+      date: string;
+      refNo: string;
+      formType: DepEdFinancialFormType;
+      orNo: string;
+      payee: string;
+      description: string;
+      category: string;
+      uacs: string;
+      status: FinancialFormStatus;
+      amount: number;
+    }[] = [];
+
+    scopedForms.forEach(f => {
+      if (f.formType !== 'LR' && f.formType !== 'RER' && f.formType !== 'DV') return;
+      const items = f.items || [];
+      if (items.length === 0) {
+        const amt = f.formType === 'DV' ? Number(f.netAmount ?? f.totalAmount ?? 0) : Number(f.totalAmount || 0);
+        const key = 'Other MOOE Expenses';
+        if (!catMap[key]) catMap[key] = { category: key, uacs: '', allotted: 0, released: 0, disbursed: 0, liquidated: 0 };
+        if (f.formType === 'DV') {
+          catMap[key].disbursed += amt;
+        } else {
+          catMap[key].liquidated += amt;
+        }
+        if (f.formType !== 'DV' || includeDvInExpenses) {
+          rawEntries.push({
+            id: `${f.id}-summary`,
+            date: f.date || '',
+            refNo: f.referenceNo,
+            formType: f.formType,
+            orNo: '',
+            payee: f.payee || '',
+            description: f.purpose || f.particulars || FORM_TYPE_META[f.formType].label,
+            category: key,
+            uacs: '',
+            status: f.status,
+            amount: amt
+          });
+        }
+        return;
+      }
+
+      items.forEach((item, idx) => {
+        const key = item.category || 'Other MOOE Expenses';
+        const amt = Number(item.amount || 0);
+        if (!catMap[key]) {
+          catMap[key] = { category: key, uacs: item.uacsCode || '', allotted: 0, released: 0, disbursed: 0, liquidated: 0 };
+        }
+        if (!catMap[key].uacs && item.uacsCode) catMap[key].uacs = item.uacsCode;
+
+        if (f.formType === 'DV') {
+          catMap[key].disbursed += amt;
+        } else {
+          catMap[key].liquidated += amt;
+        }
+        if (f.formType !== 'DV' || includeDvInExpenses) {
+          rawEntries.push({
+            id: `${f.id}-${item.id || idx}`,
+            date: item.date || f.date || '',
+            refNo: f.referenceNo,
+            formType: f.formType,
+            orNo: item.orNo || '',
+            payee: item.supplierOrPayee || f.payee || '',
+            description: item.description || f.purpose || f.particulars || '—',
+            category: key,
+            uacs: item.uacsCode || catMap[key].uacs || '',
+            status: f.status,
+            amount: amt
+          });
+        }
+      });
+    });
+
+    rawEntries.sort((a, b) => {
+      const dateCmp = (a.date || '').localeCompare(b.date || '');
+      if (dateCmp !== 0) return dateCmp;
+      return (a.refNo || '').localeCompare(b.refNo || '');
+    });
+
+    let running = totalReleased;
+    const ledger = rawEntries.map(entry => {
+      running -= entry.amount;
+      return { ...entry, runningBalance: running };
+    });
+
+    const totalLR = rawEntries.filter(e => e.formType === 'LR').reduce((s, e) => s + e.amount, 0);
+    const totalRER = rawEntries.filter(e => e.formType === 'RER').reduce((s, e) => s + e.amount, 0);
+
+    const categories = Object.values(catMap)
+      .map(row => {
+        const totalExp = row.liquidated + (includeDvInExpenses ? row.disbursed : 0);
+        return {
+          ...row,
+          totalExpenses: totalExp,
+          remaining: row.released - totalExp,
+          utilizationPct: row.released > 0 ? (totalExp / row.released) * 100 : 0
+        };
+      })
+      .sort((a, b) => (b.released + b.liquidated + b.disbursed) - (a.released + a.liquidated + a.disbursed));
+
+    const totalDisbursed = categories.reduce((s, r) => s + r.disbursed, 0);
+    const totalLiquidated = categories.reduce((s, r) => s + r.liquidated, 0);
+    const totalExpenses = totalLiquidated + (includeDvInExpenses ? totalDisbursed : 0);
+    const remainingBalance = totalReleased - totalExpenses;
+    const utilizationPct = totalReleased > 0 ? (totalExpenses / totalReleased) * 100 : 0;
+
+    return {
+      totalAllotted,
+      totalReleased,
+      totalLR,
+      totalRER,
+      totalDisbursed,
+      totalLiquidated,
+      totalExpenses,
+      remainingBalance,
+      utilizationPct,
+      allotments: [...filteredAllotments].sort((a, b) => (a.fiscalYear || '').localeCompare(b.fiscalYear || '') || (a.category || '').localeCompare(b.category || '')),
+      categories,
+      ledger
+    };
+  }, [filteredAllotments, filteredForms, reportStatusScope, includeDvInExpenses]);
 
   // Open new form modal
   const openNewForm = (type: DepEdFinancialFormType) => {
@@ -972,7 +1194,10 @@ export function MOOELiquidationView({
                             <CheckCircle size={14} />
                           </button>
                           <button
-                            onClick={() => handleStatusChange(f, 'Returned', 'Please review supporting receipts.')}
+                            onClick={() => {
+                              setReturningForm(f);
+                              setReturnRemarks(f.reviewRemarks || '');
+                            }}
                             className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 cursor-pointer"
                             title="Return for Revision"
                           >
@@ -1014,6 +1239,341 @@ export function MOOELiquidationView({
               Go Back
             </button>
           )}
+        </div>
+      </div>
+    );
+  }
+
+  // Printable Consolidated MOOE Liquidation & Balance Report
+  if (showConsolidatedPrint) {
+    const r = consolidatedReport;
+    const fyLabel = selectedFiscalYear === 'ALL' ? 'All Fiscal Years' : `FY ${selectedFiscalYear}`;
+    const fundLabel = selectedFundFilter === 'ALL' ? 'All Fund Sources' : selectedFundFilter;
+    const generatedDate = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
+    return (
+      <div className="min-h-screen bg-slate-100 p-4 md:p-8 print:bg-white print:p-0">
+        <div className="max-w-6xl mx-auto mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
+          <button
+            type="button"
+            onClick={() => setShowConsolidatedPrint(false)}
+            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+          >
+            <ArrowLeft size={15} /> Back to MOOE
+          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              value={selectedFiscalYear}
+              onChange={e => setSelectedFiscalYear(e.target.value)}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="ALL">All Fiscal Years</option>
+              {[2024, 2025, 2026, 2027, 2028].map(y => (
+                <option key={y} value={String(y)}>FY {y}</option>
+              ))}
+            </select>
+            <select
+              value={selectedFundFilter}
+              onChange={e => setSelectedFundFilter(e.target.value)}
+              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+            >
+              <option value="ALL">All Fund Sources</option>
+              {DEPED_FUND_SOURCES.map(fs => (
+                <option key={fs} value={fs}>{fs}</option>
+              ))}
+            </select>
+            <div className="inline-flex bg-white border border-slate-200 rounded-xl p-0.5">
+              <button
+                type="button"
+                onClick={() => setReportStatusScope('all')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${reportStatusScope === 'all' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                All Records
+              </button>
+              <button
+                type="button"
+                onClick={() => setReportStatusScope('approved')}
+                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${reportStatusScope === 'approved' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
+              >
+                Approved Only
+              </button>
+            </div>
+            <button
+              type="button"
+              onClick={() => setIncludeDvInExpenses(v => !v)}
+              className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-xl border text-xs font-bold cursor-pointer transition ${
+                includeDvInExpenses
+                  ? 'bg-indigo-50 border-indigo-300 text-indigo-800'
+                  : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+              }`}
+              title="Toggle whether Disbursement Voucher (DV) expenses are deducted from MOOE Allotment"
+            >
+              <Check size={13} className={includeDvInExpenses ? 'opacity-100' : 'opacity-25'} />
+              Deduct DV Expenses
+            </button>
+            <button
+              type="button"
+              onClick={() => window.print()}
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-sm"
+            >
+              <Printer size={15} /> Print Report
+            </button>
+          </div>
+        </div>
+
+        <div className="max-w-6xl mx-auto bg-white border border-slate-300 p-6 md:p-10 shadow-sm print:shadow-none print:border-0 print:p-3 text-slate-900 font-serif">
+          <div className="flex items-start justify-between text-[10px] font-sans font-bold uppercase tracking-widest text-slate-500 mb-2">
+            <span>
+              {reportStatusScope === 'approved' ? 'Scope: Approved Forms Only' : 'Scope: All Encoded Forms'}
+              {includeDvInExpenses ? ' • Includes DV' : ' • LR & RER Only'}
+            </span>
+            <span>Consolidated MOOE Liquidation • Appendix 44 / FAR 4</span>
+          </div>
+
+          <div className="text-center border-b-2 border-slate-900 pb-4 mb-5">
+            <p className="text-[11px] tracking-wide">Republic of the Philippines</p>
+            <p className="text-sm font-bold uppercase tracking-wider">Department of Education</p>
+            {(region || division) && (
+              <p className="text-[11px]">{[region, division].filter(Boolean).join(' • ')}</p>
+            )}
+            <p className="text-sm font-bold uppercase mt-0.5">{schoolName || `School ID: ${effectiveSchoolId}`}</p>
+            <h2 className="text-base md:text-lg font-black uppercase tracking-widest mt-3">
+              Consolidated MOOE Liquidation &amp; Remaining Balance Report
+            </h2>
+            <p className="text-[11px] font-sans text-slate-600 mt-1">
+              {fyLabel} &nbsp;•&nbsp; {fundLabel} &nbsp;•&nbsp; As of {generatedDate}
+            </p>
+          </div>
+
+          {/* Section A: MOOE Allotment Less Expenses Statement */}
+          <div className="mb-6 break-inside-avoid font-sans">
+            <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-800 mb-2">
+              I. MOOE Allotment Less Expenses Summary
+            </h3>
+            <table className="w-full border-collapse border border-slate-800 text-xs">
+              <tbody>
+                <tr className="bg-slate-50">
+                  <td className="border border-slate-800 px-3 py-2 font-bold">Total MOOE Allotment (Approved Budget)</td>
+                  <td className="border border-slate-800 px-3 py-2 text-right font-mono font-semibold w-48">{formatPHP(r.totalAllotted)}</td>
+                </tr>
+                <tr className="bg-slate-100">
+                  <td className="border border-slate-800 px-3 py-2 font-black uppercase">MOOE Allotment Released (Opening Balance)</td>
+                  <td className="border border-slate-800 px-3 py-2 text-right font-mono font-black">{formatPHP(r.totalReleased)}</td>
+                </tr>
+                <tr>
+                  <td colSpan={2} className="border border-slate-800 px-3 py-1.5 text-[10px] font-black uppercase tracking-wider text-slate-600 bg-white">
+                    Less: Expenses
+                  </td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-800 px-3 py-1.5 pl-7">Liquidation Reports (LR)</td>
+                  <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalLR)})</td>
+                </tr>
+                <tr>
+                  <td className="border border-slate-800 px-3 py-1.5 pl-7">Reimbursement Expense Receipts (RER)</td>
+                  <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalRER)})</td>
+                </tr>
+                {includeDvInExpenses && (
+                  <tr>
+                    <td className="border border-slate-800 px-3 py-1.5 pl-7">Disbursement Vouchers (DV)</td>
+                    <td className="border border-slate-800 px-3 py-1.5 text-right font-mono text-rose-800">({formatPHP(r.totalDisbursed)})</td>
+                  </tr>
+                )}
+                <tr className="bg-slate-50">
+                  <td className="border border-slate-800 px-3 py-2 font-black uppercase">Total Expenses (Deducted from MOOE Allotment)</td>
+                  <td className="border border-slate-800 px-3 py-2 text-right font-mono font-black text-rose-800">({formatPHP(r.totalExpenses)})</td>
+                </tr>
+                <tr className="bg-slate-200/80">
+                  <td className="border border-slate-800 px-3 py-2.5 font-black uppercase">
+                    Remaining MOOE Balance
+                    <span className="ml-2 text-[10px] font-bold text-slate-600 normal-case">
+                      ({r.utilizationPct.toFixed(2)}% of released allotment spent)
+                    </span>
+                  </td>
+                  <td className={`border border-slate-800 px-3 py-2.5 text-right font-mono font-black text-sm ${r.remainingBalance < 0 ? 'text-rose-700' : 'text-slate-900'}`}>
+                    {formatPHP(r.remainingBalance)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Section B: Computation by MOOE Allotment / Expense Category */}
+          <div className="mb-6 font-sans">
+            <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-800 mb-2">
+              II. Balance Breakdown by MOOE Allotment / Object of Expenditure
+            </h3>
+            <table className="w-full border-collapse border border-slate-800 text-[10px]">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="border border-slate-800 px-2 py-1.5 text-left">UACS</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-left">Object of Expenditure / Category</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">Allotted</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">Released</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">LR / RER</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">DV</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">Total Expenses</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">Remaining Balance</th>
+                  <th className="border border-slate-800 px-2 py-1.5 text-right">% Used</th>
+                </tr>
+              </thead>
+              <tbody>
+                {r.categories.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="border border-slate-800 px-3 py-4 text-center text-slate-500">
+                      No allotment or expense records found for this filter.
+                    </td>
+                  </tr>
+                ) : r.categories.map(row => (
+                  <tr key={row.category}>
+                    <td className="border border-slate-800 px-2 py-1.5 font-mono">{row.uacs || '—'}</td>
+                    <td className="border border-slate-800 px-2 py-1.5 font-semibold">{row.category}</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(row.allotted)}</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(row.released)}</td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">{formatPHP(row.liquidated)}</td>
+                    <td className={`border border-slate-800 px-2 py-1.5 text-right font-mono ${!includeDvInExpenses ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(row.disbursed)}
+                    </td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono font-semibold text-rose-800">{formatPHP(row.totalExpenses)}</td>
+                    <td className={`border border-slate-800 px-2 py-1.5 text-right font-mono font-bold ${row.remaining < 0 ? 'text-rose-700' : ''}`}>
+                      {formatPHP(row.remaining)}
+                    </td>
+                    <td className="border border-slate-800 px-2 py-1.5 text-right font-mono">
+                      {row.released > 0 ? `${row.utilizationPct.toFixed(1)}%` : '—'}
+                    </td>
+                  </tr>
+                ))}
+                {r.categories.length > 0 && (
+                  <tr className="bg-slate-100 font-black">
+                    <td colSpan={2} className="border border-slate-800 px-2 py-2 text-right uppercase">Total</td>
+                    <td className="border border-slate-800 px-2 py-2 text-right font-mono">{formatPHP(r.totalAllotted)}</td>
+                    <td className="border border-slate-800 px-2 py-2 text-right font-mono">{formatPHP(r.totalReleased)}</td>
+                    <td className="border border-slate-800 px-2 py-2 text-right font-mono">{formatPHP(r.totalLiquidated)}</td>
+                    <td className={`border border-slate-800 px-2 py-2 text-right font-mono ${!includeDvInExpenses ? 'text-slate-400 line-through' : ''}`}>
+                      {formatPHP(r.totalDisbursed)}
+                    </td>
+                    <td className="border border-slate-800 px-2 py-2 text-right font-mono text-rose-800">{formatPHP(r.totalExpenses)}</td>
+                    <td className={`border border-slate-800 px-2 py-2 text-right font-mono ${r.remainingBalance < 0 ? 'text-rose-700' : ''}`}>
+                      {formatPHP(r.remainingBalance)}
+                    </td>
+                    <td className="border border-slate-800 px-2 py-2 text-right font-mono">
+                      {r.totalReleased > 0 ? `${r.utilizationPct.toFixed(1)}%` : '—'}
+                    </td>
+                  </tr>
+                )}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Section C: Itemized Expenses Ledger with Running MOOE Balance */}
+          <div className="mb-8 font-sans">
+            <h3 className="text-[11px] font-black uppercase tracking-wider text-slate-800 mb-2">
+              III. Itemized Expenses (Less from MOOE Allotment) &amp; Running Balance
+            </h3>
+            <table className="w-full border-collapse border border-slate-800 text-[10px]">
+              <thead>
+                <tr className="bg-slate-100">
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-center">#</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left">Date</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left">Ref. / Type</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left">OR / Inv.</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left">Payee / Description</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-left">Category</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-center">Status</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-right">Less: Expense</th>
+                  <th className="border border-slate-800 px-1.5 py-1.5 text-right">Running Balance</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr className="bg-slate-50 font-bold">
+                  <td colSpan={7} className="border border-slate-800 px-2 py-1.5 uppercase">
+                    Opening MOOE Released Allotment ({fyLabel} • {fundLabel})
+                  </td>
+                  <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono">—</td>
+                  <td className="border border-slate-800 px-1.5 py-1.5 text-right font-mono">{formatPHP(r.totalReleased)}</td>
+                </tr>
+                {r.ledger.length === 0 ? (
+                  <tr>
+                    <td colSpan={9} className="border border-slate-800 px-3 py-4 text-center text-slate-500">
+                      No itemized expense entries match the selected filters.
+                    </td>
+                  </tr>
+                ) : r.ledger.map((item, idx) => (
+                  <tr key={item.id}>
+                    <td className="border border-slate-800 px-1.5 py-1 text-center">{idx + 1}</td>
+                    <td className="border border-slate-800 px-1.5 py-1 whitespace-nowrap">{item.date || '—'}</td>
+                    <td className="border border-slate-800 px-1.5 py-1 whitespace-nowrap">
+                      <span className="font-mono font-bold">{item.refNo}</span>
+                      <span className="ml-1 text-[9px] text-slate-600">({item.formType})</span>
+                    </td>
+                    <td className="border border-slate-800 px-1.5 py-1 whitespace-nowrap font-mono">{item.orNo || '—'}</td>
+                    <td className="border border-slate-800 px-1.5 py-1">
+                      {item.payee && <span className="font-bold">{item.payee} — </span>}
+                      <span>{item.description}</span>
+                    </td>
+                    <td className="border border-slate-800 px-1.5 py-1">
+                      {item.category}
+                      {item.uacs ? <span className="text-[9px] text-slate-500 block font-mono">{item.uacs}</span> : null}
+                    </td>
+                    <td className="border border-slate-800 px-1.5 py-1 text-center text-[9px] font-bold uppercase">{item.status}</td>
+                    <td className="border border-slate-800 px-1.5 py-1 text-right font-mono text-rose-800 whitespace-nowrap">({formatPHP(item.amount)})</td>
+                    <td className={`border border-slate-800 px-1.5 py-1 text-right font-mono font-semibold whitespace-nowrap ${item.runningBalance < 0 ? 'text-rose-700' : ''}`}>
+                      {formatPHP(item.runningBalance)}
+                    </td>
+                  </tr>
+                ))}
+                <tr className="bg-slate-100 font-black">
+                  <td colSpan={7} className="border border-slate-800 px-2 py-2 text-right uppercase">
+                    Total Expenses Deducted &amp; Ending Remaining Balance
+                  </td>
+                  <td className="border border-slate-800 px-1.5 py-2 text-right font-mono text-rose-800 whitespace-nowrap">({formatPHP(r.totalExpenses)})</td>
+                  <td className={`border border-slate-800 px-1.5 py-2 text-right font-mono whitespace-nowrap ${r.remainingBalance < 0 ? 'text-rose-700' : ''}`}>
+                    {formatPHP(r.remainingBalance)}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          {/* Section D: Signatories */}
+          <div className="grid grid-cols-3 gap-6 mt-10 pt-4 text-center font-sans text-xs break-inside-avoid">
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Prepared By:</p>
+              <div className="border-b border-slate-900 font-bold uppercase pb-0.5">{userProfile?.displayName || '_______________________'}</div>
+              <p className="text-[10px] mt-1">{userProfile?.adminDesignation || 'Disbursing Officer / ADAS'}</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Certified Correct:</p>
+              <div className="border-b border-slate-900 font-bold uppercase pb-0.5">{headOfSchool || '_______________________'}</div>
+              <p className="text-[10px] mt-1">School Head / Principal</p>
+            </div>
+            <div>
+              <p className="text-[10px] uppercase tracking-wider text-slate-500 mb-8">Reviewed / Noted By:</p>
+              <div className="print:hidden space-y-1">
+                <input
+                  type="text"
+                  value={reviewedByName}
+                  onChange={e => handleReviewedByChange('name', e.target.value)}
+                  placeholder="Enter full name..."
+                  aria-label="Reviewed / Noted By Name"
+                  className="w-full text-center font-bold uppercase text-xs pb-0.5 bg-indigo-50/40 border-b border-slate-900 focus:border-indigo-600 focus:bg-indigo-50/70 outline-none placeholder:normal-case placeholder:font-normal placeholder:text-slate-400"
+                />
+                <input
+                  type="text"
+                  value={reviewedByDesignation}
+                  onChange={e => handleReviewedByChange('designation', e.target.value)}
+                  placeholder="Enter designation / title..."
+                  aria-label="Reviewed / Noted By Designation"
+                  className="w-full text-center text-[10px] py-0.5 bg-transparent border-b border-dashed border-slate-300 focus:border-indigo-600 outline-none text-slate-700"
+                />
+              </div>
+              <div className="hidden print:block">
+                <div className="border-b border-slate-900 font-bold uppercase pb-0.5 min-h-[18px]">
+                  {reviewedByName.trim() || '\u00A0'}
+                </div>
+                <p className="text-[10px] mt-1">{reviewedByDesignation.trim() || 'Division Accountant / Auditor'}</p>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     );
@@ -1210,12 +1770,13 @@ export function MOOELiquidationView({
 
         <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/60 w-full lg:w-auto overflow-x-auto shrink-0">
           {[
-            { id: 'overview', label: 'Overview', icon: Coins },
-            { id: 'liquidation', label: 'Liquidation (LR)', icon: Receipt },
-            { id: 'forms', label: 'Other Forms', icon: FileText },
-            { id: 'mrd', label: 'MRD / FAR 4', icon: Layers },
-            ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users }] : []),
-            { id: 'audit', label: 'Audit Log', icon: History }
+            { id: 'overview', label: 'Overview', icon: Coins, badge: 0 },
+            { id: 'approvals', label: 'Approvals', icon: ClipboardCheck, badge: kpis.pendingReview },
+            { id: 'liquidation', label: 'Liquidation (LR)', icon: Receipt, badge: 0 },
+            { id: 'forms', label: 'Other Forms', icon: FileText, badge: 0 },
+            { id: 'mrd', label: 'MRD / FAR 4', icon: Layers, badge: 0 },
+            ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users, badge: 0 }] : []),
+            { id: 'audit', label: 'Audit Log', icon: History, badge: 0 }
           ].map(item => {
             const Icon = item.icon;
             return (
@@ -1228,6 +1789,11 @@ export function MOOELiquidationView({
               >
                 <Icon size={13} />
                 {item.label}
+                {item.badge > 0 && (
+                  <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md bg-amber-500 text-white text-[9px] font-black leading-none">
+                    {item.badge}
+                  </span>
+                )}
               </button>
             );
           })}
@@ -1274,36 +1840,45 @@ export function MOOELiquidationView({
               </span>
             )}
           </div>
-          {canEdit && (
-            <div className="flex flex-wrap items-center gap-2">
-              <button
-                onClick={() => {
-                  setEditingAllotment(null);
-                  setAllotmentForm({
-                    fiscalYear: selectedFiscalYear === 'ALL' ? String(new Date().getFullYear()) : selectedFiscalYear,
-                    month: 'Annual',
-                    fundSource: 'MOOE - Regular',
-                    category: 'Office Supplies Expenses',
-                    uacsCode: '5020301000',
-                    allottedAmount: '',
-                    releasedAmount: '',
-                    referenceNo: '',
-                    remarks: ''
-                  });
-                  setShowAllotmentModal(true);
-                }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
-              >
-                <Wallet size={14} className="text-emerald-600" /> Add MOOE Allotment
-              </button>
-              <button
-                onClick={() => openNewForm(tab === 'forms' ? selectedFormTypeTab : 'LR')}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
-              >
-                <Plus size={14} /> New {tab === 'forms' ? FORM_TYPE_META[selectedFormTypeTab].short : 'Liquidation Report'}
-              </button>
-            </div>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowConsolidatedPrint(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+            >
+              <Printer size={14} /> Print Liquidation Report
+            </button>
+            {canEdit && (
+              <>
+                <button
+                  onClick={() => {
+                    setEditingAllotment(null);
+                    setAllotmentForm({
+                      fiscalYear: selectedFiscalYear === 'ALL' ? String(new Date().getFullYear()) : selectedFiscalYear,
+                      month: 'Annual',
+                      fundSource: 'MOOE - Regular',
+                      category: 'Office Supplies Expenses',
+                      uacsCode: '5020301000',
+                      allottedAmount: '',
+                      releasedAmount: '',
+                      referenceNo: '',
+                      remarks: ''
+                    });
+                    setShowAllotmentModal(true);
+                  }}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                >
+                  <Wallet size={14} className="text-emerald-600" /> Add MOOE Allotment
+                </button>
+                <button
+                  onClick={() => openNewForm(tab === 'forms' ? selectedFormTypeTab : 'LR')}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+                >
+                  <Plus size={14} /> New {tab === 'forms' ? FORM_TYPE_META[selectedFormTypeTab].short : 'Liquidation Report'}
+                </button>
+              </>
+            )}
+          </div>
         </div>
 
         {/* ================= OVERVIEW TAB ================= */}
@@ -1330,11 +1905,15 @@ export function MOOELiquidationView({
                 <p className="text-xl font-black text-amber-700 mt-1 font-mono">{formatPHP(kpis.remainingBalance)}</p>
                 <p className="text-[10px] text-slate-500 mt-1">Liquidation Rate: {kpis.liquidationRate.toFixed(1)}%</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Pending Review</p>
+              <button
+                type="button"
+                onClick={() => setTab('approvals')}
+                className="bg-white border border-amber-200 hover:border-amber-400 hover:shadow-md rounded-2xl p-4 shadow-sm text-left transition cursor-pointer"
+              >
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-600">Pending Approval</p>
                 <p className="text-xl font-black text-slate-900 mt-1">{kpis.pendingReview}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Total Forms: {kpis.totalForms}</p>
-              </div>
+                <p className="text-[10px] text-indigo-600 font-bold mt-1">Open Approvals →</p>
+              </button>
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
@@ -1559,12 +2138,21 @@ export function MOOELiquidationView({
                 <h2 className="text-base font-black text-slate-900">Monthly Report of Disbursements (FAR No. 4 Summary)</h2>
                 <p className="text-xs text-slate-500">Auto-consolidated totals by UACS object of expenditure across allotments, DVs, RERs, and Liquidation Reports.</p>
               </div>
-              <button
-                onClick={handleExportMRDExcel}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
-              >
-                <Download size={14} /> Export Excel
-              </button>
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowConsolidatedPrint(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Printer size={14} /> Print Full Report
+                </button>
+                <button
+                  onClick={handleExportMRDExcel}
+                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                >
+                  <Download size={14} /> Export Excel
+                </button>
+              </div>
             </div>
             <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
               <div className="overflow-x-auto">
@@ -1590,6 +2178,221 @@ export function MOOELiquidationView({
                         <td className="px-4 py-3 text-right font-mono text-indigo-700">{formatPHP(row.disbursed)}</td>
                         <td className="px-4 py-3 text-right font-mono text-emerald-700 font-bold">{formatPHP(row.liquidated)}</td>
                         <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">{formatPHP(Math.max(0, row.allotted - row.liquidated))}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {/* ================= APPROVALS TAB ================= */}
+        {tab === 'approvals' && (
+          <div className="space-y-6">
+            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div className="flex items-start gap-3">
+                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                  <ClipboardCheck size={20} />
+                </div>
+                <div>
+                  <h2 className="text-base font-black text-slate-900">MOOE &amp; Procurement Approvals</h2>
+                  <p className="text-xs text-slate-500 mt-0.5">
+                    {canApprove
+                      ? 'Review, approve, or return submitted Liquidation Reports, Disbursement Vouchers, and procurement forms.'
+                      : 'Track the approval status of submitted forms. Only the School Head, System Admin, or Admin can approve or return forms.'}
+                  </p>
+                </div>
+              </div>
+              {!canApprove && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold shrink-0">
+                  <Shield size={13} /> Approver: School Head / Admin
+                </span>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="bg-white border border-amber-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-amber-600">Pending Approval</p>
+                <p className="text-2xl font-black text-slate-900 mt-1">{kpis.pendingReview}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Awaiting review</p>
+              </div>
+              <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600">Approved</p>
+                <p className="text-2xl font-black text-emerald-700 mt-1">{kpis.approvedCount}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Cleared records</p>
+              </div>
+              <div className="bg-white border border-rose-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-rose-600">Returned</p>
+                <p className="text-2xl font-black text-rose-700 mt-1">{kpis.returnedCount}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Needs revision</p>
+              </div>
+              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
+                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Pending Value</p>
+                <p className="text-xl font-black text-slate-900 mt-1 font-mono">{formatPHP(kpis.pendingAmount)}</p>
+                <p className="text-[10px] text-slate-500 mt-1">Across {kpis.pendingReview} form(s)</p>
+              </div>
+            </div>
+
+            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
+              <div className="p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+                  {[
+                    { id: 'pending' as const, label: 'Pending Approval', count: kpis.pendingReview },
+                    { id: 'Approved' as const, label: 'Approved', count: kpis.approvedCount },
+                    { id: 'Returned' as const, label: 'Returned', count: kpis.returnedCount },
+                    { id: 'all' as const, label: 'All Forms', count: kpis.totalForms }
+                  ].map(item => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      onClick={() => setApprovalStatusFilter(item.id)}
+                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                        approvalStatusFilter === item.id
+                          ? 'bg-white text-indigo-700 shadow-sm'
+                          : 'text-slate-600 hover:text-slate-900'
+                      }`}
+                    >
+                      {item.label} <span className="ml-1 text-[10px] opacity-70">({item.count})</span>
+                    </button>
+                  ))}
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  <select
+                    value={approvalTypeFilter}
+                    onChange={e => setApprovalTypeFilter(e.target.value as any)}
+                    className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+                  >
+                    <option value="ALL">All Form Types</option>
+                    {(Object.keys(FORM_TYPE_META) as DepEdFinancialFormType[]).map(code => (
+                      <option key={code} value={code}>{code} — {FORM_TYPE_META[code].short}</option>
+                    ))}
+                  </select>
+                  <div className="relative">
+                    <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                    <input
+                      type="text"
+                      value={searchQuery}
+                      onChange={e => setSearchQuery(e.target.value)}
+                      placeholder="Search ref, payee, purpose..."
+                      className="pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 w-56"
+                    />
+                  </div>
+                </div>
+              </div>
+
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse text-xs">
+                  <thead>
+                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                      <th className="px-4 py-3">Form / Reference</th>
+                      <th className="px-4 py-3">Date &amp; Fund</th>
+                      <th className="px-4 py-3">Payee / Particulars</th>
+                      <th className="px-4 py-3 text-right">Amount</th>
+                      <th className="px-4 py-3">Status</th>
+                      <th className="px-4 py-3 text-right">Action</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {approvalForms.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="p-10 text-center text-slate-500">
+                          <div className="flex flex-col items-center gap-2">
+                            <ClipboardCheck size={24} className="text-slate-300" />
+                            <p className="font-bold text-slate-600">
+                              {approvalStatusFilter === 'pending'
+                                ? 'No forms waiting for approval right now.'
+                                : 'No matching forms found.'}
+                            </p>
+                          </div>
+                        </td>
+                      </tr>
+                    ) : approvalForms.map(f => (
+                      <tr key={f.id} className="hover:bg-slate-50/70">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="flex items-center gap-2">
+                            <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-black">
+                              {f.formType}
+                            </span>
+                            <span className="font-mono font-bold text-slate-900">{f.referenceNo}</span>
+                          </div>
+                          {f.preparedByName && (
+                            <div className="text-[10px] text-slate-400 mt-0.5">By: {f.preparedByName}</div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <div className="font-semibold text-slate-700">{f.date}</div>
+                          <div className="text-[10px] text-slate-400">{f.fundSource}</div>
+                        </td>
+                        <td className="px-4 py-3 max-w-xs">
+                          <div className="font-bold text-slate-800 truncate">{f.payee || '—'}</div>
+                          <div className="text-[11px] text-slate-500 line-clamp-2">{f.particulars || 'No particulars entered'}</div>
+                          {f.reviewRemarks && (
+                            <div className="mt-1 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-medium">
+                              Remarks: {f.reviewRemarks}
+                            </div>
+                          )}
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap font-mono font-black text-slate-900">
+                          {formatPHP(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount) : f.totalAmount)}
+                        </td>
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`inline-flex px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
+                            {f.status}
+                          </span>
+                        </td>
+                        <td className="px-4 py-3 text-right whitespace-nowrap">
+                          <div className="inline-flex items-center gap-1.5">
+                            <button
+                              type="button"
+                              onClick={() => setPrintingForm(f)}
+                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                              title="Preview / Print Form"
+                            >
+                              <Printer size={14} />
+                            </button>
+                            {canEdit && (f.status !== 'Approved' || canApprove) && (
+                              <button
+                                type="button"
+                                onClick={() => openEditForm(f)}
+                                className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                                title="Edit Form"
+                              >
+                                <Edit2 size={14} />
+                              </button>
+                            )}
+                            {canEdit && f.status === 'Draft' && (
+                              <button
+                                type="button"
+                                onClick={() => handleStatusChange(f, 'Submitted')}
+                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                              >
+                                <Send size={12} /> Submit
+                              </button>
+                            )}
+                            {canApprove && (f.status === 'Submitted' || f.status === 'Reviewed') && (
+                              <>
+                                <button
+                                  type="button"
+                                  onClick={() => handleStatusChange(f, 'Approved')}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                                >
+                                  <Check size={12} /> Approve
+                                </button>
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setReturningForm(f);
+                                    setReturnRemarks(f.reviewRemarks || '');
+                                  }}
+                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-50 text-amber-700 text-[11px] font-bold cursor-pointer"
+                                >
+                                  <RotateCcw size={12} /> Return
+                                </button>
+                              </>
+                            )}
+                          </div>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
@@ -2079,6 +2882,61 @@ export function MOOELiquidationView({
                   <Check size={14} /> Save &amp; Approve
                 </button>
               )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Return for Revision Modal */}
+      {returningForm && (
+        <div className="fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+              <div>
+                <h3 className="text-sm font-black text-slate-900">Return Form for Revision</h3>
+                <p className="text-[11px] text-slate-500">{returningForm.formType} • {returningForm.referenceNo}</p>
+              </div>
+              <button
+                type="button"
+                onClick={() => { setReturningForm(null); setReturnRemarks(''); }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5 space-y-3">
+              <label className="block text-xs font-bold text-slate-700">Revision Remarks</label>
+              <textarea
+                rows={4}
+                value={returnRemarks}
+                onChange={e => setReturnRemarks(e.target.value)}
+                placeholder="Explain what needs to be corrected or which supporting receipt is missing..."
+                className="w-full p-3 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-amber-500"
+              />
+            </div>
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => { setReturningForm(null); setReturnRemarks(''); }}
+                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleStatusChange(
+                    returningForm,
+                    'Returned',
+                    returnRemarks.trim() || 'Please review supporting receipts.'
+                  );
+                  setReturningForm(null);
+                  setReturnRemarks('');
+                }}
+                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+              >
+                <RotateCcw size={13} /> Return Form
+              </button>
             </div>
           </div>
         </div>
