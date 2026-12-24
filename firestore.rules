@@ -141,6 +141,7 @@ service cloud.firestore {
                data.role in ['admin', 'teacher', 'student', 'system_admin', 'school_head', 'guidance_designate', 'admin_staff'] &&
                data.uid == userId &&
                (!('adminDesignation' in data) || (data.adminDesignation is string && data.adminDesignation.size() <= 64)) &&
+               (!('dtrId' in data) || (data.dtrId is string && data.dtrId.size() <= 64)) &&
                (data.get('approvalStatus', 'pending') in ['pending', 'approved', 'rejected']);
       }
 
@@ -161,7 +162,7 @@ service cloud.firestore {
             existing().role != 'admin' &&
             existing().role != 'system_admin' &&
             incoming().role in ['teacher', 'student', 'school_head', 'guidance_designate', 'admin_staff'] &&
-            incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'expiresAt', 'lrn', 'displayName', 'role', 'adminDesignation'])
+            incoming().diff(existing()).affectedKeys().hasOnly(['approvalStatus', 'expiresAt', 'lrn', 'displayName', 'role', 'adminDesignation', 'dtrId'])
         ) || (
             isTeacher() &&
             existing().get('role', '') == 'student' &&
@@ -552,7 +553,82 @@ service cloud.firestore {
         ((isSystemAdmin() || isSchoolHead() || isFinanceAssigned(incoming().schoolId)) && incoming().schoolId == getSchoolId())
       );
       allow update: if false;
-      allow delete: if isAdmin() || (isSystemAdmin() && existing().schoolId == getSchoolId());
+      allow delete: if isValidId(logId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead()) && existing().schoolId == getSchoolId())
+      );
+    }
+
+    // 15b. School Finance Audit Log Clear Requests (Requires School Head or School System Admin approval)
+    match /school_finance_audit_clear_requests/{requestId} {
+      function isValidAuditClearRequest(data) {
+        return data.keys().hasAll([
+                 'schoolId', 'status', 'reason', 'requestedLogCount',
+                 'requestedByUid', 'requestedByEmail', 'requestedByName', 'requestedAt'
+               ]) &&
+               data.keys().hasOnly([
+                 'schoolId', 'status', 'reason', 'requestedLogCount', 'clearedLogCount',
+                 'requestedByUid', 'requestedByEmail', 'requestedByName', 'requestedAt',
+                 'reviewedByUid', 'reviewedByEmail', 'reviewedByName', 'reviewedByRole',
+                 'reviewRemarks', 'reviewedAt'
+               ]) &&
+               data.schoolId is string && data.schoolId.size() >= 1 && data.schoolId.size() <= 128 &&
+               data.status in ['Pending', 'Approved', 'Rejected'] &&
+               data.reason is string && data.reason.size() >= 1 && data.reason.size() <= 500 &&
+               data.requestedLogCount is number && data.requestedLogCount >= 0 &&
+               (!('clearedLogCount' in data) || (data.clearedLogCount is number && data.clearedLogCount >= 0)) &&
+               data.requestedByUid is string && data.requestedByUid.size() >= 1 && data.requestedByUid.size() <= 128 &&
+               data.requestedByEmail is string && data.requestedByEmail.size() >= 1 && data.requestedByEmail.size() <= 160 &&
+               data.requestedByName is string && data.requestedByName.size() >= 1 && data.requestedByName.size() <= 120 &&
+               data.requestedAt is string && data.requestedAt.size() >= 1 && data.requestedAt.size() <= 64 &&
+               (!('reviewedByUid' in data) || (data.reviewedByUid is string && data.reviewedByUid.size() <= 128)) &&
+               (!('reviewedByEmail' in data) || (data.reviewedByEmail is string && data.reviewedByEmail.size() <= 160)) &&
+               (!('reviewedByName' in data) || (data.reviewedByName is string && data.reviewedByName.size() <= 120)) &&
+               (!('reviewedByRole' in data) || (data.reviewedByRole is string && data.reviewedByRole.size() <= 64)) &&
+               (!('reviewRemarks' in data) || (data.reviewRemarks is string && data.reviewRemarks.size() <= 500)) &&
+               (!('reviewedAt' in data) || (data.reviewedAt is string && data.reviewedAt.size() <= 64));
+      }
+
+      allow get: if isValidId(requestId) && isSignedIn() && (
+        isAdmin() ||
+        ((isSystemAdmin() || isSchoolHead() || isFinanceViewer(existing().schoolId)) && existing().schoolId == getSchoolId())
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        existing().schoolId == getSchoolId()
+      );
+      allow create: if isValidId(requestId) && isSignedIn() && isValidAuditClearRequest(incoming()) &&
+        incoming().status == 'Pending' &&
+        incoming().requestedByUid == request.auth.uid &&
+        !('reviewedByUid' in incoming()) &&
+        !('reviewedAt' in incoming()) &&
+        !('clearedLogCount' in incoming()) && (
+          isAdmin() ||
+          ((isSystemAdmin() || isSchoolHead() || isFinanceAssigned(incoming().schoolId)) && incoming().schoolId == getSchoolId())
+        );
+      allow update: if isValidId(requestId) && isSignedIn() && isValidAuditClearRequest(incoming()) &&
+        existing().status == 'Pending' &&
+        incoming().status in ['Approved', 'Rejected'] &&
+        incoming().schoolId == existing().schoolId &&
+        incoming().reason == existing().reason &&
+        incoming().requestedLogCount == existing().requestedLogCount &&
+        incoming().requestedByUid == existing().requestedByUid &&
+        incoming().requestedByEmail == existing().requestedByEmail &&
+        incoming().requestedByName == existing().requestedByName &&
+        incoming().requestedAt == existing().requestedAt &&
+        incoming().reviewedByUid == request.auth.uid &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'status', 'clearedLogCount', 'reviewedByUid', 'reviewedByEmail',
+          'reviewedByName', 'reviewedByRole', 'reviewRemarks', 'reviewedAt'
+        ]) && (
+          isAdmin() ||
+          ((isSystemAdmin() || isSchoolHead()) && existing().schoolId == getSchoolId())
+        );
+      allow delete: if isValidId(requestId) && isSignedIn() && (
+        isAdmin() ||
+        (isSystemAdmin() && existing().schoolId == getSchoolId()) ||
+        (existing().status == 'Pending' && existing().requestedByUid == request.auth.uid && existing().schoolId == getSchoolId())
+      );
     }
 
     // 16. Administrative Tasks (ADAS, AO, PDO)

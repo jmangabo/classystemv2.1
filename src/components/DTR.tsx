@@ -1629,14 +1629,14 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   }, [schoolId, currentUser?.uid]);
 
   useEffect(() => {
-    if (currentUser?.displayName && !employee.employeeName) {
-      setEmployee(prev => ({
-        ...prev,
-        employeeName: currentUser.displayName,
-        employeeId: prev.employeeId || currentUser.dtrId || currentUser.employeeId || currentUser.employeeNo || ""
-      }));
-    }
-  }, [currentUser]);
+    const profileDtrId = String(currentUser?.dtrId || currentUser?.employeeId || currentUser?.employeeNo || "").trim();
+    setEmployee(prev => {
+      const nextName = prev.employeeName || currentUser?.displayName || "";
+      const nextId = prev.employeeId || profileDtrId;
+      if (nextName === prev.employeeName && nextId === prev.employeeId) return prev;
+      return { ...prev, employeeName: nextName, employeeId: nextId };
+    });
+  }, [currentUser?.displayName, currentUser?.dtrId, currentUser?.employeeId, currentUser?.employeeNo]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1655,16 +1655,53 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         if (cancelled) return;
         const roster = rosterSnapshot.docs.map(item => item.data() as ImportedStaffRecord);
         setImportedStaff(roster);
-        const mine = matchStaffByIdentity(roster, currentUser, currentUser?.displayName || currentUser?.name || "");
+        let mine = matchStaffByIdentity(roster, currentUser, currentUser?.displayName || currentUser?.name || "");
+        let fallbackMonthlyData: any = null;
+
+        // If no match in dtrImportedStaff, also check dtrMonthlyRecords by saved profile DTR ID.
+        const savedProfileDtrId = normalizePersonId(
+          currentUser?.dtrId || currentUser?.DTR_ID || currentUser?.employeeId || currentUser?.employeeNo
+        );
+        if (!mine && savedProfileDtrId) {
+          const monthlyListSnap = await getDocs(query(
+            collection(db, "dtrMonthlyRecords"),
+            where("schoolId", "==", schoolId)
+          ));
+          if (cancelled) return;
+          const matchedMonthly = monthlyListSnap.docs.find(snapshot => {
+            const data: any = snapshot.data();
+            return normalizePersonId(data.employeeId) === savedProfileDtrId;
+          });
+          if (matchedMonthly) {
+            const mData: any = matchedMonthly.data();
+            fallbackMonthlyData = mData;
+            mine = {
+              employee: {
+                employeeId: String(mData.employeeId || currentUser?.dtrId || ""),
+                employeeName: String(mData.employeeName || currentUser?.displayName || ""),
+                position: String(mData.position || "TEACHER / EMPLOYEE"),
+                office: String(mData.office || school?.name || "DEPARTMENT OF EDUCATION"),
+                month: Number(mData.month ?? employee.month),
+                year: Number(mData.year ?? employee.year)
+              },
+              records: Array.isArray(mData.records) ? (mData.records as DTRRecord[]) : []
+            };
+          }
+        }
+
         // Do not load roster[0] as a fallback: it may belong to another teacher.
         if (mine) {
           let latestRecords = mine.records || [];
-          const monthlySnapshot = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, mine.employee)));
-          if (monthlySnapshot.exists() && Array.isArray(monthlySnapshot.data().records)) {
-            latestRecords = monthlySnapshot.data().records as DTRRecord[];
+          let mData: any = fallbackMonthlyData;
+          if (!mData) {
+            const monthlySnapshot = await getDoc(doc(db, "dtrMonthlyRecords", monthlyDocId(schoolId, mine.employee)));
+            if (cancelled) return;
+            if (monthlySnapshot.exists()) mData = monthlySnapshot.data();
           }
-          if (monthlySnapshot.exists()) {
-            const mData: any = monthlySnapshot.data();
+          if (mData && Array.isArray(mData.records)) {
+            latestRecords = mData.records as DTRRecord[];
+          }
+          if (mData) {
             setRecordMonthStatusOverride(mData?.monthStatus && typeof mData.monthStatus === "object" ? mData.monthStatus : null);
             setUseCalendarCoverage(typeof mData?.useCalendarCoverage === "boolean" ? mData.useCalendarCoverage : true);
           } else {
@@ -1672,13 +1709,19 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
             setUseCalendarCoverage(true);
           }
           setSelectedImportedStaff(staffKey(mine));
-          setEmployee(prev => ({ ...prev, ...mine.employee }));
+          setEmployee(prev => ({ ...prev, ...mine!.employee }));
           setRecords(latestRecords);
-          setMessage(`Loaded DTR for ${mine.employee.employeeName}.`);
+          setMessage(`Loaded DTR for ${mine.employee.employeeName} (ID: ${mine.employee.employeeId}).`);
         } else {
           setSelectedImportedStaff("");
+          const rawProfileDtrId = String(currentUser?.dtrId || "").trim();
+          if (rawProfileDtrId) {
+            setEmployee(prev => ({ ...prev, employeeId: rawProfileDtrId }));
+          }
           setMessage(roster.length
-            ? `Loaded ${roster.length} imported teacher record(s). Enter your DTR ID and press Enter to find your record.`
+            ? rawProfileDtrId
+              ? `No uploaded DTR record matched your saved DTR ID (${rawProfileDtrId}). Verify your DTR ID in My Profile or press Enter to search again.`
+              : `Loaded ${roster.length} imported teacher record(s). Save your DTR ID in My Profile or enter it here and press Enter.`
             : "No imported teacher records are currently available for this school.");
         }
         const holidayData = holidaySnapshot.exists() ? holidaySnapshot.data() : null;
@@ -1698,7 +1741,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     };
     loadDtrData();
     return () => { cancelled = true; };
-  }, [schoolId, currentUser?.uid]);
+  }, [schoolId, currentUser?.uid, currentUser?.dtrId]);
 
   // Load full School Calendar entries (days, openingDate, closingDate, term, localHolidays)
   // from the exact school_calendar source used by AdminSchoolCalendarView.

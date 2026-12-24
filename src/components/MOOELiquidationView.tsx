@@ -6,11 +6,12 @@ import {
 } from 'lucide-react';
 import {
   collection, doc, setDoc, addDoc, updateDoc, deleteDoc, onSnapshot,
-  query, where, limit, getDocs
+  query, where, limit, getDocs, writeBatch
 } from 'firebase/firestore';
 import { db, handleFirestoreError } from '../firebase';
 import {
   UserProfile, MOOEAllotment, SchoolFinancialForm, SchoolFinanceAuditLog,
+  SchoolFinanceAuditClearRequest,
   DepEdFundSource, DepEdFinancialFormType, FinancialFormStatus, FinancialFormLineItem
 } from '../types';
 import * as XLSX from 'xlsx-js-style';
@@ -233,6 +234,14 @@ export function MOOELiquidationView({
   const [allotments, setAllotments] = useState<MOOEAllotment[]>([]);
   const [forms, setForms] = useState<SchoolFinancialForm[]>([]);
   const [auditLogs, setAuditLogs] = useState<SchoolFinanceAuditLog[]>([]);
+  const [auditClearRequests, setAuditClearRequests] = useState<SchoolFinanceAuditClearRequest[]>([]);
+  const [showAuditClearRequestModal, setShowAuditClearRequestModal] = useState(false);
+  const [auditClearReason, setAuditClearReason] = useState('');
+  const [reviewingClearRequest, setReviewingClearRequest] = useState<SchoolFinanceAuditClearRequest | null>(null);
+  const [reviewClearAction, setReviewClearAction] = useState<'approve' | 'reject' | null>(null);
+  const [reviewClearRemarks, setReviewClearRemarks] = useState('');
+  const [processingAuditClear, setProcessingAuditClear] = useState(false);
+  const [cancelingClearRequestId, setCancelingClearRequestId] = useState<string | null>(null);
   const [schoolUsers, setSchoolUsers] = useState<UserProfile[]>([]);
   const [financeConfig, setFinanceConfig] = useState<{
     financeEditorEmails: string[];
@@ -451,6 +460,25 @@ export function MOOELiquidationView({
     return unsub;
   }, [currentUser, effectiveSchoolId, canView]);
 
+  // Load Audit Log Clear Requests
+  useEffect(() => {
+    if (!currentUser || !effectiveSchoolId || !canView) return;
+    const q = query(
+      collection(db, 'school_finance_audit_clear_requests'),
+      where('schoolId', '==', effectiveSchoolId),
+      limit(50)
+    );
+    const unsub = onSnapshot(q, (snap) => {
+      const list = snap.docs.map(d => ({ id: d.id, ...d.data() } as SchoolFinanceAuditClearRequest));
+      list.sort((a, b) => (b.requestedAt || '').localeCompare(a.requestedAt || ''));
+      setAuditClearRequests(list);
+    }, (err) => {
+      console.error('Error loading audit clear requests:', err);
+      handleFirestoreError(err, 'list', 'school_finance_audit_clear_requests');
+    });
+    return unsub;
+  }, [currentUser, effectiveSchoolId, canView]);
+
   // Load Finance Config (assignments)
   useEffect(() => {
     if (!currentUser || !effectiveSchoolId || !canView) return;
@@ -534,6 +562,152 @@ export function MOOELiquidationView({
       });
     } catch (err) {
       console.error('Audit log error:', err);
+    }
+  };
+
+  const pendingAuditClearRequests = useMemo(
+    () => auditClearRequests.filter(r => r.status === 'Pending'),
+    [auditClearRequests]
+  );
+
+  const handleSubmitAuditClearRequest = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!canEdit || !currentUser) {
+      notify('error', 'You do not have permission to request clearing audit logs.');
+      return;
+    }
+    if (pendingAuditClearRequests.length > 0) {
+      notify('error', 'There is already a pending clear audit log request awaiting approval.');
+      return;
+    }
+    const reason = auditClearReason.trim();
+    if (!reason) {
+      notify('error', 'Please enter a reason for clearing the audit logs.');
+      return;
+    }
+    if (reason.length > 500) {
+      notify('error', 'Reason must be 500 characters or fewer.');
+      return;
+    }
+
+    setProcessingAuditClear(true);
+    try {
+      const ref = doc(collection(db, 'school_finance_audit_clear_requests'));
+      const payload = {
+        schoolId: effectiveSchoolId.slice(0, 128),
+        status: 'Pending' as const,
+        reason: reason.slice(0, 500),
+        requestedLogCount: auditLogs.length,
+        requestedByUid: currentUser.uid.slice(0, 128),
+        requestedByEmail: (currentUser.email || userProfile?.email || 'unknown').slice(0, 160),
+        requestedByName: (userProfile?.displayName || currentUser.displayName || currentUser.email || 'User').slice(0, 120),
+        requestedAt: new Date().toISOString()
+      };
+      await setDoc(ref, payload);
+      await logAudit(
+        'audit_clear_request',
+        `Requested to clear ${auditLogs.length} audit log(s) — Reason: ${reason}`
+      );
+      setShowAuditClearRequestModal(false);
+      setAuditClearReason('');
+      notify('success', 'Request submitted. Waiting for School Head or School System Admin approval.');
+    } catch (err: any) {
+      console.error('Error submitting audit clear request:', err);
+      handleFirestoreError(err, 'create', 'school_finance_audit_clear_requests');
+      notify('error', err?.message || 'Failed to submit clear audit log request.');
+    } finally {
+      setProcessingAuditClear(false);
+    }
+  };
+
+  const handleCancelAuditClearRequest = async (req: SchoolFinanceAuditClearRequest) => {
+    if (!currentUser) return;
+    setProcessingAuditClear(true);
+    try {
+      await deleteDoc(doc(db, 'school_finance_audit_clear_requests', req.id));
+      setCancelingClearRequestId(null);
+      notify('success', 'Clear audit log request cancelled.');
+    } catch (err: any) {
+      console.error('Error cancelling audit clear request:', err);
+      handleFirestoreError(err, 'delete', `school_finance_audit_clear_requests/${req.id}`);
+      notify('error', err?.message || 'Failed to cancel request.');
+    } finally {
+      setProcessingAuditClear(false);
+    }
+  };
+
+  const handleConfirmReviewAuditClear = async () => {
+    if (!canApprove || !currentUser || !reviewingClearRequest || !reviewClearAction) {
+      notify('error', 'Only the School Head or School System Admin can approve or reject this request.');
+      return;
+    }
+    const remarks = reviewClearRemarks.trim().slice(0, 500);
+    const req = reviewingClearRequest;
+    const action = reviewClearAction;
+    setProcessingAuditClear(true);
+    try {
+      const reviewerRoleLabel =
+        role === 'school_head'
+          ? 'School Head'
+          : role === 'system_admin'
+            ? 'School System Admin'
+            : 'Admin';
+
+      if (action === 'approve') {
+        // Delete all school finance audit log documents for this school in chunked batches
+        let totalDeleted = 0;
+        while (true) {
+          const snap = await getDocs(
+            query(
+              collection(db, 'school_finance_audit_logs'),
+              where('schoolId', '==', effectiveSchoolId),
+              limit(400)
+            )
+          );
+          if (snap.empty) break;
+          const batch = writeBatch(db);
+          snap.docs.forEach(d => batch.delete(d.ref));
+          await batch.commit();
+          totalDeleted += snap.docs.length;
+          if (snap.docs.length < 400) break;
+        }
+
+        await updateDoc(doc(db, 'school_finance_audit_clear_requests', req.id), {
+          status: 'Approved',
+          clearedLogCount: totalDeleted,
+          reviewedByUid: currentUser.uid.slice(0, 128),
+          reviewedByEmail: (currentUser.email || userProfile?.email || 'unknown').slice(0, 160),
+          reviewedByName: (userProfile?.displayName || currentUser.displayName || currentUser.email || 'Approver').slice(0, 120),
+          reviewedByRole: reviewerRoleLabel,
+          ...(remarks ? { reviewRemarks: remarks } : {}),
+          reviewedAt: new Date().toISOString()
+        });
+        notify('success', `Approved and cleared ${totalDeleted} audit log ${totalDeleted === 1 ? 'entry' : 'entries'}.`);
+      } else {
+        await updateDoc(doc(db, 'school_finance_audit_clear_requests', req.id), {
+          status: 'Rejected',
+          reviewedByUid: currentUser.uid.slice(0, 128),
+          reviewedByEmail: (currentUser.email || userProfile?.email || 'unknown').slice(0, 160),
+          reviewedByName: (userProfile?.displayName || currentUser.displayName || currentUser.email || 'Approver').slice(0, 120),
+          reviewedByRole: reviewerRoleLabel,
+          ...(remarks ? { reviewRemarks: remarks } : {}),
+          reviewedAt: new Date().toISOString()
+        });
+        await logAudit(
+          'audit_clear_rejected',
+          `Rejected request by ${req.requestedByName} to clear audit logs${remarks ? ` — Remarks: ${remarks}` : ''}`
+        );
+        notify('success', 'Clear audit log request rejected.');
+      }
+      setReviewingClearRequest(null);
+      setReviewClearAction(null);
+      setReviewClearRemarks('');
+    } catch (err: any) {
+      console.error('Error reviewing audit clear request:', err);
+      handleFirestoreError(err, 'update', `school_finance_audit_clear_requests/${req.id}`);
+      notify('error', err?.message || 'Failed to process clear audit log request.');
+    } finally {
+      setProcessingAuditClear(false);
     }
   };
 
@@ -2187,7 +2361,7 @@ export function MOOELiquidationView({
               { id: 'forms', label: 'Other Forms', icon: FileText, badge: 0 },
               { id: 'mrd', label: 'MRD / FAR 4', icon: Layers, badge: 0 },
               ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users, badge: 0 }] : []),
-              { id: 'audit', label: 'Audit Log', icon: History, badge: 0 }
+              { id: 'audit', label: 'Audit Log', icon: History, badge: pendingAuditClearRequests.length }
             ].map(item => {
               const Icon = item.icon;
               return (
@@ -3025,41 +3199,237 @@ export function MOOELiquidationView({
 
         {/* ================= AUDIT LOG TAB ================= */}
         {tab === 'audit' && (
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-            <div className="px-5 py-4 border-b border-slate-100">
-              <h2 className="text-sm font-black text-slate-900">School Finance Audit Trail</h2>
-              <p className="text-xs text-slate-500">Immutable record of allotments, financial form changes, approvals, and user assignments.</p>
-            </div>
-            {auditLogs.length === 0 ? (
-              <div className="p-10 text-center text-xs text-slate-500">No audit entries yet.</div>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-left border-collapse text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      <th className="px-4 py-3">Timestamp</th>
-                      <th className="px-4 py-3">Action</th>
-                      <th className="px-4 py-3">Details</th>
-                      <th className="px-4 py-3">Performed By</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-slate-100">
-                    {auditLogs.map(log => (
-                      <tr key={log.id} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
-                          {new Date(log.timestamp).toLocaleString()}
-                        </td>
-                        <td className="px-4 py-3">
-                          <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-black uppercase">
-                            {log.actionType.replace(/_/g, ' ')}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-slate-700">{log.details}</td>
-                        <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{log.performedByName}</td>
+          <div className="space-y-4">
+            {/* Pending Clear Audit Log Approval Banner(s) */}
+            {pendingAuditClearRequests.map(req => (
+              <div
+                key={req.id}
+                className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+              >
+                <div className="flex items-start gap-3">
+                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                    <Shield size={18} />
+                  </div>
+                  <div className="space-y-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <h3 className="text-sm font-black text-amber-950">Pending Request to Clear Audit Logs</h3>
+                      <span className="px-2 py-0.5 rounded bg-amber-200/80 text-amber-900 text-[10px] font-black uppercase">
+                        Awaiting Approval
+                      </span>
+                    </div>
+                    <p className="text-xs text-amber-900">
+                      Requested by <strong className="font-bold">{req.requestedByName}</strong> ({req.requestedByEmail}) on{' '}
+                      <span className="font-mono text-[11px]">{new Date(req.requestedAt).toLocaleString()}</span> •{' '}
+                      <strong className="font-bold tabular-nums">{auditLogs.length}</strong> current log(s) will be cleared ({req.requestedLogCount} at time of request).
+                    </p>
+                    <p className="text-xs text-slate-700 bg-white/80 border border-amber-200/70 rounded-lg px-3 py-2">
+                      <span className="font-bold text-slate-900">Reason:</span> {req.reason}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 shrink-0">
+                  {canApprove ? (
+                    <>
+                      <button
+                        type="button"
+                        disabled={processingAuditClear}
+                        onClick={() => {
+                          setReviewingClearRequest(req);
+                          setReviewClearAction('approve');
+                          setReviewClearRemarks('');
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <CheckCircle size={14} /> Approve &amp; Clear All
+                      </button>
+                      <button
+                        type="button"
+                        disabled={processingAuditClear}
+                        onClick={() => {
+                          setReviewingClearRequest(req);
+                          setReviewClearAction('reject');
+                          setReviewClearRemarks('');
+                        }}
+                        className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                      >
+                        <X size={14} /> Reject
+                      </button>
+                    </>
+                  ) : (
+                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-200 text-amber-800 text-[11px] font-bold">
+                      <Clock size={13} /> Needs School Head / School System Admin Approval
+                    </span>
+                  )}
+                  {(req.requestedByUid === currentUser?.uid || isAdmin) && (
+                    cancelingClearRequestId === req.id ? (
+                      <div className="flex items-center gap-1.5">
+                        <button
+                          type="button"
+                          disabled={processingAuditClear}
+                          onClick={() => handleCancelAuditClearRequest(req)}
+                          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                        >
+                          Confirm Cancel
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setCancelingClearRequestId(null)}
+                          className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-bold cursor-pointer"
+                        >
+                          Keep
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={processingAuditClear}
+                        onClick={() => setCancelingClearRequestId(req.id)}
+                        className="px-3 py-2 rounded-xl border border-amber-300 bg-white hover:bg-amber-100/60 text-amber-900 text-xs font-bold cursor-pointer"
+                      >
+                        Cancel Request
+                      </button>
+                    )
+                  )}
+                </div>
+              </div>
+            ))}
+
+            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+              <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div>
+                  <div className="flex items-center gap-2">
+                    <h2 className="text-sm font-black text-slate-900">School Finance Audit Trail</h2>
+                    <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                      ({auditLogs.length} {auditLogs.length === 1 ? 'entry' : 'entries'})
+                    </span>
+                  </div>
+                  <p className="text-xs text-slate-500">
+                    Immutable record of allotments, financial form changes, approvals, and user assignments. Clearing logs requires School Head or School System Admin approval.
+                  </p>
+                </div>
+                {canEdit && (
+                  <div className="flex items-center gap-2 shrink-0">
+                    {pendingAuditClearRequests.length > 0 ? (
+                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold whitespace-nowrap">
+                        <Clock size={14} /> Clear Request Pending
+                      </span>
+                    ) : (
+                      <button
+                        type="button"
+                        disabled={auditLogs.length === 0 || processingAuditClear}
+                        onClick={() => {
+                          setAuditClearReason('');
+                          setShowAuditClearRequestModal(true);
+                        }}
+                        className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed text-rose-700 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                      >
+                        <Trash2 size={14} /> Request Clear Audit Log
+                      </button>
+                    )}
+                  </div>
+                )}
+              </div>
+              {auditLogs.length === 0 ? (
+                <div className="p-10 text-center text-xs text-slate-500">No audit entries yet.</div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        <th className="px-4 py-3">Timestamp</th>
+                        <th className="px-4 py-3">Action</th>
+                        <th className="px-4 py-3">Details</th>
+                        <th className="px-4 py-3">Performed By</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {auditLogs.map(log => (
+                        <tr key={log.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                            {new Date(log.timestamp).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-3">
+                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-black uppercase">
+                              {log.actionType.replace(/_/g, ' ')}
+                            </span>
+                          </td>
+                          <td className="px-4 py-3 text-slate-700">{log.details}</td>
+                          <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{log.performedByName}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+            </div>
+
+            {/* Clear Audit Log Request History */}
+            {auditClearRequests.length > 0 && (
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+                <div className="px-5 py-3.5 border-b border-slate-100">
+                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+                    Clear Audit Log Request History
+                  </h3>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left border-collapse text-xs">
+                    <thead>
+                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
+                        <th className="px-4 py-2.5">Requested</th>
+                        <th className="px-4 py-2.5">Requested By</th>
+                        <th className="px-4 py-2.5">Reason</th>
+                        <th className="px-4 py-2.5">Logs</th>
+                        <th className="px-4 py-2.5">Status</th>
+                        <th className="px-4 py-2.5">Reviewed By</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100">
+                      {auditClearRequests.map(req => (
+                        <tr key={req.id} className="hover:bg-slate-50/70">
+                          <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                            {new Date(req.requestedAt).toLocaleString()}
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{req.requestedByName}</td>
+                          <td className="px-4 py-2.5 text-slate-700 max-w-xs">
+                            <p>{req.reason}</p>
+                            {req.reviewRemarks && (
+                              <p className="text-[11px] text-slate-500 mt-0.5">
+                                <span className="font-semibold">Remarks:</span> {req.reviewRemarks}
+                              </p>
+                            )}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-slate-600">
+                            {req.status === 'Approved' ? (req.clearedLogCount ?? req.requestedLogCount) : req.requestedLogCount}
+                          </td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <span
+                              className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                                req.status === 'Approved'
+                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  : req.status === 'Rejected'
+                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
+                                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                          </td>
+                          <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">
+                            {req.reviewedByName ? (
+                              <span>
+                                {req.reviewedByName}
+                                {req.reviewedByRole ? ` (${req.reviewedByRole})` : ''}
+                                {req.reviewedAt ? ` • ${new Date(req.reviewedAt).toLocaleDateString()}` : ''}
+                              </span>
+                            ) : (
+                              '—'
+                            )}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               </div>
             )}
           </div>
@@ -3622,6 +3992,179 @@ export function MOOELiquidationView({
                 className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
               >
                 <Receipt size={13} /> Confirm Liquidate
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* REQUEST CLEAR AUDIT LOG MODAL */}
+      {showAuditClearRequestModal && (
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-rose-50/70">
+              <div>
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                  <Trash2 size={15} className="text-rose-600" /> Request Clear Audit Log
+                </h3>
+                <p className="text-[11px] text-slate-600">
+                  Requires approval from School Head or School System Admin
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowAuditClearRequestModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <form onSubmit={handleSubmitAuditClearRequest}>
+              <div className="p-5 space-y-4">
+                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                  <strong>No logs will be deleted yet.</strong> Your request to clear{' '}
+                  <strong className="tabular-nums">{auditLogs.length}</strong> audit log{' '}
+                  {auditLogs.length === 1 ? 'entry' : 'entries'} will be sent for review and must be approved by the{' '}
+                  <strong>School Head</strong> or <strong>School System Admin</strong> before all logs are permanently cleared.
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                    Reason for Request <span className="text-rose-500">*</span>
+                  </label>
+                  <textarea
+                    required
+                    autoFocus
+                    rows={3}
+                    maxLength={500}
+                    value={auditClearReason}
+                    onChange={e => setAuditClearReason(e.target.value)}
+                    placeholder="e.g. End of fiscal year archiving completed and verified..."
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-rose-500 resize-none"
+                  />
+                  <p className="text-[10px] text-slate-400 text-right mt-1 tabular-nums">
+                    {auditClearReason.length}/500
+                  </p>
+                </div>
+              </div>
+              <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowAuditClearRequestModal(false)}
+                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={!auditClearReason.trim() || processingAuditClear}
+                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                >
+                  {processingAuditClear ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
+                  Submit Request
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
+      {/* APPROVE / REJECT CLEAR AUDIT LOG MODAL */}
+      {reviewingClearRequest && reviewClearAction && (
+        <div className="fixed inset-0 z-[165] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
+            <div
+              className={`px-5 py-4 border-b border-slate-100 flex items-center justify-between ${
+                reviewClearAction === 'approve' ? 'bg-rose-50/80' : 'bg-slate-50'
+              }`}
+            >
+              <div>
+                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                  {reviewClearAction === 'approve' ? (
+                    <AlertCircle size={15} className="text-rose-600" />
+                  ) : (
+                    <X size={15} className="text-slate-600" />
+                  )}
+                  {reviewClearAction === 'approve'
+                    ? 'Approve & Clear All Audit Logs?'
+                    : 'Reject Clear Audit Log Request'}
+                </h3>
+                <p className="text-[11px] text-slate-600">
+                  Requested by {reviewingClearRequest.requestedByName}
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled={processingAuditClear}
+                onClick={() => {
+                  setReviewingClearRequest(null);
+                  setReviewClearAction(null);
+                  setReviewClearRemarks('');
+                }}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+            <div className="p-5 space-y-4">
+              {reviewClearAction === 'approve' ? (
+                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed">
+                  Approving this request will <strong>permanently delete all {auditLogs.length}</strong> finance audit log{' '}
+                  {auditLogs.length === 1 ? 'entry' : 'entries'} for this school. This action cannot be undone.
+                </div>
+              ) : (
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                  All existing audit logs will remain intact and unchanged.
+                </div>
+              )}
+              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
+                <p className="font-bold text-slate-900 mb-0.5">Requester&apos;s Reason</p>
+                <p>{reviewingClearRequest.reason}</p>
+              </div>
+              <div>
+                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  Approval / Rejection Remarks <span className="text-slate-400 font-normal">(optional)</span>
+                </label>
+                <textarea
+                  rows={2}
+                  maxLength={500}
+                  value={reviewClearRemarks}
+                  onChange={e => setReviewClearRemarks(e.target.value)}
+                  placeholder="Add notes for the request history record..."
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                />
+              </div>
+            </div>
+            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+              <button
+                type="button"
+                disabled={processingAuditClear}
+                onClick={() => {
+                  setReviewingClearRequest(null);
+                  setReviewClearAction(null);
+                  setReviewClearRemarks('');
+                }}
+                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={processingAuditClear}
+                onClick={handleConfirmReviewAuditClear}
+                className={`px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                  reviewClearAction === 'approve'
+                    ? 'bg-rose-600 hover:bg-rose-700'
+                    : 'bg-slate-800 hover:bg-slate-900'
+                }`}
+              >
+                {processingAuditClear ? (
+                  <Loader2 size={13} className="animate-spin" />
+                ) : reviewClearAction === 'approve' ? (
+                  <CheckCircle size={13} />
+                ) : (
+                  <X size={13} />
+                )}
+                {reviewClearAction === 'approve' ? 'Approve & Clear All Logs' : 'Confirm Reject'}
               </button>
             </div>
           </div>

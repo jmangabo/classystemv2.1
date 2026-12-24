@@ -8,6 +8,7 @@
         "email": { "type": "string" },
         "role": { "type": "string", "enum": ["admin", "teacher", "student", "system_admin", "school_head", "guidance_designate", "admin_staff"] },
         "adminDesignation": { "type": "string", "maxLength": 64 },
+        "dtrId": { "type": "string", "maxLength": 64 },
         "displayName": { "type": "string" },
         "uid": { "type": "string" },
         "schoolId": { "type": "string" },
@@ -514,6 +515,29 @@
       },
       "required": ["schoolId", "actionType", "details", "performedByEmail", "timestamp"]
     },
+    "SchoolFinanceAuditClearRequest": {
+      "title": "School Finance Audit Log Clear Request",
+      "description": "Approval workflow request to clear school finance audit logs; requires School Head or School System Admin approval before clearing",
+      "type": "object",
+      "properties": {
+        "schoolId": { "type": "string", "maxLength": 128 },
+        "status": { "type": "string", "enum": ["Pending", "Approved", "Rejected"] },
+        "reason": { "type": "string", "minLength": 1, "maxLength": 500 },
+        "requestedLogCount": { "type": "number" },
+        "clearedLogCount": { "type": "number" },
+        "requestedByUid": { "type": "string", "maxLength": 128 },
+        "requestedByEmail": { "type": "string", "maxLength": 160 },
+        "requestedByName": { "type": "string", "maxLength": 120 },
+        "requestedAt": { "type": "string", "format": "date-time", "maxLength": 64 },
+        "reviewedByUid": { "type": "string", "maxLength": 128 },
+        "reviewedByEmail": { "type": "string", "maxLength": 160 },
+        "reviewedByName": { "type": "string", "maxLength": 120 },
+        "reviewedByRole": { "type": "string", "maxLength": 64 },
+        "reviewRemarks": { "type": "string", "maxLength": 500 },
+        "reviewedAt": { "type": "string", "format": "date-time", "maxLength": 64 }
+      },
+      "required": ["schoolId", "status", "reason", "requestedLogCount", "requestedByUid", "requestedByEmail", "requestedByName", "requestedAt"]
+    },
     "AdminTask": {
       "title": "Administrative Task",
       "description": "DepEd administrative tasks for ADAS, AO, and PDO personnel",
@@ -722,6 +746,10 @@
     "school_finance_audit_logs/{logId}": {
       "schema": "SchoolFinanceAuditLog",
       "description": "Audit logs for school financial forms, allotments, and user assignments"
+    },
+    "school_finance_audit_clear_requests/{requestId}": {
+      "schema": "SchoolFinanceAuditClearRequest",
+      "description": "Pending and decided requests to clear school finance audit logs (requires School Head or School System Admin approval)"
     },
     "admin_tasks/{taskId}": {
       "schema": "AdminTask",

@@ -8412,632 +8412,553 @@ export default function App() {
     <div className="flex flex-col h-screen bg-[#f8fafc] text-slate-900 font-sans overflow-hidden">
       {!globalSettings?.activeSchoolYear && <EncodingClosedBanner />}
       <DeadlineBanner globalSettings={globalSettings} />
-      <header className="sticky top-0 z-[100] h-16 bg-white border-b border-slate-200 flex items-center justify-between px-3 sm:px-4 xl:px-8 shrink-0 shadow-sm">
-        {/* Left Side: Back button, Logo, & Interactive Quick Section Switcher */}
-        <div className="flex items-center gap-2 sm:gap-4 xl:gap-6 min-w-0">
-          <div className="flex items-center gap-2 sm:gap-4 border-r border-slate-100 pr-2 sm:pr-4 shrink-0">
-            <button 
-              onClick={() => setSelectedSection(null)}
-              className="p-2 hover:bg-slate-50 rounded-xl text-slate-400 hover:text-slate-900 transition-all group border border-transparent hover:border-slate-100"
-              title="Back to Sections"
-            >
-              <ArrowLeft size={18} />
-            </button>
-            <div className="flex flex-col">
-              <h1 className="font-black text-base sm:text-lg md:text-xl tracking-tighter leading-none text-indigo-600 uppercase italic">
-                CLASS
-              </h1>
-              <span className="text-[7px] sm:text-[8px] text-slate-400 font-bold tracking-[0.2em] uppercase mt-0.5 hidden xs:inline">Enterprise Portal</span>
-            </div>
-          </div>
+      {(() => {
+        const navItems = [
+          { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', desc: 'Overview & key metrics', icon: <LayoutDashboard size={16} /> },
+          { id: 'enroll', label: 'Learner Roster', shortLabel: 'Learners', desc: 'Enrolled students & profiles', icon: <UserPlus size={16} /> },
+          { id: 'transfers', label: 'Transfer Facility', shortLabel: 'Transfers', desc: 'Process learner transfers', icon: <Share2 size={16} /> },
+          { id: 'sf8', label: 'SF8 Health', shortLabel: 'SF8', desc: 'BMI & health assessment', icon: <Activity size={16} /> },
+          { id: 'pta', label: 'PTA Fees', shortLabel: 'PTA', desc: 'PTA collection & records', icon: <CreditCard size={16} /> },
+          { id: 'attendance', label: 'Daily Attendance', shortLabel: 'Attendance', desc: 'Track daily attendance', icon: <Calendar size={16} /> },
+          { id: 'sf2', label: 'SF2 Report', shortLabel: 'SF2', desc: 'Monthly attendance summary', icon: <FileText size={16} /> },
+          { id: 'observed-values', label: 'Teacher Remarks', shortLabel: 'Remarks', desc: 'Core values & character', icon: <Heart size={16} /> },
+          { id: 'anecdotes', label: 'Anecdotal Records', shortLabel: 'Anecdotes', desc: 'Behavioral logs & notes', icon: <MessageSquare size={16} /> },
+          { id: 'dtr', label: 'Daily Time Record', shortLabel: 'DTR', desc: 'AM/PM teacher DTR logs', icon: <Clock size={16} /> },
+          { id: 'subjects', label: 'Subjects', shortLabel: 'Subjects', desc: 'Subject assignments', icon: <BookOpen size={16} /> },
+          { id: 'gradebook', label: 'eClass Records', shortLabel: 'eClass', desc: 'Input grades & exam scores', icon: <TableIcon size={16} /> },
+          { id: 'summary', label: 'Grading Sheet', shortLabel: 'Grading', desc: 'Quarterly summary sheet', icon: <ClipboardCheck size={16} /> },
+          { id: 'individual-record', label: 'Individual Record', shortLabel: 'Individual', desc: 'Learner scores by subject', icon: <UserCheck size={16} /> },
+          { id: 'test-analysis', label: 'Test Analysis', shortLabel: 'Analysis', desc: 'MPS, Mean, SD & items', icon: <BarChart2 size={16} /> },
+          { id: 'sf10', label: 'SF10 Record', shortLabel: 'SF10', desc: 'Permanent transcript', icon: <HistoryIcon size={16} /> },
+          { id: 'sf4', label: 'SF4 Report', shortLabel: 'SF4', desc: 'Monthly movement summary', icon: <FileText size={16} /> },
+          { id: 'sf7', label: 'SF7 Personnel', shortLabel: 'SF7', desc: 'Personnel assignments', icon: <FileText size={16} /> },
+          { id: 'aral', label: 'ARAL Program', shortLabel: 'ARAL', desc: 'Remediation & intervention', icon: <Sparkles size={16} /> },
+          { id: 'guide', label: 'User Guide', shortLabel: 'Guide', desc: 'Help & instructions', icon: <HelpCircle size={16} /> },
+          { id: 'sys-docs', label: 'System Docs', shortLabel: 'Docs', desc: 'Features & reference', icon: <Terminal size={16} /> },
+          ...(currentUser?.email === 'jessiemangabo@gmail.com' ? [
+            { id: 'logs', label: 'Logs & Unknowns', shortLabel: 'Logs', desc: 'System logs & unknown entries', icon: <Terminal size={16} /> },
+            { id: 'logs-clear', label: 'Clear Unknowns', shortLabel: 'Clear', desc: 'Remove unknown entries', icon: <Trash2 size={16} /> }
+          ] : [])
+        ];
 
-          {/* Quick Section Switcher Dropdown (Responsive for Mobile, Tablet, and Wide Screen) */}
-          {selectedSection && (
-            <div className="relative z-[110]">
-              <button
-                onClick={() => setIsSectionSwitcherOpen(!isSectionSwitcherOpen)}
-                className={`flex items-center gap-1.5 px-2.5 py-1.5 bg-indigo-50/80 hover:bg-indigo-100/90 border border-indigo-200/60 rounded-xl text-xs font-bold text-indigo-900 transition-all cursor-pointer shadow-2xs max-w-[140px] sm:max-w-[200px] md:max-w-[260px] truncate ${isSectionSwitcherOpen ? 'ring-2 ring-indigo-400/40 bg-indigo-100' : ''}`}
-                title="Click to switch section"
-              >
-                <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0 animate-pulse"></div>
-                <div className="flex flex-col items-start truncate min-w-0">
-                  <span className="text-[11px] sm:text-xs font-black tracking-tight truncate w-full text-indigo-950">
-                    {selectedSection.name}
-                  </span>
-                  <span className="text-[9px] font-semibold text-indigo-600/80 uppercase tracking-wider hidden sm:block truncate w-full">
-                    {(Number(selectedSection.gradeLevel) === 0) ? "Kindergarten" : `Grade ${selectedSection.gradeLevel}`}  {selectedSection.schoolYear}
-                  </span>
-                </div>
-                <ChevronDown size={14} className={`text-indigo-500 shrink-0 transition-transform duration-200 ml-auto ${isSectionSwitcherOpen ? 'rotate-180' : ''}`} />
-              </button>
+        const isTabAllowed = (tabId: string) => {
+          if (tabId === 'subjects' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && !isSectionAdviser) return false;
+          if (tabId === 'logs' || tabId === 'logs-clear') return currentUser?.email === 'jessiemangabo@gmail.com';
+          if (tabId === 'summary' && !isSectionAdviser) return false;
+          if (tabId === 'test-analysis' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'teacher') return false;
+          if (tabId === 'test-analysis' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
+          if (tabId === 'individual-record' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'school_head' && userProfile?.role !== 'teacher') return false;
+          if (tabId === 'individual-record' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
+          if (tabId === 'pta' && !(userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser))) return false;
+          if (tabId === 'gradebook' && (!editableSubjects || editableSubjects.length === 0) && !isSectionAdviser) return false;
+          if ((tabId === 'attendance' || tabId === 'sf2') && !hasCalendarMatch) return false;
+          if (tabId === 'sf4' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'school_head' && !isAuthorizedCashier) return false;
+          if (tabId === 'sf7' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin') return false;
 
-              {isSectionSwitcherOpen && (
-                <>
-                  <div className="fixed inset-0 z-40" onClick={() => setIsSectionSwitcherOpen(false)} />
-                  <div className="absolute top-full left-0 mt-2 w-72 bg-white border border-slate-200 shadow-xl rounded-2xl p-2 z-50 animate-in fade-in slide-in-from-top-2 duration-150">
-                    <div className="px-3 py-2 border-b border-slate-100 mb-1 flex items-center justify-between">
-                      <span className="text-[10px] font-extrabold uppercase tracking-wider text-slate-400">Quick Switch Section</span>
-                      <span className="text-[10px] font-bold text-indigo-600 bg-indigo-50 px-2 py-0.5 rounded-md">
-                        {sections.filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear).length} Sections
-                      </span>
-                    </div>
-                    <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-1 pr-1">
-                      {sections
-                        .filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear)
-                        .map(sec => {
-                          const isCurrent = sec.id === selectedSection.id;
-                          return (
-                            <button
-                              key={sec.id}
-                              onClick={() => {
-                                setSelectedSection(sec);
-                                setIsSectionSwitcherOpen(false);
-                              }}
-                              className={`w-full flex items-center justify-between p-2.5 rounded-xl text-left transition-all text-xs ${
-                                isCurrent 
-                                  ? 'bg-indigo-600 text-white font-bold shadow-xs' 
-                                  : 'hover:bg-slate-50 text-slate-700 font-medium'
-                              }`}
-                            >
-                              <div className="flex flex-col min-w-0 pr-2">
-                                <span className="font-bold truncate">{sec.name}</span>
-                                <span className={`text-[10px] ${isCurrent ? 'text-indigo-100' : 'text-slate-400'}`}>
-                                  {(Number(sec.gradeLevel) === 0) ? "Kindergarten" : `Grade ${sec.gradeLevel}`}  Adviser: {sec.adviserName || 'Unassigned'}
-                                </span>
-                              </div>
-                              {isCurrent && <Check size={14} className="shrink-0" />}
-                            </button>
-                          );
-                        })}
-                    </div>
-                  </div>
-                </>
-              )}
-            </div>
-          )}
+          if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin' || isAuthorizedCashier) {
+            const adminList = [
+              'dashboard', 'enroll', 'subjects', 'sf8', 'guide', 'sys-docs', 'gradebook', 'summary',
+              'individual-record', 'test-analysis', 'attendance', 'observed-values', 'sf2', 'transfers',
+              'sf10', 'sf4', 'sf7', 'anecdotes', 'logs', 'logs-clear', 'aral', 'dtr'
+            ];
+            if (userProfile?.role === 'system_admin' || isAuthorizedCashier) return adminList.includes(tabId);
+            return adminList.filter(id => id !== 'sf4').includes(tabId);
+          }
+          if (userProfile?.role === 'school_head') {
+            return ['sf8', 'sf4', 'sf10', 'anecdotes', 'aral', 'individual-record', 'dtr'].includes(tabId);
+          }
+          if (userProfile?.role === 'guidance_designate') {
+            return ['anecdotes', 'aral', 'dtr'].includes(tabId);
+          }
+          if (userProfile?.role === 'teacher') {
+            if (isSectionAdviser) {
+              return ['dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'sf10', 'attendance', 'observed-values', 'sf2', 'transfers', 'anecdotes', 'guide', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'aral', 'dtr'].includes(tabId);
+            }
+            return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'aral', 'dtr'].includes(tabId);
+          }
+          return true;
+        };
 
-          {/* Desktop Navigation (xl:flex) */}
-          <nav className="hidden xl:flex items-center gap-1 shrink-0 ml-2">
-            {(() => {
-              const allTabs = [
-                { id: 'dashboard', label: 'Dashboard', shortLabel: 'Dashboard', icon: <LayoutDashboard size={14} /> },
-                { id: 'enroll', label: 'Learner', shortLabel: 'Learner', icon: <UserPlus size={14} /> },
-                { id: 'subjects', label: 'Subjects', shortLabel: 'Subjects', icon: <BookOpen size={14} /> },
-                { id: 'gradebook', label: 'eClass Records', shortLabel: 'eClass Records', icon: <TableIcon size={14} /> },
-                { id: 'summary', label: 'Grading Sheet', shortLabel: 'Grading Sheet', icon: <ClipboardCheck size={14} /> },
-                { id: 'individual-record', label: 'Individual Record', shortLabel: 'Individual Record', icon: <UserCheck size={14} /> },
-                { id: 'test-analysis', label: 'Test Analysis', shortLabel: 'Test Analysis', icon: <BarChart2 size={14} /> },
-                { id: 'transfers', label: 'Transfer Facility', shortLabel: 'Transfers', icon: <Share2 size={14} /> },
-                { id: 'pta', label: 'PTA Fees', shortLabel: 'PTA Fees', icon: <CreditCard size={14} /> },
-                { id: 'sf2', label: 'School Form 2', shortLabel: 'SF2 Report', icon: <FileText size={14} /> },
-                { id: 'sf10', label: 'Learners Records', shortLabel: 'SF10 Record', icon: <HistoryIcon size={14} /> },
-                { id: 'attendance', label: 'Daily Attendance', shortLabel: 'Attendance', icon: <Calendar size={14} /> },
-                { id: 'dtr', label: 'Daily Time Record', shortLabel: 'DTR', icon: <Clock size={14} /> },
-                { id: 'observed-values', label: 'Teacher Comments/Remarks', shortLabel: 'Remarks', icon: <Heart size={14} /> },
-                { id: 'anecdotes', label: 'Anecdotal Records', shortLabel: 'Anecdotes', icon: <MessageSquare size={14} /> },
-                { id: 'sf8', label: 'School Form 8', shortLabel: 'SF8 Health', icon: <Activity size={14} /> },
-                { id: 'sf4', label: 'School Form 4', shortLabel: 'SF4 Report', icon: <FileText size={14} /> },
-                { id: 'sf7', label: 'School Form 7', shortLabel: 'SF7 Profile', icon: <FileText size={14} /> },
-                { id: 'guide', label: 'Guide', shortLabel: 'Guide', icon: <HelpCircle size={14} /> },
-                { id: 'sys-docs', label: 'System Documentation', shortLabel: 'Docs', icon: <Terminal size={14} /> },
-                ...(currentUser?.email === 'jessiemangabo@gmail.com' ? [
-                  { id: 'logs', label: 'VIEW LOGS & UNKNOWNS', shortLabel: 'Logs', icon: <Terminal size={14} /> },
-                  { id: 'logs-clear', label: 'CLEAR UNKNOWN ONLY', shortLabel: 'Clear', icon: <Trash2 size={14} /> }
-                ] : [])
-              ];
+        const allowedTabs = navItems.filter(t => isTabAllowed(t.id));
+        const dashboardTab = allowedTabs.find(t => t.id === 'dashboard');
+        const quickLinks = allowedTabs.filter(t => ['gradebook', 'attendance', 'dtr'].includes(t.id));
+        const navGroups = [
+          {
+            id: 'learners',
+            label: 'Learners',
+            icon: <Users size={15} />,
+            width: 'w-[460px]',
+            tabs: allowedTabs.filter(t => ['enroll', 'transfers', 'sf8', 'pta'].includes(t.id))
+          },
+          {
+            id: 'attendance',
+            label: 'Attendance',
+            icon: <Calendar size={15} />,
+            width: 'w-[460px]',
+            tabs: allowedTabs.filter(t => ['attendance', 'sf2', 'observed-values', 'anecdotes', 'dtr'].includes(t.id))
+          },
+          {
+            id: 'academics',
+            label: 'Academics',
+            icon: <BookOpen size={15} />,
+            width: 'w-[500px]',
+            tabs: allowedTabs.filter(t => ['subjects', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'sf10', 'sf4', 'sf7', 'aral'].includes(t.id))
+          },
+          {
+            id: 'help',
+            label: 'Help',
+            icon: <HelpCircle size={15} />,
+            width: 'w-[420px]',
+            tabs: allowedTabs.filter(t => ['guide', 'sys-docs', 'logs', 'logs-clear'].includes(t.id))
+          }
+        ];
 
-              const allowedTabs = allTabs.filter(tab => {
-                if (tab.id === 'subjects' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && !isSectionAdviser) return false;
-                if (tab.id === 'logs' || tab.id === 'logs-clear') return currentUser?.email === 'jessiemangabo@gmail.com';
-                if (tab.id === 'summary' && !isSectionAdviser) return false;
-                 if (tab.id === 'test-analysis' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'teacher') return false;
-                if (tab.id === 'test-analysis' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-                if (tab.id === 'individual-record' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'school_head' && userProfile?.role !== 'teacher') return false;
-                if (tab.id === 'individual-record' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-                // PTA Fees menu: adviser-only. Only a teacher assigned as a section
-                // adviser (current section or any section) sees the entry; admins,
-                // cashiers, and non-adviser teachers are excluded.
-                if (tab.id === 'pta' && !(userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser))) return false;
-                if (tab.id === 'gradebook' && (!editableSubjects || editableSubjects.length === 0) && !isSectionAdviser) return false;
-                if ((tab.id === 'attendance' || tab.id === 'sf2') && !hasCalendarMatch) return false;
-                if (tab.id === 'sf4' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'school_head' && !isAuthorizedCashier) return false;
-                if (tab.id === 'sf7' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin') return false;
+        const isAdminRole = userProfile?.role === 'admin' || userProfile?.role === 'system_admin';
+        const adminMenuGroups = [
+          {
+            title: 'Operations',
+            items: [
+              { id: 'dtr', label: 'Daily Time Record', desc: 'Staff AM/PM logs', icon: <Clock size={15} />, onClick: () => setActiveTab('dtr') },
+              { id: 'mooe', label: 'MOOE & Liquidation', desc: 'Budget & expense tracking', icon: <Landmark size={15} />, onClick: () => { setMooeInitialTab('overview'); setShowMOOE(true); } },
+              { id: 'mooe-approvals', label: 'MOOE Approvals', desc: 'Review pending requests', icon: <ClipboardCheck size={15} />, onClick: () => { setMooeInitialTab('approvals'); setShowMOOE(true); } },
+              ...(userProfile?.role === 'system_admin'
+                ? [{ id: 'subjects-menu', label: 'Subject Menu', desc: 'Global subject setup', icon: <BookOpen size={15} />, onClick: () => setActiveTab('subjects') }]
+                : [])
+            ]
+          },
+          {
+            title: 'School Setup',
+            items: [
+              { id: 'users', label: 'Manage Users', desc: 'Roles & approvals', icon: <Users size={15} />, onClick: () => setShowAdminUsers(true) },
+              { id: 'schools', label: 'Manage School', desc: 'School profile & heads', icon: <Building size={15} />, onClick: () => setShowAdminSchools(true) },
+              { id: 'sy', label: 'School Year', desc: 'Active terms & lock', icon: <Calendar size={15} />, onClick: () => setShowAdminSchoolYear(true) },
+              { id: 'calendar', label: 'School Calendar', desc: 'School days & breaks', icon: <Calendar size={15} />, onClick: () => setShowAdminSchoolCalendar(true) }
+            ]
+          },
+          {
+            title: 'System & Tools',
+            items: [
+              { id: 'feedback', label: 'Feedback Dashboard', desc: 'User feedback insights', icon: <Sparkles size={15} />, onClick: () => setShowAdminFeedback(true) },
+              ...((userProfile?.role === 'system_admin' || userProfile?.email === 'jessiemangabo@gmail.com')
+                ? [{ id: 'mysql', label: 'Firebase to MySQL', desc: 'Data sync utility', icon: <Database size={15} />, onClick: () => setShowFirebaseToMySQL(true) }]
+                : [])
+            ]
+          }
+        ];
 
-                if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin' || isAuthorizedCashier) {
-                  const allowedTabsList = [
-                    'dashboard', 'enroll', 'subjects', 'sf8', 'guide', 'sys-docs', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'attendance', 'observed-values', 'sf2', 'transfers', 'sf10', 'sf4', 'sf7', 'anecdotes', 'logs', 'logs-clear', 'aral', 'dtr'
-                  ];
-                  if (userProfile?.role === 'system_admin') {
-                    return allowedTabsList.filter(id => {
-                      if (id === 'summary' && !isSectionAdviser) return false;
-                       if (id === 'test-analysis' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'teacher') return false;
-                      if (id === 'gradebook' && !isSectionAdviser && (!editableSubjects || editableSubjects.length === 0)) return false;
-                      return true;
-                    }).includes(tab.id);
-                  }
-                  if (isAuthorizedCashier) return allowedTabsList.includes(tab.id);
-                  return allowedTabsList.filter(id => id !== 'sf4').includes(tab.id);
-                }
-                if (userProfile?.role === 'school_head') {
-                   return ['sf8', 'sf4', 'sf10', 'anecdotes', 'aral', 'individual-record', 'dtr'].includes(tab.id);
-                }
-                if (userProfile?.role === 'guidance_designate') {
-                   return ['anecdotes', 'aral', 'dtr'].includes(tab.id);
-                }
-                if (userProfile?.role === 'teacher') {
-                  if (isSectionAdviser) {
-                    return ['dashboard', 'enroll', 'subjects', 'pta', 'sf8', 'sf10', 'attendance', 'observed-values', 'sf2', 'transfers', 'anecdotes', 'guide', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'aral', 'dtr'].includes(tab.id);
-                  }
-                  return tab.id === 'gradebook' || tab.id === 'individual-record' || tab.id === 'test-analysis' || tab.id === 'dashboard' || tab.id === 'anecdotes' || tab.id === 'aral' || tab.id === 'dtr';
-                }
-                return true;
-              });
+        const handleNavigateTab = (tabId: string) => {
+          if (tabId === 'attendance') setAttendanceSubTab('tracker');
+          if (tabId === 'pta') setPtaInitialTab('collection');
+          setActiveTab(tabId as any);
+          setOpenDropdown(null);
+          setIsSettingsDropdownOpen(false);
+          setIsMobileNavOpen(false);
+        };
 
-              const renderButton = (tab: any) => (
+        return (
+          <div className="sticky top-0 z-[100] shrink-0">
+            {/* Tier 1: Executive Dark Slate Brand & Action Bar */}
+            <header className="h-14 bg-slate-900 text-white border-b border-slate-800 flex items-center justify-between gap-3 px-4 sm:px-6 xl:px-8">
+              {/* Left: Back + Brand + Section Switcher */}
+              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
                 <button
-                  key={tab.id}
-                  onClick={() => {
-                    if (tab.id === 'attendance') setAttendanceSubTab('tracker');
-                    setActiveTab(tab.id as any);
-                    setOpenDropdown(null);
-                    setIsSettingsDropdownOpen(false);
-                  }}
-                  className={`flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold transition-all relative ${
-                    activeTab === tab.id 
-                      ? 'text-indigo-600 bg-indigo-50/50 font-extrabold' 
-                      : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                  }`}
+                  type="button"
+                  onClick={() => setSelectedSection(null)}
+                  className="p-2 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                  title="Back to Sections"
+                  aria-label="Back to Sections"
                 >
-                  {tab.icon}
-                  <span className="uppercase tracking-wide">{tab.label}</span>
-                  {activeTab === tab.id && <motion.div layoutId="minimal-nav-active" className="absolute -bottom-[21px] left-0 right-0 h-0.5 bg-indigo-600" />}
+                  <ArrowLeft size={18} />
                 </button>
-              );
 
-              const mgmtTabs = allowedTabs.filter(t => ['enroll', 'transfers', 'sf8', 'pta'].includes(t.id));
-              const attTabs = allowedTabs.filter(t => ['attendance', 'sf2', 'observed-values', 'anecdotes'].includes(t.id));
-              const academicTabs = allowedTabs.filter(t => ['subjects', 'gradebook', 'summary', 'individual-record', 'test-analysis', 'sf10', 'sf4', 'sf7'].includes(t.id));
-              const supportTabsGroup = allowedTabs.filter(t => ['guide', 'sys-docs'].includes(t.id));
+                <button
+                  type="button"
+                  onClick={() => setSelectedSection(null)}
+                  className="flex items-center gap-2 shrink-0 cursor-pointer"
+                >
+                  <span className="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shrink-0">
+                    <GraduationCap size={18} />
+                  </span>
+                  <span className="font-bold text-base tracking-tight text-white whitespace-nowrap hidden xs:inline sm:inline">
+                    CLASS
+                  </span>
+                </button>
 
-              const renderDropdown = (id: string, label: string, icon: React.ReactNode, tabs: any[]) => {
-                if (tabs.length === 0) return null;
-                const isOpen = openDropdown === id;
-                const setIsOpen = (val: boolean) => setOpenDropdown(val ? id : null);
-                
-                return (
-                  <div className="relative z-50">
-                    <button 
-                      onClick={() => {
-                        setIsOpen(!isOpen);
-                        setIsSettingsDropdownOpen(false);
-                      }}
-                      className={`flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold transition-all relative ${
-                      tabs.some(t => t.id === activeTab) 
-                        ? 'text-indigo-600 bg-indigo-50/50' 
-                        : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                    }`}>
-                      {icon}
-                      <span className="uppercase tracking-wide">{label}</span>
-                      <ChevronDown size={14} className={`opacity-50 transition-transform ${isOpen ? 'rotate-180' : ''}`} />
-                      {tabs.some(t => t.id === activeTab) && <motion.div layoutId="minimal-nav-active" className="absolute -bottom-[21px] left-0 right-0 h-0.5 bg-indigo-600" />}
-                    </button>
-                    {isOpen && (
-                      <>
-                        <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
-                        <div className="absolute block top-full pt-4 left-0 w-56 z-50">
-                          <div className="bg-white border border-slate-200 shadow-xl rounded-2xl p-2 flex flex-col gap-1">
-                          {tabs.map(tab => (
-                            <button
-                              key={tab.id}
-                              onClick={() => {
-                                if (tab.id === 'attendance') setAttendanceSubTab('tracker');
-                                if (tab.id === 'pta') setPtaInitialTab('collection');
-                                setActiveTab(tab.id as any);
-                                setIsOpen(false);
-                              }}
-                              className={`flex shrink-0 items-center justify-between gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold transition-all text-left ${
-                                activeTab === tab.id 
-                                  ? 'text-indigo-600 bg-indigo-50/70 font-extrabold' 
-                                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-50'
-                              }`}
-                            >
-                              <div className="flex items-center gap-2">
-                                {tab.icon}
-                                <span className="uppercase tracking-wider">{tab.label}</span>
-                              </div>
-                              {activeTab === tab.id && <ChevronRight size={14} className="text-indigo-600" />}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                    </>
-                    )}
-                  </div>
-                );
-              };
-
-              return (
-                <>
-                  {allowedTabs.find(t => t.id === 'dashboard') && renderButton(allowedTabs.find(t => t.id === 'dashboard'))}
-                  
-                  {renderDropdown('student-mgmt', 'Student Management', <Users size={14} />, mgmtTabs)}
-                  {renderDropdown('attendance', 'Attendance & Behavior', <Calendar size={14} />, attTabs)}
-
-                  {renderDropdown('academic', 'Records', <BookOpen size={14} />, academicTabs)}
-                  {renderDropdown('support', 'Support', <HelpCircle size={14} />, supportTabsGroup)}
-
-                  {/* Settings Menu Submenu */}
-                  {(userProfile?.role === 'admin' || userProfile?.role === 'system_admin') && (
-                    <div className="relative z-50 ml-2 border-l border-slate-100 pl-2">
-                      <button 
+                {selectedSection && (
+                  <>
+                    <span className="h-5 w-px bg-slate-700 shrink-0 hidden sm:block" aria-hidden="true" />
+                    <div className="relative z-[110] min-w-0">
+                      <button
+                        type="button"
                         onClick={() => {
-                          setIsSettingsDropdownOpen(!isSettingsDropdownOpen);
+                          setIsSectionSwitcherOpen(!isSectionSwitcherOpen);
                           setOpenDropdown(null);
+                          setIsSettingsDropdownOpen(false);
                         }}
-                        className={`flex shrink-0 items-center gap-1.5 px-3 py-2 rounded-xl text-[11px] font-bold transition-all relative ${
-                        isSettingsDropdownOpen 
-                          ? 'text-indigo-600 bg-indigo-50/50' 
-                          : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-                      }`}>
-                        <Settings size={14} />
-                        <span className="uppercase tracking-wide">Settings Menu</span>
-                        <ChevronDown size={14} className={`opacity-50 transition-transform ${isSettingsDropdownOpen ? 'rotate-180' : ''}`} />
+                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700/90 border border-slate-700 text-left transition-colors cursor-pointer max-w-[165px] sm:max-w-[260px]"
+                        title="Switch section"
+                      >
+                        <span className="text-xs font-semibold text-white truncate whitespace-nowrap">
+                          {selectedSection.name}
+                        </span>
+                        <span className="hidden md:inline text-[11px] text-slate-400 whitespace-nowrap shrink-0">
+                          {Number(selectedSection.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${selectedSection.gradeLevel}`}
+                        </span>
+                        <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform duration-150 ${isSectionSwitcherOpen ? 'rotate-180' : ''}`} />
                       </button>
-                      {isSettingsDropdownOpen && (
+
+                      {isSectionSwitcherOpen && (
                         <>
-                          <div className="fixed inset-0 z-40" onClick={() => setIsSettingsDropdownOpen(false)} />
-                          <div className="absolute block top-full pt-4 left-0 w-56 z-50">
-                            <div className="bg-white border border-slate-200 shadow-xl rounded-2xl p-2 flex flex-col gap-1">
-                               <button
-                                  onClick={() => { setActiveTab('dtr'); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left cursor-pointer"
-                               >
-                                  <Clock size={14} className="text-indigo-600" /> <span className="uppercase tracking-wider">Daily Time Record (DTR)</span>
-                               </button>
-                               <button
-                                  onClick={() => { setMooeInitialTab('overview'); setShowMOOE(true); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-emerald-700 hover:text-emerald-900 hover:bg-emerald-50 border-b border-slate-50 w-full text-left cursor-pointer"
-                               >
-                                  <Landmark size={14} className="text-emerald-600" /> <span className="uppercase tracking-wider">MOOE &amp; Liquidation</span>
-                               </button>
-                               <button
-                                  onClick={() => { setMooeInitialTab('approvals'); setShowMOOE(true); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-amber-700 hover:text-amber-900 hover:bg-amber-50 border-b border-slate-50 w-full text-left cursor-pointer"
-                               >
-                                  <ClipboardCheck size={14} className="text-amber-600" /> <span className="uppercase tracking-wider">MOOE Approvals</span>
-                               </button>
-                               <button
-                                  onClick={() => { setShowAdminUsers(true); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left cursor-pointer"
-                               >
-                                  <Users size={14} /> <span className="uppercase tracking-wider">Manage Users</span>
-                               </button>
-                               <button
-                                  onClick={() => { 
-                                    openGlobalScanner(); 
-                                    setIsSettingsDropdownOpen(false); 
-                                  }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-indigo-50 hover:text-indigo-700 border-b border-slate-50 w-full text-left cursor-pointer"
-                               >
-                                  <QrCode size={14} /> <span className="uppercase tracking-wider">Scan ID</span>
-                               </button>
-                               {userProfile?.role === 'system_admin' && (
-                                 <button
-                                    onClick={() => { setActiveTab('subjects'); setIsSettingsDropdownOpen(false); }}
-                                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left"
-                                 >
-                                    <BookOpen size={14} /> <span className="uppercase tracking-wider">Subject Menu</span>
-                                 </button>
-                               )}
-                               {(userProfile?.role === 'system_admin' || userProfile?.email === 'jessiemangabo@gmail.com') && (
-                                 <button
-                                    onClick={() => { setShowFirebaseToMySQL(true); setIsSettingsDropdownOpen(false); }}
-                                    className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-indigo-700 bg-indigo-50/60 hover:bg-indigo-100 hover:text-indigo-900 border-b border-slate-50 w-full text-left cursor-pointer transition-colors"
-                                 >
-                                    <Database size={14} className="text-indigo-600" /> <span className="uppercase tracking-wider">Firebase to MySQL</span>
-                                 </button>
-                               )}
-                               <button
-                                  onClick={() => { setShowAdminSchools(true); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left"
-                               >
-                                  <Building size={14} /> <span className="uppercase tracking-wider">Manage School</span>
-                               </button>
-                               <button
-                                  onClick={() => { setShowAdminSchoolYear(true); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left"
-                               >
-                                  <Calendar size={14} /> <span className="uppercase tracking-wider">School Year</span>
-                               </button>
-                              
-                               <button
-                                  onClick={() => { setShowAdminSchoolCalendar(true); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-slate-600 hover:text-slate-900 hover:bg-slate-50 border-b border-slate-50 w-full text-left"
-                               >
-                                  <Calendar size={14} /> <span className="uppercase tracking-wider">School Calendar</span>
-                               </button>
-                               <button
-                                  onClick={() => { setShowAdminFeedback(true); setIsSettingsDropdownOpen(false); }}
-                                  className="flex items-center gap-2 px-3 py-2.5 rounded-xl text-[11px] font-bold text-indigo-600 hover:bg-indigo-50 w-full text-left"
-                               >
-                                  <Sparkles size={14} /> <span className="uppercase tracking-wider">Feedback Dashboard</span>
-                               </button>
+                          <div className="fixed inset-0 z-40" onClick={() => setIsSectionSwitcherOpen(false)} />
+                          <div className="absolute top-full left-0 mt-2 w-72 bg-white text-slate-900 border border-slate-200 shadow-xl rounded-xl p-1.5 z-50">
+                            <div className="px-3 py-2 border-b border-slate-100 mb-1 flex items-center justify-between text-xs">
+                              <span className="font-semibold text-slate-700">Switch Section</span>
+                              <span className="text-slate-400 tabular-nums">
+                                {sections.filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear).length} total
+                              </span>
+                            </div>
+                            <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-0.5">
+                              {sections
+                                .filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear)
+                                .map(sec => {
+                                  const isCurrent = sec.id === selectedSection.id;
+                                  return (
+                                    <button
+                                      key={sec.id}
+                                      type="button"
+                                      onClick={() => {
+                                        setSelectedSection(sec);
+                                        setIsSectionSwitcherOpen(false);
+                                      }}
+                                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors text-xs cursor-pointer ${
+                                        isCurrent
+                                          ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                                          : 'hover:bg-slate-50 text-slate-700 font-medium'
+                                      }`}
+                                    >
+                                      <div className="flex flex-col min-w-0 pr-2">
+                                        <span className="truncate">{sec.name}</span>
+                                        <span className="text-[11px] font-normal text-slate-500 truncate">
+                                          {Number(sec.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${sec.gradeLevel}`} · {sec.adviserName || 'Unassigned'}
+                                        </span>
+                                      </div>
+                                      {isCurrent && <Check size={14} className="text-indigo-600 shrink-0" />}
+                                    </button>
+                                  );
+                                })}
                             </div>
                           </div>
                         </>
                       )}
                     </div>
-                  )}
-                </>
-              );
-            })()}
-          </nav>
-        </div>
-
-        {/* Right Side Header Controls */}
-        <div className="flex items-center gap-2 sm:gap-3 shrink-0">
-          {/* Mobile & Tablet Section Menu Trigger Button (xl:hidden) */}
-          <button
-            type="button"
-            onClick={() => setIsMobileNavOpen(true)}
-            className="xl:hidden flex items-center gap-1.5 px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all shadow-sm active:scale-95 cursor-pointer"
-            title="Open Section Menu"
-          >
-            <Menu size={16} />
-            <span className="hidden sm:inline uppercase tracking-wider text-[11px]">Section Menu</span>
-          </button>
-        </div>
-      </header>
-
-      {/* Responsive Horizontal Quick Bar (Mobile & Tablet - xl:hidden) */}
-      <div className="xl:hidden h-14 bg-white border-b border-slate-200/80 flex items-center justify-start px-3 shrink-0 shadow-2xs overflow-x-auto custom-scrollbar gap-2 snap-x">
-        <button
-          onClick={() => setIsMobileNavOpen(true)}
-          className="px-3 py-1.5 shrink-0 rounded-xl bg-indigo-600 text-white hover:bg-indigo-700 transition-all flex items-center gap-1.5 text-xs font-bold shadow-xs active:scale-95 cursor-pointer snap-start"
-          title="All Section Menus"
-        >
-          <Menu size={14} />
-          <span>All Menus</span>
-        </button>
-
-        <button
-          onClick={() => {
-            openGlobalScanner();
-          }}
-          className="px-3 py-1.5 shrink-0 rounded-xl bg-indigo-50 text-indigo-700 hover:bg-indigo-100 transition-all flex items-center gap-1.5 text-xs font-bold border border-indigo-200/60 active:scale-95 cursor-pointer snap-start"
-          title="Scan ID"
-        >
-          <QrCode size={14} />
-          <span>Scan ID</span>
-        </button>
-
-        {(() => {
-          const allTabs = [
-            { id: 'dashboard', label: 'Dashboard', icon: <LayoutDashboard size={14} /> },
-            { id: 'enroll', label: 'Learner', icon: <UserPlus size={14} /> },
-            { id: 'subjects', label: 'Subjects', icon: <BookOpen size={14} /> },
-            { id: 'gradebook', label: 'eClass Records', icon: <TableIcon size={14} /> },
-            { id: 'summary', label: 'Grading Sheet', icon: <ClipboardCheck size={14} /> },
-            { id: 'individual-record', label: 'Individual Record', icon: <UserCheck size={14} /> },
-            { id: 'sf8', label: 'SF8 Health', icon: <Activity size={14} /> },
-            { id: 'transfers', label: 'Transfers', icon: <Share2 size={14} /> },
-            { id: 'attendance', label: 'Attendance', icon: <Calendar size={14} /> },
-            { id: 'sf2', label: 'SF2 Report', icon: <FileText size={14} /> },
-            { id: 'observed-values', label: 'Remarks', icon: <Heart size={14} /> },
-            { id: 'anecdotes', label: 'Anecdotes', icon: <MessageSquare size={14} /> },
-            { id: 'sf10', label: 'SF10 Record', icon: <HistoryIcon size={14} /> },
-            { id: 'pta', label: 'PTA Fees', icon: <CreditCard size={14} /> },
-            { id: 'guide', label: 'Guide', icon: <HelpCircle size={14} /> },
-          ];
-
-          return allTabs.filter(tab => {
-            if (tab.id === 'subjects' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && !isSectionAdviser) return false;
-            if (tab.id === 'summary' && !isSectionAdviser) return false;
-                 if (tab.id === 'test-analysis' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'teacher') return false;
-                if (tab.id === 'test-analysis' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-            if (tab.id === 'individual-record' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'school_head' && userProfile?.role !== 'teacher') return false;
-            if (tab.id === 'individual-record' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-            // PTA Fees menu: adviser-only (teacher assigned as a section adviser).
-            if (tab.id === 'pta' && !(userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser))) return false;
-            if (tab.id === 'gradebook' && (!editableSubjects || editableSubjects.length === 0) && !isSectionAdviser) return false;
-            if ((tab.id === 'attendance' || tab.id === 'sf2') && !hasCalendarMatch) return false;
-
-            if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin') return true;
-            if (userProfile?.role === 'school_head') return ['sf8', 'sf10', 'anecdotes', 'individual-record', 'dtr'].includes(tab.id);
-            if (userProfile?.role === 'guidance_designate') return ['anecdotes', 'dtr'].includes(tab.id);
-            if (userProfile?.role === 'teacher') {
-              if (isSectionAdviser) return true;
-              return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'dtr'].includes(tab.id);
-            }
-            return true;
-          }).map(tab => (
-            <button
-              key={'sub-bar-' + tab.id}
-              onClick={() => {
-                if (tab.id === 'attendance') setAttendanceSubTab('tracker');
-                if (tab.id === 'pta') setPtaInitialTab('collection');
-                setActiveTab(tab.id as any);
-              }}
-              className={`px-3 py-1.5 shrink-0 rounded-xl text-xs font-bold transition-all flex items-center gap-1.5 snap-start ${
-                activeTab === tab.id 
-                  ? 'bg-indigo-50 text-indigo-700 border border-indigo-200/80 shadow-2xs font-extrabold' 
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100/70 border border-transparent'
-              }`}
-            >
-              {tab.icon}
-              <span className="whitespace-nowrap">{tab.label}</span>
-            </button>
-          ));
-        })()}
-      </div>
-
-      {/* Complete Mobile & Tablet Section Menu Sheet Drawer (xl:hidden) */}
-      <AnimatePresence>
-        {isMobileNavOpen && (
-          <div className="fixed inset-0 z-[250] flex flex-col justify-end xl:hidden">
-            {/* Backdrop */}
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              onClick={() => setIsMobileNavOpen(false)}
-              className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs"
-            />
-
-            {/* Slide-Up Sheet Container */}
-            <motion.div
-              initial={{ y: "100%" }}
-              animate={{ y: 0 }}
-              exit={{ y: "100%" }}
-              transition={{ type: "spring", damping: 25, stiffness: 220 }}
-              className="relative w-full max-h-[85vh] bg-white dark:bg-slate-900 rounded-t-3xl shadow-2xl flex flex-col overflow-hidden border-t border-slate-200 dark:border-slate-800 z-10"
-            >
-              {/* Drawer Top Drag Indicator & Header */}
-              <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between shrink-0 bg-slate-50/50 dark:bg-slate-900/50">
-                <div className="flex items-center gap-3 min-w-0">
-                  <div className="w-10 h-10 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shrink-0 shadow-sm">
-                    <BookOpen size={20} />
-                  </div>
-                  <div className="flex flex-col min-w-0">
-                    <h2 className="text-base font-black text-slate-900 dark:text-white truncate">Section Navigation</h2>
-                    <p className="text-xs font-bold text-indigo-600 dark:text-indigo-500 truncate">
-                      {selectedSection?.name}  Grade {selectedSection?.gradeLevel}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  onClick={() => setIsMobileNavOpen(false)}
-                  className="p-2 rounded-xl text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 transition-all"
-                  title="Close Menu"
-                >
-                  <X size={20} />
-                </button>
+                  </>
+                )}
               </div>
 
-              {/* Drawer Content Body with Categorized Menus */}
-              <div className="flex-1 overflow-y-auto custom-scrollbar p-4 space-y-6">
-                {(() => {
-                  const categories = [
-                    {
-                      name: "Overview",
-                      icon: <LayoutDashboard size={16} className="text-indigo-600" />,
-                      tabs: [
-                        { id: 'dashboard', label: 'Section Dashboard', desc: 'Overview & key metrics', icon: <LayoutDashboard size={18} /> },
-                      ]
-                    },
-                    {
-                      name: "Student Management",
-                      icon: <Users size={16} className="text-emerald-600" />,
-                      tabs: [
-                        { id: 'enroll', label: 'Learner Roster', desc: 'Enrolled students & profiles', icon: <UserPlus size={18} /> },
-                        { id: 'transfers', label: 'Transfer Facility', desc: 'Process learner transfers', icon: <Share2 size={18} /> },
-                        { id: 'sf8', label: 'School Form 8 (Health)', desc: 'BMI & physical assessment', icon: <Activity size={18} /> },
-                        { id: 'pta', label: 'PTA Fees', desc: 'PTA collection & records', icon: <CreditCard size={18} /> },
-                      ]
-                    },
-                    {
-                      name: "Attendance & Behavior",
-                      icon: <Calendar size={16} className="text-amber-600" />,
-                      tabs: [
-                        { id: 'attendance', label: 'Daily Attendance', desc: 'Track daily attendance', icon: <Calendar size={18} /> },
-                        { id: 'sf2', label: 'School Form 2 (SF2)', desc: 'Monthly attendance summary', icon: <FileText size={18} /> },
-                        { id: 'observed-values', label: 'Teacher Remarks', desc: 'Core values & character', icon: <Heart size={18} /> },
-                        { id: 'anecdotes', label: 'Anecdotal Records', desc: 'Behavioral logs & notes', icon: <MessageSquare size={18} /> },
-                      ]
-                    },
-                    {
-                      name: "Records",
-                      icon: <BookOpen size={16} className="text-sky-600" />,
-                      tabs: [
-                        { id: 'subjects', label: 'Section Subjects', desc: 'Subject assignments', icon: <BookOpen size={18} /> },
-                        { id: 'gradebook', label: 'eClass Records', desc: 'Input grades & exam scores', icon: <TableIcon size={18} /> },
-                        { id: 'summary', label: 'Grading Sheet', desc: 'Quarterly summary sheet', icon: <ClipboardCheck size={18} /> },
-                        { id: 'individual-record', label: 'Individual Record', desc: 'Learner term scores by assigned subject', icon: <UserCheck size={18} /> },
-                         { id: 'test-analysis', label: 'Test Analysis', desc: 'MPS, Mean, SD & item analysis for authorized users', icon: <BarChart2 size={18} /> },
-                        { id: 'sf10', label: 'Learner Record (SF10)', desc: 'Permanent transcript', icon: <HistoryIcon size={18} /> },
-                        //{ id: 'sf4', label: 'School Form 4 (SF4)', desc: 'Monthly movement summary', icon: <FileText size={18} /> },
-                        //{ id: 'sf7', label: 'School Form 7 (SF7)', desc: 'Personnel assignments', icon: <FileText size={18} /> },
-                        { id: 'aral', label: 'ARAL Program', desc: 'Intervention program', icon: <Sparkles size={18} /> },
-                      ]
-                    },
-                    {
-                      name: "Support & Help",
-                      icon: <HelpCircle size={16} className="text-purple-600" />,
-                      tabs: [
-                        { id: 'guide', label: 'User Guide', desc: 'Help & instructions', icon: <HelpCircle size={18} /> },
-                        { id: 'sys-docs', label: 'System Documentation', desc: 'Features & specs', icon: <Terminal size={18} /> },
-                      ]
-                    }
-                  ];
+              {/* Right: Admin Mega-Menu + Primary Scan ID + Mobile Trigger */}
+              <div className="flex items-center gap-2 shrink-0">
+                {isAdminRole && (
+                  <div className="relative hidden xl:block">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setIsSettingsDropdownOpen(!isSettingsDropdownOpen);
+                        setOpenDropdown(null);
+                        setIsSectionSwitcherOpen(false);
+                      }}
+                      aria-expanded={isSettingsDropdownOpen}
+                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
+                        isSettingsDropdownOpen
+                          ? 'bg-slate-700 text-white border-slate-600'
+                          : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 hover:text-white'
+                      }`}
+                    >
+                      <Settings size={14} />
+                      <span>Admin &amp; Setup</span>
+                      <ChevronDown size={13} className={`transition-transform duration-150 ${isSettingsDropdownOpen ? 'rotate-180' : ''}`} />
+                    </button>
 
-                  // Filter allowed tabs for mobile
-                  const filterAllowed = (tabId: string) => {
-                    if (tabId === 'subjects' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && !isSectionAdviser) return false;
-                    if (tabId === 'summary' && !isSectionAdviser) return false;
-                     if (tabId === 'test-analysis' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'teacher') return false;
-                    if (tabId === 'individual-record' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin' && userProfile?.role !== 'school_head' && userProfile?.role !== 'teacher') return false;
-                    if (tabId === 'individual-record' && userProfile?.role === 'teacher' && (!editableSubjects || editableSubjects.length === 0)) return false;
-                    // PTA Fees menu: adviser-only (teacher assigned as a section adviser,
-                    // current section or any section); admins, cashiers, and non-adviser teachers excluded.
-                    if (tabId === 'pta' && !(userProfile?.role === 'teacher' && (isSectionAdviser || isAnySectionAdviser))) return false;
-                    if (tabId === 'gradebook' && (!editableSubjects || editableSubjects.length === 0) && !isSectionAdviser) return false;
-                    if ((tabId === 'attendance' || tabId === 'sf2') && !hasCalendarMatch) return false;
-                    if (tabId === 'sf4' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'school_head' && !isAuthorizedCashier) return false;
-                    if (tabId === 'sf7' && userProfile?.role !== 'system_admin' && userProfile?.role !== 'admin') return false;
-
-                    if (userProfile?.role === 'system_admin' || userProfile?.role === 'admin' || isAuthorizedCashier) return true;
-                    if (userProfile?.role === 'school_head') return ['sf8', 'sf4', 'sf10', 'anecdotes', 'aral', 'individual-record', 'dtr'].includes(tabId);
-                    if (userProfile?.role === 'guidance_designate') return ['anecdotes', 'aral', 'dtr'].includes(tabId);
-                    if (userProfile?.role === 'teacher') {
-                      if (isSectionAdviser) return true;
-                      return ['gradebook', 'individual-record', 'test-analysis', 'dashboard', 'anecdotes', 'aral', 'dtr'].includes(tabId);
-                    }
-                    return true;
-                  };
-
-                  return (
-                    <>
-                      {categories.map(cat => {
-                        const validTabs = cat.tabs.filter(t => filterAllowed(t.id));
-                        if (validTabs.length === 0) return null;
-
-                        return (
-                          <div key={cat.name} className="space-y-2">
-                            <div className="flex items-center gap-2 px-1">
-                              {cat.icon}
-                              <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">{cat.name}</h3>
+                    {isSettingsDropdownOpen && (
+                      <>
+                        <div className="fixed inset-0 z-40" onClick={() => setIsSettingsDropdownOpen(false)} />
+                        <div className="absolute top-full right-0 mt-2 w-[660px] bg-white text-slate-900 border border-slate-200 shadow-2xl rounded-2xl p-4 z-50 grid grid-cols-3 gap-4">
+                          {adminMenuGroups.map(section => (
+                            <div key={section.title} className="space-y-1.5">
+                              <p className="px-2.5 pb-1 text-[11px] font-bold text-slate-400 border-b border-slate-100">
+                                {section.title}
+                              </p>
+                              <div className="space-y-1 pt-0.5">
+                                {section.items.map(item => (
+                                  <button
+                                    key={item.id}
+                                    type="button"
+                                    onClick={() => {
+                                      item.onClick();
+                                      setIsSettingsDropdownOpen(false);
+                                    }}
+                                    className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
+                                  >
+                                    <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600 flex items-center justify-center shrink-0 transition-colors">
+                                      {item.icon}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-slate-800 group-hover:text-indigo-700 leading-tight truncate">{item.label}</p>
+                                      <p className="text-[11px] text-slate-400 leading-tight truncate mt-0.5">{item.desc}</p>
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
                             </div>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                  </div>
+                )}
 
+                <button
+                  type="button"
+                  onClick={() => openGlobalScanner()}
+                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Scan ID Card or Teacher Fingerprint"
+                >
+                  <QrCode size={15} />
+                  <span>Scan ID</span>
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => setIsMobileNavOpen(true)}
+                  className="xl:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  title="Open navigation menu"
+                  aria-label="Open navigation menu"
+                >
+                  <Menu size={16} />
+                  <span className="hidden sm:inline">Menu</span>
+                </button>
+              </div>
+            </header>
+
+            {/* Tier 2: Crisp Module Navigation Strip with 2-Column Mega-Menus (Desktop xl+) */}
+            <nav className="hidden xl:flex h-12 bg-white border-b border-slate-200 px-8 items-center justify-between gap-4" aria-label="Module navigation">
+              <div className="flex items-center gap-1 h-full">
+                {dashboardTab && (
+                  <button
+                    type="button"
+                    onClick={() => handleNavigateTab(dashboardTab.id)}
+                    className={`relative h-full px-3.5 flex items-center gap-2 text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                      activeTab === dashboardTab.id
+                        ? 'text-indigo-700 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900 font-medium'
+                    }`}
+                  >
+                    <LayoutDashboard size={15} className={activeTab === dashboardTab.id ? 'text-indigo-600' : 'text-slate-400'} />
+                    <span>Dashboard</span>
+                    {activeTab === dashboardTab.id && (
+                      <motion.span layoutId="exec-nav-active" className="absolute bottom-0 left-2 right-2 h-[3px] bg-indigo-600 rounded-t-full" />
+                    )}
+                  </button>
+                )}
+
+                {navGroups.map(group => {
+                  if (group.tabs.length === 0) return null;
+                  const isOpen = openDropdown === group.id;
+                  const isGroupActive = group.tabs.some(t => t.id === activeTab);
+                  return (
+                    <div key={group.id} className="relative h-full flex items-center">
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setOpenDropdown(isOpen ? null : group.id);
+                          setIsSettingsDropdownOpen(false);
+                          setIsSectionSwitcherOpen(false);
+                        }}
+                        aria-expanded={isOpen}
+                        className={`relative h-full px-3.5 flex items-center gap-2 text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isGroupActive || isOpen
+                            ? 'text-indigo-700 font-semibold'
+                            : 'text-slate-600 hover:text-slate-900 font-medium'
+                        }`}
+                      >
+                        <span className={isGroupActive || isOpen ? 'text-indigo-600' : 'text-slate-400'}>
+                          {group.icon}
+                        </span>
+                        <span>{group.label}</span>
+                        <ChevronDown size={13} className={`text-slate-400 transition-transform duration-150 ${isOpen ? 'rotate-180 text-indigo-600' : ''}`} />
+                        {isGroupActive && (
+                          <motion.span layoutId="exec-nav-active" className="absolute bottom-0 left-2 right-2 h-[3px] bg-indigo-600 rounded-t-full" />
+                        )}
+                      </button>
+
+                      {isOpen && (
+                        <>
+                          <div className="fixed inset-0 z-40" onClick={() => setOpenDropdown(null)} />
+                          <div className={`absolute top-full left-0 mt-1.5 ${group.width} bg-white border border-slate-200 shadow-2xl rounded-2xl p-3 z-50`}>
+                            <p className="px-2 pb-2 mb-2 text-[11px] font-bold text-slate-400 border-b border-slate-100">
+                              {group.label}
+                            </p>
+                            <div className="grid grid-cols-2 gap-1.5">
+                              {group.tabs.map(tab => {
+                                const isActive = activeTab === tab.id;
+                                return (
+                                  <button
+                                    key={tab.id}
+                                    type="button"
+                                    onClick={() => handleNavigateTab(tab.id)}
+                                    className={`flex items-start gap-2.5 p-2.5 rounded-xl text-left transition-colors cursor-pointer group ${
+                                      isActive
+                                        ? 'bg-indigo-50 text-indigo-700'
+                                        : 'hover:bg-slate-50 text-slate-700'
+                                    }`}
+                                  >
+                                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
+                                      isActive
+                                        ? 'bg-indigo-600 text-white'
+                                        : 'bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600'
+                                    }`}>
+                                      {tab.icon}
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <p className={`text-xs font-semibold leading-tight truncate ${isActive ? 'text-indigo-800' : 'text-slate-800'}`}>
+                                        {tab.label}
+                                      </p>
+                                      <p className="text-[11px] text-slate-400 leading-tight truncate mt-0.5">
+                                        {tab.desc}
+                                      </p>
+                                    </div>
+                                  </button>
+                                );
+                              })}
+                            </div>
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              {/* Right: Quick 1-Click Daily Shortcuts */}
+              {quickLinks.length > 0 && (
+                <div className="flex items-center gap-1 pl-4 border-l border-slate-200 shrink-0">
+                  <span className="text-[11px] font-medium text-slate-400 mr-1 whitespace-nowrap">Quick:</span>
+                  {quickLinks.map(tab => {
+                    const isActive = activeTab === tab.id;
+                    return (
+                      <button
+                        key={'quick-' + tab.id}
+                        type="button"
+                        onClick={() => handleNavigateTab(tab.id)}
+                        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                          isActive
+                            ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                        }`}
+                      >
+                        {tab.shortLabel}
+                      </button>
+                    );
+                  })}
+                </div>
+              )}
+            </nav>
+
+            {/* Responsive Horizontal Tab Strip (Mobile & Tablet < xl) */}
+            <div className="xl:hidden h-11 bg-white border-b border-slate-200 flex items-center px-3 sm:px-4 shrink-0 overflow-x-auto custom-scrollbar gap-1">
+              {allowedTabs.map(tab => {
+                const isActive = activeTab === tab.id;
+                return (
+                  <button
+                    key={'sub-bar-' + tab.id}
+                    type="button"
+                    onClick={() => handleNavigateTab(tab.id)}
+                    className={`relative h-full px-3 flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
+                      isActive
+                        ? 'text-indigo-700 font-semibold'
+                        : 'text-slate-600 hover:text-slate-900'
+                    }`}
+                  >
+                    <span className={isActive ? 'text-indigo-600' : 'text-slate-400'}>{tab.icon}</span>
+                    <span>{tab.shortLabel || tab.label}</span>
+                    {isActive && <span className="absolute bottom-0 left-2 right-2 h-[3px] bg-indigo-600 rounded-t-full" />}
+                  </button>
+                );
+              })}
+            </div>
+
+            {/* Complete Mobile & Tablet Navigation Drawer (< xl) */}
+            <AnimatePresence>
+              {isMobileNavOpen && (
+                <div className="fixed inset-0 z-[250] flex flex-col justify-end xl:hidden">
+                  <motion.div
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 1 }}
+                    exit={{ opacity: 0 }}
+                    onClick={() => setIsMobileNavOpen(false)}
+                    className="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"
+                  />
+
+                  <motion.div
+                    initial={{ y: '100%' }}
+                    animate={{ y: 0 }}
+                    exit={{ y: '100%' }}
+                    transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+                    className="relative w-full max-h-[86vh] bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden z-10"
+                  >
+                    <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
+                      <div className="min-w-0">
+                        <h2 className="text-base font-bold text-white truncate">Navigation</h2>
+                        {selectedSection && (
+                          <p className="text-xs text-slate-300 truncate mt-0.5">
+                            {selectedSection.name} · {Number(selectedSection.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${selectedSection.gradeLevel}`}
+                          </p>
+                        )}
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => setIsMobileNavOpen(false)}
+                        className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                        aria-label="Close menu"
+                      >
+                        <X size={20} />
+                      </button>
+                    </div>
+
+                    <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-6 bg-slate-50/60">
+                      {[
+                        ...(dashboardTab ? [{ id: 'overview', label: 'Overview', tabs: [dashboardTab] }] : []),
+                        ...navGroups
+                      ].map(group => {
+                        if (group.tabs.length === 0) return null;
+                        return (
+                          <div key={group.id} className="space-y-2.5">
+                            <h3 className="text-xs font-bold text-slate-500 px-1">{group.label}</h3>
                             <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {validTabs.map(t => {
+                              {group.tabs.map(t => {
                                 const isActive = activeTab === t.id;
                                 return (
                                   <button
                                     key={'drawer-tab-' + t.id}
-                                    onClick={() => {
-                                      if (t.id === 'attendance') setAttendanceSubTab('tracker');
-                                      setActiveTab(t.id as any);
-                                      setIsMobileNavOpen(false);
-                                    }}
-                                    className={`flex items-start gap-3 p-3 rounded-2xl transition-all text-left border cursor-pointer ${
-                                      isActive 
-                                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-md' 
-                                        : 'bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-800 dark:text-slate-200 border-slate-200/60 dark:border-slate-700/60'
+                                    type="button"
+                                    onClick={() => handleNavigateTab(t.id)}
+                                    className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
+                                      isActive
+                                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
+                                        : 'bg-white border-slate-200 text-slate-800 hover:border-indigo-200 hover:bg-indigo-50/30'
                                     }`}
                                   >
-                                    <div className={`p-2 rounded-xl shrink-0 ${
-                                      isActive ? 'bg-white/20 text-white' : 'bg-white dark:bg-slate-700 text-indigo-600 dark:text-indigo-500 shadow-2xs'
+                                    <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
+                                      isActive ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'
                                     }`}>
                                       {t.icon}
-                                    </div>
-                                    <div className="flex flex-col min-w-0 flex-1">
-                                      <span className="text-xs font-bold leading-snug truncate">{t.label}</span>
-                                      <span className={`text-[10px] mt-0.5 truncate ${isActive ? 'text-indigo-100' : 'text-slate-400 dark:text-slate-400'}`}>
+                                    </span>
+                                    <div className="min-w-0 flex-1">
+                                      <p className="text-xs font-semibold truncate">{t.label}</p>
+                                      <p className={`text-[11px] truncate mt-0.5 ${isActive ? 'text-indigo-100' : 'text-slate-500'}`}>
                                         {t.desc}
-                                      </span>
+                                      </p>
                                     </div>
-                                    {isActive && <CheckCircle size={16} className="text-white shrink-0 mt-0.5" />}
+                                    {isActive && <Check size={15} className="text-white shrink-0" />}
                                   </button>
                                 );
                               })}
@@ -9046,91 +8967,44 @@ export default function App() {
                         );
                       })}
 
-                      {/* Admin Settings Section inside Mobile/Tablet Drawer */}
-                      {(userProfile?.role === 'admin' || userProfile?.role === 'system_admin') && (
-                        <div className="space-y-2 pt-2 border-t border-slate-100 dark:border-slate-800">
-                          <div className="flex items-center gap-2 px-1">
-                            <Settings size={16} className="text-slate-500" />
-                            <h3 className="text-xs font-black uppercase tracking-wider text-slate-400">Settings Menu</h3>
-                          </div>
-
-                          <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                            <button
-                              onClick={() => { setActiveTab('dtr'); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700 cursor-pointer"
-                            >
-                              <Clock size={14} className="text-indigo-600" />
-                              <span className="truncate">Daily Time Record (DTR)</span>
-                            </button>
-                            <button
-                              onClick={() => { setMooeInitialTab('overview'); setShowMOOE(true); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold border border-emerald-200 cursor-pointer"
-                            >
-                              <Landmark size={14} className="text-emerald-600" />
-                              <span className="truncate">MOOE &amp; Liquidation</span>
-                            </button>
-                            <button
-                              onClick={() => { setMooeInitialTab('approvals'); setShowMOOE(true); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-amber-50 hover:bg-amber-100 text-amber-800 text-xs font-bold border border-amber-200 cursor-pointer"
-                            >
-                              <ClipboardCheck size={14} className="text-amber-600" />
-                              <span className="truncate">MOOE Approvals</span>
-                            </button>
-                            <button
-                              onClick={() => { setShowAdminUsers(true); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700"
-                            >
-                              <Users size={14} className="text-slate-400" />
-                              <span className="truncate">Manage Users</span>
-                            </button>
-                            <button
-                              onClick={() => { openGlobalScanner(); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700"
-                            >
-                              <QrCode size={14} className="text-indigo-600" />
-                              <span className="truncate">Scan ID</span>
-                            </button>
-                            {userProfile?.role === 'system_admin' && (
-                              <button
-                                onClick={() => { setActiveTab('subjects'); setIsMobileNavOpen(false); }}
-                                className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700"
-                              >
-                                <BookOpen size={14} className="text-slate-400" />
-                                <span className="truncate">Subject Menu</span>
-                              </button>
-                            )}
-                            <button
-                              onClick={() => { setShowAdminSchools(true); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700"
-                            >
-                              <Building size={14} className="text-slate-400" />
-                              <span className="truncate">Manage School</span>
-                            </button>
-                            <button
-                              onClick={() => { setShowAdminSchoolYear(true); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700"
-                            >
-                              <Calendar size={14} className="text-slate-400" />
-                              <span className="truncate">School Year</span>
-                            </button>
-                            <button
-                              onClick={() => { setShowAdminSchoolCalendar(true); setIsMobileNavOpen(false); }}
-                              className="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800 hover:bg-indigo-50 text-slate-700 dark:text-slate-200 text-xs font-bold border border-slate-200/60 dark:border-slate-700"
-                            >
-                              <Calendar size={14} className="text-slate-400" />
-                              <span className="truncate">School Calendar</span>
-                            </button>
-                          </div>
+                      {isAdminRole && (
+                        <div className="space-y-5 pt-4 border-t border-slate-200">
+                          {adminMenuGroups.map(section => (
+                            <div key={section.title} className="space-y-2.5">
+                              <h3 className="text-xs font-bold text-slate-500 px-1">{section.title}</h3>
+                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                {section.items.map(item => (
+                                  <button
+                                    key={'drawer-admin-' + item.id}
+                                    type="button"
+                                    onClick={() => {
+                                      item.onClick();
+                                      setIsMobileNavOpen(false);
+                                    }}
+                                    className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-indigo-200 hover:bg-indigo-50/30 text-left transition-colors cursor-pointer"
+                                  >
+                                    <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
+                                      {item.icon}
+                                    </span>
+                                    <div className="min-w-0">
+                                      <p className="text-xs font-semibold text-slate-800 truncate">{item.label}</p>
+                                      <p className="text-[11px] text-slate-500 truncate">{item.desc}</p>
+                                    </div>
+                                  </button>
+                                ))}
+                              </div>
+                            </div>
+                          ))}
                         </div>
                       )}
-                    </>
-                  );
-                })()}
-              </div>
-            </motion.div>
+                    </div>
+                  </motion.div>
+                </div>
+              )}
+            </AnimatePresence>
           </div>
-        )}
-      </AnimatePresence>
+        );
+      })()}
 
       {/* Workspace Area */}
       <main className={`flex-1 overflow-auto bg-[#fcfdfe] scroll-smooth custom-scrollbar ${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr', 'anecdotes'].includes(activeTab) ? 'p-0' : 'p-6 md:p-12'}`}>
@@ -12846,217 +12720,376 @@ function SectionsView({
           )}
         </div>
       )}
-      <header className="h-16 bg-white px-6 md:px-8 flex items-center justify-between shrink-0 gap-4 relative z-50 border-b border-slate-200 shadow-sm print:hidden">
-        <div className="flex items-center gap-4 shrink-0">
+      <header className="h-14 bg-slate-900 text-white px-4 sm:px-6 md:px-8 flex items-center justify-between shrink-0 gap-4 relative z-50 border-b border-slate-800 print:hidden">
+        {/* Left: Brand Mark */}
+        <div className="flex items-center gap-2.5 shrink-0 min-w-0">
           {showILAWLessonPlan && (
             <button
               type="button"
               onClick={() => setShowILAWLessonPlan(false)}
               title="Back to Institutional Dashboard"
               aria-label="Back to Institutional Dashboard"
-              className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border border-slate-200 bg-white text-slate-700 shadow-sm transition-colors hover:bg-slate-50 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2"
+              className="p-2 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={18} />
             </button>
           )}
-          <div className="w-10 h-10 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl flex items-center justify-center shadow-sm">
-            <GraduationCap size={22} />
-          </div>
-           <div className="flex flex-col">
-            <h1 className="text-slate-900 font-bold tracking-tight text-lg leading-tight flex items-center gap-2">
-              <span className="md:hidden">CLASS</span>
-              <span className="hidden md:block">
-                CLASS Enterprise
-              </span>
-              <span className="text-[10px] bg-slate-100 text-slate-500 font-semibold px-2 py-0.5 rounded-md border border-slate-200">v2.4</span>
-            </h1>
-          </div>
+          <span className="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shrink-0">
+            <GraduationCap size={18} />
+          </span>
+          <span className="font-bold text-base tracking-tight text-white whitespace-nowrap shrink-0">
+            CLASS Enterprise
+          </span>
         </div>
-        <div className="flex items-center gap-3 md:gap-4 shrink-0">
-          {/* Theme button hidden from section header per user request */}
 
-           {(isMainAdmin || user?.role === 'system_admin') && !!globalSettings?.finalizationDeadline && (
-             <button
-               onClick={() => setShowRequestsModal(true)}
-               className="flex items-center gap-2 bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-700 font-semibold text-xs px-3 py-2 rounded-lg transition-all shadow-sm relative"
-             >
-               <AlertTriangle size={14} /> <span className="hidden sm:inline">Unfinalize Requests</span>
-               {pendingRequests.length > 0 && (
-                 <span className="absolute -top-1.5 -right-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white shadow-sm ring-2 ring-white">
-                   {pendingRequests.length}
-                 </span>
-               )}
-             </button>
-           )}
+        {/* Center: Role-Aware Navigation Links */}
+        <nav className="hidden lg:flex items-center gap-1" aria-label="Portal navigation">
+          {(isMainAdmin || user?.role === 'system_admin') && !!globalSettings?.finalizationDeadline && (
+            <button
+              type="button"
+              onClick={() => setShowRequestsModal(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+            >
+              <AlertTriangle size={14} className="text-amber-400" />
+              <span>Requests{pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}</span>
+            </button>
+          )}
 
-            {onScanID && (
-              <button 
-                onClick={onScanID}
-                className="flex items-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition-all shadow-sm cursor-pointer"
-              >
-                <QrCode size={14} /> <span className="hidden sm:inline">Scan ID</span>
-              </button>
-            )}
+          {user?.role === 'system_admin' && onManageUsers && (
+            <button
+              type="button"
+              onClick={onManageUsers}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+            >
+              <Users size={14} className="text-slate-400" />
+              <span>Users{pendingUsersCount > 0 ? ` (${pendingUsersCount})` : ''}</span>
+            </button>
+          )}
 
-           {user?.role === 'system_admin' && onManageUsers && (
-             <>
-                <button 
+          {user?.role === 'system_admin' && onManageSchools && (
+            <button
+              type="button"
+              onClick={onManageSchools}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <Building size={14} className="text-slate-400" />
+              <span>School</span>
+            </button>
+          )}
+
+          {user?.role === 'system_admin' && !!globalSettings?.finalizationDeadline && !isEntireSchoolFinalized && !isSchoolDbFinalized && (
+            <button
+              type="button"
+              onClick={handleFinalizeEntireSchool}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-300 hover:text-emerald-200 hover:bg-emerald-950/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <CheckCircle size={14} />
+              <span>Finalize School</span>
+            </button>
+          )}
+
+          {user?.role === 'teacher' && onShowPurchaseRequests && (
+            <button
+              type="button"
+              onClick={onShowPurchaseRequests}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              title="Submit and track your Purchase Requests (PR) for AO / ADAS / PO approval"
+            >
+              <FileText size={14} className="text-emerald-400" />
+              <span>Purchase Requests</span>
+            </button>
+          )}
+
+          {user?.role === 'teacher' && isAnySectionAdviser && onManageUsers && (
+            <button
+              type="button"
+              onClick={onManageUsers}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+            >
+              <Users size={14} className="text-indigo-400" />
+              <span>Verify Students{pendingUsersCount > 0 ? ` (${pendingUsersCount})` : ''}</span>
+            </button>
+          )}
+
+          {user?.role === 'admin' && (
+            <>
+              {onManageUsers && (
+                <button
+                  type="button"
                   onClick={onManageUsers}
-                 className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs px-3 py-2 rounded-lg transition-all shadow-sm"
-               >
-                 <Users size={14} /> <span className="hidden sm:inline">Manage Users</span>
-                 {pendingUsersCount > 0 && (
-                   <span className="ml-1 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[9px] font-bold text-white">
-                     {pendingUsersCount}
-                   </span>
-                 )}
-               </button>
-               {onManageSchools && (
-                 <button 
-                   onClick={onManageSchools}
-                   className="flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border border-slate-200 text-slate-700 font-semibold text-xs px-3 py-2 rounded-lg transition-all shadow-sm"
-                 >
-                   <Building size={14} /> <span className="hidden sm:inline">Manage School</span>
-                 </button>
-               )}
-             </>
-           )}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+                >
+                  <Users size={14} className="text-slate-400" />
+                  <span>Users{pendingUsersCount > 0 ? ` (${pendingUsersCount})` : ''}</span>
+                </button>
+              )}
+              {onManageSchools && (
+                <button
+                  type="button"
+                  onClick={onManageSchools}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                >
+                  <Building size={14} className="text-slate-400" />
+                  <span>School</span>
+                </button>
+              )}
+              <div className="relative">
+                <button
+                  type="button"
+                  onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+                  aria-expanded={isSettingsOpen}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
+                    isSettingsOpen
+                      ? 'bg-slate-700 text-white'
+                      : 'text-slate-200 hover:text-white hover:bg-slate-800'
+                  }`}
+                >
+                  <Settings size={14} className="text-slate-400" />
+                  <span>Administration</span>
+                  <ChevronDown size={13} className={`text-slate-400 transition-transform duration-150 ${isSettingsOpen ? 'rotate-180' : ''}`} />
+                </button>
 
-           {user?.role === 'system_admin' && !!globalSettings?.finalizationDeadline && !isEntireSchoolFinalized && !isSchoolDbFinalized && (
-             <button 
-               onClick={handleFinalizeEntireSchool}
-               className="flex items-center gap-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition-all shadow-sm"
-             >
-               <CheckCircle size={14} /> <span className="hidden sm:inline">Finalize Entire School</span>
-             </button>
-           )}
-           
-           {(user?.role === 'admin') && (
-             <div className="relative z-50">
-               <button 
-                 onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                 className={`flex items-center gap-2 bg-slate-50 hover:bg-slate-100 border text-slate-700 font-semibold text-xs px-3 py-2 rounded-lg transition-all shadow-sm ${isSettingsOpen ? 'border-indigo-300 ring-2 ring-indigo-50' : 'border-slate-200'}`}
-               >
-                 <Settings size={14} /> <span className="hidden sm:inline">Settings</span>
-                 <ChevronDown size={14} className={`text-slate-400 transition-transform duration-200 ${isSettingsOpen ? 'rotate-180' : ''}`} />
-               </button>
-               
-               {isSettingsOpen && (
-                 <>
-                   <div className="fixed inset-0 z-40" onClick={() => setIsSettingsOpen(false)} />
-                   <div className="absolute right-0 mt-2 w-56 bg-white border border-slate-200 rounded-xl shadow-lg shadow-slate-200/50 py-1 z-50 divide-y divide-slate-50">
-                      {onManageUsers && (
-                        <button 
-                          onClick={() => { onManageUsers(); setIsSettingsOpen(false); }} 
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer"
-                        >
-                          <Users size={14} className="text-slate-400" /> Manage Users
-                          {pendingUsersCount > 0 && (
-                            <span className="ml-auto flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
-                              {pendingUsersCount}
-                            </span>
-                          )}
-                        </button>
-                      )}
-                      {onScanID && (
-                        <button 
-                          onClick={() => { onScanID(); setIsSettingsOpen(false); }} 
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer"
-                        >
-                          <QrCode size={14} className="text-indigo-600" /> Scan ID
-                        </button>
-                      )}
-                      {onManageSchools && (
-                        <button 
-                          onClick={() => { onManageSchools(); setIsSettingsOpen(false); }} 
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                        >
-                          <Building size={14} className="text-slate-400" /> Manage School
-                        </button>
-                      )}
-                      {onManageSchoolYears && (
-                        <button 
-                          onClick={() => { onManageSchoolYears(); setIsSettingsOpen(false); }} 
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                        >
-                          <Calendar size={14} className="text-slate-400" /> School Year
-                        </button>
-                      )}
-                      {onManageCalendar && (
-                        <button 
-                          onClick={() => { onManageCalendar(); setIsSettingsOpen(false); }} 
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors"
-                        >
-                          <Calendar size={14} className="text-slate-400" /> School Calendar
-                        </button>
-                      )}
-                      {onShowFeedbackDashboard && (
-                        <button 
-                          onClick={() => { onShowFeedbackDashboard(); setIsSettingsOpen(false); }} 
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-medium text-indigo-600 hover:bg-indigo-50 hover:text-indigo-700 transition-colors bg-indigo-50/30"
-                        >
-                          <Sparkles size={14} className="text-indigo-400" /> Feedback Dashboard
-                        </button>
-                      )}
-                      {onOpenThemeModal && (
-                        <button 
-                          onClick={() => { onOpenThemeModal(); setIsSettingsOpen(false); }} 
-                          className="w-full flex items-center gap-2.5 px-4 py-2.5 text-xs font-semibold text-slate-700 hover:bg-indigo-50 hover:text-indigo-700 transition-colors cursor-pointer"
-                        >
-                          <Palette size={14} className="text-indigo-500" /> Appearance & Themes
-                        </button>
-                      )}
-                   </div>
-                 </>
-               )}
-             </div>
-           )}
+                {isSettingsOpen && (
+                  <>
+                    <div className="fixed inset-0 z-40" onClick={() => setIsSettingsOpen(false)} />
+                    <div className="absolute right-0 mt-2 w-[440px] bg-white text-slate-900 border border-slate-200 rounded-2xl shadow-2xl p-3 z-50">
+                      <p className="px-2 pb-2 mb-2 text-[11px] font-bold text-slate-400 border-b border-slate-100">
+                        School Administration &amp; Workspace
+                      </p>
+                      <div className="grid grid-cols-2 gap-1.5">
+                        {onManageUsers && (
+                          <button
+                            type="button"
+                            onClick={() => { onManageUsers(); setIsSettingsOpen(false); }}
+                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Users size={14} /></span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">Manage Users</p>
+                              <p className="text-[11px] text-slate-400 truncate tabular-nums">{pendingUsersCount > 0 ? `${pendingUsersCount} pending` : 'Roles & access'}</p>
+                            </div>
+                          </button>
+                        )}
+                        {onManageSchools && (
+                          <button
+                            type="button"
+                            onClick={() => { onManageSchools(); setIsSettingsOpen(false); }}
+                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Building size={14} /></span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">Manage School</p>
+                              <p className="text-[11px] text-slate-400 truncate">Profile &amp; heads</p>
+                            </div>
+                          </button>
+                        )}
+                        {onManageSchoolYears && (
+                          <button
+                            type="button"
+                            onClick={() => { onManageSchoolYears(); setIsSettingsOpen(false); }}
+                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Calendar size={14} /></span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">School Year</p>
+                              <p className="text-[11px] text-slate-400 truncate">Terms &amp; locking</p>
+                            </div>
+                          </button>
+                        )}
+                        {onManageCalendar && (
+                          <button
+                            type="button"
+                            onClick={() => { onManageCalendar(); setIsSettingsOpen(false); }}
+                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Calendar size={14} /></span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">School Calendar</p>
+                              <p className="text-[11px] text-slate-400 truncate">Days &amp; vacations</p>
+                            </div>
+                          </button>
+                        )}
+                        {onShowFeedbackDashboard && (
+                          <button
+                            type="button"
+                            onClick={() => { onShowFeedbackDashboard(); setIsSettingsOpen(false); }}
+                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Sparkles size={14} /></span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">Feedback</p>
+                              <p className="text-[11px] text-slate-400 truncate">Dashboard &amp; logs</p>
+                            </div>
+                          </button>
+                        )}
+                        {onOpenThemeModal && (
+                          <button
+                            type="button"
+                            onClick={() => { onOpenThemeModal(); setIsSettingsOpen(false); }}
+                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                          >
+                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Palette size={14} /></span>
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold text-slate-800 truncate">Themes</p>
+                              <p className="text-[11px] text-slate-400 truncate">Appearance setup</p>
+                            </div>
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  </>
+                )}
+              </div>
+            </>
+          )}
+        </nav>
 
-           {/* Keep Verify Students button separate for Advisers */}
-           {user?.role === 'teacher' && onShowPurchaseRequests && (
-              <button
-                type="button"
-                onClick={onShowPurchaseRequests}
-                className="bg-emerald-600 hover:bg-emerald-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition-colors flex items-center gap-1.5 shadow-sm cursor-pointer whitespace-nowrap"
-                title="Submit and track your Purchase Requests (PR) for AO / ADAS / PO approval"
-              >
-                 <FileText size={14} /> <span className="hidden sm:inline">Purchase Request</span>
-                 <span className="sm:hidden">PR</span>
-              </button>
-           )}
-           {user?.role === 'teacher' && isAnySectionAdviser && onManageUsers && (
-              <button onClick={onManageUsers} className="bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-3 py-2 rounded-lg transition-colors flex items-center gap-2 shadow-sm">
-                 Verify Students
-                 {pendingUsersCount > 0 && (
-                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-[10px] font-bold text-white">
-                     {pendingUsersCount}
-                   </span>
-                 )}
-              </button>
-           )}
+        {/* Right: Mobile Menu + Scan ID + Account + Logout */}
+        <div className="flex items-center gap-2 shrink-0">
+          <div className="relative lg:hidden">
+            <button
+              type="button"
+              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition-colors cursor-pointer"
+              aria-label="Open menu"
+            >
+              <Menu size={16} />
+              <span className="hidden sm:inline">Menu</span>
+            </button>
 
-           <button 
-             onClick={() => setShowProfile(!showProfile)} 
-             className="flex items-center gap-2.5 p-1.5 pr-3 bg-white hover:bg-slate-50 border border-slate-200 rounded-xl transition-all shadow-sm group"
-           >
-             <div className="w-8 h-8 rounded-lg bg-indigo-50 flex items-center justify-center text-indigo-600 group-hover:bg-indigo-100 transition-colors shrink-0">
-               <User size={16} />
-             </div>
-             <div className="flex flex-col items-start min-w-[80px] max-w-[120px] hidden sm:flex">
-                <p className="text-xs font-semibold text-slate-700 leading-tight truncate w-full" title={user?.displayName || ''}>
-                  {user?.displayName}
-                </p>
-                <div className="flex items-center gap-1 mt-0.5 w-full">
-                  <p className="text-[10px] text-slate-500 font-medium truncate">{user?.role?.replace('_', ' ')}</p>
+            {isSettingsOpen && (
+              <>
+                <div className="fixed inset-0 z-40" onClick={() => setIsSettingsOpen(false)} />
+                <div className="absolute right-0 mt-2 w-64 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5">
+                  {(isMainAdmin || user?.role === 'system_admin') && !!globalSettings?.finalizationDeadline && (
+                    <button
+                      type="button"
+                      onClick={() => { setShowRequestsModal(true); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2"><AlertTriangle size={14} className="text-amber-500" /> Unfinalize Requests</span>
+                      {pendingRequests.length > 0 && <span className="text-rose-600 font-semibold tabular-nums">{pendingRequests.length}</span>}
+                    </button>
+                  )}
+                  {user?.role === 'teacher' && onShowPurchaseRequests && (
+                    <button
+                      type="button"
+                      onClick={() => { onShowPurchaseRequests(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <FileText size={14} className="text-emerald-600" /> Purchase Requests
+                    </button>
+                  )}
+                  {((user?.role === 'admin' || user?.role === 'system_admin') || (user?.role === 'teacher' && isAnySectionAdviser)) && onManageUsers && (
+                    <button
+                      type="button"
+                      onClick={() => { onManageUsers(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <span className="flex items-center gap-2"><Users size={14} className="text-slate-400" /> {user?.role === 'teacher' ? 'Verify Students' : 'Manage Users'}</span>
+                      {pendingUsersCount > 0 && <span className="text-rose-600 font-semibold tabular-nums">{pendingUsersCount}</span>}
+                    </button>
+                  )}
+                  {(user?.role === 'admin' || user?.role === 'system_admin') && onManageSchools && (
+                    <button
+                      type="button"
+                      onClick={() => { onManageSchools(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Building size={14} className="text-slate-400" /> Manage School
+                    </button>
+                  )}
+                  {user?.role === 'admin' && onManageSchoolYears && (
+                    <button
+                      type="button"
+                      onClick={() => { onManageSchoolYears(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Calendar size={14} className="text-slate-400" /> School Year
+                    </button>
+                  )}
+                  {user?.role === 'admin' && onManageCalendar && (
+                    <button
+                      type="button"
+                      onClick={() => { onManageCalendar(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Calendar size={14} className="text-slate-400" /> School Calendar
+                    </button>
+                  )}
+                  {user?.role === 'system_admin' && !!globalSettings?.finalizationDeadline && !isEntireSchoolFinalized && !isSchoolDbFinalized && (
+                    <button
+                      type="button"
+                      onClick={() => { handleFinalizeEntireSchool(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                    >
+                      <CheckCircle size={14} /> Finalize Entire School
+                    </button>
+                  )}
+                  {user?.role === 'admin' && onShowFeedbackDashboard && (
+                    <button
+                      type="button"
+                      onClick={() => { onShowFeedbackDashboard(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Sparkles size={14} className="text-slate-400" /> Feedback Dashboard
+                    </button>
+                  )}
+                  {user?.role === 'admin' && onOpenThemeModal && (
+                    <button
+                      type="button"
+                      onClick={() => { onOpenThemeModal(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                    >
+                      <Palette size={14} className="text-slate-400" /> Appearance &amp; Themes
+                    </button>
+                  )}
                 </div>
-             </div>
-           </button>
-           
-           <div className="w-px h-6 bg-slate-200 mx-1"></div>
-           
-           <button onClick={onLogout} className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 p-2 rounded-lg transition-all" title="Sign Out">
-              <LogOut size={18} />
-           </button>
+              </>
+            )}
+          </div>
+
+          {onScanID && (
+            <button
+              type="button"
+              onClick={onScanID}
+              className="inline-flex items-center gap-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+            >
+              <QrCode size={15} />
+              <span>Scan ID</span>
+            </button>
+          )}
+
+          <span className="h-5 w-px bg-slate-700 shrink-0 hidden sm:block" aria-hidden="true" />
+
+          <button
+            type="button"
+            onClick={() => setShowProfile(!showProfile)}
+            className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            title={user?.displayName || 'Profile'}
+          >
+            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center shrink-0">
+              <User size={16} />
+            </div>
+            <div className="hidden md:flex flex-col items-start max-w-[140px]">
+              <span className="text-xs font-semibold text-white leading-tight truncate w-full">
+                {user?.displayName}
+              </span>
+              <span className="text-[11px] text-slate-400 leading-tight truncate w-full capitalize">
+                {user?.role?.replace('_', ' ')}
+              </span>
+            </div>
+          </button>
+
+          <button
+            type="button"
+            onClick={onLogout}
+            className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+            title="Sign Out"
+            aria-label="Sign Out"
+          >
+            <LogOut size={18} />
+          </button>
         </div>
       </header>
 
@@ -34987,6 +35020,7 @@ function AdminUsersView({
   const [editUserName, setEditUserName] = useState("");
   const [editUserRole, setEditUserRole] = useState<UserProfile['role']>("teacher");
   const [editUserDesignation, setEditUserDesignation] = useState<AdminDesignation>("ADAS");
+  const [editUserDtrId, setEditUserDtrId] = useState("");
   const [editUserError, setEditUserError] = useState<string | null>(null);
   const [editUserLoading, setEditUserLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
@@ -35534,7 +35568,11 @@ function AdminUsersView({
     setEditUserError(null);
     try {
       const canChangeRole = currentUser.role === 'admin' || currentUser.role === 'system_admin';
+      const effectiveRole = canChangeRole ? editUserRole : userToEdit.role;
       const payload: Record<string, any> = { displayName: editUserName.trim() };
+      if (effectiveRole !== 'student') {
+        payload.dtrId = editUserDtrId.trim().slice(0, 64);
+      }
       if (canChangeRole) {
         payload.role = editUserRole;
         if (editUserRole === 'admin_staff') {
@@ -35602,6 +35640,23 @@ function AdminUsersView({
                     autoFocus
                   />
                 </div>
+                {((currentUser.role === 'admin' || currentUser.role === 'system_admin') ? editUserRole : userToEdit.role) !== 'student' && (
+                  <div>
+                    <label htmlFor="editUserDtrIdAdmin" className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1.5">DTR ID (Biometric / Employee ID)</label>
+                    <input
+                      id="editUserDtrIdAdmin"
+                      type="text"
+                      maxLength={64}
+                      value={editUserDtrId}
+                      onChange={(e) => setEditUserDtrId(e.target.value)}
+                      placeholder="e.g. 1029384"
+                      className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all font-mono font-semibold text-slate-800 placeholder-slate-300"
+                    />
+                    <p className="text-[11px] text-slate-500 mt-1">
+                      Auto-populates this user&apos;s Daily Time Record (DTR) from uploaded biometric files.
+                    </p>
+                  </div>
+                )}
                 {(currentUser.role === 'admin' || currentUser.role === 'system_admin') && (
                   <div>
                     <label htmlFor="editUserRoleAdmin" className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1.5">Assigned Role</label>
@@ -36939,36 +36994,37 @@ function AdminUsersView({
         </div>
       )}
 
-      <nav className="bg-white border-b border-slate-200 px-8 py-5 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-        <div className="flex items-center gap-4">
+      <nav className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-sm w-full">
+        <div className="flex items-center gap-3.5 min-w-0">
           <button 
             onClick={onBack}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all"
+            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all cursor-pointer shrink-0"
+            title="Back"
           >
             <ChevronLeft size={20} />
           </button>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">User Management</h1>
-            <p className="text-slate-500 text-xs font-medium uppercase tracking-wider mt-0.5">Access control and role assignment</p>
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">User Management</h1>
+            <p className="text-slate-500 text-[11px] font-medium uppercase tracking-wider mt-0.5 truncate">Access control, roles, and DTR ID assignments</p>
           </div>
         </div>
 
         {(currentUser.role === 'system_admin' || currentUser.role === 'admin') && (
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             <button 
               onClick={() => {
                 setLogsActiveTab('orphans');
                 setShowLogsDialog(true);
               }}
-              className="flex items-center gap-2 px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] uppercase tracking-wider rounded-xl transition-all border border-slate-200 min-h-[40px] shadow-sm cursor-pointer"
+              className="flex items-center gap-2 px-3.5 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold text-[10px] uppercase tracking-wider rounded-xl transition-all border border-slate-200 min-h-[38px] shadow-sm cursor-pointer whitespace-nowrap"
             >
               <Terminal size={13} />
-              <span>View Logs & Unknowns</span>
+              <span>View Logs &amp; Unknowns</span>
             </button>
             <button 
               onClick={handleClearAllLogs}
               disabled={clearingLogs}
-              className="flex items-center gap-2 px-4 py-2 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-600 font-bold text-[10px] uppercase tracking-wider rounded-xl transition-all border border-rose-100 min-h-[40px] shadow-sm cursor-pointer"
+              className="flex items-center gap-2 px-3.5 py-2 bg-rose-50 hover:bg-rose-100 disabled:opacity-50 text-rose-600 font-bold text-[10px] uppercase tracking-wider rounded-xl transition-all border border-rose-100 min-h-[38px] shadow-sm cursor-pointer whitespace-nowrap"
             >
               {clearingLogs ? (
                  <>
@@ -36986,225 +37042,259 @@ function AdminUsersView({
         )}
       </nav>
 
-      <main className="p-8 max-w-6xl w-full mx-auto">
-        <div className="mb-8 flex flex-col md:flex-row items-center gap-4">
-          <div className="relative flex-1">
-            <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-            <input 
-              type="text"
-              placeholder="Search users..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-lg pl-11 pr-4 py-2.5 focus:ring-2 focus:ring-indigo-500/20 outline-none transition-all text-sm"
-            />
-          </div>
-          
-          <button 
-            onClick={() => setShowPendingOnly(!showPendingOnly)}
-            className={`flex items-center gap-2 px-4 py-2.5 rounded-lg text-xs font-semibold transition-all border ${
-              showPendingOnly 
-                ? 'bg-indigo-600 border-indigo-600 text-white' 
-                : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
-            }`}
-          >
-            <Bell size={14} />
-            <span>{showPendingOnly ? 'Showing Pending' : 'Review Requests'}</span>
-            {users.filter(u => u.approvalStatus === 'pending').length > 0 && (
-              <span className={`ml-1 px-1.5 py-0.5 rounded-md text-[10px] ${showPendingOnly ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-600'}`}>
-                {users.filter(u => u.approvalStatus === 'pending').length}
-              </span>
-            )}
-          </button>
-        </div>
+      <main className="px-4 sm:px-6 lg:px-8 py-6 w-full flex-1 flex flex-col gap-5">
+        {(() => {
+          const visibleUsers = users.filter(u => currentUser.role !== 'teacher' || u.role === 'student');
+          const pendingCount = visibleUsers.filter(u => (u.approvalStatus || 'pending') === 'pending').length;
+          const approvedCount = visibleUsers.filter(u => u.approvalStatus === 'approved').length;
+          const staffCount = visibleUsers.filter(u => ['teacher', 'admin_staff', 'school_head', 'guidance_designate', 'system_admin'].includes(u.role)).length;
+          const withDtrCount = visibleUsers.filter(u => u.role !== 'student' && Boolean((u.dtrId || '').trim())).length;
 
-        <div className="bg-white border border-slate-200 rounded-xl overflow-hidden shadow-sm">
-          <div className="overflow-x-auto max-h-[70vh] custom-scrollbar">
-            <table className="w-full text-left border-collapse">
-              <thead className="sticky top-0 z-30">
-                <tr className="bg-slate-50 border-b border-slate-200 text-slate-600 shadow-sm">
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider">User Details</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider">Role</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider">LRN</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider">School ID</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider">Status</th>
-                  <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-right">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-slate-100">
-              {loading ? (
-                <tr>
-                  <td colSpan={5} className="p-12 text-center text-xs font-semibold text-slate-400 uppercase tracking-widest">Loading Users...</td>
-                </tr>
-              ) : users.filter(u => {
-                const matchesSearch = searchTerm === "" || 
-                  (u.displayName?.toLowerCase().includes(searchTerm.toLowerCase()) || 
-                   u.email?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                   u.lrn?.toLowerCase().includes(searchTerm.toLowerCase()) ||
-                   (currentUser.role === 'system_admin' && u.schoolId?.toLowerCase().includes(searchTerm.toLowerCase())));
-                
-                const matchesPending = !showPendingOnly || u.approvalStatus === 'pending';
-                
-                return matchesSearch && matchesPending;
-              }).length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="px-6 py-20">
-                    <div className="flex flex-col items-center justify-center p-8 text-center">
-                      <div className="size-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <User size={24} className="text-slate-300" />
-                      </div>
-                      <div>
-                        <h2 className="text-lg font-semibold text-slate-800">No Users Found</h2>
-                        <p className="text-slate-500 text-sm max-w-sm mx-auto mt-1">There are no users matching your criteria.</p>
-                      </div>
-                    </div>
-                  </td>
-                </tr>
-              ) : (
-                users.map((u, idx) => {
-                  const canManage = currentUser.role === 'admin' || 
-                                    (currentUser.role === 'system_admin' && u.role !== 'system_admin' && u.role !== 'admin') ||
-                                    (currentUser.role === 'teacher' && isAnySectionAdviser && u.role === 'student');
-                  if (currentUser.role === 'teacher' && u.role !== 'student') return null;
-                  
-                  const colors = ['bg-blue-50 text-blue-600', 'bg-indigo-50 text-indigo-600', 'bg-slate-50 text-slate-600'];
-                  const avatarColor = colors[idx % colors.length];
+          const filteredUsers = visibleUsers.filter(u => {
+            const q = searchTerm.trim().toLowerCase();
+            const matchesSearch = q === "" ||
+              (u.displayName?.toLowerCase().includes(q) ||
+               u.email?.toLowerCase().includes(q) ||
+               u.lrn?.toLowerCase().includes(q) ||
+               u.dtrId?.toLowerCase().includes(q) ||
+               u.role?.toLowerCase().includes(q) ||
+               u.adminDesignation?.toLowerCase().includes(q) ||
+               ((currentUser.role === 'system_admin' || currentUser.role === 'admin') && u.schoolId?.toLowerCase().includes(q)));
+            const matchesPending = !showPendingOnly || (u.approvalStatus || 'pending') === 'pending';
+            return matchesSearch && matchesPending;
+          });
 
-                  const assignedSubjects = getAssignedSubjects(u.email);
-                  const adviserSections = sections.filter(sec => (sec.adviserEmail || "").trim().toLowerCase() === (u.email || "").trim().toLowerCase());
+          return (
+            <>
+              {/* Full-width summary strip */}
+              <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5 w-full">
+                <div className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 shadow-sm">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Total Users</p>
+                  <p className="text-2xl font-black text-slate-900 mt-0.5 tabular-nums">{visibleUsers.length}</p>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 shadow-sm">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-amber-600">Pending Approval</p>
+                  <p className="text-2xl font-black text-amber-700 mt-0.5 tabular-nums">{pendingCount}</p>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 shadow-sm">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-emerald-600">Approved Accounts</p>
+                  <p className="text-2xl font-black text-emerald-700 mt-0.5 tabular-nums">{approvedCount}</p>
+                </div>
+                <div className="bg-white border border-slate-200 rounded-xl px-4 py-3.5 shadow-sm">
+                  <p className="text-[10px] font-bold uppercase tracking-wider text-indigo-600">
+                    {currentUser.role === 'teacher' ? 'Students' : 'DTR ID Assigned'}
+                  </p>
+                  <p className="text-2xl font-black text-indigo-700 mt-0.5 tabular-nums">
+                    {currentUser.role === 'teacher' ? visibleUsers.length : `${withDtrCount} / ${staffCount}`}
+                  </p>
+                </div>
+              </div>
 
-                  return (
-                  <tr key={u.uid} className="hover:bg-slate-50/50 transition-all border-b border-slate-100 last:border-0">
-                    <td className="px-6 py-4">
-                      <div className="flex items-start gap-3">
-                         <div className={`w-8 h-8 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${avatarColor}`}>
-                           {u.displayName ? u.displayName.charAt(0).toUpperCase() : u.email.charAt(0).toUpperCase()}
-                         </div>
-                         <div className="flex-1 min-w-0">
-                            <p className="font-semibold text-slate-800 text-sm leading-tight truncate">{u.displayName || 'Unknown'}</p>
-                            <p className="text-xs text-slate-500 mt-0.5 truncate">
-                              {u.email === 'jessiemangabo@gmail.com' && currentUser.email !== 'jessiemangabo@gmail.com' 
-                                ? 'Hidden (Owner)' : u.email}
-                            </p>
-                            
-                            {/* Visual Indicator of assignments directly in modal */}
-                            {(adviserSections.length > 0 || assignedSubjects.length > 0) && (
-                              <button
-                                onClick={() => setViewingAssignmentsUser(u)}
-                                className="mt-2 flex items-center gap-1.5 text-[9px] font-black uppercase tracking-wider bg-indigo-50 border border-indigo-100 hover:bg-slate-100/80 active:scale-[98%] text-indigo-700 px-2.5 py-1 rounded-lg transition-all cursor-pointer shadow-sm"
-                              >
-                                <span className="size-1.5 bg-indigo-500 rounded-full animate-ping shrink-0" />
-                                <span>Show Lodged Assignments ({adviserSections.length + assignedSubjects.length})</span>
-                              </button>
-                            )}
+              {/* Search & filter toolbar */}
+              <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full">
+                <div className="relative flex-1">
+                  <Search className="absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
+                  <input 
+                    type="text"
+                    placeholder="Search by name, email, role, DTR ID, LRN, or school ID..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none transition-all text-sm"
+                  />
+                </div>
+                <div className="flex items-center gap-2 shrink-0">
+                  <span className="text-xs font-semibold text-slate-500 whitespace-nowrap tabular-nums px-1">
+                    {filteredUsers.length} shown
+                  </span>
+                  <button 
+                    onClick={() => setShowPendingOnly(!showPendingOnly)}
+                    className={`flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-semibold transition-all border whitespace-nowrap cursor-pointer ${
+                      showPendingOnly 
+                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm' 
+                        : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
+                    }`}
+                  >
+                    <Bell size={14} />
+                    <span>{showPendingOnly ? 'Showing Pending' : 'Review Requests'}</span>
+                    {pendingCount > 0 && (
+                      <span className={`ml-0.5 px-1.5 py-0.5 rounded-md text-[10px] font-bold tabular-nums ${showPendingOnly ? 'bg-white/20 text-white' : 'bg-rose-50 text-rose-600'}`}>
+                        {pendingCount}
+                      </span>
+                    )}
+                  </button>
+                </div>
+              </div>
 
-                            {u.role === 'teacher' && (adviserSections.length > 0 || assignedSubjects.length > 0) && (
-                              <div className="mt-2.5 space-y-1 max-w-sm">
-                                {adviserSections.length > 0 && (
-                                  <div className="flex flex-wrap items-center gap-1">
-                                    <span className="text-[8.5px] font-extrabold uppercase text-slate-400 tracking-wider">Advisory:</span>
-                                    {adviserSections.map(sec => (
-                                      <span key={sec.id} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-100 text-[9px] font-bold">
-                                        🏫 {sec.name}
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                                {assignedSubjects.length > 0 && (
-                                  <div className="flex flex-wrap items-center gap-1">
-                                    <span className="text-[8.5px] font-extrabold uppercase text-slate-400 tracking-wider">Loads:</span>
-                                    {assignedSubjects.map(sub => {
-                                      const sec = sectionMap.get(sub.sectionId || '');
-                                      const secLabel = sec ? ` (${sec.name})` : '';
-                                      return (
-                                        <span key={`${sub.id}-${sub.sectionId || ''}`} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-indigo-50 text-indigo-800 border border-indigo-100 text-[9px] font-bold">
-                                          📖 {sub.name}{secLabel}
-                                        </span>
-                                      );
-                                    })}
-                                  </div>
-                                )}
+              {/* Full-width table */}
+              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm w-full flex-1">
+                <div className="overflow-x-auto max-h-[calc(100vh-280px)] min-h-[360px] custom-scrollbar">
+                  <table className="w-full text-left border-collapse">
+                    <thead className="sticky top-0 z-30">
+                      <tr className="bg-slate-50 border-b border-slate-200 text-slate-600">
+                        <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider min-w-[260px]">User Details</th>
+                        <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">Role</th>
+                        <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">DTR ID</th>
+                        <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">LRN</th>
+                        <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">School ID</th>
+                        <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider whitespace-nowrap">Status</th>
+                        <th className="px-5 py-3.5 text-[11px] font-bold uppercase tracking-wider text-right whitespace-nowrap">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-slate-100">
+                      {loading ? (
+                        <tr>
+                          <td colSpan={7} className="p-12 text-center text-xs font-semibold text-slate-400 uppercase tracking-widest">Loading Users...</td>
+                        </tr>
+                      ) : filteredUsers.length === 0 ? (
+                        <tr>
+                          <td colSpan={7} className="px-6 py-20">
+                            <div className="flex flex-col items-center justify-center p-8 text-center">
+                              <div className="size-12 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
+                                <User size={24} className="text-slate-300" />
                               </div>
-                            )}
-                         </div>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1 items-start">
-                        <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${u.role === 'admin_staff' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-600'}`}>{u.role.replace('_', ' ')}</span>
-                        {u.role === 'admin_staff' && u.adminDesignation && (
-                          <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[9px] font-black uppercase tracking-wider">{u.adminDesignation}</span>
-                        )}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-slate-500 font-mono text-[10px] uppercase font-bold">{u.lrn || '—'}</span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <span className="text-slate-500 font-mono text-[10px] uppercase font-medium">{u.schoolId || '—'}</span>
-                    </td>
-                    <td className="px-6 py-4">
-                      <div className="flex flex-col gap-1">
-                        <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider w-fit ${
-                          u.approvalStatus === 'approved' ? 'bg-emerald-50 text-emerald-600' :
-                          u.approvalStatus === 'rejected' ? 'bg-rose-50 text-rose-600' :
-                          'bg-amber-50 text-amber-600'
-                        }`}>
-                          {u.approvalStatus || 'pending'}
-                        </span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-right">
-                      <div className="flex items-center justify-end gap-2 text-right">
-                        {u.role !== 'admin' && u.email !== 'jessiemangabo@gmail.com' && canManage && (
-                          <div className="flex items-center gap-1">
-                            {u.approvalStatus !== 'approved' && (
-                              <button 
-                                onClick={() => changeStatus(u, 'approved')}
-                                className="text-emerald-600 hover:bg-emerald-50 px-3 py-1.5 font-bold text-xs rounded-lg transition-colors"
-                              >
-                                Approve
-                              </button>
-                            )}
-                            {u.approvalStatus !== 'rejected' && (
-                              <button 
-                                onClick={() => changeStatus(u, 'rejected')}
-                                className="text-slate-400 hover:text-rose-600 hover:bg-rose-50 px-3 py-1.5 font-bold text-xs rounded-lg transition-colors"
-                              >
-                                Reject
-                              </button>
-                            )}
-                            <button
-                              onClick={() => {
-                                setUserToEdit(u);
-                                setEditUserName(u.displayName || '');
-                                setEditUserRole(u.role);
-                                setEditUserDesignation(u.adminDesignation || 'ADAS');
-                                setEditUserError(null);
-                              }}
-                              className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors"
-                              title="Edit User Role & Profile"
-                            >
-                              <Edit size={14} />
-                            </button>
-                            <button
-                              onClick={() => setUserToDelete(u)}
-                              className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors"
-                              title="Delete User"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    </td>
-                  </tr>
-                  );
-                })
-              )}
-              </tbody>
-            </table>
-          </div>
-        </div>
+                              <div>
+                                <h2 className="text-lg font-semibold text-slate-800">No Users Found</h2>
+                                <p className="text-slate-500 text-sm max-w-sm mx-auto mt-1">There are no users matching your criteria.</p>
+                              </div>
+                            </div>
+                          </td>
+                        </tr>
+                      ) : (
+                        filteredUsers.map((u, idx) => {
+                          const canManage = currentUser.role === 'admin' || 
+                                            (currentUser.role === 'system_admin' && u.role !== 'system_admin' && u.role !== 'admin') ||
+                                            (currentUser.role === 'teacher' && isAnySectionAdviser && u.role === 'student');
+                          
+                          const colors = ['bg-blue-50 text-blue-600', 'bg-indigo-50 text-indigo-600', 'bg-slate-100 text-slate-600'];
+                          const avatarColor = colors[idx % colors.length];
+
+                          const assignedSubjects = getAssignedSubjects(u.email);
+                          const adviserSections = sections.filter(sec => (sec.adviserEmail || "").trim().toLowerCase() === (u.email || "").trim().toLowerCase());
+
+                          return (
+                            <tr key={u.uid} className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-0">
+                              <td className="px-5 py-3.5 align-top">
+                                <div className="flex items-start gap-3">
+                                  <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${avatarColor}`}>
+                                    {u.displayName ? u.displayName.charAt(0).toUpperCase() : u.email.charAt(0).toUpperCase()}
+                                  </div>
+                                  <div className="flex-1 min-w-0">
+                                    <p className="font-semibold text-slate-800 text-sm leading-tight truncate">{u.displayName || 'Unknown'}</p>
+                                    <p className="text-xs text-slate-500 mt-0.5 truncate">
+                                      {u.email === 'jessiemangabo@gmail.com' && currentUser.email !== 'jessiemangabo@gmail.com' 
+                                        ? 'Hidden (Owner)' : u.email}
+                                    </p>
+
+                                    {(adviserSections.length > 0 || assignedSubjects.length > 0) && (
+                                      <button
+                                        onClick={() => setViewingAssignmentsUser(u)}
+                                        className="mt-2 inline-flex items-center gap-1.5 text-[9.5px] font-bold uppercase tracking-wider bg-indigo-50 border border-indigo-100 hover:bg-indigo-100/70 text-indigo-700 px-2.5 py-1 rounded-lg transition-all cursor-pointer"
+                                      >
+                                        <span>View Assignments ({adviserSections.length + assignedSubjects.length})</span>
+                                      </button>
+                                    )}
+
+                                    {u.role === 'teacher' && adviserSections.length > 0 && (
+                                      <div className="mt-2 flex flex-wrap items-center gap-1">
+                                        <span className="text-[8.5px] font-extrabold uppercase text-slate-400 tracking-wider">Advisory:</span>
+                                        {adviserSections.map(sec => (
+                                          <span key={sec.id} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-100 text-[9.5px] font-bold">
+                                            {sec.name}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-5 py-3.5 align-top whitespace-nowrap">
+                                <div className="flex flex-col gap-1 items-start">
+                                  <span className={`px-2.5 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider ${u.role === 'admin_staff' ? 'bg-sky-100 text-sky-700' : 'bg-slate-100 text-slate-600'}`}>{u.role.replace('_', ' ')}</span>
+                                  {u.role === 'admin_staff' && u.adminDesignation && (
+                                    <span className="px-2 py-0.5 bg-indigo-50 text-indigo-700 border border-indigo-200 rounded text-[9px] font-black uppercase tracking-wider">{u.adminDesignation}</span>
+                                  )}
+                                </div>
+                              </td>
+                              <td className="px-5 py-3.5 align-top whitespace-nowrap">
+                                {u.role === 'student' ? (
+                                  <span className="text-slate-300 text-xs">—</span>
+                                ) : u.dtrId ? (
+                                  <span className="text-slate-800 font-mono text-xs font-bold bg-violet-50 border border-violet-200 px-2 py-0.5 rounded-md">{u.dtrId}</span>
+                                ) : (
+                                  <span className="text-slate-400 text-[11px] italic">Not set</span>
+                                )}
+                              </td>
+                              <td className="px-5 py-3.5 align-top whitespace-nowrap">
+                                <span className="text-slate-600 font-mono text-xs font-semibold">{u.lrn || '—'}</span>
+                              </td>
+                              <td className="px-5 py-3.5 align-top whitespace-nowrap">
+                                <span className="text-slate-600 font-mono text-xs font-medium">{u.schoolId || '—'}</span>
+                              </td>
+                              <td className="px-5 py-3.5 align-top whitespace-nowrap">
+                                <span className={`px-2 py-0.5 rounded-md text-[10px] font-bold uppercase tracking-wider w-fit inline-block ${
+                                  u.approvalStatus === 'approved' ? 'bg-emerald-50 text-emerald-700 border border-emerald-200/70' :
+                                  u.approvalStatus === 'rejected' ? 'bg-rose-50 text-rose-700 border border-rose-200/70' :
+                                  'bg-amber-50 text-amber-700 border border-amber-200/70'
+                                }`}>
+                                  {u.approvalStatus || 'pending'}
+                                </span>
+                              </td>
+                              <td className="px-5 py-3.5 align-top text-right whitespace-nowrap">
+                                <div className="flex items-center justify-end gap-1">
+                                  {u.role !== 'admin' && u.email !== 'jessiemangabo@gmail.com' && canManage && (
+                                    <>
+                                      {u.approvalStatus !== 'approved' && (
+                                        <button 
+                                          onClick={() => changeStatus(u, 'approved')}
+                                          className="text-emerald-600 hover:bg-emerald-50 px-2.5 py-1.5 font-bold text-xs rounded-lg transition-colors cursor-pointer"
+                                        >
+                                          Approve
+                                        </button>
+                                      )}
+                                      {u.approvalStatus !== 'rejected' && (
+                                        <button 
+                                          onClick={() => changeStatus(u, 'rejected')}
+                                          className="text-slate-500 hover:text-rose-600 hover:bg-rose-50 px-2.5 py-1.5 font-bold text-xs rounded-lg transition-colors cursor-pointer"
+                                        >
+                                          Reject
+                                        </button>
+                                      )}
+                                      <button
+                                        onClick={() => {
+                                          setUserToEdit(u);
+                                          setEditUserName(u.displayName || '');
+                                          setEditUserRole(u.role);
+                                          setEditUserDesignation(u.adminDesignation || 'ADAS');
+                                          setEditUserDtrId(u.dtrId || '');
+                                          setEditUserError(null);
+                                        }}
+                                        className="p-2 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                                        title="Edit User Role & Profile"
+                                      >
+                                        <Edit size={15} />
+                                      </button>
+                                      <button
+                                        onClick={() => setUserToDelete(u)}
+                                        className="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
+                                        title="Delete User"
+                                      >
+                                        <Trash2 size={15} />
+                                      </button>
+                                    </>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          );
+                        })
+                      )}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </>
+          );
+        })()}
       </main>
     </div>
   );
@@ -37972,8 +38062,21 @@ function ProfileView({ userProfile, onUpdate, onBack, onOpenThemeModal }: { user
   const [editForm, setEditForm] = useState({
     displayName: userProfile.displayName || '',
     schoolId: userProfile.schoolId || '',
+    dtrId: userProfile.dtrId || '',
   });
+  const [inlineDtrId, setInlineDtrId] = useState(userProfile.dtrId || '');
+  const [savingDtrId, setSavingDtrId] = useState(false);
+  const [dtrIdFeedback, setDtrIdFeedback] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    setEditForm({
+      displayName: userProfile.displayName || '',
+      schoolId: userProfile.schoolId || '',
+      dtrId: userProfile.dtrId || '',
+    });
+    setInlineDtrId(userProfile.dtrId || '');
+  }, [userProfile.displayName, userProfile.schoolId, userProfile.dtrId]);
 
   useEffect(() => {
     const fetchSchool = async () => {
@@ -37996,17 +38099,55 @@ function ProfileView({ userProfile, onUpdate, onBack, onOpenThemeModal }: { user
   const handleSave = async () => {
     setLoading(true);
     try {
-      const updatedProfile = { ...userProfile, ...editForm };
+      const normalizedDtrId = editForm.dtrId.trim().slice(0, 64);
+      const updatedProfile = {
+        ...userProfile,
+        displayName: editForm.displayName.trim(),
+        schoolId: editForm.schoolId,
+        dtrId: normalizedDtrId,
+      };
       await updateDoc(doc(db, 'users', userProfile.uid), {
-        displayName: editForm.displayName,
-        schoolId: editForm.schoolId
+        displayName: updatedProfile.displayName,
+        schoolId: updatedProfile.schoolId,
+        dtrId: normalizedDtrId,
       });
+      setInlineDtrId(normalizedDtrId);
       onUpdate(updatedProfile);
       setIsEditing(false);
     } catch (err) {
       console.error(err);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleSaveInlineDtrId = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    const normalizedDtrId = inlineDtrId.trim().slice(0, 64);
+    setSavingDtrId(true);
+    setDtrIdFeedback(null);
+    try {
+      await updateDoc(doc(db, 'users', userProfile.uid), {
+        dtrId: normalizedDtrId,
+      });
+      const updatedProfile = { ...userProfile, dtrId: normalizedDtrId };
+      onUpdate(updatedProfile);
+      setInlineDtrId(normalizedDtrId);
+      setDtrIdFeedback({
+        type: 'success',
+        text: normalizedDtrId
+          ? 'DTR ID saved. Your Daily Time Record will auto-populate from matching uploaded files.'
+          : 'DTR ID cleared.',
+      });
+      setTimeout(() => setDtrIdFeedback(null), 4000);
+    } catch (err: any) {
+      console.error('Error saving DTR ID:', err);
+      setDtrIdFeedback({
+        type: 'error',
+        text: err?.message || 'Unable to save DTR ID. Please try again.',
+      });
+    } finally {
+      setSavingDtrId(false);
     }
   };
 
@@ -38062,6 +38203,21 @@ function ProfileView({ userProfile, onUpdate, onBack, onOpenThemeModal }: { user
                 className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all font-medium text-slate-800"
               />
             </div>
+            <div>
+              <label htmlFor="editProfileDtrId" className="text-xs font-black text-slate-400 uppercase tracking-widest block mb-1.5">DTR ID (Biometric / Employee ID)</label>
+              <input
+                id="editProfileDtrId"
+                type="text"
+                maxLength={64}
+                value={editForm.dtrId}
+                onChange={(e) => setEditForm({ ...editForm, dtrId: e.target.value })}
+                placeholder="e.g. 1029384"
+                className="w-full bg-white border border-slate-200 rounded-xl px-4 py-3 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all font-mono font-semibold text-slate-800"
+              />
+              <p className="text-[11px] text-slate-500 mt-1.5">
+                Used to automatically match and populate your Daily Time Record (DTR) from the uploaded biometric attendance file.
+              </p>
+            </div>
           </div>
           <div className="flex gap-2">
             <button
@@ -38069,6 +38225,7 @@ function ProfileView({ userProfile, onUpdate, onBack, onOpenThemeModal }: { user
                 setEditForm({
                   displayName: userProfile.displayName || '',
                   schoolId: userProfile.schoolId || '',
+                  dtrId: userProfile.dtrId || '',
                 });
                 setIsEditing(false);
               }}
@@ -38122,6 +38279,50 @@ function ProfileView({ userProfile, onUpdate, onBack, onOpenThemeModal }: { user
                   <p className="text-lg font-bold text-slate-900 mt-1 capitalize">{userProfile.role.replace('_', ' ')}</p>
                 </div>
               </div>
+
+              <form onSubmit={handleSaveInlineDtrId} className="flex items-start gap-5">
+                <div className="p-4 bg-violet-50 text-violet-600 rounded-2xl shrink-0 mt-0.5">
+                  <Fingerprint size={24} />
+                </div>
+                <div className="flex-1 min-w-0">
+                  <label htmlFor="profileDtrIdInput" className="text-xs font-semibold text-slate-500 block">
+                    DTR ID (Biometric / Employee ID)
+                  </label>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    <input
+                      id="profileDtrIdInput"
+                      type="text"
+                      maxLength={64}
+                      value={inlineDtrId}
+                      onChange={(e) => {
+                        setInlineDtrId(e.target.value);
+                        if (dtrIdFeedback) setDtrIdFeedback(null);
+                      }}
+                      placeholder="Enter your DTR ID (e.g. 1029384)"
+                      className="flex-1 min-w-0 bg-white border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-mono font-semibold text-slate-800 focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all"
+                    />
+                    <button
+                      type="submit"
+                      disabled={savingDtrId || inlineDtrId.trim() === (userProfile.dtrId || '').trim()}
+                      className="px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-200 disabled:text-slate-400 disabled:cursor-not-allowed text-white text-xs font-bold shrink-0 flex items-center gap-1.5 transition-all cursor-pointer"
+                    >
+                      {savingDtrId ? <Loader2 size={14} className="animate-spin" /> : 'Save'}
+                    </button>
+                  </div>
+                  <p className="text-[11px] text-slate-500 mt-1.5 leading-snug">
+                    Automatically populates your Daily Time Record (DTR) based on the uploaded attendance file.
+                  </p>
+                  {dtrIdFeedback && (
+                    <p
+                      className={`text-[11px] font-semibold mt-1.5 ${
+                        dtrIdFeedback.type === 'success' ? 'text-emerald-600' : 'text-rose-600'
+                      }`}
+                    >
+                      {dtrIdFeedback.text}
+                    </p>
+                  )}
+                </div>
+              </form>
             </div>
 
             <div className="space-y-8 md:border-l border-slate-100 md:pl-10">

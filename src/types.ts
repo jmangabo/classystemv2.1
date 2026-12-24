@@ -245,6 +245,7 @@ export interface UserProfile {
   adminDesignation?: AdminDesignation;
   displayName?: string;
   lrn?: string; // For student users to link to their record
+  dtrId?: string; // Biometric / DTR employee ID for auto-loading Daily Time Records
   schoolId?: string;
   approvalStatus?: 'pending' | 'approved' | 'rejected';
   expiresAt?: string;
@@ -485,13 +486,35 @@ export interface SchoolFinanceAuditLog {
     | 'form_return'
     | 'form_delete'
     | 'form_fulfillment_update'
-    | 'assignment_update';
+    | 'assignment_update'
+    | 'audit_clear_request'
+    | 'audit_clear_approved'
+    | 'audit_clear_rejected';
   formType?: string;
   referenceNo?: string;
   details: string;
   performedByEmail: string;
   performedByName: string;
   timestamp: string;
+}
+
+export interface SchoolFinanceAuditClearRequest {
+  id: string;
+  schoolId: string;
+  status: 'Pending' | 'Approved' | 'Rejected';
+  reason: string;
+  requestedLogCount: number;
+  clearedLogCount?: number;
+  requestedByUid: string;
+  requestedByEmail: string;
+  requestedByName: string;
+  requestedAt: string;
+  reviewedByUid?: string;
+  reviewedByEmail?: string;
+  reviewedByName?: string;
+  reviewedByRole?: string;
+  reviewRemarks?: string;
+  reviewedAt?: string;
 }
 
 // ==========================================
