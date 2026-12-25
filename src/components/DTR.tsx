@@ -3044,34 +3044,38 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
 
   return (
     <div className="w-full min-h-screen bg-slate-100">
-      {/* FULL-WIDTH OFFICIAL PAGE HEADER — matches standardized full-length header across pages */}
-      <header className="w-full bg-white border-b border-slate-200 px-6 md:px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40 print:hidden">
-        <div className="flex items-center gap-4 min-w-0 w-full md:w-auto">
-          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200 shrink-0">
-            <Clock size={20} className="stroke-[2.5]" />
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 print:hidden">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                title="Back to Sections"
+                aria-label="Back to Sections"
+              >
+                <ArrowLeft size={16} />
+              </button>
+            )}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Clock size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                Attendance &amp; Records
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Daily Time Record
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                DTR Workspace{school?.name ? ` · ${school.name}` : ""}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-3">
-              DAILY TIME RECORD
-              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
-            </h1>
-            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5 truncate">
-              DTR Workspace{school?.name ? ` • ${school.name}` : ""}
-            </p>
-          </div>
-        </div>
 
-        <div className="bg-slate-100 p-1 rounded-xl flex flex-wrap items-center justify-end gap-1.5 border border-slate-200/60 w-full md:w-auto shrink-0">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-            >
-              <ArrowLeft size={15} />
-              <span>Back to Sections</span>
-            </button>
-          )}
+          <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
           {isSystemAdmin && (
             <>
               <button
@@ -3115,6 +3119,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
               </button>
             </>
           )}
+        </div>
         </div>
       </header>
 

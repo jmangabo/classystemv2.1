@@ -1,8 +1,9 @@
 @import url('https://fonts.googleapis.com/css2?family=Caveat:wght@400;700&family=Dancing+Script:wght@400;700&family=Alex+Brush&family=Plus+Jakarta+Sans:ital,wght@0,300..800;1,300..800&family=JetBrains+Mono:ital,wght@0,400..700;1,400..700&family=Playfair+Display:ital,wght@0,400..800;1,400..800&display=swap');
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
 
 @theme {
-  --font-sans: "Plus Jakarta Sans", "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
   --font-serif: "Playfair Display", Georgia, serif;
   --font-signature: "Alex Brush", "Dancing Script", "Caveat", cursive;
@@ -10,16 +11,19 @@
 
 @layer base {
   :root {
-    --bg: #f8fafc;
+    --bg: #f6f7f9;
     --ink: #0f172a;
     --line: #e2e8f0;
     --accent: #4f46e5;
     --accent-hover: #4338ca;
     --accent-light: #e0e7ff;
-    --accent-ring: rgba(99, 102, 241, 0.25);
+    --accent-subtle: #eef2ff;
+    --accent-border: #c7d2fe;
+    --accent-text: #3730a3;
+    --accent-ring: rgba(79, 70, 229, 0.22);
     --surface: #ffffff;
     --surface-subtle: #f8fafc;
-    --border-radius: 1rem;
+    --border-radius: 0.875rem;
     --density-gap: 1rem;
     --density-padding: 0.75rem 1rem;
   }
@@ -278,18 +282,42 @@
 
   /* Dark Mode Styles */
   :root.dark {
-    --bg: #090d16;
+    --bg: #0a0f1c;
     --ink: #f1f5f9;
     --line: #1e293b;
     --surface: #111827;
-    --surface-subtle: #1f2937;
+    --surface-subtle: #182234;
     color-scheme: dark;
+  }
+
+  html {
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    text-rendering: optimizeLegibility;
   }
 
   body {
     background-color: var(--bg);
     color: var(--ink);
+    font-family: var(--font-sans);
     transition: background-color 0.2s ease, color 0.2s ease;
+  }
+
+  h1, h2, h3 {
+    text-wrap: balance;
+  }
+
+  table {
+    font-variant-numeric: tabular-nums;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+
+  button, a, select {
+    transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
@@ -346,6 +374,9 @@
 :root.dark .hover\:bg-slate-100:hover {
   background-color: #242f47;
 }
+:root.dark .hover\:bg-slate-200:hover {
+  background-color: #334155;
+}
 :root.dark .hover\:bg-rose-50:hover {
   background-color: rgba(244, 63, 94, 0.14);
 }
@@ -356,11 +387,21 @@
 :root.dark .hover\:text-slate-700:hover {
   color: #f8fafc;
 }
-:root.dark[data-theme-color] .bg-indigo-50 {
+:root.dark[data-theme-color] .bg-indigo-50,
+:root.dark[data-theme-color] .bg-indigo-50\/50 {
   background-color: color-mix(in srgb, var(--accent) 16%, transparent) !important;
 }
 :root.dark[data-theme-color] .text-indigo-700 {
   color: color-mix(in srgb, var(--accent) 45%, #ffffff) !important;
+}
+:root.dark .border-dashed.border-slate-300 {
+  border-color: #334155;
+}
+:root.dark .custom-scrollbar::-webkit-scrollbar-thumb {
+  background-color: #334155;
+}
+:root.dark .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+  background-color: #475569;
 }
 :root.dark input,
 :root.dark select,
@@ -376,11 +417,11 @@
 
 @layer components {
   .data-grid {
-    @apply border border-slate-200 bg-white shadow-sm rounded-xl overflow-hidden;
+    @apply border border-slate-200 bg-white rounded-xl overflow-hidden;
   }
 
   .data-header {
-    @apply bg-slate-50 border-b border-slate-200 p-3 font-sans text-[10px] uppercase tracking-widest text-slate-500 font-bold;
+    @apply bg-slate-50 border-b border-slate-200 p-3 font-sans text-[11px] uppercase tracking-wider text-slate-500 font-semibold;
   }
 
   .data-row {
@@ -392,7 +433,7 @@
   }
 
   .card-nav-active {
-    @apply bg-indigo-50 border border-indigo-100 text-indigo-700 shadow-sm;
+    @apply bg-indigo-50 text-indigo-700 font-semibold;
   }
 
   .card-nav-inactive {
@@ -400,23 +441,23 @@
   }
 
   .label-upper {
-    @apply text-[10px] uppercase font-bold tracking-widest opacity-70;
+    @apply text-[11px] uppercase font-semibold tracking-wider opacity-70;
   }
 
   .input-field {
-    @apply bg-white border border-slate-200 rounded-lg px-3 py-1.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all;
+    @apply bg-white border border-slate-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all;
   }
 
   .btn-tab {
-    @apply px-4 py-1.5 text-xs font-semibold rounded uppercase tracking-wider transition-all;
+    @apply px-4 py-1.5 text-xs font-semibold rounded-lg transition-all;
   }
 
   .btn-tab-active {
-    @apply bg-white shadow-sm text-slate-800 border border-slate-100;
+    @apply bg-white shadow-xs text-slate-900 border border-slate-200/80;
   }
 
   .btn-tab-inactive {
-    @apply text-slate-500 hover:bg-slate-100;
+    @apply text-slate-500 hover:bg-slate-100 hover:text-slate-800;
   }
 
   .custom-scrollbar::-webkit-scrollbar {
@@ -433,7 +474,7 @@
   }
 
   .sidebar-glow {
-    box-shadow: 0 0 20px rgba(99, 102, 241, 0.4);
+    box-shadow: 0 0 20px rgba(99, 102, 241, 0.25);
   }
 
   @media print {

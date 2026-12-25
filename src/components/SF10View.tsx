@@ -1101,22 +1101,25 @@ export function SF10View({
   if (!selectedStudentId || !selectedStudent) {
     return (
       <>
-        {/* Standardized Header */}
-        <div className="bg-white border-b border-slate-200 px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40 no-print">
-          <div className="flex items-center gap-5">
-             <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200">
-                <FileText size={20} />
-             </div>
-             <div>
-                <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-                   LEARNER'S ACADEMIC HISTORY
-                </h1>
-                <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">
-                   Section: {section.name} • JHS Grade {section.gradeLevel}
-                </p>
-             </div>
+        {/* Unified Page Header */}
+        <header className="sticky top-0 z-30 flex w-full shrink-0 flex-col justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900/95 no-print">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <FileText size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                School Form 10 (SF10)
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Learner&apos;s Academic History
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Section: {section.name} · Grade {section.gradeLevel}
+              </p>
+            </div>
           </div>
-        </div>
+        </header>
 
         <div className="p-8">
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
@@ -1157,20 +1160,23 @@ export function SF10View({
 
   return (
     <div className="bg-slate-50 min-h-screen">
-      {/* Standardized Header */}
-      <div className="bg-white border-b border-slate-200 px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40 no-print">
-        <div className="flex items-center gap-5">
-           <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200">
-              <FileText size={20} />
-           </div>
-           <div>
-              <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-                 LEARNER'S ACADEMIC HISTORY
-              </h1>
-              <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">
-                 {formatStudentName(selectedStudent)} ({selectedStudent.lrn})
-              </p>
-           </div>
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 flex w-full shrink-0 flex-col justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900/95 no-print">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <FileText size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              School Form 10 (SF10)
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              Learner&apos;s Academic History
+            </h1>
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+              {formatStudentName(selectedStudent)} ({selectedStudent.lrn})
+            </p>
+          </div>
         </div>
         
         <div className="flex items-center gap-3">
@@ -1216,7 +1222,7 @@ export function SF10View({
             Back
           </button>
         </div>
-      </div>
+      </header>
 
       <div ref={pdfRef} className="p-4 md:p-10 max-w-6xl mx-auto py-10 space-y-10 bg-white print:p-0">
         {/* Learner Info Card */}

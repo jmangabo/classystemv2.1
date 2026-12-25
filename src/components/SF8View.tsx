@@ -426,30 +426,37 @@ export function SF8View({ section, students, userProfile, activeSchoolYear }: SF
   return (
     <div className="space-y-8 animate-in fade-in duration-500 pb-20">
       <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden flex flex-col gap-0">
-        {/* Standardized Header */}
-        <div className="p-8 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-6 print:hidden sticky top-0 z-40 backdrop-blur-md">
-          <div className="flex items-center gap-5">
-            <div className="w-12 h-12 bg-rose-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-rose-200 border border-rose-500">
-               <Activity size={24} />
+        {/* Unified Page Header */}
+        <div className="sticky top-0 z-30 flex flex-col justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900/95 print:hidden">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Activity size={18} />
             </div>
-            <div>
-              <h2 className="text-2xl font-bold text-slate-800 tracking-tight">School Form 8 (Nutritional Status)</h2>
-              <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">Record and monitoring of Learner's Height, Weight and BMI</p>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                DepEd School Forms
+              </p>
+              <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                School Form 8 (Nutritional Status)
+              </h2>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Record and monitoring of Learner&apos;s Height, Weight, and BMI
+              </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
             {isAdmin && (
-              <div className="bg-white p-1.5 rounded-xl flex border border-slate-200 shadow-sm">
+              <div className="flex rounded-xl border border-slate-200/70 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
                  <button 
                    onClick={() => setViewType('section')}
-                   className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${viewType === 'section' ? 'bg-rose-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}
+                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${viewType === 'section' ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}`}
                  >
                    Adviser
                  </button>
                  <button 
                    onClick={() => setViewType('consolidated')}
-                   className={`px-4 py-2 rounded-lg text-[10px] font-black uppercase tracking-widest transition-all ${viewType === 'consolidated' ? 'bg-rose-600 text-white shadow-md' : 'text-slate-500 hover:text-slate-900'}`}
+                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${viewType === 'consolidated' ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}`}
                  >
                    School
                  </button>
@@ -457,16 +464,16 @@ export function SF8View({ section, students, userProfile, activeSchoolYear }: SF
             )}
             <button 
               onClick={handleExportPDF}
-              className="flex items-center gap-2 px-6 h-12 bg-rose-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-rose-100 hover:scale-105 transition-all active:scale-95"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              <FileText size={16} />
+              <FileText size={15} />
               PDF
             </button>
             <button 
               onClick={handleExportExcel}
-              className="flex items-center gap-2 px-6 h-12 bg-emerald-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-emerald-100 hover:scale-105 transition-all active:scale-95"
+              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
             >
-              <Download size={16} />
+              <Download size={15} />
               Excel
             </button>
           </div>

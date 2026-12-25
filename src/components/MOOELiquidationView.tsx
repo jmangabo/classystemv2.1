@@ -2321,36 +2321,38 @@ export function MOOELiquidationView({
 
   return (
     <div className="w-full min-h-screen bg-slate-50 font-sans pb-16">
-      {/* FULL-WIDTH OFFICIAL PAGE HEADER — matches standardized header style across pages */}
-      <header className="w-full bg-white border-b border-slate-200 px-6 md:px-10 py-5 flex flex-col lg:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40 print:hidden">
-        <div className="flex items-center gap-4 min-w-0 w-full lg:w-auto">
-          {onBack && (
-            <button
-              type="button"
-              onClick={onBack}
-              className="p-2 rounded-lg border border-slate-200 bg-white text-slate-600 hover:bg-slate-50 transition cursor-pointer shrink-0"
-              title="Back"
-            >
-              <ArrowLeft size={16} />
-            </button>
-          )}
-          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200 shrink-0">
-            <Landmark size={20} className="stroke-[2.5]" />
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 print:hidden">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            {onBack && (
+              <button
+                type="button"
+                onClick={onBack}
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                title="Back"
+                aria-label="Back"
+              >
+                <ArrowLeft size={16} />
+              </button>
+            )}
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Landmark size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                {isTeacherOnly ? 'Procurement Requests' : 'Finance & Liquidation'}
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                {isTeacherOnly ? 'My Purchase Requests (PR)' : 'DepEd MOOE & Financial Forms'}
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                {isTeacherOnly
+                  ? `Submit & track Purchase Requests for AO / ADAS / PO approval · SY ${activeSchoolYear}`
+                  : `Liquidation Reports, Disbursement Vouchers, Procurement & Budgets · SY ${activeSchoolYear}`}
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-3">
-              {isTeacherOnly ? 'MY PURCHASE REQUESTS (PR)' : 'DEPED MOOE & FINANCIAL FORMS'}
-              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">
-                {isTeacherOnly ? 'Teacher' : 'Official'}
-              </span>
-            </h1>
-            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5 truncate">
-              {isTeacherOnly
-                ? `Submit & track Purchase Requests for AO / ADAS / PO approval • SY ${activeSchoolYear}`
-                : `Liquidation Reports, Disbursement Vouchers, Procurement & Budgets • SY ${activeSchoolYear}`}
-            </p>
-          </div>
-        </div>
 
         {!isTeacherOnly && (
           <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/60 w-full lg:w-auto overflow-x-auto shrink-0">
@@ -2384,6 +2386,7 @@ export function MOOELiquidationView({
             })}
           </div>
         )}
+        </div>
       </header>
 
       {/* Toast Notification */}

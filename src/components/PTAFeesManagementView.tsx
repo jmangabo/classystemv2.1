@@ -2855,25 +2855,28 @@ export function PTAFeesManagementView({
 
   return (
     <div className="w-full space-y-0 pb-12 bg-slate-50 min-h-screen font-sans animate-fade-in" id="pta-fees-portal">
-      {/* 1. Official Page Header - matching the premium header style of other pages */}
-      <header className="bg-white border-b border-slate-200 px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40">
-        <div className="flex items-center gap-5">
-          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200 shrink-0">
-            <Coins size={20} className="stroke-[2.5]" />
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Coins size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                School Finance
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                PTA Fees &amp; Contributions
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Manage setups, collections, and audits for SY {activeSchoolYear}
+              </p>
+            </div>
           </div>
-          <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3">
-              PTA FEES & CONTRIBUTIONS
-              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
-            </h1>
-            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">
-              Manage setups, collections and audits for active SY {activeSchoolYear}
-            </p>
-          </div>
-        </div>
 
-        {/* Module Nav Toggles */}
-        <div className="bg-slate-100 p-1 rounded-xl flex items-center space-x-1 border border-slate-200/60 w-full md:w-auto overflow-x-auto shrink-0">
+          {/* Module Nav Toggles */}
+          <div className="flex w-full shrink-0 items-center space-x-1 overflow-x-auto rounded-xl border border-slate-200/60 bg-slate-100 p-1 lg:w-auto dark:border-slate-700 dark:bg-slate-800">
           {(isAdviserOfSelectedSection || (!initialSelectedSection && hasSchoolWidePtaAccess)) && (
             <button 
               onClick={() => setPtaTab('collection')}
@@ -2934,6 +2937,7 @@ export function PTAFeesManagementView({
             <Clock size={13} />
             Audit Log
           </button>
+          </div>
         </div>
       </header>
 

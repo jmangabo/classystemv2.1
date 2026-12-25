@@ -662,22 +662,22 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
   return (
     <div className={`p-1 md:p-4 bg-[#f8fafc] text-slate-900 font-sans min-h-screen ${isPrintFriendly ? "print-section bg-white p-0" : ""}`} id="sf7-container-root">
       {/* Top Controls: Hidden in Print */}
-      <div className="flex flex-col md:flex-row items-stretch md:items-center justify-between gap-4 mb-6 print:hidden">
-        <div>
-          <div className="flex items-center gap-2">
-            <span className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
-              <FileText size={20} />
-            </span>
-            <h1 className="text-xl md:text-2xl font-black text-slate-800 tracking-tight">
-              School Form 7 (SF7)
-            </h1>
-            <span className="text-[10px] bg-slate-200 text-slate-700 font-bold px-2 py-0.5 rounded-full uppercase tracking-wider">
-              Staff Loads & Program
-            </span>
+      <div className="mb-6 flex flex-col items-stretch justify-between gap-4 border-b border-slate-200/90 pb-4 md:flex-row md:items-center dark:border-slate-800 print:hidden">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <FileText size={18} />
           </div>
-          <p className="text-xs text-slate-500 mt-1">
-            School Staff Assignment and List of Personnel. Upload a Teacher's Program schedule spreadsheet or compile it manually.
-          </p>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              Staff Loads &amp; Program
+            </p>
+            <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">
+              School Form 7 (SF7)
+            </h2>
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+              Upload a Teacher&apos;s Program schedule spreadsheet or compile it manually.
+            </p>
+          </div>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">

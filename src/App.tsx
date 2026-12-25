@@ -238,8 +238,7 @@ function SectionYearEndBadge({ sectionId, schoolYear, globalSettings, isSectionF
 
   if (isFinalized) {
     return (
-      <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border flex items-center gap-1.5 shrink-0 shadow-sm transition-all bg-emerald-50 text-emerald-800 border-emerald-250">
-        <span className="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-pulse"></span>
+      <span className="text-[11px] font-medium text-emerald-700 shrink-0">
         Finalized
       </span>
     );
@@ -248,9 +247,8 @@ function SectionYearEndBadge({ sectionId, schoolYear, globalSettings, isSectionF
   // Only show 'Unfinalized' if the grade book's terms are fully completed
   if (isYearEndReady) {
     return (
-      <span className="text-[9px] font-black uppercase tracking-wider px-2 py-0.5 rounded-md border flex items-center gap-1.5 shrink-0 shadow-sm transition-all bg-amber-50 text-amber-800 border-amber-250">
-        <span className="w-1.5 h-1.5 rounded-full bg-amber-550"></span>
-        Unfinalized
+      <span className="text-[11px] font-medium text-amber-700 shrink-0">
+        Ready to finalize
       </span>
     );
   }
@@ -7973,10 +7971,11 @@ export default function App() {
 
           <nav className="flex-1 overflow-y-auto custom-scrollbar px-2.5 py-3 space-y-3">
             {globalSidebarGroups.map(group => {
-              const isGroupCollapsed = !isSidebarCollapsed && !expandedNavGroups.has(group.id);
+              const isCollapsible = group.items.length >= 5;
+              const isGroupCollapsed = isCollapsible && !isSidebarCollapsed && !expandedNavGroups.has(group.id);
               return (
                 <div key={group.id} className="space-y-0.5">
-                  {!isSidebarCollapsed && (
+                  {!isSidebarCollapsed && (isCollapsible ? (
                     <button
                       type="button"
                       onClick={() => toggleNavGroup(group.id)}
@@ -7986,7 +7985,9 @@ export default function App() {
                       <span className="truncate">{group.label}</span>
                       <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
                     </button>
-                  )}
+                  ) : (
+                    <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">{group.label}</p>
+                  ))}
                   <AnimatePresence initial={false}>
                     {!isGroupCollapsed && (
                       <motion.div
@@ -8012,9 +8013,6 @@ export default function App() {
                                   : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                               }`}
                             >
-                              {item.isActive && (
-                                <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
-                              )}
                               <span className="flex items-center gap-2.5 min-w-0">
                                 <span className={`shrink-0 ${item.isActive ? 'text-indigo-600' : 'text-slate-400'}`}>{item.icon}</span>
                                 {!isSidebarCollapsed && <span className="text-[12.5px] truncate">{item.label}</span>}
@@ -8095,18 +8093,23 @@ export default function App() {
                 </div>
                 <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 py-3 space-y-3">
                   {globalSidebarGroups.map(group => {
-                    const isGroupCollapsed = !expandedNavGroups.has(group.id);
+                    const isCollapsible = group.items.length >= 5;
+                    const isGroupCollapsed = isCollapsible && !expandedNavGroups.has(group.id);
                     return (
                       <div key={group.id} className="space-y-0.5">
-                        <button
-                          type="button"
-                          onClick={() => toggleNavGroup(group.id)}
-                          aria-expanded={!isGroupCollapsed}
-                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                        >
-                          <span className="truncate">{group.label}</span>
-                          <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
-                        </button>
+                        {isCollapsible ? (
+                          <button
+                            type="button"
+                            onClick={() => toggleNavGroup(group.id)}
+                            aria-expanded={!isGroupCollapsed}
+                            className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                          >
+                            <span className="truncate">{group.label}</span>
+                            <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
+                          </button>
+                        ) : (
+                          <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">{group.label}</p>
+                        )}
                         <AnimatePresence initial={false}>
                           {!isGroupCollapsed && (
                             <motion.div
@@ -8129,9 +8132,6 @@ export default function App() {
                                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                                     }`}
                                   >
-                                    {item.isActive && (
-                                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
-                                    )}
                                     <span className="flex items-center gap-2.5 min-w-0">
                                       <span className={item.isActive ? 'text-indigo-600' : 'text-slate-400'}>{item.icon}</span>
                                       <span className="text-xs truncate">{item.label}</span>
@@ -8230,20 +8230,30 @@ export default function App() {
   if (showAdminSF4 && (userProfile?.role === 'system_admin' || userProfile?.role === 'school_head')) {
     return renderWithGlobalSidebar(
       <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
-          <div className="flex items-center gap-4">
-            <button 
+        <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
               onClick={() => setShowAdminSF4(false)}
-              className="p-3 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl transition-all"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title="Back"
+              aria-label="Back"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={16} />
             </button>
-            <div>
-              <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3 uppercase">
-                <FileText className="text-amber-600" size={24} />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <FileText size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                DepEd School Forms
+              </p>
+              <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 School Form 4 (SF4)
               </h2>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-0.5">Monthly Learner Movement and Attendance Report</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Monthly Learner Movement and Attendance Report
+              </p>
             </div>
           </div>
         </header>
@@ -8261,20 +8271,30 @@ export default function App() {
   if (showAdminSF7 && (userProfile?.role === 'system_admin' || userProfile?.role === 'admin')) {
     return renderWithGlobalSidebar(
       <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
-          <div className="flex items-center gap-4">
-            <button 
+        <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
               onClick={() => setShowAdminSF7(false)}
-              className="p-3 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl transition-all"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title="Back"
+              aria-label="Back"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={16} />
             </button>
-            <div>
-              <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3 uppercase">
-                <FileText className="text-indigo-600" size={24} />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <FileText size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                Staff Loads &amp; Program
+              </p>
+              <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 School Form 7 (SF7)
               </h2>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-0.5">School Staff Assignment and List of Personnel</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                School Staff Assignment and List of Personnel
+              </p>
             </div>
           </div>
         </header>
@@ -8292,23 +8312,33 @@ export default function App() {
   if (showAdminPTA && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)) {
     return renderWithGlobalSidebar(
       <div className="flex flex-col h-full min-h-0 bg-slate-50">
-        <div className="p-4 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm z-10 shrink-0">
-          <div className="flex items-center gap-3">
-            <button 
+        <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
               onClick={() => setShowAdminPTA(false)}
-              className="p-2 hover:bg-slate-100 rounded-full transition-colors text-slate-500"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title="Back"
+              aria-label="Back"
             >
-              <ArrowLeft size={18} />
+              <ArrowLeft size={16} />
             </button>
-            <div>
-              <h1 className="text-lg font-black text-slate-900 tracking-tight flex items-center gap-2">
-                <CreditCard className="text-emerald-600" size={20} />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <CreditCard size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                School Finance
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 School Financial Statement
               </h1>
-              <p className="text-xs font-bold text-slate-500">PTA Fees & Contributions (School Year Wide)</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                PTA Fees &amp; Contributions (School Year Wide)
+              </p>
             </div>
           </div>
-        </div>
+        </header>
         <div className="flex-1 overflow-auto">
           <PTAFeesManagementView
             currentUser={currentUser}
@@ -8434,20 +8464,30 @@ export default function App() {
   if (showAdminFeedback && userProfile?.role === 'admin') {
     return renderWithGlobalSidebar(
       <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
-        <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
-          <div className="flex items-center gap-4">
-            <button 
+        <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
               onClick={() => setShowAdminFeedback(false)}
-              className="p-3 bg-slate-50 hover:bg-slate-100 text-slate-600 rounded-xl transition-all"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title="Back"
+              aria-label="Back"
             >
-              <ArrowLeft size={20} />
+              <ArrowLeft size={16} />
             </button>
-            <div>
-              <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3 italic uppercase">
-                <Sparkles className="text-indigo-600" size={24} />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Sparkles size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                System Administration
+              </p>
+              <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 Beta Feedback Center
               </h2>
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-0.5">Summary & Insights for Administrators</p>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Summary &amp; Insights for Administrators
+              </p>
             </div>
           </div>
         </header>
@@ -8621,18 +8661,33 @@ export default function App() {
   if (activeTab === 'subjects') {
       return renderWithGlobalSidebar(
         <div className="flex-1 bg-slate-50 min-h-full">
-          <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-[50] shadow-sm">
-            <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
-              <BookOpen size={24} className="text-indigo-600" />
-              Global Subjects Directory
-            </h1>
-            <button 
-              onClick={() => setActiveTab('dashboard')}
-              className="flex items-center gap-2 text-slate-500 hover:text-slate-800 font-semibold px-4 py-2 hover:bg-slate-50 rounded-xl transition-all border border-transparent hover:border-slate-200"
-            >
-              Back to Dashboard
-            </button>
-          </div>
+          <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
+                onClick={() => setActiveTab('dashboard')}
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                title="Back to Dashboard"
+                aria-label="Back to Dashboard"
+              >
+                <ArrowLeft size={16} />
+              </button>
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+                <BookOpen size={18} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                  Curriculum
+                </p>
+                <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                  Global Subjects Directory
+                </h1>
+                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                  Manage subjects available across all grade levels
+                </p>
+              </div>
+            </div>
+          </header>
           <div className="p-8">
             <div className="max-w-7xl mx-auto">
                <div className="bg-amber-50 text-amber-800 px-5 py-4 rounded-xl mb-6 text-sm font-medium border border-amber-200/50 flex flex-col gap-1">
@@ -8671,28 +8726,32 @@ export default function App() {
     if (activeTab === 'aral') {
       return renderWithGlobalSidebar(
         <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
-          <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
-            <div className="flex items-center gap-4">
-              <button 
+          <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+            <div className="flex min-w-0 items-center gap-3">
+              <button
+                type="button"
                 onClick={() => setActiveTab('dashboard')}
-                className="p-3 bg-slate-50 hover:bg-slate-100 text-[#002060] rounded-xl transition-all border border-transparent hover:border-slate-200 cursor-pointer"
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                title="Back to Sections"
+                aria-label="Back to Sections"
               >
-                <ArrowLeft size={20} />
+                <ArrowLeft size={16} />
               </button>
-              <div>
-                <h2 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3 uppercase">
-                  <GraduationCap className="text-indigo-600" size={24} />
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+                <GraduationCap size={18} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                  Remediation Program
+                </p>
+                <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
                   ARAL Program Module
                 </h2>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-[0.2em] mt-0.5">Academic Remediation and Achievement Learning</p>
+                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                  Academic Remediation and Achievement Learning
+                </p>
               </div>
             </div>
-            <button 
-              onClick={() => setActiveTab('dashboard')}
-              className="flex items-center gap-2 text-slate-500 hover:text-slate-800 font-semibold px-4 py-2 hover:bg-slate-50 rounded-xl transition-all border border-transparent hover:border-slate-200 cursor-pointer"
-            >
-              Back to Sections
-            </button>
           </header>
           <div className="flex-1 overflow-y-auto p-8 bg-slate-50">
             <div className="max-w-[1600px] mx-auto">
@@ -9248,10 +9307,11 @@ export default function App() {
                   ...navGroups
                 ].map(group => {
                   if (group.tabs.length === 0) return null;
-                  const isGroupCollapsed = !isSidebarCollapsed && !expandedNavGroups.has(group.id);
+                  const isCollapsible = group.tabs.length >= 5;
+                  const isGroupCollapsed = isCollapsible && !isSidebarCollapsed && !expandedNavGroups.has(group.id);
                   return (
                     <div key={group.id} className="space-y-0.5">
-                      {!isSidebarCollapsed && (
+                      {!isSidebarCollapsed && (isCollapsible ? (
                         <button
                           type="button"
                           onClick={() => toggleNavGroup(group.id)}
@@ -9261,7 +9321,9 @@ export default function App() {
                           <span className="truncate">{group.label}</span>
                           <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
                         </button>
-                      )}
+                      ) : (
+                        <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">{group.label}</p>
+                      ))}
                       <AnimatePresence initial={false}>
                         {!isGroupCollapsed && (
                           <motion.div
@@ -9289,9 +9351,6 @@ export default function App() {
                                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                                     }`}
                                   >
-                                    {isActive && (
-                                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
-                                    )}
                                     <span className={`shrink-0 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`}>
                                       {tab.icon}
                                     </span>
@@ -9313,10 +9372,11 @@ export default function App() {
                   <div className="pt-3 border-t border-slate-100 space-y-3">
                     {adminMenuGroups.map(section => {
                       const adminKey = `admin-${section.title}`;
-                      const isSectionCollapsed = !isSidebarCollapsed && !expandedNavGroups.has(adminKey);
+                      const isCollapsible = section.items.length >= 5;
+                      const isSectionCollapsed = isCollapsible && !isSidebarCollapsed && !expandedNavGroups.has(adminKey);
                       return (
                         <div key={section.title} className="space-y-0.5">
-                          {!isSidebarCollapsed && (
+                          {!isSidebarCollapsed && (isCollapsible ? (
                             <button
                               type="button"
                               onClick={() => toggleNavGroup(adminKey)}
@@ -9326,7 +9386,9 @@ export default function App() {
                               <span className="truncate">{section.title}</span>
                               <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isSectionCollapsed ? '-rotate-90' : ''}`} />
                             </button>
-                          )}
+                          ) : (
+                            <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">{section.title}</p>
+                          ))}
                           <AnimatePresence initial={false}>
                             {!isSectionCollapsed && (
                               <motion.div
@@ -9449,18 +9511,23 @@ export default function App() {
                         ...navGroups
                       ].map(group => {
                         if (group.tabs.length === 0) return null;
-                        const isGroupCollapsed = !expandedNavGroups.has(group.id);
+                        const isCollapsible = group.tabs.length >= 5;
+                        const isGroupCollapsed = isCollapsible && !expandedNavGroups.has(group.id);
                         return (
                           <div key={group.id} className="space-y-0.5">
-                            <button
-                              type="button"
-                              onClick={() => toggleNavGroup(group.id)}
-                              aria-expanded={!isGroupCollapsed}
-                              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                            >
-                              <span className="truncate">{group.label}</span>
-                              <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
-                            </button>
+                            {isCollapsible ? (
+                              <button
+                                type="button"
+                                onClick={() => toggleNavGroup(group.id)}
+                                aria-expanded={!isGroupCollapsed}
+                                className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                              >
+                                <span className="truncate">{group.label}</span>
+                                <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
+                              </button>
+                            ) : (
+                              <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">{group.label}</p>
+                            )}
                             <AnimatePresence initial={false}>
                               {!isGroupCollapsed && (
                                 <motion.div
@@ -9485,9 +9552,6 @@ export default function App() {
                                               : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                                           }`}
                                         >
-                                          {isActive && (
-                                            <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
-                                          )}
                                           <span className={isActive ? 'text-indigo-600' : 'text-slate-400'}>{t.icon}</span>
                                           <div className="min-w-0 flex-1">
                                             <p className="text-xs truncate">{t.label}</p>
@@ -9508,18 +9572,23 @@ export default function App() {
                         <div className="space-y-3 pt-3 border-t border-slate-100">
                           {adminMenuGroups.map(section => {
                             const adminKey = `admin-${section.title}`;
-                            const isSectionCollapsed = !expandedNavGroups.has(adminKey);
+                            const isCollapsible = section.items.length >= 5;
+                            const isSectionCollapsed = isCollapsible && !expandedNavGroups.has(adminKey);
                             return (
                               <div key={section.title} className="space-y-0.5">
-                                <button
-                                  type="button"
-                                  onClick={() => toggleNavGroup(adminKey)}
-                                  aria-expanded={!isSectionCollapsed}
-                                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
-                                >
-                                  <span className="truncate">{section.title}</span>
-                                  <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isSectionCollapsed ? '-rotate-90' : ''}`} />
-                                </button>
+                                {isCollapsible ? (
+                                  <button
+                                    type="button"
+                                    onClick={() => toggleNavGroup(adminKey)}
+                                    aria-expanded={!isSectionCollapsed}
+                                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                                  >
+                                    <span className="truncate">{section.title}</span>
+                                    <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isSectionCollapsed ? '-rotate-90' : ''}`} />
+                                  </button>
+                                ) : (
+                                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">{section.title}</p>
+                                )}
                                 <AnimatePresence initial={false}>
                                   {!isSectionCollapsed && (
                                     <motion.div
@@ -10978,138 +11047,180 @@ function LoginView({
   const [showDemoOptions, setShowDemoOptions] = useState(false);
 
   return (
-    <div className="min-h-screen bg-slate-50 flex items-center justify-center relative overflow-hidden font-sans p-4">
-      <div className="absolute top-0 left-0 w-full h-full opacity-40 pointer-events-none">
-        <div className="absolute top-0 left-1/4 w-[600px] h-[600px] bg-indigo-100 rounded-full blur-[100px]"></div>
-        <div className="absolute bottom-0 right-1/4 w-[500px] h-[500px] bg-blue-50 rounded-full blur-[100px]"></div>
+    <div className="min-h-screen bg-[var(--bg)] grid lg:grid-cols-12 font-sans">
+      {/* Left Architectural Visual Panel (Desktop) */}
+      <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 relative overflow-hidden bg-slate-900">
+        <img
+          src="/src/assets/images/login_campus_visual_1798167403487.jpg"
+          alt="Sunlit modern school library atrium"
+          referrerPolicy="no-referrer"
+          className="absolute inset-0 w-full h-full object-cover"
+        />
+        <div
+          className="absolute inset-0 bg-gradient-to-t from-slate-950/85 via-slate-950/35 to-slate-950/20"
+          aria-hidden="true"
+        />
+        <div className="relative z-10 flex flex-col justify-between p-10 xl:p-14 w-full text-white">
+          <div className="flex items-center gap-3">
+            <div className="w-9 h-9 rounded-lg bg-white/15 backdrop-blur-sm border border-white/20 flex items-center justify-center">
+              <GraduationCap size={20} className="text-white" />
+            </div>
+            <span className="text-base font-semibold tracking-tight">CLASS</span>
+          </div>
+
+          <div className="max-w-lg space-y-4">
+            <h2 className="text-3xl xl:text-4xl font-semibold tracking-tight leading-[1.15] text-balance">
+              One system for every classroom, record, and report.
+            </h2>
+            <p className="text-sm xl:text-base text-slate-200 leading-relaxed max-w-md">
+              Manage learner records, grades, attendance, DepEd school forms, and administration from a calm, unified workspace.
+            </p>
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-2 pt-3 border-t border-white/15 text-xs text-slate-300">
+              <span>eClass Record</span>
+              <span aria-hidden="true">·</span>
+              <span>SF2 / SF4 / SF7 / SF10</span>
+              <span aria-hidden="true">·</span>
+              <span>Attendance &amp; DTR</span>
+              <span aria-hidden="true">·</span>
+              <span>ARAL Program</span>
+            </div>
+          </div>
+        </div>
       </div>
 
-      <motion.div 
-        initial={{ opacity: 0, y: 20 }}
-        animate={{ opacity: 1, y: 0 }}
-        className="w-full max-w-lg bg-white p-6 sm:p-10 rounded-3xl shadow-xl shadow-slate-200/50 border border-slate-100 relative z-10 mx-auto flex flex-col justify-center my-auto"
-      >
-        <div className="flex flex-col items-center text-center mb-6">
-          <div className="relative mb-6">
-            <div className="absolute inset-0 bg-indigo-50 blur-xl rounded-full" />
-            <div className="w-16 h-16 sm:w-20 sm:h-20 bg-indigo-600 rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-600/20 relative">
-              <GraduationCap size={36} className="text-white" />
+      {/* Right Sign-In Panel */}
+      <div className="lg:col-span-6 xl:col-span-5 flex flex-col justify-between min-h-screen bg-white px-6 sm:px-10 lg:px-12 xl:px-16 py-8">
+        {/* Compact Brand Mark on Mobile */}
+        <div className="flex items-center justify-between lg:justify-end">
+          <div className="flex items-center gap-2.5 lg:hidden">
+            <div className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center">
+              <GraduationCap size={18} />
             </div>
+            <span className="text-sm font-semibold tracking-tight text-slate-900">CLASS</span>
           </div>
-          
-          <div className="space-y-2 mb-4">
-            <div className="flex flex-col items-center gap-1.5">
-              
-              <h1 className="text-xl sm:text-2xl font-bold text-slate-900 tracking-tight leading-snug text-center mt-1">
-                Centralized Learner Assessment <br />
-                &amp; School System
-              </h1>
-            </div>
-            <p className="text-slate-500 text-xs sm:text-sm font-medium">Class Record &amp; Enterprise School Management</p>
-          </div>
+          <button
+            type="button"
+            onClick={() => setShowPricing(true)}
+            className="text-xs font-medium text-slate-500 hover:text-slate-900 transition-colors cursor-pointer whitespace-nowrap"
+          >
+            Pricing &amp; payment
+          </button>
         </div>
 
-        {loginError && (
-          <motion.div 
-            initial={{ opacity: 0, scale: 0.95 }}
-            animate={{ opacity: 1, scale: 1 }}
-            className="mb-6 p-4 bg-amber-50 border border-amber-200/80 rounded-2xl text-left flex items-start gap-3 shadow-sm"
-          >
-            <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={20} />
-            <div className="text-xs text-amber-900 leading-relaxed font-medium">
-              <p className="font-bold text-amber-950 mb-1">Authentication Alert</p>
-              <p>{loginError}</p>
-              <p className="mt-2 text-[11px] text-amber-700 font-semibold">
-                Tip: You can use <button type="button" onClick={() => setShowDemoOptions(true)} className="underline font-bold text-indigo-700 hover:text-indigo-800">Quick Access / Demo Login</button> below to test any role directly.
-              </p>
+        <motion.div
+          initial={{ opacity: 0, y: 12 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
+          className="w-full max-w-sm mx-auto my-auto py-10"
+        >
+          <div className="mb-8 space-y-2">
+            <div className="hidden lg:flex w-11 h-11 bg-indigo-600 rounded-xl items-center justify-center mb-5 text-white">
+              <GraduationCap size={22} />
             </div>
-          </motion.div>
-        )}
+            <h1 className="text-2xl sm:text-[28px] font-semibold text-slate-900 tracking-tight leading-tight text-balance">
+              Sign in to CLASS
+            </h1>
+            <p className="text-sm text-slate-500 leading-relaxed">
+              Centralized Learner Assessment &amp; School System
+            </p>
+          </div>
 
-        <button 
-          onClick={onLogin}
-          disabled={isLoading}
-          className="w-full bg-slate-900 text-white h-14 rounded-xl font-semibold flex items-center justify-center gap-3 hover:bg-slate-800 transition-all shadow-md hover:shadow-lg active:scale-[0.98] disabled:opacity-70 disabled:cursor-not-allowed mb-3"
-        >
-          {isLoading ? (
-            <>
-              <Loader2 className="animate-spin" size={18} />
-              <span className="text-sm">Authenticating with Google...</span>
-            </>
-          ) : (
-            <>
-              <span className="text-sm font-bold">Secure Log In with Google</span>
-              <ArrowRight size={18} className="group-hover:translate-x-1 transition-transform" />
-            </>
+          {loginError && (
+            <motion.div
+              initial={{ opacity: 0, y: -4 }}
+              animate={{ opacity: 1, y: 0 }}
+              className="mb-6 p-4 bg-amber-50 border border-amber-200 rounded-xl text-left flex items-start gap-3"
+            >
+              <AlertTriangle className="text-amber-600 shrink-0 mt-0.5" size={18} />
+              <div className="text-xs text-amber-900 leading-relaxed">
+                <p className="font-semibold text-amber-950 mb-0.5">Authentication alert</p>
+                <p>{loginError}</p>
+                <button
+                  type="button"
+                  onClick={() => setShowDemoOptions(true)}
+                  className="mt-2 font-semibold text-indigo-700 hover:text-indigo-800 underline cursor-pointer"
+                >
+                  Use Quick Access / Demo Login
+                </button>
+              </div>
+            </motion.div>
           )}
-        </button>
 
+          <div className="space-y-3">
+            <button
+              onClick={onLogin}
+              disabled={isLoading}
+              className="w-full bg-indigo-600 hover:bg-indigo-700 text-white h-12 rounded-xl font-semibold text-sm flex items-center justify-center gap-2.5 transition-colors active:scale-[0.99] disabled:opacity-60 disabled:cursor-not-allowed cursor-pointer"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="animate-spin" size={17} />
+                  <span>Authenticating with Google...</span>
+                </>
+              ) : (
+                <>
+                  <span>Continue with Google</span>
+                  <ArrowRight size={16} />
+                </>
+              )}
+            </button>
 
-        <button
-          onClick={() => setShowPricing(true)}
-          className="w-full border border-slate-200 text-slate-600 h-11 rounded-xl font-medium text-xs flex items-center justify-center gap-2 hover:bg-slate-50 hover:border-slate-300 transition-colors"
-        >
-          <CreditCard size={15} className="text-slate-400" />
-          View Pricing &amp; Payment
-        </button>
+            <button
+              type="button"
+              onClick={() => setShowPricing(true)}
+              className="w-full border border-slate-200 text-slate-700 h-11 rounded-xl font-medium text-xs flex items-center justify-center gap-2 hover:bg-slate-50 transition-colors cursor-pointer"
+            >
+              <CreditCard size={14} className="text-slate-400" />
+              <span>View pricing &amp; payment</span>
+            </button>
+          </div>
 
-        {/* Supported User Roles / Administrative Personnel Notice */}
-        <div className="mt-5 p-3.5 rounded-2xl bg-slate-50 border border-slate-200/80">
-          <div className="flex items-center justify-between gap-2 mb-2">
-            <span className="text-[10px] font-black uppercase tracking-wider text-slate-500">Portal Accounts Supported</span>
-            {onDemoLogin && (
-              <button
-                type="button"
-                onClick={() => setShowDemoOptions(v => !v)}
-                className="text-[10px] font-bold text-indigo-600 hover:text-indigo-800 underline cursor-pointer"
-              >
-                {showDemoOptions ? 'Hide Quick Access' : 'Quick Access / Demo'}
-              </button>
+          <div className="mt-8 pt-6 border-t border-slate-100 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500">Supported roles</span>
+              {onDemoLogin && (
+                <button
+                  type="button"
+                  onClick={() => setShowDemoOptions(v => !v)}
+                  className="text-xs font-medium text-indigo-600 hover:text-indigo-700 cursor-pointer"
+                >
+                  {showDemoOptions ? 'Hide demo access' : 'Quick demo access'}
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-slate-500 leading-relaxed">
+              Teacher · School Head · Guidance · Admin Staff (ADAS, AO, PDO) · System Admin · Student
+            </p>
+
+            {showDemoOptions && onDemoLogin && (
+              <div className="pt-2 grid grid-cols-2 gap-2">
+                {[
+                  { role: 'teacher' as const, label: 'Teacher' },
+                  { role: 'admin_staff' as const, label: 'Admin Staff' },
+                  { role: 'school_head' as const, label: 'School Head' },
+                  { role: 'system_admin' as const, label: 'System Admin' },
+                  { role: 'student' as const, label: 'Student' }
+                ].map((d) => (
+                  <button
+                    key={d.role}
+                    type="button"
+                    disabled={isLoading}
+                    onClick={() => onDemoLogin(d.role)}
+                    className="px-3 py-2.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-50 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 text-xs font-medium transition-colors text-left cursor-pointer disabled:opacity-50"
+                  >
+                    {d.label}
+                  </button>
+                ))}
+              </div>
             )}
           </div>
-          <div className="flex flex-wrap gap-1.5">
-            {[
-              { label: 'Teacher', cls: 'bg-indigo-50 text-indigo-700 border-indigo-200' },
-              { label: 'School Head', cls: 'bg-purple-50 text-purple-700 border-purple-200' },
-              { label: 'Guidance', cls: 'bg-rose-50 text-rose-700 border-rose-200' },
-              { label: 'Admin Staff (ADAS / AO / PDO)', cls: 'bg-sky-50 text-sky-700 border-sky-200' },
-              { label: 'System Admin', cls: 'bg-amber-50 text-amber-700 border-amber-200' },
-              { label: 'Student', cls: 'bg-emerald-50 text-emerald-700 border-emerald-200' }
-            ].map((b) => (
-              <span key={b.label} className={`px-2 py-0.5 rounded-md text-[10px] font-bold border ${b.cls}`}>
-                {b.label}
-              </span>
-            ))}
-          </div>
+        </motion.div>
 
-          {showDemoOptions && onDemoLogin && (
-            <div className="mt-3 pt-3 border-t border-slate-200 grid grid-cols-2 gap-1.5">
-              {[
-                { role: 'teacher' as const, label: 'Teacher', cls: 'hover:bg-indigo-50 hover:border-indigo-300 text-indigo-700' },
-                { role: 'admin_staff' as const, label: 'Admin Staff (ADAS)', cls: 'hover:bg-sky-50 hover:border-sky-300 text-sky-700' },
-                { role: 'school_head' as const, label: 'School Head', cls: 'hover:bg-purple-50 hover:border-purple-300 text-purple-700' },
-                { role: 'system_admin' as const, label: 'System Admin', cls: 'hover:bg-amber-50 hover:border-amber-300 text-amber-700' },
-                { role: 'student' as const, label: 'Student', cls: 'hover:bg-emerald-50 hover:border-emerald-300 text-emerald-700' }
-              ].map((d) => (
-                <button
-                  key={d.role}
-                  type="button"
-                  disabled={isLoading}
-                  onClick={() => onDemoLogin(d.role)}
-                  className={`px-2.5 py-2 rounded-lg border border-slate-200 bg-white text-[11px] font-bold transition-colors text-left cursor-pointer disabled:opacity-50 ${d.cls}`}
-                >
-                  {d.label}
-                </button>
-              ))}
-            </div>
-          )}
+        <div className="flex items-center gap-2 text-xs text-slate-400">
+          <ShieldCheck size={14} className="text-emerald-600 shrink-0" />
+          <span>Authorized DepEd academic and administrative access only.</span>
         </div>
-
-        <div className="mt-5 flex items-center gap-2 justify-center text-[11px] text-slate-500 font-medium">
-          <ShieldCheck size={15} className="text-emerald-500" />
-          Authorized DepEd Academic &amp; Administrative Access Only
-        </div>
-      </motion.div>
+      </div>
 
       {showPricing && (
         <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm">
@@ -11575,28 +11686,28 @@ function GlobalFinalizationController({
 
 
   return (
-    <div className="mb-6 animate-in fade-in slide-in-from-top-3 duration-300">
-      <div className="p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-250 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-emerald-800 shadow-sm">
-        <div className="flex items-center gap-4">
-          <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center shrink-0">
-            <Sparkles size={20} className="text-emerald-600 mt-0.5 animate-bounce" />
+    <div className="mb-6">
+      <div className="p-4 sm:p-5 bg-white border border-slate-200 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5">
+          <div className="w-9 h-9 bg-emerald-50 text-emerald-700 rounded-lg flex items-center justify-center shrink-0">
+            <CheckCircle size={18} />
           </div>
           <div>
-            <h4 className="font-black uppercase tracking-widest text-[10px] mb-1 text-emerald-900">Finalize School Year</h4>
-            <p className="text-xs font-medium text-emerald-700">You can finalize the entire active school year to lock all student records, stop edits and deletes, and finalize all statuses.</p>
+            <h4 className="font-semibold text-sm text-slate-900">Finalize school year</h4>
+            <p className="text-xs text-slate-500 mt-0.5">Lock all student records, stop edits and deletions, and compute final statuses for the active school year.</p>
           </div>
         </div>
-        <button 
+        <button
           onClick={handleFinalizeAll}
           disabled={processing || !isSystemAdmin}
-          className="self-start sm:self-auto shrink-0 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold rounded-xl text-xs transition-all uppercase tracking-wider shadow-md shadow-emerald-600/15 cursor-pointer flex items-center gap-2 disabled:opacity-50"
+          className="self-start sm:self-auto shrink-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 active:scale-[0.99] text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer flex items-center gap-2 disabled:opacity-50 whitespace-nowrap"
         >
           {processing ? (
-            <Sparkles size={14} className="animate-spin" />
+            <Loader2 size={14} className="animate-spin" />
           ) : (
-            <Sparkles size={14} />
+            <CheckCircle size={14} />
           )}
-          Finalize School Year
+          <span>Finalize School Year</span>
         </button>
       </div>
 
@@ -13173,29 +13284,29 @@ function SectionsView({
 
     return (
       <div className={`relative w-full sm:w-auto ${isOpen ? 'z-50' : 'z-10'}`}>
-        <button 
+        <button
           type="button"
           aria-expanded={isOpen}
           aria-haspopup="menu"
           onClick={() => setIsOpen(!isOpen)}
-          className={`flex items-center justify-between sm:justify-center gap-2 border font-bold text-xs sm:text-sm px-4 py-2.5 rounded-[10px] transition-all whitespace-nowrap shrink-0 w-full sm:w-auto cursor-pointer ${
+          className={`flex items-center justify-between sm:justify-center gap-2 font-medium text-xs px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 w-full sm:w-auto cursor-pointer ${
             isOpen
-              ? 'bg-indigo-50 border-indigo-300 text-indigo-700 shadow-sm ring-2 ring-indigo-500/15'
-              : 'bg-slate-50/70 hover:bg-slate-100 border-slate-200 text-slate-700 hover:text-slate-900'
+              ? 'bg-indigo-50 text-indigo-700'
+              : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
           }`}
         >
           <div className="flex items-center gap-2">
             {icon}
             <span>{label}</span>
           </div>
-          <ChevronDown size={14} className={`opacity-60 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
+          <ChevronDown size={13} className={`opacity-60 transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} />
         </button>
         {isOpen && (
           <>
             <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
             <div
               role="menu"
-              className="absolute left-0 top-full mt-2 w-full sm:w-64 bg-white border border-slate-200 rounded-[12px] shadow-xl p-1.5 flex flex-col gap-1 z-50 animate-in fade-in slide-in-from-top-2 duration-150"
+              className="absolute left-0 top-full mt-1.5 w-full sm:w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 flex flex-col gap-0.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
             >
               {visibleItems.map((item, index) => {
                 if (item.customRender) {
@@ -13214,7 +13325,7 @@ function SectionsView({
                       if (item.onClick) item.onClick();
                       setIsOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] text-xs font-bold transition-colors text-left cursor-pointer ${item.textClass || 'text-slate-700 hover:bg-slate-50'}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${item.textClass || 'text-slate-700 hover:bg-slate-50'}`}
                   >
                     {item.icon}
                     <span>{item.label}</span>
@@ -13378,10 +13489,42 @@ function SectionsView({
             </div>
           )}
 
-          {/* Role-Aware Sidebar Links */}
+          {/* Role-Aware Sidebar Links (groups with fewer than 5 items always stay expanded without toggle) */}
+          {(() => {
+            const navCollapsible = [
+              true,
+              Boolean((isMainAdmin || user?.role === 'system_admin') && globalSettings?.finalizationDeadline),
+              Boolean(user?.role === 'teacher' && onShowPurchaseRequests),
+              Boolean(user?.role === 'teacher' && isAnySectionAdviser && onManageUsers),
+              Boolean(user?.role === 'system_admin' && globalSettings?.finalizationDeadline && !isEntireSchoolFinalized && !isSchoolDbFinalized),
+            ].filter(Boolean).length >= 5;
+            const adminCollapsible = [
+              Boolean(onManageUsers),
+              Boolean(onManageSchools),
+              Boolean(user?.role === 'admin' && onManageSchoolYears),
+              Boolean(user?.role === 'admin' && onManageCalendar),
+              Boolean(user?.role === 'admin' && onShowFeedbackDashboard),
+              Boolean(user?.role === 'admin' && onOpenThemeModal),
+            ].filter(Boolean).length >= 5;
+            const opsCollapsible = [
+              Boolean(onSetActiveTab),
+              Boolean(onSetActiveTab && (user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin' || (mapUserRoleToAralRole && mapUserRoleToAralRole(user?.role, user?.email) === 'ARAL Coordinator'))),
+              Boolean(onSetActiveTab && (user?.role === 'admin' || user?.role === 'system_admin' || (user?.role === 'teacher' && hasAssignedSubjects))),
+              Boolean(onSetActiveTab && user?.role === 'system_admin'),
+              Boolean(onShowMOOE && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer)),
+              Boolean(onShowMOOEApprovals && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer)),
+              Boolean(onShowAdminTasks && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAdminTaskManager || isAssignedFinanceEditor)),
+              Boolean(onShowFinancialStatement && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)),
+            ].filter(Boolean).length >= 5;
+            const reportsCollapsible = [
+              Boolean(onShowSF4 && (user?.role === 'system_admin' || user?.role === 'school_head')),
+              Boolean(onShowSF7 && (user?.role === 'system_admin' || user?.role === 'admin')),
+              Boolean(onManageStudentList && (user?.role === 'admin' || user?.role === 'system_admin')),
+            ].filter(Boolean).length >= 5;
+            return (
           <nav className="flex-1 overflow-y-auto custom-scrollbar px-2.5 py-3 space-y-3">
             <div className="space-y-0.5">
-              {!isDashSidebarCollapsed && (
+              {!isDashSidebarCollapsed && (navCollapsible ? (
                 <button
                   type="button"
                   onClick={() => toggleDashGroup('navigation')}
@@ -13391,9 +13534,11 @@ function SectionsView({
                   <span className="truncate">Navigation</span>
                   <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('navigation') ? '' : '-rotate-90'}`} />
                 </button>
-              )}
+              ) : (
+                <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Navigation</p>
+              ))}
               <AnimatePresence initial={false}>
-              {(isDashSidebarCollapsed || expandedDashGroups.has('navigation')) && (
+              {(isDashSidebarCollapsed || !navCollapsible || expandedDashGroups.has('navigation')) && (
                 <motion.div
                   key="dash-navigation-panel"
                   initial={{ height: 0, opacity: 0 }}
@@ -13415,9 +13560,6 @@ function SectionsView({
                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                     }`}
                   >
-                    {!showProfile && !showSOA && !showILAWLessonPlan && (
-                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
-                    )}
                     <LayoutDashboard size={15} className={!showProfile && !showSOA && !showILAWLessonPlan ? 'text-indigo-600 shrink-0' : 'text-slate-400 shrink-0'} />
                     {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Dashboard</span>}
                   </button>
@@ -13495,7 +13637,7 @@ function SectionsView({
 
             {(user?.role === 'admin' || user?.role === 'system_admin') && (
               <div className="pt-3 border-t border-slate-100 space-y-0.5">
-                {!isDashSidebarCollapsed && (
+                {!isDashSidebarCollapsed && (adminCollapsible ? (
                   <button
                     type="button"
                     onClick={() => toggleDashGroup('administration')}
@@ -13505,9 +13647,11 @@ function SectionsView({
                     <span className="truncate">Administration</span>
                     <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('administration') ? '' : '-rotate-90'}`} />
                   </button>
-                )}
+                ) : (
+                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Administration</p>
+                ))}
                 <AnimatePresence initial={false}>
-                {(isDashSidebarCollapsed || expandedDashGroups.has('administration')) && (
+                {(isDashSidebarCollapsed || !adminCollapsible || expandedDashGroups.has('administration')) && (
                   <motion.div
                     key="dash-administration-panel"
                     initial={{ height: 0, opacity: 0 }}
@@ -13609,7 +13753,7 @@ function SectionsView({
             {/* Operations & Finance (Institutional Dashboard) */}
             {(onShowMOOE || onShowMOOEApprovals || onShowPurchaseRequests || onShowAdminTasks || onShowFinancialStatement || onSetActiveTab) && (
               <div className="pt-3 border-t border-slate-100 space-y-0.5">
-                {!isDashSidebarCollapsed && (
+                {!isDashSidebarCollapsed && (opsCollapsible ? (
                   <button
                     type="button"
                     onClick={() => toggleDashGroup('operations')}
@@ -13619,9 +13763,11 @@ function SectionsView({
                     <span className="truncate">Operations & Finance</span>
                     <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('operations') ? '' : '-rotate-90'}`} />
                   </button>
-                )}
+                ) : (
+                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Operations & Finance</p>
+                ))}
                 <AnimatePresence initial={false}>
-                  {(isDashSidebarCollapsed || expandedDashGroups.has('operations')) && (
+                  {(isDashSidebarCollapsed || !opsCollapsible || expandedDashGroups.has('operations')) && (
                     <motion.div
                       key="dash-operations-panel"
                       initial={{ height: 0, opacity: 0 }}
@@ -13747,7 +13893,7 @@ function SectionsView({
               (onShowSF7 && (user?.role === 'system_admin' || user?.role === 'admin')) ||
               (onManageStudentList && (user?.role === 'admin' || user?.role === 'system_admin'))) && (
               <div className="pt-3 border-t border-slate-100 space-y-0.5">
-                {!isDashSidebarCollapsed && (
+                {!isDashSidebarCollapsed && (reportsCollapsible ? (
                   <button
                     type="button"
                     onClick={() => toggleDashGroup('reports')}
@@ -13757,9 +13903,11 @@ function SectionsView({
                     <span className="truncate">Reports & Directory</span>
                     <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('reports') ? '' : '-rotate-90'}`} />
                   </button>
-                )}
+                ) : (
+                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400 truncate">Reports & Directory</p>
+                ))}
                 <AnimatePresence initial={false}>
-                  {(isDashSidebarCollapsed || expandedDashGroups.has('reports')) && (
+                  {(isDashSidebarCollapsed || !reportsCollapsible || expandedDashGroups.has('reports')) && (
                     <motion.div
                       key="dash-reports-panel"
                       initial={{ height: 0, opacity: 0 }}
@@ -13815,6 +13963,8 @@ function SectionsView({
               </div>
             )}
           </nav>
+            );
+          })()}
 
           {/* Bottom Account & Sign Out */}
           <div className="border-t border-slate-100 p-2.5 space-y-1 shrink-0">
@@ -13896,9 +14046,6 @@ function SectionsView({
                         : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                     }`}
                   >
-                    {!showProfile && !showSOA && !showILAWLessonPlan && (
-                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
-                    )}
                     <LayoutDashboard size={15} className={!showProfile && !showSOA && !showILAWLessonPlan ? 'text-indigo-600' : 'text-slate-400'} /> Dashboard
                   </button>
                   {onScanID && (
@@ -14054,8 +14201,8 @@ function SectionsView({
             )}
           </div>
 
-      <main className={`flex-1 overflow-y-auto print:overflow-hidden print:h-auto print:block print:p-0 ${showILAWLessonPlan ? 'p-0 pt-0' : 'p-12'} custom-scrollbar`}>
-        <div className={showILAWLessonPlan ? 'w-full min-w-0' : 'max-w-full 2xl:max-w-[1600px] w-full mx-auto space-y-12'}>
+      <main className={`flex-1 overflow-y-auto print:overflow-hidden print:h-auto print:block print:p-0 ${showILAWLessonPlan ? 'p-0 pt-0' : 'px-5 sm:px-8 lg:px-10 py-6 lg:py-8'} custom-scrollbar`}>
+        <div className={showILAWLessonPlan ? 'w-full min-w-0' : 'max-w-full 2xl:max-w-[1600px] w-full mx-auto space-y-6'}>
           {showILAWLessonPlan ? (
             <div className="w-full min-w-0">
               <style>{`@media print { body * { visibility: hidden !important; } .ilaw-print-page, .ilaw-print-page * { visibility: visible !important; } .ilaw-print-page { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; z-index: 2147483647 !important; break-before: page !important; page-break-before: always !important; } .ilaw-print-page button, .ilaw-print-page .no-print { display: none !important; } @page { size: 13in 8.5in; margin: 0.35in; } }`}</style>
@@ -14088,64 +14235,57 @@ function SectionsView({
             />
           ) : (
             <>
-              <div className="flex items-center gap-3 mb-2">
-                <div className="w-1.5 h-1.5 bg-indigo-600 rounded-full"></div>
-                <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-slate-400">Institutional Dashboard</span>
-              </div>
-
-              {/* Premium Contextual Header for Sections */}
-              <div className="relative bg-white rounded-2xl p-8 md:p-10 mb-8 border border-slate-200 shadow-sm flex flex-col md:flex-row justify-between items-start md:items-center gap-8">
-                <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50/50 rounded-full blur-3xl opacity-60 -mr-10 -mt-10 pointer-events-none"></div>
-                
-                <div className="relative z-10 space-y-3 max-w-2xl">
-                  <h1 className="text-2xl md:text-3xl font-bold tracking-tight text-slate-900">
-                    Welcome back, <span className="text-indigo-600">{(user?.displayName || 'Educator').split(' ')[0]}</span>
-                  </h1>
-                  <p className="text-slate-500 text-sm max-w-xl leading-relaxed">
-                    Overview and manage academic sections. You currently have access to <strong className="text-slate-800 font-semibold">{sections.length}</strong> active class records.
+              {/* Calm Editorial Header */}
+              <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-5 pb-6 border-b border-slate-200/80">
+                <div className="space-y-2 max-w-2xl">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600">
+                    Institutional Dashboard
                   </p>
-                  <p className="text-indigo-600 font-black text-[10px] uppercase tracking-[0.2em]">One System. One Encoding. Everything Connected.</p>
+                  <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-900">
+                    Welcome back, <span className="font-bold">{(user?.displayName || 'Educator').split(' ')[0]}</span>
+                  </h1>
+                  <p className="text-slate-500 text-sm leading-relaxed flex flex-wrap items-center gap-x-2.5 gap-y-1">
+                    <span className="tabular-nums"><strong className="text-slate-800 font-semibold">{sections.length}</strong> active class records</span>
+                    <span className="text-slate-300" aria-hidden="true">·</span>
+                    <span className="capitalize">{(user?.role || '').replace('_', ' ')}</span>
+                    <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
+                    <span className="hidden sm:inline text-slate-400">One System. Everything Connected.</span>
+                  </p>
                 </div>
 
-                <div className="relative z-10 flex flex-col items-end gap-3 shrink-0 w-full md:w-auto">
-                   <div className="flex items-center justify-between w-full md:w-auto gap-4 bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 shadow-sm">
-                      <div className="flex flex-col">
-                        <span className="text-[10px] font-bold uppercase tracking-widest text-slate-400">Current Session</span>
-                        <span className="text-xs font-semibold text-slate-700">{user?.role?.replace('_', ' ')}</span>
-                      </div>
-                      <div className="w-px h-8 bg-slate-200 mx-2"></div>
-                       <button 
-                         onClick={onShowFeedback}
-                         className="p-2 bg-white rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 border border-slate-200 hover:border-indigo-100 transition-all shadow-sm"
-                         title="Submit Feedback"
-                         id="admin_header_feedback_button"
-                       >
-                         <MessageSquare size={16} />
-                       </button>
-                   </div>
+                <div className="flex items-center gap-2.5 shrink-0">
+                  <button
+                    onClick={onShowFeedback}
+                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-white rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/60 border border-slate-200 hover:border-indigo-200 transition-colors cursor-pointer"
+                    title="Submit Feedback"
+                    id="admin_header_feedback_button"
+                  >
+                    <MessageSquare size={14} />
+                    <span>Feedback</span>
+                  </button>
                 </div>
               </div>
 
               {(sections.some(s => s.deletionStatus === 'pending') || sections.some(s => s.deletionStatus === 'approved') || sections.some(s => s.deletionStatus === 'rejected')) && (
-                <div className={`mb-8 p-6 rounded-2xl border flex flex-col md:flex-row items-center justify-between gap-6 shadow-sm transition-all ${
+                <div className={`p-4 sm:p-5 rounded-xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${
                   sections.some(s => s.deletionStatus === 'pending') 
-                    ? 'bg-amber-50 border-amber-200' 
+                    ? 'bg-amber-50/70 border-amber-200' 
                     : sections.some(s => s.deletionStatus === 'rejected')
-                      ? 'bg-rose-50 border-rose-200'
-                      : 'bg-emerald-50 border-emerald-200'
+                      ? 'bg-rose-50/70 border-rose-200'
+                      : 'bg-emerald-50/70 border-emerald-200'
                 }`}>
-                  <div className="flex items-start md:items-center gap-4 md:gap-5">
-                    <div className={`w-14 h-14 shrink-0 rounded-xl flex items-center justify-center border shadow-sm ${
+                  <div className="flex items-start gap-3.5">
+                    <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${
                       sections.some(s => s.deletionStatus === 'pending')
-                        ? 'bg-amber-100 text-amber-600 border-amber-200'
+                        ? 'bg-amber-100 text-amber-700'
                         : sections.some(s => s.deletionStatus === 'rejected')
-                          ? 'bg-rose-100 text-rose-600 border-rose-200'
-                          : 'bg-emerald-100 text-emerald-600 border-emerald-200'
+                          ? 'bg-rose-100 text-rose-700'
+                          : 'bg-emerald-100 text-emerald-700'
                     }`}>
-                      <ShieldCheck size={28} className={sections.some(s => s.deletionStatus === 'pending') ? "animate-pulse" : ""} />
+                      <ShieldCheck size={20} />
                     </div>
                     <div>
-                      <h4 className={`text-base font-bold tracking-tight mb-1 ${
+                      <h4 className={`text-sm font-semibold tracking-tight ${
                         sections.some(s => s.deletionStatus === 'pending') ? 'text-amber-900' : 
                         sections.some(s => s.deletionStatus === 'rejected') ? 'text-rose-900' : 'text-emerald-900'
                       }`}>
@@ -14153,9 +14293,9 @@ function SectionsView({
                           ? (sections.some(s => s.deletionStatus === 'pending') ? 'Waiting for Approval' : sections.some(s => s.deletionStatus === 'rejected') ? 'Deletion Disapproved' : 'Ready for Deletion')
                           : (sections.some(s => s.deletionStatus === 'pending') ? 'Deletion Pending' : sections.some(s => s.deletionStatus === 'rejected') ? 'Request Disapproved' : 'Ready for Deletion')}
                       </h4>
-                      <p className={`text-sm font-medium max-w-xl leading-relaxed ${
-                        sections.some(s => s.deletionStatus === 'pending') ? 'text-amber-700/80' : 
-                        sections.some(s => s.deletionStatus === 'rejected') ? 'text-rose-700/80' : 'text-emerald-700/80'
+                      <p className={`text-xs max-w-2xl leading-relaxed mt-0.5 ${
+                        sections.some(s => s.deletionStatus === 'pending') ? 'text-amber-800/80' : 
+                        sections.some(s => s.deletionStatus === 'rejected') ? 'text-rose-800/80' : 'text-emerald-800/80'
                       }`}>
                         {(user?.role === 'system_admin' || user?.role === 'admin')
                           ? (sections.some(s => s.deletionStatus === 'pending') 
@@ -14171,20 +14311,20 @@ function SectionsView({
                       </p>
                     </div>
                   </div>
-                  <div className="flex flex-row md:flex-col items-end gap-2 shrink-0">
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 shrink-0 text-xs font-semibold tabular-nums">
                     {sections.filter(s => s.deletionStatus === 'pending').length > 0 && (
-                      <span className="text-xs font-semibold text-amber-700 bg-amber-50 px-3 py-1.5 rounded-lg border border-amber-200 shadow-sm flex items-center gap-1.5">
-                        <Clock size={14} /> {sections.filter(s => s.deletionStatus === 'pending').length} Waiting
+                      <span className="text-amber-700 inline-flex items-center gap-1.5">
+                        <Clock size={13} /> {sections.filter(s => s.deletionStatus === 'pending').length} Waiting
                       </span>
                     )}
                     {sections.filter(s => s.deletionStatus === 'approved').length > 0 && (
-                      <span className="text-xs font-semibold text-emerald-700 bg-emerald-50 px-3 py-1.5 rounded-lg border border-emerald-200 shadow-sm flex items-center gap-1.5">
-                        <CheckCircle size={14} /> {sections.filter(s => s.deletionStatus === 'approved').length} Ready
+                      <span className="text-emerald-700 inline-flex items-center gap-1.5">
+                        <CheckCircle size={13} /> {sections.filter(s => s.deletionStatus === 'approved').length} Ready
                       </span>
                     )}
                     {sections.filter(s => s.deletionStatus === 'rejected').length > 0 && (
-                      <span className="text-xs font-semibold text-rose-700 bg-rose-50 px-3 py-1.5 rounded-lg border border-rose-200 shadow-sm flex items-center gap-1.5">
-                        <XCircle size={14} /> {sections.filter(s => s.deletionStatus === 'rejected').length} Disapproved
+                      <span className="text-rose-700 inline-flex items-center gap-1.5">
+                        <XCircle size={13} /> {sections.filter(s => s.deletionStatus === 'rejected').length} Disapproved
                       </span>
                     )}
                   </div>
@@ -14192,11 +14332,11 @@ function SectionsView({
               )}
 
               {(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAuthorizedCashier || isAssignedPtaTeacher || isAssignedFinanceEditor || isAssignedFinanceViewer || isAdminTaskManager) && (
-                <div className="bg-white border border-slate-200 rounded-[14px] p-2.5 shadow-sm mb-8 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-2.5 w-full">
+                <div className="bg-white border border-slate-200/90 rounded-xl p-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 w-full">
                   {renderAdminDropdown(
                     'financials', 
                     'Financials', 
-                    <BarChart2 size={16} className="text-emerald-600" />,
+                    <BarChart2 size={15} className="text-slate-500" />,
                     [
                       {
                         label: 'MOOE & Liquidation',
@@ -14233,9 +14373,9 @@ function SectionsView({
                     <button
                       type="button"
                       onClick={onShowMOOEApprovals || onShowMOOE}
-                      className="inline-flex items-center justify-center gap-2 px-3.5 py-2 rounded-[10px] bg-amber-50 hover:bg-amber-100 border border-amber-200 text-amber-800 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-indigo-700 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
                     >
-                      <ClipboardCheck size={15} className="text-amber-600" />
+                      <ClipboardCheck size={15} className="text-slate-500" />
                       MOOE &amp; PR Approvals
                     </button>
                   )}
@@ -14363,19 +14503,19 @@ function SectionsView({
               )}
 
               {user?.role === 'admin_staff' && (
-                <div className="mb-8 space-y-4">
-                  <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="space-y-3.5">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <div>
-                      <h3 className="text-base font-black text-slate-900 flex items-center gap-2">
-                        <Briefcase className="w-5 h-5 text-sky-600" />
+                      <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
+                        <Briefcase className="w-4 h-4 text-indigo-600" />
                         Administrative &amp; School Finance Workspace
                         {user.adminDesignation && (
-                          <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase bg-sky-100 text-sky-700 border border-sky-200">
-                            {user.adminDesignation}
+                          <span className="text-xs font-medium text-indigo-600">
+                            · {user.adminDesignation}
                           </span>
                         )}
                       </h3>
-                      <p className="text-xs text-slate-500">
+                      <p className="text-xs text-slate-500 mt-0.5">
                         Manage ADAS, AO &amp; PDO tasks, daily time records, and assigned DepEd financial forms.
                       </p>
                     </div>
@@ -14384,13 +14524,13 @@ function SectionsView({
                     <button
                       type="button"
                       onClick={onShowAdminTasks}
-                      className="bg-white border border-slate-200 hover:border-sky-300 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                      className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-sky-50 text-sky-600 flex items-center justify-center mb-3 group-hover:bg-sky-600 group-hover:text-white transition-colors">
-                        <ClipboardList size={20} />
+                      <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                        <ClipboardList size={18} />
                       </div>
-                      <h4 className="text-sm font-black text-slate-800">Admin Tasks</h4>
-                      <p className="text-[11px] text-slate-500 mt-1">ADAS, AO &amp; PDO task tracker and accomplishment reports.</p>
+                      <h4 className="text-sm font-semibold text-slate-900">Admin Tasks</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">ADAS, AO &amp; PDO task tracker and accomplishment reports.</p>
                     </button>
 
                     {(isAssignedFinanceEditor || isAssignedFinanceViewer) ? (
@@ -14398,331 +14538,293 @@ function SectionsView({
                         <button
                           type="button"
                           onClick={onShowMOOE}
-                          className="bg-white border border-emerald-200 hover:border-emerald-400 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                          className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                         >
-                          <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center mb-3 group-hover:bg-emerald-600 group-hover:text-white transition-colors">
-                            <Landmark size={20} />
+                          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                            <Landmark size={18} />
                           </div>
-                          <h4 className="text-sm font-black text-slate-800">MOOE &amp; Liquidation</h4>
-                          <p className="text-[11px] text-slate-500 mt-1">
+                          <h4 className="text-sm font-semibold text-slate-900">MOOE &amp; Liquidation</h4>
+                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                             {isAssignedFinanceEditor ? 'Auto-Assigned: LR, DV, PR, AOQ, PO, IAR, RIS, RER, CDR & MRD.' : 'Assigned Viewer: Inspect school MOOE & financial forms.'}
                           </p>
                         </button>
                         <button
                           type="button"
                           onClick={onShowMOOEApprovals || onShowMOOE}
-                          className="bg-white border border-amber-200 hover:border-amber-400 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                          className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                         >
-                          <div className="w-10 h-10 rounded-xl bg-amber-50 text-amber-600 flex items-center justify-center mb-3 group-hover:bg-amber-600 group-hover:text-white transition-colors">
-                            <ClipboardCheck size={20} />
+                          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                            <ClipboardCheck size={18} />
                           </div>
-                          <h4 className="text-sm font-black text-slate-800">MOOE &amp; PR Approvals</h4>
-                          <p className="text-[11px] text-slate-500 mt-1">
+                          <h4 className="text-sm font-semibold text-slate-900">MOOE &amp; PR Approvals</h4>
+                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
                             Review &amp; approve teacher Purchase Requests (PR) and track MOOE &amp; procurement forms.
                           </p>
                         </button>
                       </>
                     ) : (
-                      <div className="bg-slate-50 border border-dashed border-slate-300 rounded-2xl p-5 text-left">
-                        <div className="w-10 h-10 rounded-xl bg-slate-200/70 text-slate-400 flex items-center justify-center mb-3">
-                          <Lock size={18} />
+                      <div className="bg-slate-50/70 border border-dashed border-slate-300 rounded-xl p-5 text-left">
+                        <div className="w-9 h-9 rounded-lg bg-slate-200/70 text-slate-400 flex items-center justify-center mb-3.5">
+                          <Lock size={16} />
                         </div>
-                        <h4 className="text-sm font-black text-slate-500">MOOE &amp; Liquidation</h4>
-                        <p className="text-[11px] text-slate-400 mt-1">Ask your System Admin to assign you Finance access.</p>
+                        <h4 className="text-sm font-semibold text-slate-600">MOOE &amp; Liquidation</h4>
+                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">Ask your System Admin to assign you Finance access.</p>
                       </div>
                     )}
 
                     <button
                       type="button"
                       onClick={() => onSetActiveTab('dtr')}
-                      className="bg-white border border-slate-200 hover:border-indigo-300 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                      className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                     >
-                      <div className="w-10 h-10 rounded-xl bg-indigo-50 text-indigo-600 flex items-center justify-center mb-3 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
-                        <Clock size={20} />
+                      <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                        <Clock size={18} />
                       </div>
-                      <h4 className="text-sm font-black text-slate-800">Daily Time Record</h4>
-                      <p className="text-[11px] text-slate-500 mt-1">View and print your CS Form 48 attendance logs.</p>
+                      <h4 className="text-sm font-semibold text-slate-900">Daily Time Record</h4>
+                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">View and print your CS Form 48 attendance logs.</p>
                     </button>
 
                     {(isAuthorizedCashier || isAssignedPtaTeacher) && (
                       <button
                         type="button"
                         onClick={onShowFinancialStatement}
-                        className="bg-white border border-slate-200 hover:border-purple-300 hover:shadow-md rounded-2xl p-5 text-left transition-all cursor-pointer group"
+                        className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                       >
-                        <div className="w-10 h-10 rounded-xl bg-purple-50 text-purple-600 flex items-center justify-center mb-3 group-hover:bg-purple-600 group-hover:text-white transition-colors">
-                          <CreditCard size={20} />
+                        <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                          <CreditCard size={18} />
                         </div>
-                        <h4 className="text-sm font-black text-slate-800">PTA Fees</h4>
-                        <p className="text-[11px] text-slate-500 mt-1">School-wide PTA fees and collections.</p>
+                        <h4 className="text-sm font-semibold text-slate-900">PTA Fees</h4>
+                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">School-wide PTA fees and collections.</p>
                       </button>
                     )}
                   </div>
                 </div>
               )}
               {activeSchool && (user?.role === 'system_admin' || user?.role === 'admin' || user?.role === 'school_head') && (
-                <div className="bg-white border border-slate-200 rounded-3xl p-6 shadow-sm flex flex-col md:flex-row items-start md:items-center justify-between gap-6 mb-8 animate-in fade-in duration-200">
-                  <div className="flex items-center gap-4">
-                    <div className={`p-3.5 rounded-2xl flex items-center justify-center shrink-0 border ${
+                <div className="bg-white border border-slate-200/90 rounded-xl px-5 py-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                  <div className="flex items-start sm:items-center gap-3.5 min-w-0">
+                    <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                       subDetails.isFreeAccess 
-                        ? 'bg-emerald-50 text-emerald-600 border-emerald-100' 
-                        : 'bg-indigo-50 text-indigo-600 border-indigo-100'
+                        ? 'bg-emerald-50 text-emerald-600' 
+                        : 'bg-indigo-50 text-indigo-600'
                     }`}>
-                      <CreditCard size={24} />
+                      <CreditCard size={18} />
                     </div>
-                    <div className="space-y-1">
-                      <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-                        <h4 className="text-sm font-bold text-slate-900">
-                          {activeSchool.name} Subscription Status
+                    <div className="space-y-0.5 min-w-0">
+                      <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap">
+                        <h4 className="text-sm font-semibold text-slate-900">
+                          {activeSchool.name}
                         </h4>
-                        <span className="bg-slate-100 text-slate-600 text-[10px] font-extrabold uppercase px-2 py-0.5 rounded border border-slate-200">
-                          {subDetails.category} Tier ({teacherCount} active {teacherCount === 1 ? 'teacher' : 'teachers'})
+                        <span className="text-slate-300" aria-hidden="true">·</span>
+                        <span className="text-xs font-medium text-slate-500 tabular-nums">
+                          {subDetails.category} Tier ({teacherCount} {teacherCount === 1 ? 'teacher' : 'teachers'})
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 leading-relaxed">
-                        Your data subscription tier is calculated in real-time based on the number of registered school teachers.
+                      <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                        {subDetails.isFreeAccess ? (
+                          <span className="text-emerald-700 font-medium">Free access active until {subDetails.expirationDateStr}</span>
+                        ) : subDetails.isPaidYear2 ? (
+                          <span className="text-emerald-700 font-medium">Year 2 paid · valid until {subDetails.expirationDateStr}</span>
+                        ) : (
+                          <span className="text-rose-700 font-medium">Year 2 renewal pending</span>
+                        )}
                       </p>
-                      <button
-                        onClick={() => setShowSOA(true)}
-                        className="inline-flex items-center gap-1.5 text-xs text-indigo-600 hover:text-indigo-800 font-extrabold cursor-pointer hover:underline mt-1"
-                        title="View Ledger"
-                      >
-                        <Receipt size={14} /> View Statement of Account & Ledger
-                      </button>
                     </div>
                   </div>
                   
-                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-4 self-stretch md:self-auto justify-between border-t border-slate-100 pt-4 md:border-0 md:pt-0">
-                    <div className="text-left md:text-right">
-                      <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider block">Computed Annual Payment</span>
-                      <div className="flex items-baseline gap-1.5 mt-0.5">
+                  <div className="flex flex-wrap items-center gap-4 self-stretch lg:self-auto justify-between lg:justify-end border-t border-slate-100 pt-3 lg:border-0 lg:pt-0">
+                    <div className="text-left lg:text-right">
+                      <span className="text-[11px] text-slate-400 font-medium block">Annual Plan</span>
+                      <div className="flex items-baseline gap-1.5 tabular-nums">
                         {subDetails.isFreeAccess ? (
                           <>
-                            <span className="text-xl font-black text-emerald-600 font-sans">Free Access Mode</span>
+                            <span className="text-base font-semibold text-emerald-700">Free</span>
                             <span className="text-xs text-slate-400 line-through">{subDetails.priceLabel}</span>
                           </>
                         ) : (
-                          <span className="text-xl font-black text-indigo-600 font-sans">{subDetails.priceLabel}</span>
+                          <span className="text-base font-semibold text-slate-900">{subDetails.priceLabel}</span>
                         )}
-                        <span className="text-[10px] text-slate-400">/ year</span>
+                        <span className="text-[11px] text-slate-400">/ yr</span>
                       </div>
                     </div>
 
-                    <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                      {subDetails.isFreeAccess ? (
-                        <div className="bg-emerald-50 border border-emerald-200/50 text-emerald-800 px-4 py-2.5 rounded-xl text-xs space-y-0.5 font-semibold">
-                          <p className="font-extrabold flex items-center gap-1.5 uppercase text-[9px] tracking-widest text-emerald-950">
-                             One-Year Free Access Active
-                          </p>
-                          <p className="text-[11px] text-emerald-750 font-medium">Valid until {subDetails.expirationDateStr}</p>
-                        </div>
-                      ) : subDetails.isPaidYear2 ? (
-                        <div className="bg-emerald-50 border border-emerald-200/50 text-emerald-800 px-4 py-2.5 rounded-xl text-xs space-y-0.5 font-semibold">
-                          <p className="font-extrabold flex items-center gap-1.5 uppercase text-[9px] tracking-widest text-emerald-950">
-                             Paid Subscription (Year 2) Active
-                          </p>
-                          <p className="text-[11px] text-emerald-750 font-medium">Fully paid. Valid until {subDetails.expirationDateStr}</p>
-                        </div>
-                      ) : (
-                        <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 w-full sm:w-auto">
-                          <div className="bg-rose-50 border border-rose-200 text-rose-900 px-4 py-2.5 rounded-xl text-xs space-y-0.5 font-semibold">
-                            <p className="font-extrabold flex items-center gap-1.5 uppercase text-[9px] tracking-widest text-rose-950">
-                               Renewal Pending (Year 2)
-                            </p>
-                            <p className="text-[11px] text-rose-750 font-bold">Unpaid. Click PAID to renew subscription</p>
-                          </div>
-                          
-                          <button
-                            id="banner-pay-btn"
-                            disabled={isBannerPaying}
-                            onClick={async () => {
-                              try {
-                                setIsBannerPaying(true);
-                                if (onRenew) {
-                                  await onRenew(2);
-                                }
-                              } catch (err) {
-                                console.error("Error trigger renew:", err);
-                              } finally {
-                                setIsBannerPaying(false);
+                    <div className="flex items-center gap-2">
+                      {!subDetails.isFreeAccess && !subDetails.isPaidYear2 && (
+                        <button
+                          id="banner-pay-btn"
+                          disabled={isBannerPaying}
+                          onClick={async () => {
+                            try {
+                              setIsBannerPaying(true);
+                              if (onRenew) {
+                                await onRenew(2);
                               }
-                            }}
-                            className="bg-indigo-600 hover:bg-indigo-755 disabled:bg-slate-300 text-white font-extrabold text-xs px-4 py-2.5 rounded-xl shadow-md cursor-pointer transition-all hover:scale-105 active:scale-95 text-center uppercase whitespace-nowrap inline-flex items-center justify-center gap-1.5"
-                          >
-                            {isBannerPaying && (
-                              <svg className="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
-                                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
-                              </svg>
-                            )}
-                            PAID
-                          </button>
-                        </div>
+                            } catch (err) {
+                              console.error("Error trigger renew:", err);
+                            } finally {
+                              setIsBannerPaying(false);
+                            }
+                          }}
+                          className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs px-3.5 py-2 rounded-lg cursor-pointer transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5"
+                        >
+                          {isBannerPaying && (
+                            <svg className="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4zm2 5.291A7.962 7.962 0 014 12H0c0 3.042 1.135 5.824 3 7.938l3-2.647z" />
+                            </svg>
+                          )}
+                          Mark Paid
+                        </button>
                       )}
 
                       <button
                         onClick={() => setShowSOA(true)}
-                        className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-bold shadow-sm transition-all flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-indigo-200 hover:text-indigo-700 rounded-lg text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
                       >
-                        <Receipt size={14} /> View SOA & Payments
+                        <Receipt size={14} /> Statement of Account
                       </button>
                     </div>
                   </div>
                 </div>
               )}
 
-          <div className="flex flex-col xl:flex-row justify-between items-start xl:items-end border-b border-slate-200 pb-6 mb-6 gap-6">
-            <div className="space-y-4 flex-1 w-full xl:w-auto overflow-hidden">
-              
-              <div className="flex flex-wrap items-center gap-2 max-w-full">
-                <div className="relative group shrink-0">
-                  <div className={`flex items-center bg-white border ${!globalSettings?.activeSchoolYear ? 'border-rose-300 ring-2 ring-rose-100' : 'border-slate-200 hover:border-indigo-300'} rounded-lg px-3 py-2 shadow-sm transition-colors`}>
-                    <Calendar size={14} className={!globalSettings?.activeSchoolYear ? 'text-rose-500 mr-2' : 'text-slate-400 mr-2'} />
-                    <select 
-                      value={filters.schoolYear}
-                      onChange={e => setFilters({...filters, schoolYear: e.target.value})}
-                      className={`bg-transparent border-none text-xs font-semibold outline-none ${!globalSettings?.activeSchoolYear ? 'text-rose-600' : 'text-slate-700'} cursor-pointer min-w-[130px]`}
-                    >
-                      <option value="all">All School Years</option>
-                      {schoolYears.map(sy => <option key={sy} value={sy}>{sy}</option>)}
-                      {hasNoSchoolYear && <option value="No School Year">No School Year</option>}
-                    </select>
+          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 pb-2">
+            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+              <div className="relative group shrink-0">
+                <div className={`flex items-center bg-white border ${!globalSettings?.activeSchoolYear ? 'border-rose-300 ring-2 ring-rose-100' : 'border-slate-200 hover:border-indigo-300'} rounded-lg px-3 py-1.5 transition-colors`}>
+                  <Calendar size={14} className={!globalSettings?.activeSchoolYear ? 'text-rose-500 mr-2' : 'text-slate-400 mr-2'} />
+                  <select 
+                    value={filters.schoolYear}
+                    onChange={e => setFilters({...filters, schoolYear: e.target.value})}
+                    className={`bg-transparent border-none text-xs font-medium outline-none ${!globalSettings?.activeSchoolYear ? 'text-rose-600' : 'text-slate-700'} cursor-pointer min-w-[128px]`}
+                  >
+                    <option value="all">All School Years</option>
+                    {schoolYears.map(sy => <option key={sy} value={sy}>{sy}</option>)}
+                    {hasNoSchoolYear && <option value="No School Year">No School Year</option>}
+                  </select>
+                </div>
+                {!globalSettings?.activeSchoolYear && (
+                  <div className="absolute top-full left-0 mt-2 w-64 p-3 bg-white border border-rose-200 rounded-xl shadow-lg z-50 pointer-events-none transform origin-top transition-all scale-95 opacity-0 group-hover:scale-100 group-hover:opacity-100">
+                    <div className="flex items-start gap-2">
+                      <AlertCircle size={16} className="text-rose-500 shrink-0" />
+                      <p className="text-xs font-medium text-slate-700 leading-snug">
+                        No active school year. Please set one in <span className="text-rose-600 font-semibold">Settings &gt; School Years</span>.
+                      </p>
+                    </div>
                   </div>
-                  {!globalSettings?.activeSchoolYear && (
-                    <div className="absolute top-full left-0 mt-2 w-64 p-3 bg-white border border-rose-200 rounded-xl shadow-lg z-50 pointer-events-none transform origin-top transition-all scale-95 opacity-0 group-hover:scale-100 group-hover:opacity-100">
-                      <div className="flex items-start gap-2">
-                        <AlertCircle size={16} className="text-rose-500 shrink-0" />
-                        <p className="text-xs font-medium text-slate-700 leading-snug">
-                          No active school year. Please set one in <span className="text-rose-600 font-semibold">Settings &gt; School Years</span>.
-                        </p>
-                      </div>
-                    </div>
-                  )}
-                </div>
-
-                <div className="w-px h-6 bg-slate-200 mx-1 hidden sm:block"></div>
-
-                <div className="flex items-center gap-1.5 overflow-x-auto pb-1 sm:pb-0 max-w-full" style={{ scrollbarWidth: 'none' }}>
-                  <button 
-                    onClick={() => setFilters({...filters, gradeLevel: ''})}
-                    className={`shrink-0 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${!filters.gradeLevel ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-                  >
-                    All Grades
-                  </button>
-                  {gradeLevels.map(g => (
-                    <button
-                      key={g}
-                      onClick={() => setFilters({...filters, gradeLevel: String(g)})}
-                      className={`shrink-0 px-3 py-1.5 rounded-md text-xs font-semibold transition-all ${String(filters.gradeLevel) === String(g) ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white border border-slate-200 text-slate-600 hover:bg-slate-50'}`}
-                    >
-                      {Number(g) === 0 ? "Kinder" : `G${g}`}
-                    </button>
-                    
-                  ))}
-                </div>
-                <div className="flex items-center">
-                  {/* Existing header content */}
-
-                  <button
-                    type="button"
-                    onClick={() => setShowILAWLessonPlan(true)}
-                    className="ml-auto inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-3 py-2 text-xs font-bold text-white shadow-sm transition-colors hover:bg-indigo-700"
-                    title="Open ILAW Lesson Plan"
-                  >
-                    <BookOpen size={15} /> ILAW Lesson Plan
-                  </button>
-
-                  {/* Daily Time Record shortcut beside ILAW Lesson Plan — available to Teachers, Admins and System Admins. */}
-                  {['teacher', 'admin', 'system_admin'].includes(user?.role) && (
-                    <button
-                      type="button"
-                      onClick={() => {
-                        // Open DTR as its own main workspace, without selecting or opening a section.
-                        onSetActiveTab('dtr');
-                      }}
-                      className="inline-flex items-center gap-2 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-700 shadow-sm transition-colors hover:bg-emerald-100 hover:border-emerald-300 disabled:opacity-50 disabled:cursor-not-allowed"
-                      title="Open Daily Time Record"
-                    >
-                      <Clock size={15} /> Daily Time Record
-                    </button>
-                  )}
-                </div>
-                {user?.role === 'admin' && (
-                  <>
-                    <div className="w-px h-6 bg-slate-200 mx-1 hidden lg:block"></div>
-                    <div className="flex flex-wrap gap-2 shrink-0">
-                      <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 shadow-sm transition-colors">
-                        <Building size={14} className="text-slate-400 mr-1.5" />
-                        <select 
-                          value={filters.region}
-                          onChange={e => setFilters({...filters, region: e.target.value})}
-                          className="bg-transparent border-none text-[11px] font-semibold outline-none text-slate-600 cursor-pointer min-w-[70px]"
-                        >
-                          <option value="">Region</option>
-                          {regions.map(r => <option key={r} value={r}>{r}</option>)}
-                        </select>
-                      </div>
-                      <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 shadow-sm transition-colors">
-                        <Building size={14} className="text-slate-400 mr-1.5" />
-                        <select 
-                          value={filters.division}
-                          onChange={e => setFilters({...filters, division: e.target.value})}
-                          className="bg-transparent border-none text-[11px] font-semibold outline-none text-slate-600 cursor-pointer min-w-[70px]"
-                        >
-                          <option value="">Division</option>
-                          {divisions.map(d => <option key={d} value={d}>{d}</option>)}
-                        </select>
-                      </div>
-                      <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 shadow-sm transition-colors">
-                        <Building size={14} className="text-slate-400 mr-1.5" />
-                        <select 
-                          value={filters.district}
-                          onChange={e => setFilters({...filters, district: e.target.value})}
-                          className="bg-transparent border-none text-[11px] font-semibold outline-none text-slate-600 cursor-pointer min-w-[70px]"
-                        >
-                          <option value="">District</option>
-                          {districts.map(d => <option key={d} value={d}>{d}</option>)}
-                        </select>
-                      </div>
-                      <div className="w-px h-6 bg-slate-200 mx-1 hidden lg:block"></div>
-                      <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 shadow-sm transition-colors">
-                        <select 
-                          value={filters.visibility ?? 'all'}
-                          onChange={e => setFilters({...filters, visibility: e.target.value})}
-                          className="bg-transparent border-none text-[11px] font-semibold outline-none text-slate-600 cursor-pointer min-w-[100px]"
-                        >
-                          <option value="all">Status: All</option>
-                          <option value="active">Status: Active</option>
-                          <option value="expired">Status: Expired</option>
-                        </select>
-                      </div>
-                    </div>
-                  </>
                 )}
               </div>
+
+              <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg overflow-x-auto max-w-full" style={{ scrollbarWidth: 'none' }}>
+                <button 
+                  onClick={() => setFilters({...filters, gradeLevel: ''})}
+                  className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${!filters.gradeLevel ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                >
+                  All
+                </button>
+                {gradeLevels.map(g => (
+                  <button
+                    key={g}
+                    onClick={() => setFilters({...filters, gradeLevel: String(g)})}
+                    className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${String(filters.gradeLevel) === String(g) ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
+                  >
+                    {Number(g) === 0 ? "Kinder" : `G${g}`}
+                  </button>
+                ))}
+              </div>
+
+              {user?.role === 'admin' && (
+                <div className="flex flex-wrap gap-2 shrink-0">
+                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                    <Building size={13} className="text-slate-400 mr-1.5" />
+                    <select 
+                      value={filters.region}
+                      onChange={e => setFilters({...filters, region: e.target.value})}
+                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[70px]"
+                    >
+                      <option value="">Region</option>
+                      {regions.map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                    <Building size={13} className="text-slate-400 mr-1.5" />
+                    <select 
+                      value={filters.division}
+                      onChange={e => setFilters({...filters, division: e.target.value})}
+                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[70px]"
+                    >
+                      <option value="">Division</option>
+                      {divisions.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                    <Building size={13} className="text-slate-400 mr-1.5" />
+                    <select 
+                      value={filters.district}
+                      onChange={e => setFilters({...filters, district: e.target.value})}
+                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[70px]"
+                    >
+                      <option value="">District</option>
+                      {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                    </select>
+                  </div>
+                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                    <select 
+                      value={filters.visibility ?? 'all'}
+                      onChange={e => setFilters({...filters, visibility: e.target.value})}
+                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[100px]"
+                    >
+                      <option value="all">Status: All</option>
+                      <option value="active">Status: Active</option>
+                      <option value="expired">Status: Expired</option>
+                    </select>
+                  </div>
+                </div>
+              )}
             </div>
-            
+
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowILAWLessonPlan(true)}
+                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
+                title="Open ILAW Lesson Plan"
+              >
+                <BookOpen size={14} /> ILAW Lesson Plan
+              </button>
+
+              {['teacher', 'admin', 'system_admin'].includes(user?.role) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    onSetActiveTab('dtr');
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:border-indigo-200 hover:text-indigo-700 cursor-pointer whitespace-nowrap"
+                  title="Open Daily Time Record"
+                >
+                  <Clock size={14} className="text-slate-500" /> Daily Time Record
+                </button>
+              )}
+            </div>
           </div>
 
           {user?.role === 'system_admin' && subjects.length > 0 && (
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm mb-6 transition-all">
+            <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden">
               <button 
                 type="button"
                 onClick={() => setIsOverviewOpen(!isOverviewOpen)}
-                className="w-full px-6 py-4 flex items-center justify-between bg-slate-50 hover:bg-slate-100/70 border-b border-slate-100 transition-colors text-left font-sans cursor-pointer"
+                className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors text-left cursor-pointer"
               >
-                <div className="flex items-center gap-2.5">
-                  <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                    <BookOpen size={16} />
-                  </div>
+                <div className="flex items-center gap-3">
+                  <BookOpen size={17} className="text-indigo-600 shrink-0" />
                   <div>
-                    <h4 className="font-bold text-slate-800 text-sm uppercase tracking-wider leading-none font-sans uppercase tracking-tight">Section Subject Finalization Overview</h4>
-                    <p className="text-[10px] text-slate-500 font-medium uppercase tracking-widest mt-1">Monitor finalization status across academic classes</p>
+                    <h4 className="font-semibold text-slate-900 text-sm">Section Subject Finalization Overview</h4>
+                    <p className="text-xs text-slate-500 mt-0.5">Monitor finalization status across academic classes</p>
                   </div>
                 </div>
-                <div className="text-slate-400 p-1 bg-white hover:bg-slate-200 rounded-lg border border-slate-200 transition-all">
+                <span className="text-slate-400 p-1 rounded-md hover:bg-slate-100 transition-colors">
                   {isOverviewOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </div>
+                </span>
               </button>
               
               <AnimatePresence initial={false}>
@@ -14961,24 +15063,22 @@ function SectionsView({
             )}
           </AnimatePresence>
 
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm transition-all mt-8">
+          <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden">
             <div
               role="button"
               tabIndex={0}
               onClick={() => setIsListOpen(!isListOpen)}
               onKeyDown={(e) => { if (e.key === 'Enter') setIsListOpen(!isListOpen); }}
-              className="w-full px-6 py-4 flex items-center justify-between bg-slate-50 hover:bg-slate-100/70 border-b border-slate-100 transition-colors text-left font-sans cursor-pointer"
+              className={`w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors text-left cursor-pointer ${isListOpen ? 'border-b border-slate-100' : ''}`}
             >
               <div className="flex items-center gap-3">
-                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                  <Users size={16} />
-                </div>
+                <Users size={17} className="text-indigo-600 shrink-0" />
                 <div>
-                  <h4 className="font-bold text-slate-800 text-sm uppercase tracking-wider leading-none">Academic Sections List</h4>
-                  <p className="text-[10px] text-slate-500 font-medium uppercase tracking-widest mt-1">Browse and manage active groups below</p>
+                  <h4 className="font-semibold text-slate-900 text-sm">Academic Sections</h4>
+                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">{renderItems.length} {renderItems.length === 1 ? 'group' : 'groups'} available</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex items-center gap-2.5">
                 {(user?.role === 'admin' || user?.role === 'system_admin') && !isEntireSchoolFinalized && (
                   <button 
                     type="button"
@@ -14988,15 +15088,15 @@ function SectionsView({
                       setShowAdd(true);
                     }}
                     disabled={user?.email !== 'jessiemangabo@gmail.com' && (!globalSettings?.activeSchoolYear || isGlobalFinalized)}
-                    className="flex items-center justify-center gap-1.5 bg-indigo-600 text-white disabled:bg-slate-300 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg font-bold text-[10px] uppercase tracking-wider shadow-sm hover:bg-indigo-700 hover:shadow transition-all cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 bg-indigo-600 text-white disabled:bg-slate-300 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg font-semibold text-xs hover:bg-indigo-700 transition-colors cursor-pointer"
                   >
-                    <Plus size={12} />
+                    <Plus size={14} />
                     <span>Add Section</span>
                   </button>
                 )}
-                <div className="text-slate-400 p-1 bg-white hover:bg-slate-200 rounded-lg border border-slate-200 transition-all">
+                <span className="text-slate-400 p-1 rounded-md hover:bg-slate-100 transition-colors">
                   {isListOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-                </div>
+                </span>
               </div>
             </div>
 
@@ -15006,30 +15106,26 @@ function SectionsView({
                   initial={{ height: 0, opacity: 0 }}
                   animate={{ height: "auto", opacity: 1 }}
                   exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
+                  transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
                   className="overflow-hidden"
                 >
-                  <div className="p-6">
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                  <div className="p-5 sm:p-6">
+                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {!isFiltered ? (
-               <div className="col-span-full flex flex-col items-center justify-center p-16 bg-white rounded-2xl border border-dashed border-slate-300 text-center shadow-sm">
-                 <div className="size-16 bg-indigo-50/50 rounded-2xl flex items-center justify-center mx-auto mb-5 text-indigo-500">
-                   <Search size={28} />
+               <div className="col-span-full flex flex-col items-center justify-center py-14 px-6 rounded-xl border border-dashed border-slate-200 text-center">
+                 <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center mx-auto mb-4 text-slate-400">
+                   <Search size={22} />
                  </div>
-                 <div>
-                   <h2 className="text-xl font-bold text-slate-800 tracking-tight">Selection Required</h2>
-                   <p className="text-slate-500 max-w-sm mx-auto mt-1.5 text-sm">Please use the filters above to browse and select academic sections.</p>
-                 </div>
+                 <h2 className="text-base font-semibold text-slate-800">Selection Required</h2>
+                 <p className="text-slate-500 max-w-sm mx-auto mt-1 text-sm">Use the filters above to browse and select academic sections.</p>
                </div>
             ) : renderItems.length === 0 ? (
-              <div className="col-span-full flex flex-col items-center justify-center p-16 bg-white rounded-2xl border border-dashed border-slate-300 text-center shadow-sm">
-                <div className="size-16 bg-slate-50 rounded-2xl flex items-center justify-center mx-auto mb-5 text-slate-400">
-                  <Users size={28} />
+              <div className="col-span-full flex flex-col items-center justify-center py-14 px-6 rounded-xl border border-dashed border-slate-200 text-center">
+                <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center mx-auto mb-4 text-slate-400">
+                  <Users size={22} />
                 </div>
-                <div>
-                  <h2 className="text-xl font-bold text-slate-800 tracking-tight">No Sections Found</h2>
-                  <p className="text-slate-500 max-w-sm mx-auto mt-1.5 text-sm">Try adjusting your filters to see more results.</p>
-                </div>
+                <h2 className="text-base font-semibold text-slate-800">No Sections Found</h2>
+                <p className="text-slate-500 max-w-sm mx-auto mt-1 text-sm">Try adjusting your filters to see more results.</p>
               </div>
             ) : (
               renderItems.map((item) => {
@@ -15039,7 +15135,8 @@ function SectionsView({
                   return (
                     <motion.div 
                       key={aralClass.id}
-                      whileHover={isExpired ? {} : { y: -4 }}
+                      whileHover={isExpired ? {} : { y: -2 }}
+                      transition={{ duration: 0.18 }}
                       onClick={() => {
                         if (onSelectAralClassId) {
                           onSelectAralClassId(aralClass.id);
@@ -15048,61 +15145,49 @@ function SectionsView({
                           onSetActiveTab('aral');
                         }
                       }}
-                      className="flex flex-col bg-amber-50/20 p-6 rounded-2xl border border-amber-200 shadow-sm hover:shadow-md hover:border-amber-400 cursor-pointer transition-all duration-300 relative overflow-hidden group"
+                      className="flex flex-col bg-white p-5 rounded-xl border border-slate-200/90 hover:border-amber-300 cursor-pointer transition-colors group"
                     >
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-amber-100/30 rounded-bl-full -z-10 group-hover:bg-amber-100/40 transition-colors"></div>
-                      
-                      <div className="flex justify-between items-start mb-5 relative z-10">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 bg-amber-100 rounded-xl flex items-center justify-center text-amber-700 group-hover:bg-amber-600 group-hover:text-white transition-colors border border-amber-200 shrink-0">
-                            <GraduationCap size={24} />
+                      <div className="flex items-start justify-between gap-3 mb-3.5">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div className="w-9 h-9 bg-amber-50 rounded-lg flex items-center justify-center text-amber-700 group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0">
+                            <GraduationCap size={18} />
                           </div>
-                          <div>
-                            <div className="flex items-center flex-wrap gap-2">
-                               <span className="text-[10px] font-black bg-amber-100 text-amber-800 px-2.5 py-0.5 rounded-md border border-amber-200">
-                                 ARAL PROGRAM CLASS
-                               </span>
-                               <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
-                                 Grade {aralClass.gradeLevel}
-                               </span>
-                               {isExpired && (
-                                 <span className="text-[10px] font-semibold bg-red-50 text-red-600 px-2 py-0.5 rounded-md border border-red-200">Expired</span>
-                               )}
-                            </div>
-                          </div>
+                          <p className="text-xs font-medium text-amber-700 truncate">
+                            ARAL Program · Grade {aralClass.gradeLevel}
+                            {isExpired && <span className="text-rose-600 ml-1.5">· Expired</span>}
+                          </p>
                         </div>
                       </div>
                       
-                      <h3 className="text-xl font-bold text-slate-900 tracking-tight leading-tight mb-2 group-hover:text-amber-800 transition-colors">{aralClass.name}</h3>
+                      <h3 className="text-lg font-semibold text-slate-900 tracking-tight leading-snug mb-2 group-hover:text-amber-700 transition-colors">{aralClass.name}</h3>
                       
-                      <div className="flex-1 space-y-3 mb-5">
+                      <div className="flex-1 space-y-1.5 mb-4 text-xs text-slate-500">
                         {aralClass.schoolYear && (
-                          <p className="text-[12px] text-slate-500 tracking-wide flex items-center gap-1.5">
-                            <Calendar size={12} className="text-slate-400" />
+                          <p className="flex items-center gap-1.5 tabular-nums">
+                            <Calendar size={12} className="text-slate-400 shrink-0" />
                             SY {aralClass.schoolYear}
                           </p>
                         )}
                         {aralClass.targetSubject && (
-                          <p className="text-[12px] text-slate-600 font-medium tracking-wide flex items-center gap-1.5">
-                            <BookOpen size={12} className="text-slate-400" />
-                            Subject: <span className="font-bold text-slate-800">{aralClass.targetSubject}</span>
+                          <p className="flex items-center gap-1.5">
+                            <BookOpen size={12} className="text-slate-400 shrink-0" />
+                            <span className="text-slate-700 font-medium">{aralClass.targetSubject}</span>
                           </p>
                         )}
                         {(aralClass.adviserName || aralClass.adviserEmail) && (
-                          <p className="text-[12px] text-slate-500 tracking-wide flex items-center gap-1.5">
-                            <User size={12} className="text-slate-400" />
-                            Tutor: {aralClass.adviserName || aralClass.adviserEmail}
+                          <p className="flex items-center gap-1.5 truncate">
+                            <User size={12} className="text-slate-400 shrink-0" />
+                            {aralClass.adviserName || aralClass.adviserEmail}
                           </p>
                         )}
                       </div>
 
-                      <div className="mt-auto pt-4 border-t border-dashed border-amber-200 flex items-center justify-between">
-                        <div className="flex items-center gap-1.5 text-slate-500 text-xs">
-                          <Users size={14} className="text-amber-600" />
-                          <span className="font-semibold text-slate-700">{aralClass.studentIds?.length || 0} Learners Enrolled</span>
-                        </div>
-                        <span className="text-[10px] font-bold text-amber-700 group-hover:translate-x-1 transition-transform flex items-center gap-1">
-                          Manage Remediations <ArrowRight size={10} />
+                      <div className="mt-auto pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
+                        <span className="text-slate-600 font-medium tabular-nums">
+                          {aralClass.studentIds?.length || 0} Learners
+                        </span>
+                        <span className="font-medium text-amber-700 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1">
+                          Manage <ArrowRight size={13} />
                         </span>
                       </div>
                     </motion.div>
@@ -15114,61 +15199,41 @@ function SectionsView({
                   return (
                     <motion.div 
                       key={key}
-                      whileHover={isExpired ? {} : { y: -4 }}
-                      className={`flex flex-col bg-slate-50 p-6 rounded-2xl border-2 border-indigo-100 shadow-sm transition-all duration-300 relative overflow-hidden`}
+                      whileHover={isExpired ? {} : { y: -2 }}
+                      transition={{ duration: 0.18 }}
+                      className="flex flex-col bg-white p-5 rounded-xl border border-slate-200/90 hover:border-indigo-300 transition-colors group"
                     >
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-100/30 rounded-bl-full -z-10 transition-colors"></div>
+                      <div className="flex items-center gap-3 mb-3.5">
+                        <div className="w-9 h-9 bg-indigo-50 rounded-lg flex items-center justify-center text-indigo-600 shrink-0">
+                          <Users size={18} />
+                        </div>
+                        <p className="text-xs font-medium text-indigo-600 truncate">
+                          Combined TLE · {gradeLevels.length === 1 ? `Grade ${gradeLevels[0]}` : `Grades ${gradeLevels.join(' & ')}`}
+                          {isExpired && <span className="text-rose-600 ml-1.5">· Expired</span>}
+                        </p>
+                      </div>
                       
-                      <div className="flex justify-between items-start mb-5 relative z-10">
-                        <div className="flex items-center gap-3">
-                          <div className="w-12 h-12 bg-indigo-600 rounded-xl flex items-center justify-center text-white shadow-sm shrink-0">
-                            <Users size={24} />
-                          </div>
-                          <div>
-                            <div className="flex items-center flex-wrap gap-2">
-                               <span className="text-[10px] font-semibold bg-white text-indigo-700 px-2 py-0.5 rounded-md border border-indigo-200">
-                                 Combined TLE Class
-                               </span>
-                               <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
-                                 {gradeLevels.length === 1 ? `Grade ${gradeLevels[0]}` : `Grades ${gradeLevels.join(' & ')}`}
-                               </span>
-                               {isExpired && (
-                                 <span className="text-[10px] font-semibold bg-red-50 text-red-600 px-2 py-0.5 rounded-md border border-red-200">Expired</span>
-                               )}
-                            </div>
-                          </div>
+                      <h3 className="text-lg font-semibold text-slate-900 tracking-tight leading-snug mb-3">{tleName}</h3>
+                      <div className="flex-1 mb-4">
+                        <p className="text-[11px] font-medium text-slate-400 mb-2 tabular-nums">{sections.length} Enrolled {sections.length === 1 ? 'Section' : 'Sections'}</p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {sections.map(section => (
+                            <button
+                              key={section.id}
+                              onClick={() => {
+                                onNavigateToSubject(section, tleName);
+                              }}
+                              className="text-xs inline-flex items-center gap-1 font-medium bg-slate-50 hover:bg-indigo-600 hover:text-white text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-indigo-600 transition-colors cursor-pointer"
+                            >
+                              {section.name} <ArrowRight size={11} />
+                            </button>
+                          ))}
                         </div>
                       </div>
                       
-                      <h3 className="text-xl font-bold text-slate-900 tracking-tight leading-tight mb-4 group-hover:text-indigo-700 transition-colors">{tleName}</h3>
-                      <div className="flex-1 space-y-4 mb-5">
-                         <div className="p-3 bg-white border border-indigo-50 rounded-xl">
-                            <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-2.5">Enrolled Sections ({sections.length})</p>
-                            <div className="flex flex-wrap gap-2">
-                              {sections.map(section => (
-                                <button
-                                   key={section.id}
-                                   onClick={() => {
-                                     onNavigateToSubject(section, tleName);
-                                   }}
-                                   className="text-[11px] items-center flex gap-1.5 font-bold bg-indigo-50/50 hover:bg-indigo-600 hover:text-white text-indigo-700 px-3 py-2 rounded-lg border border-indigo-100 transition-colors"
-                                >
-                                  {section.name} <ArrowRight size={12} />
-                                </button>
-                              ))}
-                            </div>
-                         </div>
-                      </div>
-                      
-                      <div className="flex items-center justify-between border-t border-slate-200/60 pt-4 mt-auto">
-                        <div className="flex items-center gap-2">
-                          <div className="w-6 h-6 rounded-full bg-slate-200/50 flex items-center justify-center text-slate-500 shrink-0">
-                            <User size={12} />
-                          </div>
-                          <p className="text-[10px] font-black uppercase tracking-widest text-slate-500 truncate">
-                            Grouped by Specialization
-                          </p>
-                        </div>
+                      <div className="flex items-center gap-2 border-t border-slate-100 pt-3.5 mt-auto text-xs text-slate-500">
+                        <User size={12} className="text-slate-400 shrink-0" />
+                        <span className="truncate">Grouped by specialization</span>
                       </div>
                     </motion.div>
                   );
@@ -15183,80 +15248,55 @@ function SectionsView({
                   (section.subjectTeachers && Object.values(section.subjectTeachers).some(tEmail => typeof tEmail === 'string' && tEmail.trim().toLowerCase() === currentUserEmail))
                 );
 
-                const cardBgClasses = isAdviserOfSection
-                  ? 'bg-emerald-50/20 border-emerald-200 hover:border-emerald-400 hover:shadow-emerald-100'
-                  : isSubjectTeacherOfSection
-                  ? 'bg-indigo-50/20 border-indigo-200 hover:border-indigo-400 hover:shadow-indigo-100'
-                  : 'bg-white border-slate-200 hover:border-indigo-300';
-
                 const iconBgClasses = isAdviserOfSection
-                  ? 'bg-emerald-100 text-emerald-700 border-emerald-200 group-hover:bg-emerald-600 group-hover:text-white group-hover:border-emerald-600'
-                  : isSubjectTeacherOfSection
-                  ? 'bg-indigo-100 text-indigo-700 border-indigo-200 group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600'
-                  : 'bg-indigo-50 text-indigo-600 border-indigo-100/50 group-hover:bg-indigo-600 group-hover:text-white group-hover:border-indigo-600';
-
-                const cornerGlowClasses = isAdviserOfSection
-                  ? 'bg-emerald-100/30 group-hover:bg-emerald-200/40'
-                  : isSubjectTeacherOfSection
-                  ? 'bg-indigo-100/30 group-hover:bg-indigo-200/40'
-                  : 'bg-indigo-50/50 group-hover:bg-indigo-100/50';
+                  ? 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white'
+                  : 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white';
 
                 return (
                 <motion.div 
                   key={section.id}
-                  whileHover={isExpired ? {} : { y: -4 }}
+                  whileHover={isExpired ? {} : { y: -2 }}
+                  transition={{ duration: 0.18 }}
                   onClick={(isExpired && user?.role !== 'admin') ? undefined : () => onSelect(section)}
-                  className={`flex flex-col p-6 rounded-2xl border shadow-sm transition-all duration-300 group cursor-pointer relative overflow-hidden ${cardBgClasses} ${(isExpired && user?.role !== 'admin') ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`flex flex-col p-5 rounded-xl border border-slate-200/90 bg-white transition-colors group cursor-pointer hover:border-indigo-300 ${(isExpired && user?.role !== 'admin') ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
-                  <div className={`absolute top-0 right-0 w-32 h-32 rounded-bl-full -z-10 transition-colors ${cornerGlowClasses}`}></div>
-                  
-                  <div className="flex justify-between items-start mb-5 relative z-10">
-                    <div className="flex items-center gap-3">
-                      <div className={`w-12 h-12 rounded-xl flex items-center justify-center transition-colors border shrink-0 ${iconBgClasses}`}>
-                        <Users size={24} />
+                  <div className="flex justify-between items-start gap-2 mb-3.5">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className={`w-9 h-9 rounded-lg flex items-center justify-center transition-colors shrink-0 ${iconBgClasses}`}>
+                        <Users size={18} />
                       </div>
-                      <div>
-                        {section.schoolName ? (
-                          <p className="text-[10px] font-bold text-indigo-600 uppercase tracking-widest mb-1">{section.schoolName}</p>
-                        ) : null}
-                        <div className="flex items-center flex-wrap gap-1.5">
-                           <span className="text-[10px] font-semibold bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200">
-                             {(Number(section.gradeLevel) === 0) ? "Kindergarten" : `Grade ${section.gradeLevel}`}
-                           </span>
-                           {isAdviserOfSection && (
-                             <span className="text-[10px] font-black bg-emerald-100 text-emerald-800 px-2 py-0.5 rounded-md border border-emerald-300 shadow-2xs">
-                               Assigned Section
-                             </span>
-                           )}
-                           {isSubjectTeacherOfSection && (
-                             <span className="text-[10px] font-black bg-indigo-100 text-indigo-800 px-2 py-0.5 rounded-md border border-indigo-300 shadow-2xs">
-                               Assigned Subjects
-                             </span>
-                           )}
-                           <SectionYearEndBadge sectionId={section.id} schoolYear={section.schoolYear} globalSettings={globalSettings} isSectionFinalized={section.isFinalized} />
-                           {isExpired && (
-                             <span className="text-[10px] font-semibold bg-red-50 text-red-600 px-2 py-0.5 rounded-md border border-red-200">Expired</span>
-                           )}
-                           {section.deletionStatus === 'pending' && (
-                             <span className="text-[10px] font-semibold bg-amber-50 text-amber-600 px-2 py-0.5 rounded-md border border-amber-200 flex items-center gap-1 animate-pulse">
-                               <Clock size={10} /> Pending
-                             </span>
-                           )}
-                           {section.deletionStatus === 'approved' && (
-                             <span className="text-[10px] font-semibold bg-emerald-50 text-emerald-600 px-2 py-0.5 rounded-md border border-emerald-200 flex items-center gap-1">
-                               <CheckCircle size={10} /> Approved
-                             </span>
-                           )}
-                            {section.deletionStatus === 'rejected' && (
-                              <span className="text-[10px] font-semibold bg-rose-50 text-rose-600 px-2 py-0.5 rounded-md border border-rose-200 flex items-center gap-1">
-                                <XCircle size={10} /> Rejected
-                              </span>
-                            )}
+                      <div className="min-w-0">
+                        {section.schoolName && (
+                          <p className="text-[11px] font-medium text-indigo-600 truncate">{section.schoolName}</p>
+                        )}
+                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
+                          <span className="font-medium text-slate-600">
+                            {(Number(section.gradeLevel) === 0) ? "Kindergarten" : `Grade ${section.gradeLevel}`}
+                          </span>
+                          {isAdviserOfSection && (
+                            <span className="text-emerald-700 font-medium">· Adviser</span>
+                          )}
+                          {!isAdviserOfSection && isSubjectTeacherOfSection && (
+                            <span className="text-indigo-600 font-medium">· Subject Teacher</span>
+                          )}
+                          <SectionYearEndBadge sectionId={section.id} schoolYear={section.schoolYear} globalSettings={globalSettings} isSectionFinalized={section.isFinalized} />
+                          {isExpired && (
+                            <span className="text-rose-600 font-medium">· Expired</span>
+                          )}
+                          {section.deletionStatus === 'pending' && (
+                            <span className="text-amber-600 font-medium inline-flex items-center gap-1">· <Clock size={10} /> Pending</span>
+                          )}
+                          {section.deletionStatus === 'approved' && (
+                            <span className="text-emerald-600 font-medium inline-flex items-center gap-1">· <CheckCircle size={10} /> Approved</span>
+                          )}
+                          {section.deletionStatus === 'rejected' && (
+                            <span className="text-rose-600 font-medium inline-flex items-center gap-1">· <XCircle size={10} /> Rejected</span>
+                          )}
                         </div>
                       </div>
                     </div>
                     
-                    <div className="flex gap-2">
+                    <div className="flex gap-1 shrink-0">
                        {user?.role === 'system_admin' && !isEntireSchoolFinalized && !section.isFinalized && (
                          <button 
                            onClick={(e) => { 
@@ -15265,7 +15305,7 @@ function SectionsView({
                              setSectionToEdit(section); 
                            }}
                            disabled={user?.email !== 'jessiemangabo@gmail.com' && (!globalSettings?.activeSchoolYear || isGlobalFinalized || section.isFinalized)}
-                           className="p-1.5 bg-white text-slate-400 hover:text-indigo-600 rounded-md transition-all border border-transparent hover:border-indigo-100 hover:bg-indigo-50 disabled:opacity-30 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 focus:opacity-100"
+                           className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-md transition-colors hover:bg-indigo-50 disabled:opacity-30 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
                          >
                            <Edit2 size={14} />
                          </button>
@@ -15279,11 +15319,7 @@ function SectionsView({
                              setSectionToDelete(section); 
                            }}
                            disabled={(isGlobalFinalized || section.isFinalized) || (user?.email !== 'jessiemangabo@gmail.com' && !globalSettings?.activeSchoolYear)}
-                           className={`p-1.5 rounded-md transition-all disabled:opacity-30 disabled:cursor-not-allowed border opacity-0 group-hover:opacity-100 focus:opacity-100 ${
-                             true
-                                 ? 'bg-white text-slate-400 hover:text-rose-600 border-transparent hover:border-rose-100 hover:bg-rose-50'
-                                 : ''
-                           }`}
+                           className="p-1.5 rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 focus:opacity-100 text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                            title={
                              (isGlobalFinalized || section.isFinalized) ? "Cannot delete when finalized. Please request unfinalization first." : user?.email === 'jessiemangabo@gmail.com' ? "Delete Section" : (
                                section.deletionStatus === 'pending'
@@ -15298,12 +15334,12 @@ function SectionsView({
                     </div>
                   </div>
                   
-                  <h3 className="text-xl font-bold text-slate-900 tracking-tight leading-tight mb-2 group-hover:text-indigo-700 transition-colors">{section.name}</h3>
-                  <div className="flex-1 space-y-3 mb-5">
+                  <h3 className="text-lg font-semibold text-slate-900 tracking-tight leading-snug mb-1 group-hover:text-indigo-700 transition-colors">{section.name}</h3>
+                  <div className="flex-1 mb-3.5">
                     {section.schoolYear && section.division && (
-                      <p className="text-[12px] text-slate-500 tracking-wide flex items-center gap-1">
-                        <Calendar size={12} className="text-slate-400" />
-                        SY {section.schoolYear} <span className="opacity-50 mx-1"></span> {section.division} Division
+                      <p className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums">
+                        <Calendar size={12} className="text-slate-400 shrink-0" />
+                        SY {section.schoolYear} · {section.division} Division
                       </p>
                     )}
                   </div>
@@ -15519,27 +15555,27 @@ function SectionsView({
                             setActiveBehavioralRecordSection(section);
                             setShowBehavioralRecordsPopup(true);
                           }}
-                          className={`mb-4 p-3 rounded-xl border flex items-center justify-between select-none cursor-pointer hover:scale-[1.02] active:scale-[0.98] transition-all ${
+                          className={`mb-3.5 px-3 py-2.5 rounded-lg border flex items-center justify-between select-none cursor-pointer transition-colors ${
                             pendingInterventionCount > 0 
-                              ? 'bg-rose-50 border-rose-200 text-rose-700 hover:bg-rose-100/70' 
-                              : 'bg-emerald-50 border-emerald-250 text-emerald-850 hover:bg-emerald-100/70'
+                              ? 'bg-rose-50/70 border-rose-200 text-rose-800 hover:bg-rose-100/60' 
+                              : 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-100/60'
                           }`}
                         >
-                          <div className="flex items-center gap-2">
-                            <AlertTriangle size={15} className={pendingInterventionCount > 0 ? "animate-pulse text-rose-500" : "text-emerald-500"} />
-                            <div className="overflow-hidden">
-                              <p className="text-[10px] font-black uppercase tracking-wider leading-none">Behavioral Incidents</p>
-                              <p className="text-[9px] font-bold opacity-85 mt-1 truncate">
+                          <div className="flex items-center gap-2 min-w-0">
+                            <AlertTriangle size={14} className={pendingInterventionCount > 0 ? "text-rose-600 shrink-0" : "text-emerald-600 shrink-0"} />
+                            <div className="min-w-0">
+                              <p className="text-xs font-semibold leading-tight truncate">Behavioral Incidents</p>
+                              <p className="text-[11px] opacity-80 truncate">
                                 {pendingInterventionCount > 0 
-                                  ? `${pendingInterventionCount} Pending Intervention` 
-                                  : 'All Interventions Settled'}
+                                  ? `${pendingInterventionCount} pending intervention` 
+                                  : 'All interventions settled'}
                               </p>
                             </div>
                           </div>
-                          <span className={`text-[9px] font-bold px-2 py-1 rounded-md shadow-xs uppercase tracking-tight whitespace-nowrap shrink-0 ml-1 ${
-                            pendingInterventionCount > 0 ? 'bg-rose-600 text-white' : 'bg-slate-100 text-slate-700'
+                          <span className={`text-[11px] font-semibold whitespace-nowrap shrink-0 ml-2 ${
+                            pendingInterventionCount > 0 ? 'text-rose-700' : 'text-emerald-700'
                           }`}>
-                            Read & Open
+                            Open
                           </span>
                         </div>
                       );
@@ -15547,8 +15583,8 @@ function SectionsView({
                     return null;
                   })()}
                   
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-4 mt-auto">
-                    <div className="flex items-center gap-2">
+                  <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 mt-auto">
+                    <div className="flex items-center gap-2 min-w-0">
                       <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
                         <User size={12} />
                       </div>
@@ -15557,9 +15593,7 @@ function SectionsView({
                       </p>
                     </div>
                     
-                    <div className="w-8 h-8 rounded-full border border-slate-200 flex items-center justify-center text-slate-400 group-hover:text-indigo-600 group-hover:bg-indigo-50 group-hover:border-indigo-100 transition-all shrink-0">
-                      <ArrowRight size={16} />
-                    </div>
+                    <ArrowRight size={15} className="text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all shrink-0" />
                   </div>
                 </motion.div>
                 );
@@ -18211,22 +18245,24 @@ function AddLearnerView({
 
   return (
     <div className="w-full space-y-0 pb-12">
-      <div className="bg-white border-b border-slate-200 px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40">
-        <div className="flex items-center gap-5">
-          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200">
-            <UserPlus size={20} />
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <UserPlus size={18} />
           </div>
-          <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-3">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              Learner Directory
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
               Learner Information Center
-              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
             </h1>
-            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">
-              Manage Learners for {sectionName || 'Active Section'}
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+              Manage learners for {sectionName || 'Active Section'}
             </p>
           </div>
         </div>
-      </div>
+      </header>
 
       <div className="px-10 py-10 space-y-8">
         <AnimatePresence mode="wait">
@@ -26711,13 +26747,34 @@ function DashboardView({
             .ilaw-standalone-page * { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
           }
         `}</style>
-        <div className="no-print flex items-center justify-between gap-3 border-b border-slate-200 bg-white px-4 py-2.5">
-          <h1 className="text-base font-bold text-slate-800">ILAW Lesson Plan</h1>
-          <button type="button" onClick={() => setShowILAWLessonPlan(false)} className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 shadow-sm hover:bg-slate-50">
-            <ArrowLeft size={16} /> Back to My Assigned Subjects
-          </button>
-        </div>
-        <div className="ilaw-print-page bg-white">
+        <header className="no-print sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={() => setShowILAWLessonPlan(false)}
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title="Back to My Assigned Subjects"
+              aria-label="Back to My Assigned Subjects"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <BookOpen size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                Lesson Planning
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                ILAW Lesson Plan
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                My Assigned Subjects Workspace
+              </p>
+            </div>
+          </div>
+        </header>
+        <div className="ilaw-print-page w-full min-w-0 bg-slate-50/50 dark:bg-slate-950">
           <ILAWLessonPlan
             currentUser={currentUser}
             assignedSubjects={subjects.filter(sub => (sub.teacherEmail || "").trim().toLowerCase() === (currentUser?.email || "").trim().toLowerCase())}
@@ -26732,34 +26789,37 @@ function DashboardView({
 
   return (
     <div className="w-full space-y-0 pb-12 font-sans">
-      <div className="bg-white px-8 md:px-10 py-12 md:py-16 border-b border-slate-200">
-        <div className="max-w-7xl mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4">
-          <div>
-            <h1 className="text-3xl md:text-4xl font-semibold text-slate-900 tracking-tight">
-               Welcome back, <span className="font-bold">{(currentUser?.displayName || 'Educator').split(' ')[0]}</span>
+      <div className="bg-white px-5 sm:px-8 lg:px-10 py-7 border-b border-slate-200/90">
+        <div className="max-w-full 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
+          <div className="space-y-1">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600">
+              Section Overview
+            </p>
+            <h1 className="text-2xl md:text-3xl font-semibold text-slate-900 tracking-tight">
+              Welcome back, <span className="font-bold">{(currentUser?.displayName || 'Educator').split(' ')[0]}</span>
             </h1>
-            <p className="text-slate-500 mt-2 font-medium">
-              Overview for <span className="text-indigo-600 font-semibold">{totalStudents}</span> active learners.
+            <p className="text-slate-500 text-sm tabular-nums">
+              <span className="text-slate-800 font-semibold">{totalStudents}</span> active learners enrolled in this section.
             </p>
           </div>
-          <div className="flex flex-col sm:flex-row gap-3 w-full sm:w-auto">
+          <div className="flex flex-wrap gap-2.5 w-full sm:w-auto">
             {(onUpdateAttendance || onScanID) && (
               <button 
                 onClick={() => {
                   if (onScanID) onScanID();
                 }}
-                className="flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-bold text-sm px-5 py-2.5 rounded-xl transition-all shadow-md shadow-indigo-100 w-full sm:w-auto cursor-pointer"
+                className="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg transition-colors w-full sm:w-auto cursor-pointer"
               >
-                <QrCode size={16} />
+                <QrCode size={15} />
                 <span>Scan QR ID</span>
               </button>
             )}
             {(currentUser?.role === 'admin' || currentUser?.role === 'system_admin' || currentUser?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher) && onShowFinancialStatement && (
               <button 
                 onClick={onShowFinancialStatement}
-                className="flex items-center justify-center gap-2 bg-emerald-50 hover:bg-emerald-100 border border-emerald-200 text-emerald-800 font-bold text-sm px-5 py-2.5 rounded-xl transition-all shadow-sm w-full sm:w-auto"
+                className="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 font-medium text-xs px-4 py-2.5 rounded-lg transition-colors w-full sm:w-auto cursor-pointer"
               >
-                <BarChart2 size={16} className="text-emerald-600" />
+                <BarChart2 size={15} className="text-slate-500" />
                 <span>Financial Statement</span>
               </button>
             )}
@@ -26767,24 +26827,24 @@ function DashboardView({
         </div>
       </div>
 
-      <div className="px-8 md:px-10 py-10 space-y-8 max-w-full 2xl:max-w-[1600px] w-full mx-auto">
+      <div className="px-5 sm:px-8 lg:px-10 py-6 lg:py-8 space-y-6 max-w-full 2xl:max-w-[1600px] w-full mx-auto">
 
       {isYearEndFinalized && (
         <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-           <div className="p-4 bg-indigo-50 border border-indigo-200 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-indigo-800 shadow-sm">
-             <div className="flex items-center gap-4">
-               <div className="w-10 h-10 bg-indigo-100 rounded-full flex items-center justify-center shrink-0 animate-pulse">
-                 <Sparkles size={20} className="text-indigo-600" />
+           <div className="px-5 py-4 bg-white border border-indigo-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+             <div className="flex items-center gap-3.5">
+               <div className="w-9 h-9 bg-indigo-50 rounded-lg flex items-center justify-center shrink-0 text-indigo-600">
+                 <Lock size={18} />
                </div>
                <div>
-                 <h4 className="font-black uppercase tracking-widest text-[10px] mb-1 text-indigo-900">Section Locked (Finalized)</h4>
-                 <p className="text-xs font-medium text-indigo-700">This section has been finalized. All data entry, student records, and grades have been set to read-only.</p>
+                 <h4 className="font-semibold text-sm text-slate-900">Section Locked (Finalized)</h4>
+                 <p className="text-xs text-slate-500 mt-0.5">This section has been finalized. All data entry, student records, and grades are read-only.</p>
                </div>
              </div>
              {(currentUser?.role === 'system_admin' || currentUser?.role === 'admin' || isSectionAdviser) && onUnfinalizeYearEnd && !isEntireSchoolFinalized && (
                 <button 
                   onClick={onUnfinalizeYearEnd}
-                  className="self-start sm:self-auto shrink-0 px-4 py-2 bg-indigo-100/50 hover:bg-indigo-200 active:scale-95 text-indigo-700 font-bold rounded-xl text-xs transition-all uppercase tracking-wider"
+                  className="self-start sm:self-auto shrink-0 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
                 >
                   {currentUser?.role === 'system_admin' || currentUser?.email === 'jessiemangabo@gmail.com' ? 'Unfinalize Section' : 'Request Unfinalize'}
                 </button>
@@ -26795,21 +26855,21 @@ function DashboardView({
 
       {!isYearEndFinalized && subjects.length > 0 && !!onCalculateYearEnd && isSectionAdviser && !isEntireSchoolFinalized && !!globalSettings?.finalizationDeadline && (
         <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-            <div className="p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border border-emerald-250 rounded-2xl flex flex-col sm:flex-row sm:items-center justify-between gap-4 text-emerald-800 shadow-sm">
-              <div className="flex items-center gap-4">
-                <div className="w-10 h-10 bg-emerald-100 rounded-full flex items-center justify-center shrink-0">
-                  <Sparkles size={20} className="text-emerald-600 mt-0.5 animate-bounce" />
+            <div className="px-5 py-4 bg-white border border-emerald-200/90 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+              <div className="flex items-center gap-3.5">
+                <div className="w-9 h-9 bg-emerald-50 rounded-lg flex items-center justify-center shrink-0 text-emerald-600">
+                  <CheckCircle size={18} />
                 </div>
                 <div>
-                  <h4 className="font-black uppercase tracking-widest text-[10px] mb-1 text-emerald-900">Finalize Section</h4>
-                  <p className="text-xs font-medium text-emerald-700">You can finalize this section to compute final averages, lock all student records, and set statuses.</p>
+                  <h4 className="font-semibold text-sm text-slate-900">Ready to Finalize Section</h4>
+                  <p className="text-xs text-slate-500 mt-0.5">Compute final averages, lock student records, and update promotion statuses.</p>
                 </div>
               </div>
               <button 
                 onClick={onCalculateYearEnd}
-                className="self-start sm:self-auto shrink-0 px-5 py-2.5 bg-emerald-600 hover:bg-emerald-700 active:scale-95 text-white font-bold rounded-xl text-xs transition-all uppercase tracking-wider shadow-md shadow-emerald-600/15 cursor-pointer flex items-center gap-2"
+                className="self-start sm:self-auto shrink-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
               >
-                <Sparkles size={14} className="animate-spin" style={{ animationDuration: '6s' }} />
+                <Check size={14} />
                 Finalize Section
               </button>
             </div>
@@ -26819,13 +26879,13 @@ function DashboardView({
         {/* Subject Load Status List */}
         {!isYearEndFinalized && myAssignedSubjects.length > 0 && (
           <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4 border-b border-slate-100 pb-2">
-              <h4 className="text-sm font-bold text-slate-800 font-sans uppercase tracking-tight">My Assigned Subjects</h4>
+            <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
+              <h4 className="text-sm font-semibold text-slate-900">My Assigned Subjects</h4>
               {showILAWLessonPlan && (
                 <button
                   type="button"
                   onClick={() => setShowILAWLessonPlan(false)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-sm transition-colors hover:bg-slate-50"
+                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
                   title="Back to assigned subjects"
                 >
                   Back to Assigned Subjects
@@ -26846,67 +26906,66 @@ function DashboardView({
                 </div>
               </>
             )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
               {myAssignedSubjects.map(sub => {
                 const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as TermNumber[]);
                 const isSubjectFullyComplete = offered.every(t => sub.finalizedTerms?.includes(t));
                 
                 return (
-                  <div key={`${sub.id}-${sub.sectionId || ''}`} className="bg-white p-3 rounded-xl border border-indigo-100 flex flex-col justify-between gap-2.5 hover:border-indigo-300 transition-all shadow-3xs animate-in fade-in duration-200">
+                  <div key={`${sub.id}-${sub.sectionId || ''}`} className="bg-white p-4 rounded-xl border border-slate-200/90 flex flex-col justify-between gap-3 hover:border-indigo-300 transition-colors">
                     <div className="flex items-start justify-between gap-2">
                        <div className="min-w-0">
-                         <h6 className="font-extrabold text-slate-900 text-xs truncate" title={sub.name}>{sub.name}</h6>
-                         <p className="text-[9px] text-slate-400 font-bold uppercase tracking-wider mt-0.5">Subject Assignment</p>
+                         <h6 className="font-semibold text-slate-900 text-sm truncate" title={sub.name}>{sub.name}</h6>
+                         <p className="text-xs text-slate-500 mt-0.5">
+                           {isSubjectFullyComplete ? (
+                             <span className="text-emerald-700 font-medium">Completed</span>
+                           ) : (
+                             <span className="text-amber-700 font-medium">Pending Finalize</span>
+                           )}
+                         </p>
                        </div>
-                       {isSubjectFullyComplete ? (
-                         <span className="inline-flex text-[8px] font-black uppercase tracking-widest bg-emerald-100 text-emerald-800 px-1.5 py-0.5 rounded-md shrink-0 border border-emerald-200">
-                           Completed
-                         </span>
-                       ) : (
-                         <span className="inline-flex text-[8px] font-black uppercase tracking-widest bg-amber-100 text-amber-850 px-1.5 py-0.5 rounded-md shrink-0 border border-amber-200 animate-pulse">
-                           Pending Finalize
-                         </span>
-                       )}
                     </div>
-                    <div className="flex flex-col gap-1.5 pt-1 border-t border-slate-100/80">
+                    <div className="flex flex-col gap-1.5 pt-2.5 border-t border-slate-100">
                       {([1, 2, 3, 4] as TermNumber[]).map(term => {
                         const isOffered = offered.includes(term);
                         if (!isOffered) return null;
                         const isFinalized = sub.finalizedTerms?.includes(term);
                         
                         return (
-                          <div key={term} className={`flex items-center justify-between p-1.5 rounded-lg border transition-all ${isFinalized ? 'bg-emerald-50 border-emerald-100' : 'bg-slate-50 border-slate-100'}`}>
+                          <div key={term} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50/80 border border-slate-100">
                             <button
                               onClick={() => {
                                 onSelectSubject?.(sub.id);
                                 onTermChange?.(term);
                               }}
-                              className={`flex items-center gap-1.5 px-3 py-1 rounded-md text-[10px] font-extrabold uppercase tracking-wider transition-all cursor-pointer active:scale-95 ${
+                              className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${
                                 isFinalized
-                                  ? 'text-emerald-700 bg-white shadow-sm ring-1 ring-emerald-200/50 hover:bg-emerald-100'
-                                  : 'text-amber-700 bg-amber-100 hover:bg-amber-200 ring-1 ring-amber-200/50'
+                                  ? 'text-emerald-700 hover:text-emerald-800'
+                                  : 'text-slate-700 hover:text-indigo-600'
                               }`}
                               title={isFinalized ? `Term ${term} Finalized - Click to view` : `Term ${term} Pending Finalize - Click to view`}
                             >
-                              <span>T{term}</span>
                               {isFinalized ? (
-                                <Check size={10} strokeWidth={3.5} className="text-emerald-500" />
+                                <Check size={13} className="text-emerald-600" />
                               ) : (
-                                <Lock size={10} strokeWidth={3} className="text-amber-600" />
+                                <Lock size={12} className="text-amber-600" />
                               )}
+                              <span>Term {term}</span>
                             </button>
                             
-                            {isFinalized && onToggleFinalizeSubjectTerm && (
+                            {isFinalized && onToggleFinalizeSubjectTerm ? (
                                <button 
                                   onClick={(e) => { 
                                     e.stopPropagation(); 
                                     setConfirmFinalizeConfig({ subjectId: sub.id, term, finalize: false });
                                   }}
-                                  className="text-[9px] px-2 py-1 rounded bg-white text-amber-600 font-bold uppercase transition-colors shadow-sm ring-1 ring-amber-200 hover:bg-amber-50 cursor-pointer"
+                                  className="text-[11px] px-2 py-0.5 rounded bg-white text-amber-700 font-medium border border-amber-200 hover:bg-amber-50 cursor-pointer transition-colors"
                                   title={`Unfinalize Term ${term}`}
                                >
                                   Unfinalize
                                </button>
+                            ) : (
+                              <span className="text-[11px] text-slate-400">Open</span>
                             )}
                           </div>
                         );
@@ -27077,167 +27136,160 @@ function DashboardView({
 
       {/* Stats Grid */}
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-6">
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm transition-all hover:shadow-md flex flex-col justify-between h-32">
+      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
           <div className="flex justify-between items-center text-slate-500">
-            <p className="text-sm font-medium">Total Learners</p>
-            <Users size={18} />
+            <p className="text-xs font-medium">Total Learners</p>
+            <Users size={16} className="text-slate-400" />
           </div>
-          <h3 className="text-3xl font-bold text-slate-900">{totalStudents}</h3>
+          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">{totalStudents}</h3>
         </div>
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm transition-all hover:shadow-md flex flex-col justify-between h-32">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
           <div className="flex justify-between items-center text-slate-500">
-            <p className="text-sm font-medium">Total Subjects</p>
-            <BookOpen size={18} />
+            <p className="text-xs font-medium">Total Subjects</p>
+            <BookOpen size={16} className="text-slate-400" />
           </div>
-          <h3 className="text-3xl font-bold text-slate-900">{totalSubjects}</h3>
+          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">{totalSubjects}</h3>
         </div>
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm transition-all hover:shadow-md flex flex-col justify-between h-32">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
           <div className="flex justify-between items-center text-slate-500">
-            <p className="text-sm font-medium">Average Grade</p>
-            <GraduationCap size={18} />
+            <p className="text-xs font-medium">Average Grade</p>
+            <GraduationCap size={16} className="text-slate-400" />
           </div>
-          <h3 className="text-3xl font-bold text-slate-900">{hasData ? avgGrade.toFixed(2) : '—'}</h3>
+          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">{hasData ? avgGrade.toFixed(2) : '—'}</h3>
         </div>
-        <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm transition-all hover:shadow-md flex flex-col justify-between h-32">
+        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
           <div className="flex justify-between items-center text-slate-500">
-            <p className="text-sm font-medium">Passing Rate</p>
-            <Check size={18} />
+            <p className="text-xs font-medium">Passing Rate</p>
+            <Check size={16} className="text-slate-400" />
           </div>
-          <h3 className="text-3xl font-bold text-slate-900">
+          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">
             {hasData ? `${passingRate.toFixed(1)}%` : '0%'}
           </h3>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
+      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
         {/* Gender Distribution */}
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 flex flex-col justify-center">
-           <h4 className="text-base font-semibold text-slate-800 mb-6 w-full text-left border-b border-slate-100 pb-3">Demographics</h4>
-           <div className="flex items-center justify-between gap-4">
+        <div className="bg-white p-6 rounded-xl border border-slate-200/90 flex flex-col justify-between">
+           <h4 className="text-sm font-semibold text-slate-900 mb-5 pb-3 border-b border-slate-100">Demographics</h4>
+           <div className="flex items-center justify-between gap-4 my-auto">
               <div className="text-center flex-1">
-                <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center text-slate-500 mb-3 mx-auto border border-slate-100">
-                  <Mars size={20} />
+                <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-500 mb-2.5 mx-auto">
+                  <Mars size={18} />
                 </div>
-                <p className="text-2xl font-bold text-slate-900 leading-none mb-1">{maleCount}</p>
-                <p className="text-xs font-medium text-slate-500">Male</p>
+                <p className="text-2xl font-semibold text-slate-900 tabular-nums leading-none mb-1">{maleCount}</p>
+                <p className="text-xs text-slate-500">Male</p>
               </div>
               <div className="text-center flex-1">
-                <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center text-slate-500 mb-3 mx-auto border border-slate-100">
-                  <Venus size={20} />
+                <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-500 mb-2.5 mx-auto">
+                  <Venus size={18} />
                 </div>
-                <p className="text-2xl font-bold text-slate-900 leading-none mb-1">{femaleCount}</p>
-                <p className="text-xs font-medium text-slate-500">Female</p>
+                <p className="text-2xl font-semibold text-slate-900 tabular-nums leading-none mb-1">{femaleCount}</p>
+                <p className="text-xs text-slate-500">Female</p>
               </div>
               {otherCount > 0 && (
                 <div className="text-center flex-1">
-                  <div className="w-12 h-12 bg-slate-50 rounded-full flex items-center justify-center text-slate-500 mb-3 mx-auto border border-slate-100">
-                    <HelpCircle size={20} />
+                  <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-500 mb-2.5 mx-auto">
+                    <HelpCircle size={18} />
                   </div>
-                  <p className="text-2xl font-bold text-slate-900 leading-none mb-1">{otherCount}</p>
-                  <p className="text-xs font-medium text-slate-500">Other</p>
+                  <p className="text-2xl font-semibold text-slate-900 tabular-nums leading-none mb-1">{otherCount}</p>
+                  <p className="text-xs text-slate-500">Other</p>
                 </div>
               )}
            </div>
         </div>
 
-        {/* Nutritional Status (SF8) Summary - NEW */}
-        <div className="bg-white p-8 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden group">
-           <div className="absolute top-0 right-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-              <Activity size={80} />
-           </div>
-           <div className="flex justify-between items-start mb-6 border-b border-slate-100 pb-3">
+        {/* Nutritional Status (SF8) Summary */}
+        <div className="bg-white p-6 rounded-xl border border-slate-200/90 flex flex-col">
+           <div className="flex justify-between items-start gap-2 mb-5 pb-3 border-b border-slate-100">
               <div>
-                <h4 className="text-base font-semibold text-slate-800">Nutritional Status</h4>
-                <p className="text-xs font-medium text-indigo-600 mt-1">
+                <h4 className="text-sm font-semibold text-slate-900">Nutritional Status</h4>
+                <p className="text-xs text-slate-500 mt-0.5">
                   {isConsolidatedLabel ? 'School-Wide Report (SF8)' : 'Section Report (SF8)'}
                 </p>
               </div>
               <button 
                 onClick={() => onNavigate?.('sf8')}
-                className="text-xs font-medium text-blue-600 hover:text-blue-800 transition-all flex items-center gap-1 px-3 py-1.5 bg-blue-50 rounded-lg hover:bg-blue-100 border border-blue-100"
+                className="text-xs font-medium text-indigo-600 hover:text-indigo-700 transition-colors inline-flex items-center gap-1 shrink-0 cursor-pointer"
               >
-                Launch Summary <ArrowRight size={14} />
+                Summary <ArrowRight size={13} />
               </button>
            </div>
 
            {!statsToDisplay ? (
-             <div className="flex flex-col items-center justify-center py-6 text-center">
-                <Activity size={32} className="text-slate-300 mb-2" />
-                <p className="text-sm font-medium text-slate-500">No BMI data captured</p>
+             <div className="flex flex-col items-center justify-center py-6 text-center my-auto">
+                <Activity size={26} className="text-slate-300 mb-2" />
+                <p className="text-xs font-medium text-slate-500">No BMI data captured</p>
              </div>
            ) : (
-             <div className="space-y-4">
-                <div className="grid grid-cols-2 gap-3">
-                   <div className="bg-slate-50 p-4 rounded-xl border border-slate-100 flex justify-between items-center">
-                      <p className="text-xs font-medium text-slate-500">Normal</p>
-                      <p className="text-xl font-bold text-slate-900">{statsToDisplay.Normal}</p>
+             <div className="space-y-3 my-auto">
+                <div className="grid grid-cols-2 gap-2.5">
+                   <div className="bg-slate-50/80 px-3.5 py-2.5 rounded-lg flex justify-between items-center">
+                      <p className="text-xs text-slate-500">Normal</p>
+                      <p className="text-lg font-semibold text-slate-900 tabular-nums">{statsToDisplay.Normal}</p>
                    </div>
-                   <div className={`${statsToDisplay.Wasted > 0 ? 'bg-rose-50 border-rose-100' : 'bg-slate-50 border-slate-100'} p-4 rounded-xl border flex justify-between items-center`}>
-                      <p className={`text-xs font-medium ${statsToDisplay.Wasted > 0 ? 'text-rose-600' : 'text-slate-500'}`}>Wasted</p>
-                      <p className={`text-xl font-bold ${statsToDisplay.Wasted > 0 ? 'text-rose-700' : 'text-slate-900'}`}>{statsToDisplay.Wasted}</p>
+                   <div className={`${statsToDisplay.Wasted > 0 ? 'bg-rose-50/80' : 'bg-slate-50/80'} px-3.5 py-2.5 rounded-lg flex justify-between items-center`}>
+                      <p className={`text-xs ${statsToDisplay.Wasted > 0 ? 'text-rose-700' : 'text-slate-500'}`}>Wasted</p>
+                      <p className={`text-lg font-semibold tabular-nums ${statsToDisplay.Wasted > 0 ? 'text-rose-700' : 'text-slate-900'}`}>{statsToDisplay.Wasted}</p>
                    </div>
-                   <div className={`${statsToDisplay.Overweight > 0 ? 'bg-amber-50 border-amber-100' : 'bg-slate-50 border-slate-100'} p-4 rounded-xl border flex justify-between items-center`}>
-                      <p className={`text-xs font-medium ${statsToDisplay.Overweight > 0 ? 'text-amber-600' : 'text-slate-500'}`}>Overweight</p>
-                      <p className={`text-xl font-bold ${statsToDisplay.Overweight > 0 ? 'text-amber-700' : 'text-slate-900'}`}>{statsToDisplay.Overweight}</p>
+                   <div className={`${statsToDisplay.Overweight > 0 ? 'bg-amber-50/80' : 'bg-slate-50/80'} px-3.5 py-2.5 rounded-lg flex justify-between items-center`}>
+                      <p className={`text-xs ${statsToDisplay.Overweight > 0 ? 'text-amber-700' : 'text-slate-500'}`}>Overweight</p>
+                      <p className={`text-lg font-semibold tabular-nums ${statsToDisplay.Overweight > 0 ? 'text-amber-700' : 'text-slate-900'}`}>{statsToDisplay.Overweight}</p>
                    </div>
-                   <div className={`${statsToDisplay.Obese > 0 ? 'bg-orange-50 border-orange-100' : 'bg-slate-50 border-slate-100'} p-4 rounded-xl border flex justify-between items-center`}>
-                      <p className={`text-xs font-medium ${statsToDisplay.Obese > 0 ? 'text-orange-600' : 'text-slate-500'}`}>Obese</p>
-                      <p className={`text-xl font-bold ${statsToDisplay.Obese > 0 ? 'text-orange-700' : 'text-slate-900'}`}>{statsToDisplay.Obese}</p>
+                   <div className={`${statsToDisplay.Obese > 0 ? 'bg-orange-50/80' : 'bg-slate-50/80'} px-3.5 py-2.5 rounded-lg flex justify-between items-center`}>
+                      <p className={`text-xs ${statsToDisplay.Obese > 0 ? 'text-orange-700' : 'text-slate-500'}`}>Obese</p>
+                      <p className={`text-lg font-semibold tabular-nums ${statsToDisplay.Obese > 0 ? 'text-orange-700' : 'text-slate-900'}`}>{statsToDisplay.Obese}</p>
                    </div>
                 </div>
-                <div className="flex items-center justify-between pt-2 border-t border-slate-100">
-                   <p className="text-xs font-medium text-slate-500">
-                      {isConsolidatedLabel ? 'School-Wide Total' : `Section Total: ${statsToDisplay.total} / ${totalStudents}`}
-                   </p>
-                </div>
+                <p className="text-xs text-slate-400 tabular-nums">
+                  {isConsolidatedLabel ? 'School-Wide Total' : `Section Total: ${statsToDisplay.total} / ${totalStudents}`}
+                </p>
              </div>
            )}
         </div>
 
         {/* Grade Performance Summary */}
-        <div className="lg:col-span-2 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm relative overflow-hidden">
-           <h4 className="text-sm font-bold text-slate-800 mb-6 border-b border-slate-100 pb-3 font-sans font-medium text-slate-900 tracking-tight leading-tight uppercase text-[9px] mb-6 border-b border-slate-100 pb-3 font-sans">Grade Performance Summary</h4>
+        <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-slate-200/90 flex flex-col">
+           <div className="flex items-baseline justify-between mb-5 pb-3 border-b border-slate-100">
+             <h4 className="text-sm font-semibold text-slate-900">Grade Performance Summary</h4>
+             <span className="text-xs text-slate-400">Mean MPS Trend</span>
+           </div>
             {!hasData ? (
-              <div className="h-48 w-full flex flex-col items-center justify-center p-8 bg-slate-50/50 rounded-2xl border border-slate-200 text-center space-y-4">
-                <div className="size-16 bg-slate-100/50 rounded-full flex items-center justify-center mx-auto">
-                  <BarChart2 size={28} className="text-slate-400" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-slate-800">No Grade Data Yet</h2>
-                  <p className="text-slate-600 max-w-sm mx-auto mt-1">Grades will appear here once recorded.</p>
-                </div>
+              <div className="h-48 w-full flex flex-col items-center justify-center p-6 rounded-xl border border-dashed border-slate-200 text-center space-y-2 my-auto">
+                <BarChart2 size={26} className="text-slate-300" />
+                <p className="text-sm font-semibold text-slate-700">No Grade Data Yet</p>
+                <p className="text-xs text-slate-500 max-w-xs">Grades will appear here once recorded.</p>
               </div>
             ) : (
-              <div className="h-48 w-full">
+              <div className="h-48 w-full my-auto">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart
                     data={chartData}
                   >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f1f5f9" />
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.6} />
                     <XAxis 
                       dataKey="name" 
                       axisLine={false} 
                       tickLine={false} 
-                      tick={{ fontSize: 10, fontWeight: 600, fill: '#94a3b8' }} 
+                      tick={{ fontSize: 11, fontWeight: 500, fill: '#94a3b8' }} 
                     />
                     <YAxis domain={[0, 100]} hide />
                     <Tooltip 
-                      contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 10px 15px -3px rgb(0 0 0 / 0.1)' }}
+                      contentStyle={{ borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 8px 20px -4px rgb(0 0 0 / 0.08)', fontSize: '12px' }}
                     />
                     <Line 
                       type="monotone" 
                       dataKey="score" 
-                      stroke="#4f46e5" 
-                      strokeWidth={3} 
-                      dot={{ r: 4, fill: '#4f46e5', strokeWidth: 0 }}
-                      activeDot={{ r: 6, fill: '#4f46e5', strokeWidth: 0 }}
+                      stroke="var(--accent)" 
+                      strokeWidth={2.5} 
+                      dot={{ r: 3.5, fill: 'var(--accent)', strokeWidth: 0 }}
+                      activeDot={{ r: 5.5, fill: 'var(--accent)', strokeWidth: 0 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             )}
-           <p className="text-[10px] text-center text-slate-400 font-bold uppercase tracking-wider mt-4">Mean MPS Performance Trend</p>
         </div>
       </div>
 
@@ -27529,78 +27581,69 @@ function SubjectsView({
 
   return (
   <div className="w-full space-y-0 pb-12 bg-slate-50 min-h-screen">
-    <div
-      className={`bg-white border-b border-slate-200 px-8 py-8 md:px-12 md:py-10 flex flex-col md:flex-row justify-between items-start md:items-end gap-6 shadow-sm ${
-        selectedSection ? 'sticky top-0 z-40' : 'relative z-10'
-      } overflow-hidden`}
+    <header
+      className={`w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 ${
+        selectedSection ? 'sticky top-0 z-30' : 'relative z-10'
+      }`}
     >
-      <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full blur-3xl opacity-50 -mr-20 -mt-20 pointer-events-none"></div>
-
-      <div className="flex flex-col items-start gap-4 relative z-10">
-        {onBack && (
-          <button
-            onClick={onBack}
-            className="flex items-center gap-2 text-slate-500 hover:text-indigo-600 font-semibold text-xs tracking-wide transition-colors"
-          >
-            <ArrowLeft size={16} /> Back
-          </button>
-        )}
-
-        <div className="flex items-start gap-5">
-          <div className="w-14 h-14 bg-indigo-50 text-indigo-600 rounded-2xl flex items-center justify-center border border-indigo-100 shadow-sm shrink-0">
-            <BookOpen size={24} />
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 items-center gap-3">
+          {onBack && (
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title="Back"
+              aria-label="Back"
+            >
+              <ArrowLeft size={16} />
+            </button>
+          )}
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <BookOpen size={18} />
           </div>
-
-          <div>
-            <div className="flex items-center gap-3 mb-1">
-              <h1 className="text-2xl font-bold text-slate-900 tracking-tight">
-                Curriculum Configuration
-              </h1>
-
-              <span className="text-[10px] bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md border border-slate-200 uppercase tracking-widest font-semibold">
-                Settings
-              </span>
-            </div>
-
-            <p className="text-slate-500 text-sm max-w-xl">
-              Manage subjects, grading criteria, and curriculum presets for{' '}
-              <strong className="text-slate-700 font-semibold">
-                {selectedSection?.name || 'this section'}
-              </strong>
-              .
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              Curriculum Settings
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              Curriculum Configuration
+            </h1>
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+              Manage subjects, grading criteria, and curriculum presets for {selectedSection?.name || 'this section'}.
             </p>
           </div>
         </div>
-      </div>
 
-      {canModifySubjects && (
-        <>
-          {!selectedSection || Number(selectedSection.gradeLevel) < 11 ? (
-            <button
-              onClick={() => {
-                setEditingId(null);
-                setIsAddingPreset(false);
-                setIsModalOpen(true);
-              }}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 w-full md:w-auto relative z-10 shrink-0"
-            >
-              <Plus size={16} /> Add Subject
-            </button>
-          ) : (
-            <button
-              onClick={() => {
-                setPresetSelectedSubjects(selectedSection.globalSubjectIds || []);
-                setIsAddingPreset(true);
-                setIsModalOpen(true);
-              }}
-              className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-xl shadow-sm transition-all flex items-center justify-center gap-2 w-full md:w-auto relative z-10 shrink-0"
-            >
-              <BookOpen size={16} /> Select from Curriculum
-            </button>
-          )}
-        </>
-      )}
-    </div>
+        {canModifySubjects && (
+          <div className="flex shrink-0 items-center gap-2">
+            {!selectedSection || Number(selectedSection.gradeLevel) < 11 ? (
+              <button
+                onClick={() => {
+                  setEditingId(null);
+                  setIsAddingPreset(false);
+                  setIsModalOpen(true);
+                }}
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+              >
+                <Plus size={15} /> Add Subject
+              </button>
+            ) : (
+              <button
+                onClick={() => {
+                  setPresetSelectedSubjects(selectedSection.globalSubjectIds || []);
+                  setIsAddingPreset(true);
+                  setIsModalOpen(true);
+                }}
+                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+              >
+                <BookOpen size={15} /> Select from Curriculum
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+    </header>
 
     <div className="max-w-7xl mx-auto px-8 md:px-12 py-10 space-y-8">
 
@@ -34356,14 +34399,15 @@ function StudentPortal({
 
   return (
     <div className="h-screen bg-slate-50 flex flex-col overflow-hidden font-sans">
-       <header className="h-16 bg-white border-b border-slate-200 px-4 md:px-8 flex items-center justify-between shrink-0 gap-4">
-          <div className="flex items-center gap-3 shrink-0">
-             <div className="w-8 h-8 bg-indigo-600 rounded-lg flex items-center justify-center text-white shadow-sm">
+       <header className="shrink-0 w-full border-b border-slate-200/90 bg-white/95 px-5 py-3.5 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
                 <BookOpen size={18} />
              </div>
-             <div>
-                <h1 className="text-slate-900 font-semibold text-sm tracking-tight">Learner Portal</h1>
-                <p className="text-slate-500 text-[10px] font-medium uppercase tracking-wider">{section.schoolName}</p>
+             <div className="min-w-0">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400 leading-none">Student Workspace</p>
+                <h1 className="truncate text-base font-semibold tracking-tight text-slate-900 dark:text-white leading-tight mt-0.5">Learner Portal</h1>
+                <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">{section.schoolName}</p>
              </div>
           </div>
           <div className="flex items-center gap-4 shrink-0">
@@ -34399,56 +34443,55 @@ function StudentPortal({
        </header>
 
        <main className="flex-1 overflow-y-auto custom-scrollbar">
-          <div className="bg-white border-b border-slate-200">
-            <div className="max-w-6xl mx-auto px-6 py-10 md:py-20">
-               <div className="flex flex-col md:flex-row justify-between items-center gap-8">
-                 <div className="text-center md:text-left">
-                   <h1 className="text-3xl md:text-4xl font-black tracking-tight text-slate-900 leading-tight">
-                     Hello, { (formatStudentName(student)).split(',')[1]?.trim() || formatStudentName(student).split(' ')[0] }
+          <div className="bg-white border-b border-slate-200/90">
+            <div className="max-w-6xl mx-auto px-5 sm:px-8 py-8 md:py-10">
+               <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-5">
+                 <div>
+                   <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 mb-1.5">
+                     Learner Portal
+                   </p>
+                   <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-900 leading-tight">
+                     Hello, <span className="font-bold">{ (formatStudentName(student)).split(',')[1]?.trim() || formatStudentName(student).split(' ')[0] }</span>
                    </h1>
-                   <p className="text-slate-400 mt-4 flex items-center justify-center md:justify-start gap-3 text-xs font-bold uppercase tracking-[0.2em]">
-                     <span className="text-slate-900">Section {section.name}</span>
-                     <span className="w-1 h-1 rounded-full bg-slate-300" />
+                   <p className="text-slate-500 mt-2 flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs tabular-nums">
+                     <span className="text-slate-800 font-medium">Section {section.name}</span>
+                     <span className="text-slate-300" aria-hidden="true">·</span>
                      <span>SY {section.schoolYear}</span>
-                     <span className="w-1 h-1 rounded-full bg-slate-300" />
+                     <span className="text-slate-300" aria-hidden="true">·</span>
                      <span>{(Number(section.gradeLevel) === 0) ? "Kindergarten" : `Grade ${section.gradeLevel}`}</span>
                    </p>
                  </div>
-                 <div className="flex flex-col items-center md:items-end gap-3">
-                    <div className="flex items-center gap-2.5 bg-slate-50 border border-slate-200/60 rounded-full px-4 py-1.5 text-slate-500 text-[10px] font-black uppercase tracking-widest">
-                       <ShieldCheck size={12} className="text-indigo-500" />
-                       Verified Record
-                    </div>
+                 <div className="flex items-center gap-1.5 text-slate-500 text-xs font-medium">
+                    <ShieldCheck size={14} className="text-emerald-600" />
+                    <span>Verified Record</span>
                  </div>
                </div>
             </div>
           </div>
 
-          <div className="max-w-6xl mx-auto p-6 md:p-8 space-y-8">
+          <div className="max-w-6xl mx-auto px-5 sm:px-8 py-6 md:py-8 space-y-6">
              {/* Enrollment History Selector */}
              {allEnrollments.length > 1 && (
-               <div className="bg-white border border-slate-200 rounded-2xl p-6 shadow-sm">
-                  <div className="flex items-center gap-3 mb-4">
-                     <div className="p-2 bg-indigo-50 text-indigo-600 rounded-xl">
-                        <HistoryIcon size={18} />
-                     </div>
+               <div className="bg-white border border-slate-200/90 rounded-xl p-5">
+                  <div className="flex items-center gap-2.5 mb-3.5">
+                     <HistoryIcon size={16} className="text-indigo-600" />
                      <div>
-                        <h3 className="font-semibold text-slate-800 text-sm">Enrollment History</h3>
-                        <p className="text-slate-500 text-xs mt-0.5">Select a school year to view your records</p>
+                        <h3 className="font-semibold text-slate-900 text-sm">Enrollment History</h3>
+                        <p className="text-slate-500 text-xs">Select a school year to view your records</p>
                      </div>
                   </div>
-                  <div className="flex flex-wrap gap-3">
+                  <div className="flex flex-wrap gap-2.5">
                      {allEnrollments.sort((a, b) => (b.section.schoolYear || "").localeCompare(a.section.schoolYear || "")).map((enrollment, idx) => {
                         const isSelected = enrollment.section.id === section.id && enrollment.student.id === student.id;
                         return (
                            <button 
                              key={idx}
                              onClick={() => onSwitchEnrollment(enrollment)}
-                             className={`px-3 py-2 rounded-lg border transition-all text-left min-w-[140px] ${isSelected ? 'bg-slate-900 border-slate-900 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-slate-300'}`}
+                             className={`px-3.5 py-2 rounded-lg border transition-colors text-left min-w-[140px] cursor-pointer ${isSelected ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-200 text-slate-700 hover:border-indigo-300'}`}
                            >
-                              <p className={`text-xs font-semibold ${isSelected ? 'text-indigo-100' : 'text-slate-500'}`}>{enrollment.section.schoolYear || 'N/A'}</p>
-                              <p className="text-sm font-semibold mt-1">{(Number(enrollment.section.gradeLevel) === 0) ? "Kindergarten" : `Grade ${enrollment.section.gradeLevel}`}</p>
-                              <p className={`text-xs mt-1 truncate ${isSelected ? 'text-indigo-200' : 'text-slate-400'}`}>{enrollment.section.schoolName || 'Unknown School'}</p>
+                              <p className={`text-[11px] font-medium tabular-nums ${isSelected ? 'text-indigo-100' : 'text-slate-500'}`}>{enrollment.section.schoolYear || 'N/A'}</p>
+                              <p className="text-sm font-semibold mt-0.5">{(Number(enrollment.section.gradeLevel) === 0) ? "Kindergarten" : `Grade ${enrollment.section.gradeLevel}`}</p>
+                              <p className={`text-xs mt-0.5 truncate ${isSelected ? 'text-indigo-100' : 'text-slate-400'}`}>{enrollment.section.schoolName || 'Unknown School'}</p>
                            </button>
                         );
                      })}
@@ -34456,37 +34499,37 @@ function StudentPortal({
                </div>
              )}
 
-             <div className="flex flex-col sm:flex-row items-center justify-between gap-6 border-b border-slate-100 pb-8">
-                <div className="flex items-center bg-slate-100/50 p-1.5 rounded-2xl border border-slate-200/50 flex-wrap gap-1">
+             <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 border-b border-slate-200/70 pb-5">
+                <div className="flex items-center bg-slate-100 p-1 rounded-lg flex-wrap gap-0.5">
                   <button 
                     onClick={() => setActiveTab('grades')}
-                    className={`px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'grades' ? 'bg-white text-slate-900 shadow-sm border border-slate-200/20' : 'text-slate-400 hover:text-slate-600'}`}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${activeTab === 'grades' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
                   >
                     Grades
                   </button>
                   <button 
                     onClick={() => setActiveTab('profile')}
-                    className={`px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'profile' ? 'bg-white text-slate-900 shadow-sm border border-slate-200/20' : 'text-slate-400 hover:text-slate-600'}`}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${activeTab === 'profile' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
                   >
                     Profile
                   </button>
                   {hasCalendarMatch && (
                     <button 
                       onClick={() => setActiveTab('attendance')}
-                      className={`px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'attendance' ? 'bg-white text-slate-900 shadow-sm border border-slate-200/20' : 'text-slate-400 hover:text-slate-600'}`}
+                      className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${activeTab === 'attendance' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
                     >
                       Attendance
                     </button>
                   )}
                   <button 
                     onClick={() => setActiveTab('contributions')}
-                    className={`px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'contributions' ? 'bg-white text-slate-900 shadow-sm border border-slate-200/20' : 'text-slate-400 hover:text-slate-600'}`}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${activeTab === 'contributions' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
                   >
                     Contributions
                   </button>
                   <button 
                     onClick={() => setActiveTab('anecdotal')}
-                    className={`px-5 py-2 rounded-xl text-[10px] font-black uppercase tracking-widest transition-all ${activeTab === 'anecdotal' ? 'bg-white text-slate-900 shadow-sm border border-slate-200/20' : 'text-slate-400 hover:text-slate-600'}`}
+                    className={`px-3.5 py-1.5 rounded-md text-xs font-medium transition-colors cursor-pointer ${activeTab === 'anecdotal' ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
                   >
                     Anecdotal
                   </button>
@@ -37989,18 +38032,30 @@ function AdminUsersView({
         </div>
       )}
 
-      <nav className="bg-white border-b border-slate-200 px-4 sm:px-6 lg:px-8 py-4 flex flex-wrap items-center justify-between gap-3 sticky top-0 z-40 shadow-sm w-full">
-        <div className="flex items-center gap-3.5 min-w-0">
-          <button 
+      <nav className="sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
             onClick={onBack}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all cursor-pointer shrink-0"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
             title="Back"
+            aria-label="Back"
           >
-            <ChevronLeft size={20} />
+            <ChevronLeft size={18} />
           </button>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <Users size={18} />
+          </div>
           <div className="min-w-0">
-            <h1 className="text-lg sm:text-xl font-bold text-slate-900 tracking-tight truncate">User Management</h1>
-            <p className="text-slate-500 text-[11px] font-medium uppercase tracking-wider mt-0.5 truncate">Access control, roles, and DTR ID assignments</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              System Administration
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              User Management
+            </h1>
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+              Access control, roles, and DTR ID assignments
+            </p>
           </div>
         </div>
 
@@ -39912,17 +39967,30 @@ function AdminSchoolsView({
         </div>
       )}
 
-      <nav className="bg-white border-b border-slate-200 px-8 py-5 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-        <div className="flex items-center gap-4">
-          <button 
+      <nav className="sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
             onClick={onBack}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            title="Back"
+            aria-label="Back"
           >
-            <ChevronLeft size={20} />
+            <ChevronLeft size={18} />
           </button>
-          <div>
-            <h1 className="text-xl font-bold text-slate-900 tracking-tight">School Records</h1>
-            <p className="text-slate-500 text-xs font-medium uppercase tracking-wider mt-0.5">Database of registered institutions</p>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <Building2 size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              System Administration
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              School Records
+            </h1>
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+              Database of registered institutions
+            </p>
           </div>
         </div>
         <div className="flex items-center gap-3">

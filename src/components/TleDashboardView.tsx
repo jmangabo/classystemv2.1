@@ -580,89 +580,88 @@ export const TleDashboardView: React.FC<TleDashboardViewProps> = ({
 
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900 pb-12" id="tle_tracker_dashboard">
-      {/* Tracker Top Ribbon / Action Back bar */}
-      <div className="bg-white border-b border-slate-200 py-4 px-6 md:px-8 flex items-center justify-between sticky top-0 z-40 shadow-sm print:hidden gap-4 flex-wrap">
-        <button 
-          onClick={onBack}
-          className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-all text-xs font-bold uppercase tracking-wider"
-        >
-          <ArrowLeft size={16} /> Back to Directory
-        </button>
-
-        {/* TAB SWITCHER */}
-        <div className="flex bg-slate-100 p-1.5 rounded-xl border border-slate-200 shadow-inner">
-          <button
-            onClick={() => setActiveTab("students")}
-            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all uppercase tracking-wider cursor-pointer ${
-              activeTab === "students" 
-                ? "bg-white text-indigo-700 shadow-sm border border-slate-200/50" 
-                : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Learners Assignment
-          </button>
-          <button
-            onClick={() => setActiveTab("components")}
-            className={`px-4 py-1.5 text-xs font-bold rounded-lg transition-all uppercase tracking-wider cursor-pointer ${
-              activeTab === "components" 
-                ? "bg-white text-indigo-700 shadow-sm border border-slate-200/50" 
-                : "text-slate-500 hover:text-slate-800"
-            }`}
-          >
-            Class Components & Teachers
-          </button>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button
-            onClick={() => {
-              setNewCompName("");
-              setNewCompCustomName("");
-              setNewCompTeacherEmail("");
-              setShowAddModal(true);
-            }}
-            className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white transition-all text-xs font-bold uppercase tracking-wider shadow-sm cursor-pointer"
-          >
-            <Plus size={14} /> Create JHS TLE Component
-          </button>
-          <button 
-            disabled={loading}
-            onClick={refreshData}
-            className="p-2 rounded-lg bg-slate-50 border border-slate-200 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 disabled:opacity-50 transition-all shadow-sm cursor-pointer"
-            title="Refresh tracker records"
-          >
-            <RefreshCw size={16} className={loading ? "animate-spin" : ""} />
-          </button>
-          <span className="text-xs bg-indigo-50 border border-indigo-100 text-indigo-700 font-extrabold px-3 py-1 rounded-full uppercase tracking-wider hidden sm:inline">
-            Active School Year
-          </span>
-        </div>
-      </div>
-
-      <div className="max-w-[1500px] mx-auto px-6 md:px-8 mt-8 space-y-8">
-        
-        {/* Contextual Header Banner */}
-        <div className="relative bg-gradient-to-r from-indigo-900 via-indigo-950 to-slate-950 rounded-3xl p-8 md:p-10 text-white shadow-xl overflow-hidden min-h-[180px] flex flex-col justify-center">
-          <div className="absolute top-0 right-0 w-80 h-80 bg-indigo-500/20 rounded-full blur-3xl opacity-50 pointer-events-none"></div>
-          <div className="relative z-10 space-y-4">
-            <div className="flex items-center gap-3.5">
-              <div className="w-12 h-12 bg-indigo-500/10 rounded-2xl border border-indigo-500/20 flex items-center justify-center text-indigo-400 shrink-0">
-                <GraduationCap size={28} />
-              </div>
-              <div>
-                <h1 className="text-2xl md:text-3 text-slate-50 font-black tracking-tight leading-none uppercase">
-                  Junior High TLE Tracker
-                </h1>
-                <p className="text-slate-400 text-xs font-semibold uppercase tracking-wider mt-1.5">
-                  Automated Specialization Verification Dashboard • Grades 9 & 10
-                </p>
-              </div>
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 print:hidden">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <button
+              type="button"
+              onClick={onBack}
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+              title="Back to Directory"
+              aria-label="Back to Directory"
+            >
+              <ArrowLeft size={16} />
+            </button>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <GraduationCap size={18} />
             </div>
-            
-            <p className="text-slate-300 text-sm max-w-3xl leading-relaxed">
-              Grade 9 and 10 Technology and Livelihood Education (TLE) subjects must be configured and enrolled manually due to various specialized component pathways. Use this unified console to instantly track unassigned learners and enrol them to prevent incomplete student records.
-            </p>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                Curriculum &amp; Trackers
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Junior High TLE Tracker
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Specialization verification dashboard · Grades 9 &amp; 10
+              </p>
+            </div>
           </div>
+
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            {/* TAB SWITCHER */}
+            <div className="flex rounded-xl border border-slate-200/70 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
+              <button
+                onClick={() => setActiveTab("students")}
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  activeTab === "students"
+                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-400"
+                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                Learners
+              </button>
+              <button
+                onClick={() => setActiveTab("components")}
+                className={`cursor-pointer rounded-lg px-3 py-1.5 text-xs font-semibold transition-all ${
+                  activeTab === "components"
+                    ? "bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-400"
+                    : "text-slate-500 hover:text-slate-800 dark:text-slate-400 dark:hover:text-slate-200"
+                }`}
+              >
+                Components &amp; Teachers
+              </button>
+            </div>
+
+            <button
+              onClick={() => {
+                setNewCompName("");
+                setNewCompCustomName("");
+                setNewCompTeacherEmail("");
+                setShowAddModal(true);
+              }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+            >
+              <Plus size={14} /> Add Component
+            </button>
+            <button
+              disabled={loading}
+              onClick={refreshData}
+              className="inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-indigo-600 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+              title="Refresh tracker records"
+              aria-label="Refresh tracker records"
+            >
+              <RefreshCw size={15} className={loading ? "animate-spin" : ""} />
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <div className="max-w-[1500px] mx-auto px-5 sm:px-8 lg:px-10 mt-6 space-y-6">
+        {/* Contextual Guidance Notice */}
+        <div className="rounded-xl border border-indigo-200/70 bg-indigo-50/60 px-5 py-4 text-sm leading-relaxed text-slate-700 dark:border-indigo-900/60 dark:bg-indigo-950/30 dark:text-slate-300">
+          Grade 9 and 10 Technology and Livelihood Education (TLE) subjects must be configured and enrolled manually due to various specialized component pathways. Use this unified console to track unassigned learners and enroll them to prevent incomplete student records.
         </div>
 
         {/* Alerts & Messages Panel */}

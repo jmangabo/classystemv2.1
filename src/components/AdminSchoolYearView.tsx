@@ -133,16 +133,30 @@ export function AdminSchoolYearView({ onBack, currentUser, onShowFeedback, isFee
   return (
     <div className="h-screen bg-slate-50 flex flex-col">
       {!globalSettings?.activeSchoolYear && <EncodingClosedBanner />}
-      <header className="bg-white border-b border-slate-200 px-8 py-5 flex items-center justify-between shrink-0 sticky top-0 z-10 shadow-sm">
-        <div className="flex items-center gap-4">
-          <button onClick={onBack} className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all">
-            <ChevronLeft size={20} />
+      <header className="sticky top-0 z-30 shrink-0 w-full border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
+            onClick={onBack}
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            title="Back"
+            aria-label="Back"
+          >
+            <ChevronLeft size={18} />
           </button>
-          <div>
-             <h1 className="text-xl font-bold text-slate-900 tracking-tight">Manage School Years</h1>
-             <p className={`text-xs font-medium uppercase tracking-wider mt-0.5 ${!globalSettings?.activeSchoolYear ? 'text-rose-500' : 'text-slate-500'}`}>
-               {globalSettings?.activeSchoolYear ? `Active School Year: ${globalSettings.activeSchoolYear}` : 'No school year is active'}
-             </p>
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <Calendar size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              System Administration
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              Manage School Years
+            </h1>
+            <p className={`mt-0.5 truncate text-xs ${!globalSettings?.activeSchoolYear ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
+              {globalSettings?.activeSchoolYear ? `Active School Year: ${globalSettings.activeSchoolYear}` : 'No school year is active'}
+            </p>
           </div>
         </div>
       </header>

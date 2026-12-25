@@ -741,22 +741,25 @@ export function AnecdotalRecordsView({
 
   return (
     <div className="w-full flex-1 flex flex-col min-h-screen bg-slate-50/50">
-      {/* FULL-WIDTH OFFICIAL PAGE HEADER — matching standardized header style across pages */}
-      <header className="w-full bg-white border-b border-slate-200 px-6 md:px-10 py-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0 shadow-sm sticky top-0 z-40">
-        <div className="flex items-center gap-4 min-w-0 w-full md:w-auto">
-          <div className="w-10 h-10 bg-indigo-600 text-white rounded-lg flex items-center justify-center shadow-lg shadow-indigo-200 shrink-0">
-            <MessageSquare size={20} className="stroke-[2.5]" />
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <MessageSquare size={18} />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                Learner Guidance
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Anecdotal Records Tracker
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Manage behavioral, academic, social, and classroom developmental evaluations
+              </p>
+            </div>
           </div>
-          <div className="min-w-0">
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex flex-wrap items-center gap-3">
-              ANECDOTAL RECORDS TRACKER
-              <span className="text-[10px] bg-indigo-50 text-indigo-600 px-2 py-0.5 rounded-full uppercase tracking-widest font-black">Official</span>
-            </h1>
-            <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5 truncate">
-              Manage behavioral, academic, social and classroom developmental evaluations
-            </p>
-          </div>
-        </div>
 
         {/* CTA Actions */}
         <div className="bg-slate-100 p-1 rounded-xl flex flex-wrap items-center justify-end gap-1.5 border border-slate-200/60 w-full md:w-auto shrink-0">
@@ -791,6 +794,7 @@ export function AnecdotalRecordsView({
             <Plus size={15} />
             <span>Add Behavioral Record</span>
           </button>
+        </div>
         </div>
       </header>
 

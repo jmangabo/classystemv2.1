@@ -23,12 +23,12 @@ setLogLevel('error');
 
 const app = initializeApp(firebaseConfig);
 
-// Enable stable connectivity settings with extremely robust fallback mechanisms for sandboxed iFrame restrictions
+// Enable stable connectivity settings with auto-detected transport for sandboxed iFrame / proxy compatibility
 let dbInstance;
 try {
   dbInstance = initializeFirestore(app, {
     localCache: memoryLocalCache(),
-    experimentalForceLongPolling: true
+    experimentalAutoDetectLongPolling: true
   }, firebaseConfig.firestoreDatabaseId);
 } catch (error: any) {
   if (error.message?.includes('already been initialized') || error.code === 'failed-precondition') {
@@ -37,7 +37,7 @@ try {
     try {
       dbInstance = initializeFirestore(app, {
         localCache: memoryLocalCache(),
-        experimentalForceLongPolling: true
+        experimentalAutoDetectLongPolling: true
       }, firebaseConfig.firestoreDatabaseId);
     } catch (fallbackError: any) {
       dbInstance = getFirestore(app, firebaseConfig.firestoreDatabaseId);

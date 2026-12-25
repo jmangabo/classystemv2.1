@@ -494,25 +494,28 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
 
   return (
     <div className="flex flex-col bg-slate-50 min-h-screen">
-      {/* Standardized Sticky Header */}
-      <div className="bg-white border-b border-slate-200 px-6 md:px-10 py-4 flex flex-col md:flex-row md:items-center justify-between gap-4 shrink-0 shadow-sm sticky top-0 z-40 print:hidden">
-        <div className="flex items-center gap-4 min-w-0">
-          <div className="w-10 h-10 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center border border-indigo-100 shrink-0">
-            <UserCheck size={20} />
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 flex w-full shrink-0 flex-col justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900/95 print:hidden">
+        <div className="flex min-w-0 items-center gap-3">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <UserCheck size={18} />
           </div>
           <div className="min-w-0">
-            <h2 className="text-xl font-bold text-slate-900 tracking-tight leading-tight">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              Learner Performance
+            </p>
+            <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
               Learner&apos;s Individual Record
             </h2>
-            <p className="text-slate-500 text-xs font-bold uppercase tracking-widest mt-0.5 truncate">
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
               {selectedSection
-                ? `${selectedSection.name} • ${
+                ? `${selectedSection.name} · ${
                     Number(selectedSection.gradeLevel) === 0
                       ? 'Kindergarten'
                       : `Grade ${selectedSection.gradeLevel}`
                   }`
                 : 'Assigned Subject Performance'}
-              {selectedSubject?.name ? ` • ${selectedSubject.name}` : ''} • Term {localTerm}
+              {selectedSubject?.name ? ` · ${selectedSubject.name}` : ''} · Term {localTerm}
             </p>
           </div>
         </div>
@@ -580,7 +583,7 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
             <span>{isExportingPdf ? 'Generating...' : 'Download PDF'}</span>
           </button>
         </div>
-      </div>
+      </header>
 
       {/* Main Content: Left Learner List + Right Individual Record Sheet */}
       <div className="p-4 sm:p-6 md:p-8 flex-1">

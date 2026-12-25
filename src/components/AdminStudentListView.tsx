@@ -142,20 +142,28 @@ export function AdminStudentListView({ onBack, sections, onNavigateToSection, on
 
   return (
     <div className="flex-1 flex flex-col h-screen overflow-hidden bg-slate-50 relative z-10 w-full animate-fade-in custom-scrollbar">
-      <header className="bg-white border-b border-slate-200 px-6 py-4 shrink-0 flex items-center justify-between sticky top-0 z-20 shadow-sm">
-        <div className="flex items-center gap-4">
-          <button 
+      <header className="sticky top-0 z-30 shrink-0 w-full border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex items-center gap-3 min-w-0">
+          <button
+            type="button"
             onClick={onBack}
-            className="w-10 h-10 flex items-center justify-center rounded-full hover:bg-slate-100 text-slate-500 transition-colors"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            title="Back"
+            aria-label="Back"
           >
-            <ArrowLeft size={20} />
+            <ArrowLeft size={16} />
           </button>
-          <div>
-            <h1 className="text-xl font-black text-slate-900 tracking-tight flex items-center gap-2">
-              <Users className="text-indigo-600" size={24} />
-              STUDENT MASTER LIST
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <Users size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              Learner Directory
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+              Student Master List
             </h1>
-            <p className="text-xs font-bold text-slate-400 uppercase tracking-widest mt-0.5">
+            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400 tabular-nums">
               All enrolled students across {sections.length} sections
             </p>
           </div>

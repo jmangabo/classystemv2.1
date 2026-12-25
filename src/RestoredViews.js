@@ -50984,9 +50984,10 @@ try {
     } catch(e) {}
   }
 } catch(e) {}
+try { Poe("error"); } catch (e) {}
 let u4;
 try {
-  u4 = LP(d4, { experimentalForceLongPolling: true }, A4.firestoreDatabaseId);
+  u4 = LP(d4, { experimentalAutoDetectLongPolling: true }, A4.firestoreDatabaseId);
 } catch (e) {
   try {
     u4 = OP(d4, A4.firestoreDatabaseId);

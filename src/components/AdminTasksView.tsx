@@ -723,32 +723,31 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
         </div>
       )}
 
-      {/* Standardized Full-Width Sticky Official Header */}
-      <header className="sticky top-0 z-40 w-full bg-white border-b border-slate-200 shadow-sm print:hidden">
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 h-16 flex items-center justify-between gap-4">
-          <div className="flex items-center gap-3 min-w-0">
+      {/* Unified Page Header */}
+      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 print:hidden">
+        <div className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-8 lg:px-10">
+          <div className="flex min-w-0 items-center gap-3">
             <button
+              type="button"
               onClick={onBack}
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 text-xs font-bold transition-colors shrink-0"
+              className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
               title="Back to Dashboard"
+              aria-label="Back to Dashboard"
             >
               <ArrowLeft className="w-4 h-4" />
-              <span className="hidden sm:inline">Back</span>
             </button>
-            <div className="w-10 h-10 rounded-xl bg-gradient-to-br from-indigo-600 to-sky-600 flex items-center justify-center shadow-sm shrink-0">
-              <ClipboardList className="w-5 h-5 text-white" />
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <ClipboardList className="w-[18px] h-[18px]" />
             </div>
             <div className="min-w-0">
-              <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-base font-black text-slate-800 tracking-tight truncate uppercase">
-                  Administrative Tasks
-                </h1>
-                <span className="px-2 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider bg-indigo-50 text-indigo-700 border border-indigo-200 shrink-0">
-                  Official
-                </span>
-              </div>
-              <p className="text-[11px] font-medium text-slate-500 truncate">
-                ADAS, AO & PDO Compliance Tracker {schoolName ? `• ${schoolName}` : ''} {activeSchoolYear ? `• SY ${activeSchoolYear}` : ''}
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                School Operations
+              </p>
+              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                Administrative Tasks
+              </h1>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                ADAS, AO &amp; PDO Compliance Tracker{schoolName ? ` · ${schoolName}` : ''}{activeSchoolYear ? ` · SY ${activeSchoolYear}` : ''}
               </p>
             </div>
           </div>
@@ -782,7 +781,7 @@ export const AdminTasksView: React.FC<AdminTasksViewProps> = ({
         </div>
 
         {/* Tab Bar */}
-        <div className="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 border-t border-slate-100 flex items-center gap-1 overflow-x-auto no-scrollbar">
+        <div className="flex items-center gap-1 overflow-x-auto border-t border-slate-100 px-5 sm:px-8 lg:px-10 dark:border-slate-800 no-scrollbar">
           {tabs.map((tab) => {
             const active = activeTab === tab.id;
             return (

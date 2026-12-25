@@ -157,19 +157,28 @@ export function AdminSchoolCalendarView({ onBack, onShowFeedback, isFeedbackOpen
   return (
     <div className="flex flex-col h-screen bg-slate-50">
       {!globalSettings?.activeSchoolYear && <EncodingClosedBanner />}
-      <nav className="bg-white border-b border-slate-200 px-8 py-4 flex items-center justify-between sticky top-0 z-40 shadow-sm">
-        <div className="flex items-center gap-4">
-          <button 
+      <nav className="sticky top-0 z-30 flex w-full shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
+        <div className="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
             onClick={onBack}
-            className="p-2 bg-slate-100 hover:bg-slate-200 text-slate-600 rounded-full transition-all active:scale-90"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+            title="Back"
+            aria-label="Back"
           >
             <ChevronLeft size={18} />
           </button>
-          <div>
-            <h1 className="text-lg font-bold text-slate-900 tracking-tight flex items-center gap-2">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <CalendarIcon size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              System Administration
+            </p>
+            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
               School Calendar
             </h1>
-            <p className={`text-[11px] font-medium uppercase tracking-wider mt-0.5 ${!effectiveFilter ? 'text-rose-500' : 'text-slate-400'}`}>
+            <p className={`mt-0.5 truncate text-xs ${!effectiveFilter ? 'font-medium text-rose-600 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>
               {effectiveFilter ? `Viewing SY ${effectiveFilter}` : 'No active school year'}
             </p>
           </div>

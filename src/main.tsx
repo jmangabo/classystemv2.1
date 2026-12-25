@@ -4,12 +4,27 @@ import './index.css';
 
 if (typeof window !== 'undefined') {
   const originalConsoleWarn = console.warn;
+  const originalConsoleError = console.error;
+  const isTransientFirestoreOfflineLog = (args: any[]) => {
+    const msg = args.map((a) => (typeof a === 'string' ? a : a?.message || String(a))).join(' ');
+    return (
+      msg.includes('Could not reach Cloud Firestore backend') &&
+      msg.includes('Connection failed 1 times') &&
+      msg.includes('code=unavailable')
+    ) || msg.includes('Firestore is operating in offline mode');
+  };
   console.warn = (...args: any[]) => {
-    const msg = args.join(' ');
-    if (msg.includes('Could not reach Cloud Firestore backend') || msg.includes('Firestore is operating in offline mode')) {
+    if (isTransientFirestoreOfflineLog(args)) {
       return;
     }
     originalConsoleWarn(...args);
+  };
+  console.error = (...args: any[]) => {
+    if (isTransientFirestoreOfflineLog(args)) {
+      originalConsoleWarn(...args);
+      return;
+    }
+    originalConsoleError(...args);
   };
 
   window.addEventListener('error', (event) => {

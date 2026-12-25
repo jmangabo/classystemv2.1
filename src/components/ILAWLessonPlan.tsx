@@ -2849,57 +2849,57 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
 
   const field = (label: string, key: keyof Plan, placeholder = "", rows = 3) => (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-bold text-slate-700">{translate(label)}</span>
+      <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">{translate(label)}</span>
       <textarea disabled={controlsLocked}
         value={String(plan[key] ?? "")}
         onChange={e => update(key, e.target.value as any)}
         placeholder={translate(placeholder)}
         rows={rows}
-        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:ring-indigo-950/60 dark:disabled:bg-slate-800/50"
       />
     </label>
   );
 
   const input = (label: string, key: keyof Plan, placeholder = "") => (
     <label className="block">
-      <span className="mb-1.5 block text-sm font-bold text-slate-700">{translate(label)}</span>
+      <span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">{translate(label)}</span>
       <input disabled={controlsLocked}
         value={String(plan[key] ?? "")}
         onChange={e => update(key, e.target.value as any)}
         placeholder={translate(placeholder)}
-        className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-400 focus:ring-2 focus:ring-indigo-100"
+        className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:border-indigo-400 dark:focus:ring-indigo-950/60 dark:disabled:bg-slate-800/50"
       />
     </label>
   );
 
   const section = (number: string, title: string, subtitle: string, children: React.ReactNode) => {
     if (activeNavigationSection !== number) return null;
-    const palette: Record<string, { border: string; header: string; badge: string; title: string; accent: string }> = {
-      "01": { border: "border-sky-200", header: "bg-sky-50", badge: "bg-sky-600 text-white", title: "text-sky-950", accent: "border-l-sky-500" },
-      "02": { border: "border-violet-200", header: "bg-violet-50", badge: "bg-violet-600 text-white", title: "text-violet-950", accent: "border-l-violet-500" },
-      "03": { border: "border-emerald-200", header: "bg-emerald-50", badge: "bg-emerald-600 text-white", title: "text-emerald-950", accent: "border-l-emerald-500" },
-      "04": { border: "border-sky-200", header: "bg-sky-50", badge: "bg-sky-600 text-white", title: "text-sky-950", accent: "border-l-sky-500" },
-      "05": { border: "border-amber-200", header: "bg-amber-50", badge: "bg-amber-500 text-white", title: "text-amber-950", accent: "border-l-amber-500" },
-      "06": { border: "border-emerald-200", header: "bg-emerald-50", badge: "bg-emerald-600 text-white", title: "text-emerald-950", accent: "border-l-emerald-500" },
+    const badgePalette: Record<string, string> = {
+      "01": "bg-indigo-50 text-indigo-700 border-indigo-200/80 dark:bg-indigo-950/60 dark:text-indigo-300 dark:border-indigo-900",
+      "02": "bg-violet-50 text-violet-700 border-violet-200/80 dark:bg-violet-950/60 dark:text-violet-300 dark:border-violet-900",
+      "03": "bg-emerald-50 text-emerald-700 border-emerald-200/80 dark:bg-emerald-950/60 dark:text-emerald-300 dark:border-emerald-900",
+      "04": "bg-sky-50 text-sky-700 border-sky-200/80 dark:bg-sky-950/60 dark:text-sky-300 dark:border-sky-900",
+      "05": "bg-amber-50 text-amber-700 border-amber-200/80 dark:bg-amber-950/60 dark:text-amber-300 dark:border-amber-900",
+      "06": "bg-teal-50 text-teal-700 border-teal-200/80 dark:bg-teal-950/60 dark:text-teal-300 dark:border-teal-900",
     };
-    const colors = palette[number] || palette["01"];
+    const badgeClass = badgePalette[number] || badgePalette["01"];
     return (
-      <section data-ilaw-section={number} className={`mx-auto w-full max-w-[1800px] ${number === "03" ? "overflow-visible" : "overflow-hidden"} rounded-xl border ${colors.border} border-l-4 ${colors.accent} bg-white px-4 py-3 shadow-sm sm:px-6 sm:py-4 lg:px-8 lg:py-5`}>
-        <div className={`border-b ${colors.border} ${colors.header} -mx-4 -mt-2 mb-4 px-4 py-4 sm:-mx-6 sm:-mt-3 sm:px-6 lg:-mx-8 lg:-mt-4 lg:px-8`}>
-          <div className="flex items-center gap-2.5">
-            <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-[11px] font-black shadow-sm ${colors.badge}`}>{number}</span>
+      <section data-ilaw-section={number} className="w-full min-w-0 overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+        <div className="border-b border-slate-100 px-5 py-4 sm:px-6 dark:border-slate-800">
+          <div className="flex items-start gap-3">
+            <span className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border text-[11px] font-semibold tabular-nums ${badgeClass}`}>{number}</span>
             <div className="min-w-0">
-              <h3 className={`text-sm font-extrabold ${colors.title}`}>{translate(title)}</h3>
-              <p className="mt-0.5 text-xs text-slate-600">{translate(subtitle)}</p>
+              <h3 className="text-base font-semibold leading-snug text-slate-900 dark:text-slate-100">{translate(title)}</h3>
+              <p className="mt-0.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">{translate(subtitle)}</p>
             </div>
           </div>
         </div>
         {(["01", "03", "06"].includes(number)) ? (
-          <fieldset disabled={controlsLocked && number !== "06"} className="grid gap-3 p-4 min-w-0" aria-disabled={controlsLocked && number !== "06"}>
+          <fieldset disabled={controlsLocked && number !== "06"} className="grid min-w-0 gap-4 p-5 sm:p-6" aria-disabled={controlsLocked && number !== "06"}>
             {children}
           </fieldset>
         ) : (
-          <div className="grid gap-3 p-4">{children}</div>
+          <div className="grid min-w-0 gap-4 p-5 sm:p-6">{children}</div>
         )}
       </section>
     );
@@ -3557,49 +3557,58 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     const adminPendingCount = adminSubmissions.filter(item => item.status === "pending").length;
     const adminApprovedCount = adminSubmissions.filter(item => item.status === "approved").length;
     return (
-      <div className="w-full max-w-none min-w-0 space-y-5 text-slate-800">
+      <div className="w-full min-w-0 px-5 sm:px-8 lg:px-10 py-6 lg:py-8 space-y-6 text-slate-800 dark:text-slate-100">
         {messageWindow}
-        <header className="flex w-full flex-col gap-3 rounded-none border-y border-indigo-100 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">System Administration</p><h1 className="text-2xl font-black text-slate-900">ILAW Lesson Plan Management</h1><p className="mt-1 text-sm text-slate-600">Manage pending and approved lesson plans, and review teacher requests to edit or delete approved plans.</p></div>
-          <div className="flex flex-wrap gap-3"><span className="rounded-full bg-amber-100 px-3 py-1.5 text-sm font-extrabold text-amber-800">{adminPendingCount} Pending</span><span className="rounded-full bg-emerald-100 px-3 py-1.5 text-sm font-extrabold text-emerald-800">{adminApprovedCount} Approved</span></div>
+        <header className="flex flex-col gap-4 border-b border-slate-200/90 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">System Administration</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">ILAW Lesson Plan Management</h1>
+            <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">Manage pending and approved lesson plans, and review teacher requests to edit or delete approved plans.</p>
+          </div>
+          <div className="flex shrink-0 flex-wrap items-center gap-x-3 gap-y-1 text-sm font-medium tabular-nums text-slate-600 dark:text-slate-300">
+            <span className="text-amber-700 dark:text-amber-400">{adminPendingCount} pending</span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+            <span className="text-emerald-700 dark:text-emerald-400">{adminApprovedCount} approved</span>
+          </div>
         </header>
-        <div className="w-full min-w-0 px-4 sm:px-6 lg:px-10 xl:px-12">
-        {workflowMessage && <p role="status" className="rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm text-sky-800">{workflowMessage}</p>}
-        <section className="overflow-hidden rounded-2xl border border-amber-200 bg-white shadow-sm">
-          <div className="border-b border-amber-100 bg-amber-50 px-4 py-3"><h2 className="font-extrabold text-slate-900">Approved Plan Edit / Delete Requests</h2><p className="mt-1 text-xs text-slate-600">Review teacher requests before changing an approved ILAW Lesson Plan. Approving Edit unlocks the existing approved submission for its teacher; no duplicate submission is created.</p></div>
-          {changeRequests.filter(request => request.status === "pending").length === 0 ? <p className="p-5 text-sm text-slate-500">No edit or deletion requests are waiting for approval.</p> :
-            <div className="w-full overflow-x-auto"><table className="w-full min-w-[900px] border-collapse text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th className="border-b px-3 py-3">Request</th><th className="border-b px-3 py-3">Lesson Plan</th><th className="border-b px-3 py-3">{translate("Teacher")}</th><th className="border-b px-3 py-3">Reason</th><th className="border-b px-3 py-3">Requested</th><th className="border-b px-3 py-3">{translate("Action")}</th></tr></thead><tbody>{changeRequests.filter(request => request.status === "pending").map(request => <tr key={request.id} className="border-b border-slate-100"><td className="px-3 py-3"><span className={`rounded-full px-2.5 py-1 text-xs font-extrabold ${request.type === "edit" ? "bg-amber-100 text-amber-800" : "bg-rose-100 text-rose-800"}`}>{request.type === "edit" ? "Edit request" : `Delete ${request.scope === "session" ? "session" : "whole week"}`}</span></td><td className="px-3 py-3 font-bold">{request.planTitle}{request.scope === "session" ? ` · ${request.sessionId || "session unspecified"}` : ""}</td><td className="px-3 py-3">{request.teacherName || "—"}<p className="text-xs text-slate-500">{request.teacherEmail}</p></td><td className="max-w-xs whitespace-pre-wrap px-3 py-3">{request.requestNote || "—"}</td><td className="whitespace-nowrap px-3 py-3">{new Date(request.requestedAt).toLocaleDateString()}</td><td className="px-3 py-3"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => reviewApprovedPlanChangeRequest(request, "approved")} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-700">Approve {request.type === "edit" ? "Edit" : "Delete"}</button><button type="button" onClick={() => reviewApprovedPlanChangeRequest(request, "rejected")} className="rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-extrabold text-rose-700 hover:bg-rose-50">Reject</button></div></td></tr>)}</tbody></table></div>}
-          {changeRequests.some(request => request.status !== "pending") && <details className="border-t border-slate-100 px-4 py-3"><summary className="cursor-pointer text-sm font-bold text-slate-700">Request history ({changeRequests.filter(request => request.status !== "pending").length})</summary><div className="mt-3 space-y-2">{changeRequests.filter(request => request.status !== "pending").map(request => <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-slate-50 p-3 text-xs"><span><strong>{request.type === "edit" ? "Edit" : "Delete"}</strong> · {request.planTitle} · {request.teacherName}</span><span className={request.status === "approved" ? "font-bold text-emerald-700" : "font-bold text-rose-700"}>{request.status.toUpperCase()} {request.reviewerName ? `by ${request.reviewerName}` : ""}</span></div>)}</div></details>}
+
+        {workflowMessage && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{workflowMessage}</p>}
+
+        <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">Approved Plan Edit / Delete Requests</h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Review teacher requests before changing an approved ILAW Lesson Plan. Approving Edit unlocks the existing approved submission for its teacher; no duplicate submission is created.</p>
+          </div>
+          {changeRequests.filter(request => request.status === "pending").length === 0 ? <p className="p-6 text-sm text-slate-500 dark:text-slate-400">No edit or deletion requests are waiting for approval.</p> :
+            <div className="w-full overflow-x-auto"><table className="w-full min-w-[820px] border-collapse text-left text-sm"><thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/50 dark:text-slate-400"><tr><th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Request</th><th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Lesson Plan</th><th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">{translate("Teacher")}</th><th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Reason</th><th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Requested</th><th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">{translate("Action")}</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{changeRequests.filter(request => request.status === "pending").map(request => <tr key={request.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30"><td className="px-4 py-3.5"><span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${request.type === "edit" ? "bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900" : "bg-rose-50 text-rose-800 ring-1 ring-inset ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900"}`}>{request.type === "edit" ? "Edit request" : `Delete ${request.scope === "session" ? "session" : "whole week"}`}</span></td><td className="px-4 py-3.5 font-medium text-slate-900 dark:text-slate-100">{request.planTitle}{request.scope === "session" ? ` · ${request.sessionId || "session unspecified"}` : ""}</td><td className="px-4 py-3.5">{request.teacherName || "—"}<p className="text-xs text-slate-500 dark:text-slate-400">{request.teacherEmail}</p></td><td className="max-w-xs whitespace-pre-wrap px-4 py-3.5 text-slate-600 dark:text-slate-300">{request.requestNote || "—"}</td><td className="whitespace-nowrap px-4 py-3.5 tabular-nums text-slate-600 dark:text-slate-300">{new Date(request.requestedAt).toLocaleDateString()}</td><td className="px-4 py-3.5"><div className="flex flex-wrap gap-2"><button type="button" onClick={() => reviewApprovedPlanChangeRequest(request, "approved")} className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-700">Approve {request.type === "edit" ? "Edit" : "Delete"}</button><button type="button" onClick={() => reviewApprovedPlanChangeRequest(request, "rejected")} className="rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/30">Reject</button></div></td></tr>)}</tbody></table></div>}
+          {changeRequests.some(request => request.status !== "pending") && <details className="border-t border-slate-100 px-5 py-3.5 dark:border-slate-800"><summary className="cursor-pointer text-xs font-semibold text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200">Request history ({changeRequests.filter(request => request.status !== "pending").length})</summary><div className="mt-3 space-y-2">{changeRequests.filter(request => request.status !== "pending").map(request => <div key={request.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-100 bg-slate-50/70 px-3 py-2 text-xs dark:border-slate-800 dark:bg-slate-800/40"><span className="text-slate-700 dark:text-slate-200"><strong className="font-semibold">{request.type === "edit" ? "Edit" : "Delete"}</strong> · {request.planTitle} · {request.teacherName}</span><span className={request.status === "approved" ? "font-semibold text-emerald-700 dark:text-emerald-400" : "font-semibold text-rose-700 dark:text-rose-400"}>{request.status.toUpperCase()} {request.reviewerName ? `by ${request.reviewerName}` : ""}</span></div>)}</div></details>}
         </section>
 
-        <section className="overflow-hidden rounded-2xl border border-rose-200 bg-white shadow-sm">
-          <div className="border-b border-rose-100 bg-rose-50 px-4 py-3">
-            <h2 className="font-extrabold text-slate-900">All Lesson Plans — System Admin</h2>
-            <p className="mt-1 text-xs text-slate-600">Delete an entire lesson plan, including every session in that submission. Deletion is permanent and requires confirmation.</p>
+        <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="border-b border-slate-100 px-5 py-4 dark:border-slate-800">
+            <h2 className="text-base font-semibold text-slate-900 dark:text-white">All Lesson Plans — System Admin</h2>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Delete an entire lesson plan, including every session in that submission. Deletion is permanent and requires confirmation.</p>
           </div>
-          {adminSubmissions.length === 0 ? <p className="p-5 text-sm text-slate-500">There are no lesson plans to manage.</p> :
+          {adminSubmissions.length === 0 ? <p className="p-6 text-sm text-slate-500 dark:text-slate-400">There are no lesson plans to manage.</p> :
             <div className="w-full overflow-x-auto">
-            <table className="w-full min-w-[760px] border-collapse text-left text-sm">
-              <thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600">
-                <tr><th className="border-b px-3 py-3">Term / Week</th>
-                <th className="border-b px-3 py-3">Teacher</th>
-                <th className="border-b px-3 py-3">Learning Area</th>
-                {/* <th className="border-b px-3 py-3">Date of Instruction</th> */}
-                <th className="border-b px-3 py-3">Status</th>
-                <th className="border-b px-3 py-3">Action</th></tr>
-                </thead><tbody>
-              {adminSubmissions.map(item => 
-                <tr key={`admin-plan-${item.id}`} className="border-b border-slate-100">
-                  <td className="whitespace-nowrap px-3 py-3 font-semibold">Term {item.plan.term || "1"} · Week {item.plan.week || "1"}</td>
-                  <td className="px-3 py-3">{item.teacherName || "—"}<p className="text-xs text-slate-500">{item.teacherEmail}</p></td>
-                  <td className="px-3 py-3">{item.plan.learningAreas || "—"}</td>
-                  {/* <td className="whitespace-nowrap px-3 py-3">{formatSessionInstructionDates(item.plan) || "—"}</td> */}
-                  <td className="px-3 py-3"><span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-extrabold ${item.status === "approved" ? "bg-emerald-100 text-emerald-800" : "bg-amber-100 text-amber-800"}`}>{item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending"}</span><p className="mt-1 text-xs text-slate-500">{(item.plan.sessions || []).length} session(s)</p></td>
-                  <td className="px-3 py-3"><button type="button" onClick={() => void deleteAdminSubmission(item)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-300 bg-rose-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-rose-700"><Trash2 size={13}/> Delete Entire Plan</button></td>
+            <table className="w-full min-w-[740px] border-collapse text-left text-sm">
+              <thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/50 dark:text-slate-400">
+                <tr><th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Term / Week</th>
+                <th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Teacher</th>
+                <th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Learning Area</th>
+                <th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Status</th>
+                <th className="border-b border-slate-100 px-4 py-3 text-right dark:border-slate-800">Action</th></tr>
+                </thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+              {adminSubmissions.map(item =>
+                <tr key={`admin-plan-${item.id}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                  <td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums text-slate-900 dark:text-slate-100">Term {item.plan.term || "1"} · Week {item.plan.week || "1"}</td>
+                  <td className="px-4 py-3.5">{item.teacherName || "—"}<p className="text-xs text-slate-500 dark:text-slate-400">{item.teacherEmail}</p></td>
+                  <td className="px-4 py-3.5 text-slate-700 dark:text-slate-200">{item.plan.learningAreas || "—"}</td>
+                  <td className="px-4 py-3.5"><span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${item.status === "approved" ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900" : item.status === "returned" ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900" : "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900"}`}>{item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending"}</span><p className="mt-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">{(item.plan.sessions || []).length} session(s)</p></td>
+                  <td className="px-4 py-3.5 text-right"><button type="button" onClick={() => void deleteAdminSubmission(item)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete Entire Plan</button></td>
                   </tr>)}
             </tbody></table></div>}
         </section>
-        </div>
       </div>
     );
   }
@@ -3721,41 +3730,45 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
 
   if (!hasStartedPlan && !isSchoolHead) {
     return (
-      <div className="flex min-h-screen w-full min-w-0 max-w-none flex-col space-y-4 text-slate-800">
+      <div className="w-full min-w-0 px-5 sm:px-8 lg:px-10 py-6 lg:py-8 space-y-6 text-slate-800 dark:text-slate-100">
         {messageWindow}
-        {workflowMessage && <p role="status" className="rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm text-sky-800">{workflowMessage}</p>}
-        {showTermWeekModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4" role="dialog" aria-modal="true" aria-labelledby="term-week-modal-title">
-          <div className="w-full max-w-lg overflow-hidden rounded-2xl bg-white shadow-2xl">
-            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-5 py-4">
-              <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">ILAW Lesson Planning</p><h2 id="term-week-modal-title" className="mt-1 text-lg font-black text-slate-900">Select Term and Week</h2><p className="mt-1 text-sm text-slate-500">Choose both values to load an existing plan or start with a blank form.</p></div>
-              <button type="button" onClick={() => setShowTermWeekModal(false)} aria-label="Close modal" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={18} /></button>
+        {workflowMessage && <p role="status" className="rounded-lg border border-sky-200 bg-sky-50 px-4 py-3 text-sm text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{workflowMessage}</p>}
+        {showTermWeekModal && <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]" role="dialog" aria-modal="true" aria-labelledby="term-week-modal-title">
+          <div className="w-full max-w-lg overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start justify-between gap-3 border-b border-slate-100 px-6 py-4 dark:border-slate-800">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">ILAW Lesson Planning</p>
+                <h2 id="term-week-modal-title" className="mt-1 text-lg font-semibold text-slate-900 dark:text-white">Select Term and Week</h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Choose both values to load an existing plan or start with a blank form.</p>
+              </div>
+              <button type="button" onClick={() => setShowTermWeekModal(false)} aria-label="Close modal" className="rounded-lg p-1.5 text-slate-400 transition hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200"><X size={18} /></button>
             </div>
-            <div className="grid gap-4 p-5 sm:grid-cols-2">
-              <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">Term <span className="text-rose-600">*</span></span>
-                <select value={selectedTerm} onChange={e => chooseTermWeek(e.target.value, selectedWeek)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+            <div className="grid gap-4 p-6 sm:grid-cols-2">
+              <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">Term <span className="text-rose-600">*</span></span>
+                <select value={selectedTerm} onChange={e => chooseTermWeek(e.target.value, selectedWeek)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                   <option value="">Select Term</option>{[1,2,3,4].map(n => <option key={n} value={String(n)}>Term {n}</option>)}
                 </select>
               </label>
-              <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold text-slate-700">Grade Level <span className="text-rose-600">*</span></span>
-                <select value={selectedGradeLevel} onChange={e => { setSelectedGradeLevel(e.target.value); setSelectedSubject(""); setPlan({ ...blankPlanForCurrentUser(), gradeLevel: e.target.value }); setHasStartedPlan(false); }} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100">
-                  <option value="">Select Grade Level</option>{termWeekGradeOptions.map(grade => <option key={grade} value={grade}>Grade {grade.replace(/^grade\s*/i, "")}</option>)}
-                </select>
-              </label>
-              <label className="block sm:col-span-2"><span className="mb-1.5 block text-sm font-bold text-slate-700">Subject / Learning Area <span className="text-rose-600">*</span></span>
-                <select value={selectedSubject} onChange={e => { setSelectedSubject(e.target.value); }} disabled={!selectedGradeLevel} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50">
-                  <option value="">{selectedGradeLevel ? "Select Subject" : "Select a grade level first"}</option>{termWeekSubjectOptions.map(subject => <option key={subject} value={subject}>{subject}</option>)}
-                </select>
-                {selectedGradeLevel && termWeekSubjectOptions.length === 0 && <span className="mt-1 block text-xs text-amber-700">No subjects are available for this grade level.</span>}
-              </label>
-              <label className="block"><span className="mb-1.5 block text-sm font-bold text-slate-700">Week Number <span className="text-rose-600">*</span></span>
-                <select value={selectedWeek} onChange={e => chooseTermWeek(selectedTerm, e.target.value)} className="w-full rounded-xl border border-slate-200 bg-white px-3 py-3 text-sm focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100">
+              <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">Week Number <span className="text-rose-600">*</span></span>
+                <select value={selectedWeek} onChange={e => chooseTermWeek(selectedTerm, e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
                   <option value="">{translate("Select Week Number")}</option>{Array.from({ length: 12 }, (_, i) => i + 1).map(n => <option key={n} value={String(n)}>{isFilipino ? `Linggo ${n}` : `Week ${n}`}</option>)}
                 </select>
               </label>
+              <label className="block sm:col-span-2"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">Grade Level <span className="text-rose-600">*</span></span>
+                <select value={selectedGradeLevel} onChange={e => { setSelectedGradeLevel(e.target.value); setSelectedSubject(""); setPlan({ ...blankPlanForCurrentUser(), gradeLevel: e.target.value }); setHasStartedPlan(false); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+                  <option value="">Select Grade Level</option>{termWeekGradeOptions.map(grade => <option key={grade} value={grade}>Grade {grade.replace(/^grade\s*/i, "")}</option>)}
+                </select>
+              </label>
+              <label className="block sm:col-span-2"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">Subject / Learning Area <span className="text-rose-600">*</span></span>
+                <select value={selectedSubject} onChange={e => { setSelectedSubject(e.target.value); }} disabled={!selectedGradeLevel} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800/50">
+                  <option value="">{selectedGradeLevel ? "Select Subject" : "Select a grade level first"}</option>{termWeekSubjectOptions.map(subject => <option key={subject} value={subject}>{subject}</option>)}
+                </select>
+                {selectedGradeLevel && termWeekSubjectOptions.length === 0 && <span className="mt-1 block text-xs text-amber-700 dark:text-amber-400">No subjects are available for this grade level.</span>}
+              </label>
             </div>
-            {workflowMessage && <p role="status" className="mx-5 rounded-lg border border-sky-100 bg-sky-50 p-3 text-sm text-sky-800">{workflowMessage}</p>}
-            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 p-5 sm:flex-row sm:justify-end">
-              <button type="button" onClick={() => setShowTermWeekModal(false)} className="rounded-xl border border-slate-200 px-4 py-3 text-sm font-bold text-slate-700 hover:bg-slate-50">{translate("Cancel")}</button>
+            {workflowMessage && <p role="status" className="mx-6 mb-2 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{workflowMessage}</p>}
+            <div className="flex flex-col-reverse gap-2 border-t border-slate-100 px-6 py-4 sm:flex-row sm:justify-end dark:border-slate-800">
+              <button type="button" onClick={() => setShowTermWeekModal(false)} className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">{translate("Cancel")}</button>
               {(() => {
                 const selectedGradeKey = String(selectedGradeLevel || "").replace(/^grade\\s*/i, "").trim().toLowerCase();
                 const selectedSubjectKey = selectedSubject.trim().toLowerCase();
@@ -3775,217 +3788,202 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                     getPlanSchoolYear(item) === activeSchoolYear
                   )
                 ));
-                return <button type="button" disabled={!selectedTerm || !selectedWeek || !selectedGradeLevel || !selectedSubject} onClick={() => { chooseTermWeek(selectedTerm, selectedWeek, selectedSubject); setActiveSessionTab("session-1"); setHasStartedPlan(true); setShowTermWeekModal(false); }} className="inline-flex items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-extrabold text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300"><BookOpen size={17} /> {hasExistingSelectedPlan ? "View Lesson Plan" : "Create ILAW Lesson Plan"}</button>;
+                return <button type="button" disabled={!selectedTerm || !selectedWeek || !selectedGradeLevel || !selectedSubject} onClick={() => { chooseTermWeek(selectedTerm, selectedWeek, selectedSubject); setActiveSessionTab("session-1"); setHasStartedPlan(true); setShowTermWeekModal(false); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"><BookOpen size={16} /> {hasExistingSelectedPlan ? "View Lesson Plan" : "Create ILAW Lesson Plan"}</button>;
               })()}
             </div>
           </div>
         </div>}
-        <section className="relative left-1/2 flex min-h-screen w-screen max-w-[100vw] min-w-0 -translate-x-1/2 flex-1 flex-col overflow-visible border-y border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-          <header className="w-full min-w-0 shrink-0 border-b border-slate-100 bg-white dark:border-slate-800/80 dark:bg-slate-900">
-            <div className="flex w-full min-w-0 flex-col items-start justify-between gap-4 px-4 py-4 sm:px-6 md:flex-row md:items-center">
-              <div className="flex w-full min-w-0 items-center gap-4 md:w-auto">
-                {schoolLogo ? <img src={schoolLogo} alt="School logo" className="h-10 w-10 shrink-0 object-contain" referrerPolicy="no-referrer" onError={() => setSchoolLogo("")} /> : <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700"><BookOpen size={20} /></div>}
-                {depEdLogo && <img src={depEdLogo} alt="DepEd logo" className="h-10 w-10 shrink-0 object-contain" referrerPolicy="no-referrer" onError={() => setDepEdLogo("")} />}
-                <div className="min-w-0">
-                  <p className="mb-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-600">{isFilipino ? "Lugar ng Pagpaplano ng Aralin" : "Lesson planning workspace"}</p>
-                  {schoolDisplayName && <p className="text-xs font-bold uppercase tracking-wide text-slate-600 dark:text-slate-300">{schoolDisplayName}</p>}
-                  <h2 className="text-lg font-black leading-tight text-slate-900 dark:text-white">{isFilipino ? "Aking mga Isinumiteng Banghay-Aralin" : "My Lesson Plan Submissions"}</h2>
-                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{isFilipino ? `Taong Panuruan ${activeSchoolYear}` : `School Year ${activeSchoolYear}`}</p>
-                </div>
-              </div>
-              <div className="flex w-full shrink-0 flex-wrap items-center gap-2 md:w-auto md:justify-end">
-                <span className="inline-flex items-center rounded-full bg-slate-100 px-3 py-1.5 text-xs font-bold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{teacherSubmissions.length + visibleSavedPlans.length} plans</span>
-                <button type="button" onClick={() => { const currentGrade = sectionGradeFilter || (selectedSections[0] ? sectionGrade(selectedSections[0]) : ""); setSelectedGradeLevel(currentGrade); setSelectedSubject(String(plan.learningAreas || selectedSubject || "")); setShowTermWeekModal(true); }} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-indigo-700">
-                  <BookOpen size={17} /> Select Term and Week
-                </button>
-              </div>
+
+        <header className="flex flex-col gap-4 border-b border-slate-200/90 pb-5 md:flex-row md:items-end md:justify-between dark:border-slate-800">
+          <div className="flex min-w-0 items-center gap-3.5">
+            {schoolLogo ? <img src={schoolLogo} alt="School logo" className="h-11 w-11 shrink-0 object-contain" referrerPolicy="no-referrer" onError={() => setSchoolLogo("")} /> : <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400"><BookOpen size={20} /></div>}
+            {depEdLogo && <img src={depEdLogo} alt="DepEd logo" className="h-11 w-11 shrink-0 object-contain" referrerPolicy="no-referrer" onError={() => setDepEdLogo("")} />}
+            <div className="min-w-0">
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">{isFilipino ? "Lugar ng Pagpaplano ng Aralin" : "Lesson planning workspace"}</p>
+              <h2 className="mt-0.5 text-2xl font-semibold tracking-tight leading-tight text-slate-900 dark:text-white">{isFilipino ? "Aking mga Isinumiteng Banghay-Aralin" : "My Lesson Plan Submissions"}</h2>
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                {schoolDisplayName && <><span className="font-medium text-slate-600 dark:text-slate-300">{schoolDisplayName}</span><span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span></>}
+                <span className="tabular-nums">{isFilipino ? `Taong Panuruan ${activeSchoolYear}` : `SY ${activeSchoolYear}`}</span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="tabular-nums font-medium text-slate-700 dark:text-slate-300">{teacherSubmissions.length + visibleSavedPlans.length} plans</span>
+              </p>
             </div>
-          </header>
-          <div className="flex w-full min-w-0 flex-1 flex-col px-2 py-6 sm:px-4 md:px-6 lg:px-8">
-            {/* Filter lesson plans by school year, assigned subject, term, and week. School remains assigned automatically. */}
-            <div className="mb-5 grid w-full grid-cols-1 gap-3 rounded-2xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950/50 sm:grid-cols-2 lg:grid-cols-4">
-              <div className="min-w-0">
-                <label htmlFor="ilaw-list-school-year-filter" className="mb-1.5 block text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">School Year</label>
-                <select id="ilaw-list-school-year-filter" value={listSchoolYearFilter} onChange={e => { setListSchoolYearFilter(e.target.value); setListTermFilter("all"); setListWeekFilter("all"); }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                  <option value="current">Current School Year ({activeSchoolYear})</option>
-                  {schoolYearFilterOptions.filter(year => year !== activeSchoolYear).map(year => <option key={year} value={year}>{year}</option>)}
-                </select>
-              </div>
-              <div className="min-w-0">
-                <label htmlFor="ilaw-list-subject-filter" className="mb-1.5 block text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">List of Subject Assigned</label>
-                <select id="ilaw-list-subject-filter" value={listSubjectFilter} onChange={e => setListSubjectFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                  <option value="all">All Assigned Subjects</option>
-                  {assignedSubjectFilterOptions.map(subject => <option key={subject} value={subject}>{subject}</option>)}
-                </select>
-                {assignedSubjectFilterOptions.length === 0 && <p className="mt-1 text-[11px] text-slate-500">No subjects found in My Lesson Plan Submissions for this school year.</p>}
-              </div>
-              <div className="min-w-0">
-                <label htmlFor="ilaw-list-term-filter" className="mb-1.5 block text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">Term</label>
-                <select id="ilaw-list-term-filter" value={listTermFilter} onChange={e => { setListTermFilter(e.target.value); setListWeekFilter("all"); }} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                  <option value="all">All Terms</option>
-                  {termFilterOptions.map(term => <option key={term} value={term}>Term {term}</option>)}
-                </select>
-              </div>
-              <div className="min-w-0">
-                <label htmlFor="ilaw-list-week-filter" className="mb-1.5 block text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">Week</label>
-                <select id="ilaw-list-week-filter" value={listWeekFilter} onChange={e => setListWeekFilter(e.target.value)} className="min-h-11 w-full rounded-xl border border-slate-200 bg-white px-3 text-sm font-semibold text-slate-800 focus:border-indigo-400 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
-                  <option value="all">All Weeks</option>
-                  {weekFilterOptions.map(week => <option key={week} value={week}>Week {week}</option>)}
-                </select>
-              </div>
-              {(listSchoolYearFilter !== "current" || listSubjectFilter !== "all" || listTermFilter !== "all" || listWeekFilter !== "all") && <div className="flex justify-end sm:col-span-2 lg:col-span-4">
-                <button type="button" onClick={() => { setListSchoolYearFilter("current"); setListSubjectFilter("all"); setListTermFilter("all"); setListWeekFilter("all"); }} className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-600 hover:bg-slate-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800">Clear filters</button>
-              </div>}
-            </div>
-            {(filteredTeacherSubmissions.length === 0 && filteredVisibleSavedPlans.length === 0) ? (
-              <div className="flex min-h-[min(60vh,520px)] flex-1 flex-col items-center justify-center rounded-2xl border border-dashed border-slate-300 bg-slate-50 px-6 py-10 text-center dark:border-slate-700 dark:bg-slate-950">
-                <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-indigo-50 text-indigo-600 dark:bg-slate-800 dark:text-indigo-300"><BookOpen size={26}/></div>
-                <h3 className="text-base font-extrabold text-slate-800 dark:text-slate-100">{isFilipino ? "Wala pang banghay-aralin" : "No lesson plans yet"}</h3>
-                <p className="mt-1 max-w-md text-sm leading-6 text-slate-500 dark:text-slate-400">{isFilipino ? "I-save ang draft o magsumite ng banghay-aralin upang makita ito rito." : "Your saved drafts and submitted lesson plans will appear here."}</p>
-                <button type="button" onClick={() => { const currentGrade = sectionGradeFilter || (selectedSections[0] ? sectionGrade(selectedSections[0]) : ""); setSelectedGradeLevel(currentGrade); setSelectedSubject(String(plan.learningAreas || selectedSubject || "")); setShowTermWeekModal(true); }} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-sm font-extrabold text-white shadow-sm transition-colors hover:bg-indigo-700"><Plus size={16}/> Create Lesson Plan</button>
-              </div>
-            ) : (
-              <div className="flex w-full min-w-0 flex-1 flex-col gap-4">
-                {submissionSubjectGroups.map(([subjectKey, subjectName]) => {
-                  const subjectColor = getSubjectColorClasses(subjectName);
-                  const subjectItems = filteredTeacherSubmissions.filter(item => getSubjectKey(item.plan.learningAreas) === subjectKey);
-                  return (
-                    <details key={`submission-subject-${subjectKey}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                      <summary className={`relative flex cursor-pointer list-none items-center justify-between gap-3 border-b px-5 py-4 [&::-webkit-details-marker]:hidden ${subjectColor.header} ${subjectColor.border}`}>
-                        <span className={`absolute inset-y-0 left-0 w-1 ${subjectColor.accent}`} aria-hidden="true" />
-                        <span className="flex min-w-0 items-center gap-3 pl-1">
-                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/75 text-sm font-black dark:bg-slate-900/70 ${subjectColor.text}`}>{subjectItems.length}</span>
-                          <span className="min-w-0"><span className={`block break-words text-sm font-extrabold ${subjectColor.text}`}>{subjectName}</span><span className="mt-0.5 block text-[11px] font-semibold text-slate-500 dark:text-slate-400">{subjectItems.length} submitted lesson plan(s)</span></span>
-                        </span>
-                        <ChevronDown size={18} className={`shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180 ${subjectColor.text}`} />
-                      </summary>
-                      <div className="flex flex-col gap-3 p-3 sm:p-4">
-                        {subjectItems.map(item => {
-                  const subjectColor = getSubjectColorClasses(item.plan.learningAreas);
-                  const statusLabel = item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending";
-                  const statusStyle = item.status === "approved"
-                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900"
-                    : item.status === "returned"
-                      ? "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900"
-                      : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900";
-                  const pendingDelete = changeRequests.some(request => request.submissionId === item.id && request.status === "pending");
-                  const approvedDelete = changeRequests.some(request => request.submissionId === item.id && request.teacherEmail === currentTeacherEmail && request.type === "delete" && request.status === "approved");
-                  return (
-                    <article key={`submission-${item.id}`} className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-900">
-                      <div className={`relative flex items-start justify-between gap-3 border-b px-5 py-4 ${subjectColor.header} ${subjectColor.border}`}>
-                        <span className={`absolute inset-y-0 left-0 w-1 ${subjectColor.accent}`} aria-hidden="true" />
-                        <div className="min-w-0 pl-1">
-                          <p className={`text-[11px] font-extrabold uppercase tracking-[0.12em] ${subjectColor.text}`}>Submitted Lesson Plan</p>
-                          <h3 className={`mt-1 break-words text-base font-extrabold leading-snug ${subjectColor.text}`}>{item.plan.learningAreas || "Untitled Learning Area"}</h3>
-                        </div>
-                        <span className={`shrink-0 rounded-full px-3 py-1.5 text-[11px] font-extrabold ring-1 ring-inset ${statusStyle}`}>{translate(statusLabel)}</span>
-                      </div>
-                      <div className="flex flex-1 flex-col px-5 py-4">
-                        <div className="grid grid-cols-2 gap-3">
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 dark:border-slate-800 dark:bg-slate-950/60">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{translate("Term")}</p>
-                            <p className="mt-1 text-sm font-extrabold text-slate-800 dark:text-slate-100">Term {item.plan.term || "1"}</p>
-                          </div>
-                          <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 dark:border-slate-800 dark:bg-slate-950/60">
-                            <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{translate("Week")}</p>
-                            <p className="mt-1 text-sm font-extrabold text-slate-800 dark:text-slate-100">Week {item.plan.week || "1"}</p>
-                          </div>
-                        </div>
-                        <div className="mt-3 flex items-center justify-between gap-3 text-xs text-slate-500 dark:text-slate-400">
-                          <span>{(item.plan.sessions || []).length} session(s)</span>
-                          <span className="truncate">{item.teacherName || currentUser?.displayName || "Teacher submission"}</span>
-                        </div>
-                        <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                          <button type="button" onClick={() => openOrLoadPlan(item.plan, `${item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending"} lesson plan opened.`)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-xs font-extrabold text-indigo-700 transition-colors hover:bg-indigo-50 dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-slate-800"><BookOpen size={14}/>{translate("View Plan")}</button>
-                          <button type="button" onClick={() => void shareLessonPlanAsNew(item.plan)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-200 px-3 py-2.5 text-xs font-bold text-violet-700 hover:bg-violet-50 dark:border-violet-900 dark:text-violet-300 dark:hover:bg-violet-950/30"><Share2 size={13}/> Share</button>
-                          {item.status === "approved" && (approvedDelete
-                            ? <button type="button" onClick={() => executeApprovedDeleteRequest(item)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-300 bg-rose-600 px-3 py-2.5 text-xs font-bold text-white hover:bg-rose-700"><Trash2 size={13}/> Complete Delete</button>
-                            : <button type="button" disabled={pendingDelete} onClick={() => requestApprovedPlanChange(item, "delete")} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/>{pendingDelete ? "Delete Requested" : "Request Delete"}</button>
-                          )}
-                          {(item.status !== "approved" || item.editApproved) && <button type="button" onClick={() => deleteSubmission(item)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete</button>}
-                        </div>
-                      </div>
-                    </article>
-                  );
-                })}
-                      </div>
-                    </details>
-                  );
-                })}
-                {incomingSharedPlans.filter(shared => getPlanSchoolYear(shared.plan) === selectedListSchoolYear).length > 0 && (
-                  <section className="mb-2 rounded-2xl border border-violet-200 bg-violet-50/50 p-4 dark:border-violet-900 dark:bg-violet-950/20">
-                    <div className="mb-3 flex items-center gap-2">
-                      <Share2 size={17} className="text-violet-700 dark:text-violet-300"/>
-                      <div>
-                        <h3 className="font-extrabold text-violet-950 dark:text-violet-100">Shared with Me — New Copies</h3>
-                        <p className="text-xs text-violet-800/80 dark:text-violet-300">Review individual session invitations. Only the selected session is added to your My Lesson Plan Submissions after you accept it.</p>
-                      </div>
-                    </div>
-                    <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                      {incomingSharedPlans.filter(shared => getPlanSchoolYear(shared.plan) === selectedListSchoolYear).map(shared => (
-                        <article key={shared.id} className="flex flex-col justify-between gap-3 rounded-xl border border-violet-200 bg-white p-4 dark:border-violet-900 dark:bg-slate-900">
-                          <div>
-                            <p className="text-[11px] font-bold uppercase tracking-wide text-violet-700 dark:text-violet-300">Shared by {shared.senderName || shared.senderEmail || "Teacher"}</p>
-                            <h4 className="mt-1 font-extrabold text-slate-900 dark:text-slate-100">{shared.plan?.learningAreas || "Untitled Learning Area"} — Term {shared.sourceTerm ?? shared.plan?.term ?? "1"}, Week {shared.sourceWeek ?? shared.plan?.week ?? "1"}</h4>
-                            <p className="mt-1 text-xs font-semibold text-violet-700 dark:text-violet-300">Session {shared.sourceSessionNumber || "1"}{shared.sourceSessionTitle ? ` — ${shared.sourceSessionTitle}` : ""}</p>
-                            <p className="mt-1 text-xs text-slate-500">Only this session is included in the invitation.</p>
-                          </div>
-                          <button type="button" onClick={() => void acceptSharedLessonPlan(shared)} className="inline-flex items-center justify-center gap-2 rounded-xl bg-violet-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-violet-700"><CheckCircle2 size={14}/> Accept This Session</button>
-                        </article>
-                      ))}
-                    </div>
-                  </section>
-                )}
-                {draftSubjectGroups.map(([subjectKey, subjectName]) => {
-                  const subjectColor = getSubjectColorClasses(subjectName);
-                  const subjectItems = filteredVisibleSavedPlans.filter(item => getSubjectKey(item.learningAreas) === subjectKey);
-                  return (
-                    <details key={`draft-subject-${subjectKey}`} className="group overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm dark:border-slate-800 dark:bg-slate-900">
-                      <summary className={`relative flex cursor-pointer list-none items-center justify-between gap-3 border-b px-5 py-4 [&::-webkit-details-marker]:hidden ${subjectColor.header} ${subjectColor.border}`}>
-                        <span className={`absolute inset-y-0 left-0 w-1 ${subjectColor.accent}`} aria-hidden="true" />
-                        <span className="flex min-w-0 items-center gap-3 pl-1">
-                          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/75 text-sm font-black dark:bg-slate-900/70 ${subjectColor.text}`}>{subjectItems.length}</span>
-                          <span className="min-w-0"><span className={`block break-words text-sm font-extrabold ${subjectColor.text}`}>{subjectName}</span><span className="mt-0.5 block text-[11px] font-semibold text-slate-500 dark:text-slate-400">{subjectItems.length} saved draft(s)</span></span>
-                        </span>
-                        <ChevronDown size={18} className={`shrink-0 text-slate-500 transition-transform duration-200 group-open:rotate-180 ${subjectColor.text}`} />
-                      </summary>
-                      <div className="flex flex-col gap-3 p-3 sm:p-4">
-                        {subjectItems.map((item, i) => {
-                  const subjectColor = getSubjectColorClasses(item.learningAreas);
-                  return (
-                  <article key={`draft-${item.term}-${item.week}-${item.lessonTitle}-${i}`} className="flex w-full min-w-0 flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-sm transition-all duration-200 hover:border-indigo-200 hover:shadow-md dark:border-slate-800 dark:bg-slate-900 dark:hover:border-indigo-900">
-                    <div className={`relative flex items-start justify-between gap-3 border-b px-5 py-4 ${subjectColor.header} ${subjectColor.border}`}>
-                      <span className={`absolute inset-y-0 left-0 w-1 ${subjectColor.accent}`} aria-hidden="true" />
-                      <div className="min-w-0 pl-1">
-                        <p className={`text-[11px] font-extrabold uppercase tracking-[0.12em] ${subjectColor.text}`}>Saved Lesson Plan</p>
-                        <h3 className={`mt-1 break-words text-base font-extrabold leading-snug ${subjectColor.text}`}>{item.learningAreas || "Untitled Learning Area"}</h3>
-                      </div>
-                      <span className="shrink-0 rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-extrabold text-slate-700 dark:bg-slate-800 dark:text-slate-200">{translate("Draft")}</span>
-                    </div>
-                    <div className="flex flex-1 flex-col px-5 py-4">
-                      <div className="grid grid-cols-2 gap-3">
-                        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 dark:border-slate-800 dark:bg-slate-950/60"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{translate("Term")}</p><p className="mt-1 text-sm font-extrabold text-slate-800 dark:text-slate-100">Term {item.term || "1"}</p></div>
-                        <div className="rounded-xl border border-slate-100 bg-slate-50 px-3 py-3 dark:border-slate-800 dark:bg-slate-950/60"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">{translate("Week")}</p><p className="mt-1 text-sm font-extrabold text-slate-800 dark:text-slate-100">Week {item.week || "1"}</p></div>
-                      </div>
-                      <div className="mt-3 text-xs text-slate-500 dark:text-slate-400">{(item.sessions || []).length} session(s)</div>
-                      <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
-                        <button type="button" onClick={() => openOrLoadPlan(item, "Draft opened.")} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-indigo-200 bg-white px-3 py-2.5 text-xs font-extrabold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-slate-800"><BookOpen size={14}/>{translate("Open Draft")}</button>
-                        <button type="button" onClick={() => void shareLessonPlanAsNew(item)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-violet-200 px-3 py-2.5 text-xs font-bold text-violet-700 hover:bg-violet-50 dark:border-violet-900 dark:text-violet-300 dark:hover:bg-violet-950/30"><Share2 size={13}/> Share</button>
-                        <button type="button" onClick={() => editSavedPlan(item)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-amber-200 px-3 py-2.5 text-xs font-bold text-amber-800 hover:bg-amber-50 dark:border-amber-900 dark:text-amber-300 dark:hover:bg-amber-950/30"><Pencil size={13}/> Edit</button>
-                        <button type="button" onClick={() => deleteSavedPlan(item)} className="inline-flex items-center justify-center gap-1.5 rounded-xl border border-rose-200 px-3 py-2.5 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete</button>
-                      </div>
-                    </div>
-                  </article>
-                  );
-                })}
-                      </div>
-                    </details>
-                  );
-                })}
-              </div>
-            )}
           </div>
-        </section>
+          <button type="button" onClick={() => { const currentGrade = sectionGradeFilter || (selectedSections[0] ? sectionGrade(selectedSections[0]) : ""); setSelectedGradeLevel(currentGrade); setSelectedSubject(String(plan.learningAreas || selectedSubject || "")); setShowTermWeekModal(true); }} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-indigo-600 px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-indigo-700">
+            <Plus size={16} /> Select Term and Week
+          </button>
+        </header>
+
+        {/* Filter lesson plans by school year, assigned subject, term, and week. */}
+        <div className="grid w-full grid-cols-1 gap-3 rounded-xl border border-slate-200/90 bg-white p-4 sm:grid-cols-2 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="min-w-0">
+            <label htmlFor="ilaw-list-school-year-filter" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">School Year</label>
+            <select id="ilaw-list-school-year-filter" value={listSchoolYearFilter} onChange={e => { setListSchoolYearFilter(e.target.value); setListTermFilter("all"); setListWeekFilter("all"); }} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <option value="current">Current School Year ({activeSchoolYear})</option>
+              {schoolYearFilterOptions.filter(year => year !== activeSchoolYear).map(year => <option key={year} value={year}>{year}</option>)}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="ilaw-list-subject-filter" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Assigned Subject</label>
+            <select id="ilaw-list-subject-filter" value={listSubjectFilter} onChange={e => setListSubjectFilter(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <option value="all">All Assigned Subjects</option>
+              {assignedSubjectFilterOptions.map(subject => <option key={subject} value={subject}>{subject}</option>)}
+            </select>
+            {assignedSubjectFilterOptions.length === 0 && <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">No subjects found for this school year.</p>}
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="ilaw-list-term-filter" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Term</label>
+            <select id="ilaw-list-term-filter" value={listTermFilter} onChange={e => { setListTermFilter(e.target.value); setListWeekFilter("all"); }} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <option value="all">All Terms</option>
+              {termFilterOptions.map(term => <option key={term} value={term}>Term {term}</option>)}
+            </select>
+          </div>
+          <div className="min-w-0">
+            <label htmlFor="ilaw-list-week-filter" className="mb-1 block text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Week</label>
+            <select id="ilaw-list-week-filter" value={listWeekFilter} onChange={e => setListWeekFilter(e.target.value)} className="h-10 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+              <option value="all">All Weeks</option>
+              {weekFilterOptions.map(week => <option key={week} value={week}>Week {week}</option>)}
+            </select>
+          </div>
+          {(listSchoolYearFilter !== "current" || listSubjectFilter !== "all" || listTermFilter !== "all" || listWeekFilter !== "all") && <div className="flex justify-end sm:col-span-2 lg:col-span-4">
+            <button type="button" onClick={() => { setListSchoolYearFilter("current"); setListSubjectFilter("all"); setListTermFilter("all"); setListWeekFilter("all"); }} className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700">Clear filters</button>
+          </div>}
+        </div>
+
+        {(filteredTeacherSubmissions.length === 0 && filteredVisibleSavedPlans.length === 0) ? (
+          <div className="flex min-h-[320px] flex-col items-center justify-center rounded-xl border border-dashed border-slate-300 bg-slate-50/70 px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900/50">
+            <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-xl border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400"><BookOpen size={22}/></div>
+            <h3 className="text-base font-semibold text-slate-900 dark:text-white">{isFilipino ? "Wala pang banghay-aralin" : "No lesson plans yet"}</h3>
+            <p className="mt-1 max-w-md text-sm text-slate-500 dark:text-slate-400">{isFilipino ? "I-save ang draft o magsumite ng banghay-aralin upang makita ito rito." : "Your saved drafts and submitted lesson plans will appear here."}</p>
+            <button type="button" onClick={() => { const currentGrade = sectionGradeFilter || (selectedSections[0] ? sectionGrade(selectedSections[0]) : ""); setSelectedGradeLevel(currentGrade); setSelectedSubject(String(plan.learningAreas || selectedSubject || "")); setShowTermWeekModal(true); }} className="mt-5 inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-indigo-700"><Plus size={16}/> Create Lesson Plan</button>
+          </div>
+        ) : (
+          <div className="flex w-full min-w-0 flex-col gap-4">
+            {submissionSubjectGroups.map(([subjectKey, subjectName]) => {
+              const subjectColor = getSubjectColorClasses(subjectName);
+              const subjectItems = filteredTeacherSubmissions.filter(item => getSubjectKey(item.plan.learningAreas) === subjectKey);
+              return (
+                <details key={`submission-subject-${subjectKey}`} open className="group overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800/70">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-900 ${subjectColor.text}`}>{subjectItems.length}</span>
+                      <span className="min-w-0">
+                        <span className="block break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{subjectName}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">{subjectItems.length} submitted lesson plan(s)</span>
+                      </span>
+                    </span>
+                    <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                  </summary>
+                  <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
+                    {subjectItems.map(item => {
+                      const statusLabel = item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending";
+                      const statusStyle = item.status === "approved"
+                        ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900"
+                        : item.status === "returned"
+                          ? "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900"
+                          : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900";
+                      const pendingDelete = changeRequests.some(request => request.submissionId === item.id && request.status === "pending");
+                      const approvedDelete = changeRequests.some(request => request.submissionId === item.id && request.teacherEmail === currentTeacherEmail && request.type === "delete" && request.status === "approved");
+                      return (
+                        <article key={`submission-${item.id}`} className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">Term {item.plan.term || "1"} · Week {item.plan.week || "1"}</p>
+                                <h3 className="mt-1 break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{item.plan.learningAreas || "Untitled Learning Area"}</h3>
+                              </div>
+                              <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${statusStyle}`}>{translate(statusLabel)}</span>
+                            </div>
+                            <p className="mt-2.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400">
+                              <span className="tabular-nums">{(item.plan.sessions || []).length} session(s)</span>
+                              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                              <span className="truncate">{item.teacherName || currentUser?.displayName || "Teacher submission"}</span>
+                            </p>
+                          </div>
+                          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                            <button type="button" onClick={() => openOrLoadPlan(item.plan, `${item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending"} lesson plan opened.`)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"><BookOpen size={13}/>{translate("View Plan")}</button>
+                            <button type="button" onClick={() => void shareLessonPlanAsNew(item.plan)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"><Share2 size={13}/> Share</button>
+                            {item.status === "approved" && (approvedDelete
+                              ? <button type="button" onClick={() => executeApprovedDeleteRequest(item)} className="inline-flex items-center justify-center gap-1 rounded-lg bg-rose-600 px-2.5 py-1.5 text-xs font-semibold text-white hover:bg-rose-700"><Trash2 size={13}/> Complete Delete</button>
+                              : <button type="button" disabled={pendingDelete} onClick={() => requestApprovedPlanChange(item, "delete")} className="inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/>{pendingDelete ? "Requested" : "Delete"}</button>
+                            )}
+                            {(item.status !== "approved" || item.editApproved) && <button type="button" onClick={() => deleteSubmission(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete</button>}
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </details>
+              );
+            })}
+
+            {incomingSharedPlans.filter(shared => getPlanSchoolYear(shared.plan) === selectedListSchoolYear).length > 0 && (
+              <section className="rounded-xl border border-violet-200/80 bg-violet-50/40 p-5 dark:border-violet-900 dark:bg-violet-950/20">
+                <div className="mb-3 flex items-center gap-2.5">
+                  <Share2 size={17} className="text-violet-700 dark:text-violet-300"/>
+                  <div>
+                    <h3 className="text-sm font-semibold text-violet-950 dark:text-violet-100">Shared with Me — New Copies</h3>
+                    <p className="text-xs text-violet-800/80 dark:text-violet-300">Review individual session invitations. Only the selected session is added to your submissions after you accept it.</p>
+                  </div>
+                </div>
+                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+                  {incomingSharedPlans.filter(shared => getPlanSchoolYear(shared.plan) === selectedListSchoolYear).map(shared => (
+                    <article key={shared.id} className="flex flex-col justify-between gap-3 rounded-xl border border-violet-200/80 bg-white p-4 dark:border-violet-900 dark:bg-slate-900">
+                      <div>
+                        <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">Shared by {shared.senderName || shared.senderEmail || "Teacher"}</p>
+                        <h4 className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{shared.plan?.learningAreas || "Untitled Learning Area"} — Term {shared.sourceTerm ?? shared.plan?.term ?? "1"}, Week {shared.sourceWeek ?? shared.plan?.week ?? "1"}</h4>
+                        <p className="mt-1 text-xs font-medium text-violet-700 dark:text-violet-300">Session {shared.sourceSessionNumber || "1"}{shared.sourceSessionTitle ? ` — ${shared.sourceSessionTitle}` : ""}</p>
+                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Only this session is included in the invitation.</p>
+                      </div>
+                      <button type="button" onClick={() => void acceptSharedLessonPlan(shared)} className="inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-700"><CheckCircle2 size={14}/> Accept This Session</button>
+                    </article>
+                  ))}
+                </div>
+              </section>
+            )}
+
+            {draftSubjectGroups.map(([subjectKey, subjectName]) => {
+              const subjectColor = getSubjectColorClasses(subjectName);
+              const subjectItems = filteredVisibleSavedPlans.filter(item => getSubjectKey(item.learningAreas) === subjectKey);
+              return (
+                <details key={`draft-subject-${subjectKey}`} open className="group overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800/70">
+                    <span className="flex min-w-0 items-center gap-3">
+                      <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-900 ${subjectColor.text}`}>{subjectItems.length}</span>
+                      <span className="min-w-0">
+                        <span className="block break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{subjectName}</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">{subjectItems.length} saved draft(s)</span>
+                      </span>
+                    </span>
+                    <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                  </summary>
+                  <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
+                    {subjectItems.map((item, i) => (
+                      <article key={`draft-${item.term}-${item.week}-${item.lessonTitle}-${i}`} className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
+                        <div>
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">Term {item.term || "1"} · Week {item.week || "1"}</p>
+                              <h3 className="mt-1 break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{item.learningAreas || "Untitled Learning Area"}</h3>
+                            </div>
+                            <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{translate("Draft")}</span>
+                          </div>
+                          <p className="mt-2.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">{(item.sessions || []).length} session(s)</p>
+                        </div>
+                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                          <button type="button" onClick={() => openOrLoadPlan(item, "Draft opened.")} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"><BookOpen size={13}/>{translate("Open Draft")}</button>
+                          <button type="button" onClick={() => void shareLessonPlanAsNew(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"><Share2 size={13}/> Share</button>
+                          <button type="button" onClick={() => editSavedPlan(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-800 transition hover:bg-amber-50 dark:border-amber-900 dark:text-amber-300 dark:hover:bg-amber-950/30"><Pencil size={13}/> Edit</button>
+                          <button type="button" onClick={() => deleteSavedPlan(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete</button>
+                        </div>
+                      </article>
+                    ))}
+                  </div>
+                </details>
+              );
+            })}
+          </div>
+        )}
       </div>
     );
   }
@@ -4072,21 +4070,31 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       </tr>
     );
     return (
-      <div className="w-full max-w-none min-w-0 space-y-5 text-slate-800">
+      <div className="w-full min-w-0 px-5 sm:px-8 lg:px-10 py-6 lg:py-8 space-y-6 text-slate-800 dark:text-slate-100">
         {messageWindow}
-        <header className="flex w-full flex-col gap-3 rounded-none border-y border-indigo-100 bg-white p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div><p className="text-xs font-bold uppercase tracking-widest text-indigo-600">{isFilipino ? "Banghay-Aralin ng ILAW" : "ILAW Lesson Plan"}</p><h1 className="text-2xl font-black text-slate-900">{translate("School Head Approval")}</h1><p className="mt-1 text-sm text-slate-600">{translate("Each session is approved or returned independently. Approving one session does not approve or lock the other sessions in the same week.")}</p></div>
-          <span className="inline-flex w-fit items-center rounded-full bg-amber-100 px-3 py-1.5 text-sm font-extrabold text-amber-800">{pendingSessionCount} {isFilipino ? "Sesyon na Nakabinbin" : "Pending Sessions"}</span>
+        <header className="flex flex-col gap-4 border-b border-slate-200/90 pb-5 sm:flex-row sm:items-end sm:justify-between dark:border-slate-800">
+          <div className="min-w-0">
+            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">{isFilipino ? "Banghay-Aralin ng ILAW" : "ILAW Lesson Plan"}</p>
+            <h1 className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white">{translate("School Head Approval")}</h1>
+            <p className="mt-1 max-w-3xl text-sm text-slate-500 dark:text-slate-400">{translate("Each session is approved or returned independently. Approving one session does not approve or lock the other sessions in the same week.")}</p>
+          </div>
+          <span className="shrink-0 text-sm font-medium tabular-nums text-amber-700 dark:text-amber-400">{pendingSessionCount} {isFilipino ? "sesyon na nakabinbin" : "pending session(s)"}</span>
         </header>
-        <section className="mx-4 w-[calc(100%-2rem)] max-w-none min-w-0 overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm sm:mx-6 sm:w-[calc(100%-3rem)] lg:mx-10 lg:w-[calc(100%-5rem)] xl:mx-12 xl:w-[calc(100%-6rem)]">
-          <div className="flex flex-col gap-4 border-b border-slate-100 px-6 py-5 sm:flex-row sm:items-center sm:justify-between"><div><h2 className="font-extrabold">{isFilipino ? "Mga Sesyong Naghihintay ng Pag-apruba" : "Lesson Plans for Approval — Pending Sessions"}</h2><p className="mt-1 text-xs text-slate-500">{isFilipino ? "Pinagsasama sa isang row ang mga sesyong magkapareho ang Term, Week Number, at Learning Area; maaari pa ring suriin nang magkakahiwalay ang bawat sesyon." : "Sessions with the same Term, Week Number, and Learning Area are grouped in one row; each session can still be reviewed separately."}</p></div><button type="button" onClick={approveAllPendingSessions} disabled={pendingSessionCount === 0} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2.5 text-xs font-extrabold text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300"><CheckCircle2 size={15}/>{isFilipino ? `Aprubahan Lahat ng Nakabinbing Sesyon (${pendingSessionCount})` : `Approve All Pending Sessions (${pendingSessionCount})`}</button></div>
+        <section className="w-full min-w-0 overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col gap-4 border-b border-slate-100 px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6 dark:border-slate-800">
+            <div className="min-w-0">
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">{isFilipino ? "Mga Sesyong Naghihintay ng Pag-apruba" : "Lesson Plans for Approval — Pending Sessions"}</h2>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{isFilipino ? "Pinagsasama sa isang row ang mga sesyong magkapareho ang Term, Week Number, at Learning Area; maaari pa ring suriin nang magkakahiwalay ang bawat sesyon." : "Sessions with the same Term, Week Number, and Learning Area are grouped together; each session can still be reviewed separately."}</p>
+            </div>
+            <button type="button" onClick={approveAllPendingSessions} disabled={pendingSessionCount === 0} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"><CheckCircle2 size={15}/>{isFilipino ? `Aprubahan Lahat (${pendingSessionCount})` : `Approve All Pending (${pendingSessionCount})`}</button>
+          </div>
           {pendingSessionEntries.length === 0 ? (
             <div className="px-6 py-14 text-center">
-              <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-slate-100 text-slate-400">
-                <BookOpen size={24}/>
+              <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+                <BookOpen size={22}/>
               </div>
-              <p className="mt-4 text-sm font-semibold text-slate-700">{isFilipino ? "Walang sesyong naghihintay ng pag-apruba." : "There are no sessions awaiting approval."}</p>
-              <p className="mt-1 text-xs text-slate-500">{isFilipino ? "Lalabas dito ang mga sesyon kapag naisumite na ng guro." : "Submitted sessions from teachers will appear here."}</p>
+              <p className="mt-4 text-sm font-semibold text-slate-700 dark:text-slate-200">{isFilipino ? "Walang sesyong naghihintay ng pag-apruba." : "There are no sessions awaiting approval."}</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">{isFilipino ? "Lalabas dito ang mga sesyon kapag naisumite na ng guro." : "Submitted sessions from teachers will appear here."}</p>
             </div>
           ) : (
             <div className="space-y-4 p-4 sm:p-6">
@@ -4097,39 +4105,41 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                 return (
                   <article
                     key={`${item.id}-${item.plan.term}-${item.plan.week}-${String(learningArea).toLowerCase()}`}
-                    className={`overflow-hidden border ${isSelected ? "border-indigo-300 bg-indigo-50/30" : "border-slate-200 bg-white"}`}
+                    className={`overflow-hidden rounded-xl border ${isSelected ? "border-indigo-300 bg-indigo-50/20 dark:border-indigo-700 dark:bg-indigo-950/20" : "border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900"}`}
                   >
-                    <div className="flex flex-col gap-4 border-b border-slate-200 bg-slate-50/80 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between">
+                    <div className="flex flex-col gap-4 border-b border-slate-100 bg-slate-50/60 p-4 sm:p-5 lg:flex-row lg:items-start lg:justify-between dark:border-slate-800 dark:bg-slate-800/30">
                       <div className="min-w-0 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <span className="inline-flex items-center border border-indigo-100 bg-indigo-50 px-3 py-1 text-xs font-extrabold text-indigo-700">{item.plan.term || "—"}</span>
-                          <span className="inline-flex items-center border border-slate-200 bg-white px-3 py-1 text-xs font-bold text-slate-700">Week {item.plan.week || "—"}</span>
-                          <span className="inline-flex items-center border border-amber-200 bg-amber-50 px-3 py-1 text-xs font-extrabold text-amber-800">{group.length} {group.length === 1 ? "Pending Session" : "Pending Sessions"}</span>
-                        </div>
-                        <h3 className="mt-3 break-words text-lg font-black leading-snug text-slate-900">{learningArea || "Learning Area not specified"}</h3>
-                        <div className="mt-3 grid grid-cols-1 gap-x-8 gap-y-3 sm:grid-cols-2 xl:grid-cols-4">
-                          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Teacher</p><p className="mt-1 break-words text-sm font-semibold text-slate-800">{item.teacherName || "—"}</p><p className="break-all text-xs text-slate-500">{item.teacherEmail}</p></div>
-                          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Grade / Section</p><p className="mt-1 break-words text-sm font-semibold text-slate-800">{item.plan.gradeSection || "—"}</p></div>
-                          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Submitted</p><p className="mt-1 text-sm font-semibold text-slate-800">{new Date(item.submittedAt).toLocaleDateString()}</p></div>
-                          <div className="min-w-0"><p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Review status</p><p className="mt-1 text-sm font-semibold text-amber-700">Awaiting School Head</p></div>
+                        <p className="flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">
+                          <span className="text-indigo-600 dark:text-indigo-400">Term {item.plan.term || "—"}</span>
+                          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                          <span>Week {item.plan.week || "—"}</span>
+                          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                          <span className="text-amber-700 dark:text-amber-400">{group.length} {group.length === 1 ? "pending session" : "pending sessions"}</span>
+                        </p>
+                        <h3 className="mt-1.5 break-words text-lg font-semibold leading-snug text-slate-900 dark:text-white">{learningArea || "Learning Area not specified"}</h3>
+                        <div className="mt-3 grid grid-cols-1 gap-x-6 gap-y-2.5 sm:grid-cols-2 xl:grid-cols-4">
+                          <div className="min-w-0"><p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Teacher</p><p className="mt-0.5 break-words text-sm font-medium text-slate-800 dark:text-slate-200">{item.teacherName || "—"}</p><p className="break-all text-xs text-slate-500 dark:text-slate-400">{item.teacherEmail}</p></div>
+                          <div className="min-w-0"><p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Grade / Section</p><p className="mt-0.5 break-words text-sm font-medium text-slate-800 dark:text-slate-200">{item.plan.gradeSection || "—"}</p></div>
+                          <div className="min-w-0"><p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Submitted</p><p className="mt-0.5 text-sm font-medium tabular-nums text-slate-800 dark:text-slate-200">{new Date(item.submittedAt).toLocaleDateString()}</p></div>
+                          <div className="min-w-0"><p className="text-[11px] font-medium uppercase tracking-wider text-slate-400 dark:text-slate-500">Review status</p><p className="mt-0.5 text-sm font-medium text-amber-700 dark:text-amber-400">Awaiting School Head</p></div>
                         </div>
                       </div>
-                      <button type="button" onClick={() => { const firstPending = group[0]; reviewModalScrollYRef.current = window.scrollY; setViewingSubmissionId(item.id); setReviewSessionIndex(firstPending.index); setReviewNote(""); setReviewCoachingNote(String(firstPending.session.coachingNotes || "")); setWorkflowMessage(""); }} className="inline-flex shrink-0 items-center justify-center gap-2 border border-indigo-200 bg-white px-5 py-3 text-sm font-extrabold text-indigo-700 hover:border-indigo-300 hover:bg-indigo-50">
-                        <BookOpen size={16}/>{isFilipino ? "Suriin ang mga Sesyon" : "Review Sessions"}
+                      <button type="button" onClick={() => { const firstPending = group[0]; reviewModalScrollYRef.current = window.scrollY; setViewingSubmissionId(item.id); setReviewSessionIndex(firstPending.index); setReviewNote(""); setReviewCoachingNote(String(firstPending.session.coachingNotes || "")); setWorkflowMessage(""); }} className="inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-indigo-200 bg-white px-4 py-2 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-50 dark:border-indigo-900 dark:bg-slate-900 dark:text-indigo-300 dark:hover:bg-indigo-950/50">
+                        <BookOpen size={15}/>{isFilipino ? "Suriin ang mga Sesyon" : "Review Sessions"}
                       </button>
                     </div>
                     <div className="p-4 sm:p-5">
                       <div className="mb-3 flex items-center justify-between gap-3">
-                        <h4 className="text-xs font-extrabold uppercase tracking-wider text-slate-600">Sessions for review</h4>
-                        <span className="text-xs font-semibold text-slate-500">{group.length} {group.length === 1 ? "session" : "sessions"}</span>
+                        <h4 className="text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">Sessions for review</h4>
+                        <span className="text-xs tabular-nums text-slate-500 dark:text-slate-400">{group.length} {group.length === 1 ? "session" : "sessions"}</span>
                       </div>
-                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
+                      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
                         {group.map(({ session, index }) => (
-                          <div key={`${item.id}-${session.id}`} className="flex min-w-0 items-start gap-3 border border-slate-200 bg-white p-4">
-                            <div className="flex h-9 w-9 shrink-0 items-center justify-center bg-amber-50 text-sm font-black text-amber-700">{index + 1}</div>
+                          <div key={`${item.id}-${session.id}`} className="flex min-w-0 items-start gap-3 rounded-lg border border-slate-200/80 bg-slate-50/40 p-3.5 dark:border-slate-800 dark:bg-slate-800/30">
+                            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-xs font-semibold tabular-nums text-amber-700 ring-1 ring-inset ring-amber-200/80 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900">{index + 1}</div>
                             <div className="min-w-0 flex-1">
-                              <p className="break-words text-sm font-bold leading-snug text-slate-800">{session.lessonSubtitleTitle || session.title || `Session ${index + 1}`}</p>
-                              <span className="mt-2 inline-flex border border-amber-200 bg-amber-50 px-2 py-1 text-[10px] font-extrabold uppercase tracking-wide text-amber-800">{isFilipino ? "Naghihintay ng pag-apruba" : "Pending approval"}</span>
+                              <p className="break-words text-sm font-medium leading-snug text-slate-800 dark:text-slate-200">{session.lessonSubtitleTitle || session.title || `Session ${index + 1}`}</p>
+                              <p className="mt-1 text-[11px] font-medium text-amber-700 dark:text-amber-400">{isFilipino ? "Naghihintay ng pag-apruba" : "Pending approval"}</p>
                             </div>
                           </div>
                         ))}
@@ -4200,52 +4210,42 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
 
 
   return (
-    <div className="ilaw-print-document relative mx-auto w-full min-w-0 max-w-none space-y-6 px-4 text-slate-800 sm:px-6 lg:px-10 xl:px-12" style={{ marginTop: 0, marginBottom: 0, position: "relative", top: 0, width: "100%", maxWidth: "100%", boxSizing: "border-box" }}>
+    <div className="ilaw-print-document relative w-full min-w-0 text-slate-800 dark:text-slate-100">
       {messageWindow}
-      {/* ILAW workspace header stays below the Institutional Header and does not cover its profile menu. */}
-      <div
-        className="no-print sticky top-0 z-[999] box-border -mx-4 w-[calc(100%+2rem)] min-w-0 max-w-none border-b border-slate-200 bg-white shadow-md dark:border-slate-800 dark:bg-slate-900 sm:-mx-6 sm:w-[calc(100%+3rem)] lg:-mx-10 lg:w-[calc(100%+5rem)] xl:-mx-12 xl:w-[calc(100%+6rem)]"
-        style={{ backgroundColor: "var(--ilaw-header-background, #ffffff)", position: "sticky", top: 0, zIndex: 999 }}
-      >
-        {/* Header of ILAW Lesson Plan */}
-        <header className="w-full min-w-0 max-w-none border-b border-slate-100 dark:border-slate-800/80">
-          <div className="flex w-full min-w-0 flex-col items-start justify-between gap-4 px-4 py-3 sm:px-6 md:flex-row md:items-center">
-            <div className="flex w-full min-w-0 items-center gap-4 md:w-auto">
-              {schoolLogo ? <img src={schoolLogo} alt="School logo" className="h-9 w-9 shrink-0 object-contain" referrerPolicy="no-referrer" onError={() => setSchoolLogo("")} /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-700"><BookOpen size={19} /></div>}
+      {/* Compact sticky workspace header + section navigation (zero negative margins, clean z-20 below modals) */}
+      <div className="no-print sticky top-0 z-20 w-full border-b border-slate-200/90 bg-white/95 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95">
+        <header className="w-full min-w-0 border-b border-slate-100 dark:border-slate-800/80">
+          <div className="flex w-full min-w-0 flex-col items-start justify-between gap-3 px-5 py-3 sm:px-8 lg:flex-row lg:items-center lg:px-10">
+            <div className="flex w-full min-w-0 items-center gap-3 lg:w-auto">
+              {schoolLogo ? <img src={schoolLogo} alt="School logo" className="h-9 w-9 shrink-0 object-contain" referrerPolicy="no-referrer" onError={() => setSchoolLogo("")} /> : <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400"><BookOpen size={18} /></div>}
               {depEdLogo && <img src={depEdLogo} alt="DepEd logo" className="h-9 w-9 shrink-0 object-contain" referrerPolicy="no-referrer" onError={() => setDepEdLogo("")} />}
               <div className="min-w-0">
-                <p className="mb-0.5 text-[10px] font-bold uppercase tracking-[0.14em] text-indigo-600">{isFilipino ? "Lugar ng Pagpaplano ng Aralin" : "Lesson planning workspace"}</p>
-                {schoolDisplayName && <p className="text-xs font-bold uppercase tracking-wide text-slate-600">{schoolDisplayName}</p>}
-                <button type="button" onClick={() => { if (!approvedEditMode) { setHasStartedPlan(false); setShowTermWeekModal(false); window.scrollTo({ top: 0, behavior: "smooth" }); } }} disabled={approvedEditMode} title={translate("Go to the ILAW Lesson Plans list")} className="block text-left text-lg font-black leading-tight text-slate-900 hover:text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-default dark:text-white">{isFilipino ? "Banghay-Aralin ng ILAW" : "ILAW Lesson Plan"}</button>
-                <div className="mt-0.5 flex flex-wrap items-center gap-1.5 text-xs text-slate-500">
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Term {plan.term || "1"}</span>
-                  <span aria-hidden="true" className="text-slate-300">·</span>
-                  <span className="font-semibold text-slate-700 dark:text-slate-300">Week {plan.week || "1"}</span>
-                  {plan.lessonTitle && (
-                    <>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="max-w-[200px] truncate font-bold text-slate-800 dark:text-slate-200 sm:max-w-xs">{plan.lessonTitle}</span>
-                    </>
-                  )}
+                <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                  <button type="button" onClick={() => { if (!approvedEditMode) { setHasStartedPlan(false); setShowTermWeekModal(false); window.scrollTo({ top: 0, behavior: "smooth" }); } }} disabled={approvedEditMode} title={translate("Go to the ILAW Lesson Plans list")} className="text-left text-base font-semibold leading-tight text-slate-900 transition hover:text-indigo-600 focus:outline-none disabled:cursor-default dark:text-white dark:hover:text-indigo-400">{isFilipino ? "Banghay-Aralin ng ILAW" : "ILAW Lesson Plan"}</button>
+                  {schoolDisplayName && <span className="hidden text-xs text-slate-400 sm:inline">· {schoolDisplayName}</span>}
+                </div>
+                <div className="mt-0.5 flex flex-wrap items-center gap-x-1.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">
+                  <span className="font-medium text-slate-700 dark:text-slate-300">Term {plan.term || "1"}</span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-300">Week {plan.week || "1"}</span>
                   {plan.learningAreas && (
                     <>
-                      <span aria-hidden="true" className="text-slate-300">·</span>
-                      <span className="truncate text-slate-600 dark:text-slate-400">{plan.learningAreas}</span>
+                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                      <span className="truncate">{plan.learningAreas}</span>
+                    </>
+                  )}
+                  {plan.lessonTitle && (
+                    <>
+                      <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                      <span className="max-w-[200px] truncate font-medium text-slate-700 dark:text-slate-200 sm:max-w-xs">{plan.lessonTitle}</span>
                     </>
                   )}
                 </div>
               </div>
             </div>
-            <div className="no-print flex w-full flex-wrap items-center gap-2 md:w-auto md:justify-end">
-              {/* <button
-                type="button"
-                onClick={() => { if (window.history.length > 1) window.history.back(); else window.location.assign("/"); }}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 focus:outline-none focus:ring-2 focus:ring-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
-              >
-                <ArrowLeft size={15} /> {isFilipino ? "Bumalik sa Institutional Dashboard" : "Back to Institutional Dashboard"}
-              </button> */}
-              <label className="flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-semibold text-slate-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200">
-                <span>{isFilipino ? "Wika" : "Language"}</span>
+            <div className="no-print flex w-full shrink-0 flex-wrap items-center gap-2 lg:w-auto lg:justify-end">
+              <label className="flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                <span>{isFilipino ? "Wika" : "Lang"}</span>
                 <select value={language} onChange={e => {
                   const nextLanguage = e.target.value as "fil" | "en";
                   const nextIsFilipino = nextLanguage === "fil";
@@ -4269,23 +4269,19 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                       return { ...session, preLesson, flow, assessment };
                     })
                   }));
-                }} className="rounded-md border border-slate-200 bg-white px-2 py-1 text-xs font-semibold text-slate-700 dark:border-slate-600 dark:bg-slate-700 dark:text-white">
+                }} className="bg-transparent text-xs font-semibold text-slate-800 focus:outline-none dark:text-white">
                   <option value="fil">Filipino</option><option value="en">English</option>
                 </select>
               </label>
-              {/* <button type="button" onClick={exportPlansToJson} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Download size={14}/> Export JSON</button>
-              <button type="button" onClick={() => importFileRef.current?.click()} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><Upload size={14}/> Import JSON</button> */}
               <input ref={importFileRef} type="file" accept=".json,application/json" className="hidden" onChange={e => void importPlansFromJson(e.target.files?.[0])}/>
-              <button type="button" disabled={approvedEditMode} onClick={() => { setHasStartedPlan(false); setShowTermWeekModal(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"><ArrowLeft size={15}/> {translate("Back to List")}</button>
-              <button type="button" disabled={approvedEditMode} onClick={() => { setPlan(blankPlanForCurrentUser()); setSavedPlanSignature(""); setSelectedTerm(""); setSelectedWeek(""); setActiveNavigationSection("01"); setHasStartedPlan(false); setShowTermWeekModal(true); setActiveSessionTab("session-1"); setWorkflowMessage(""); setSavedMessage(""); setObjectivesApplyTargetsBySession({}); setIntentionApplyTargetsBySession({}); flowDraftsRef.current = {}; }} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-white px-3 py-2 text-xs font-bold text-indigo-700 hover:bg-indigo-50 dark:border-indigo-800 dark:bg-slate-800 dark:text-indigo-300"><BookOpen size={15}/> {translate("New Plan")}</button>
-              <button type="button" disabled={controlsLocked || approvedEditMode} title={controlsLocked || approvedEditMode ? translate("Approved lesson plans cannot be cleared here.") : translate("Clear the selected lesson plan")} onClick={clearSelectedLesson} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50 dark:border-rose-900/50 dark:bg-slate-800 dark:text-rose-400"><Trash2 size={14}/> {translate("Clear")}</button>
+              <button type="button" disabled={approvedEditMode} onClick={() => { setHasStartedPlan(false); setShowTermWeekModal(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"><ArrowLeft size={14}/> {translate("Back to List")}</button>
+              <button type="button" disabled={approvedEditMode} onClick={() => { setPlan(blankPlanForCurrentUser()); setSavedPlanSignature(""); setSelectedTerm(""); setSelectedWeek(""); setActiveNavigationSection("01"); setHasStartedPlan(false); setShowTermWeekModal(true); setActiveSessionTab("session-1"); setWorkflowMessage(""); setSavedMessage(""); setObjectivesApplyTargetsBySession({}); setIntentionApplyTargetsBySession({}); flowDraftsRef.current = {}; }} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"><BookOpen size={14}/> {translate("New Plan")}</button>
+              <button type="button" disabled={controlsLocked || approvedEditMode} title={controlsLocked || approvedEditMode ? translate("Approved lesson plans cannot be cleared here.") : translate("Clear the selected lesson plan")} onClick={clearSelectedLesson} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/30"><Trash2 size={14}/> {translate("Clear")}</button>
             </div>
           </div>
         </header>
 
-        {/* Keep the Jump To navigation attached to the ILAW header while scrolling. */}
-        <nav aria-label={isFilipino ? "Navigasyon sa mga bahagi ng banghay-aralin" : "Lesson plan section navigation"} className="no-print flex w-full max-w-none flex-wrap items-center gap-2 border-b border-slate-200 px-2 py-3 shadow-sm sm:px-3 lg:px-4 bg-slate-50 dark:bg-slate-900 dark:border-slate-700" style={{ width: "100%", maxWidth: "100%", marginLeft: 0 }}>
-          <span className="mr-1 text-xs font-extrabold uppercase tracking-wide text-slate-500">{isFilipino ? "Pumunta sa:" : "Jump to:"}</span>
+        <nav aria-label={isFilipino ? "Navigasyon sa mga bahagi ng banghay-aralin" : "Lesson plan section navigation"} className="no-print flex w-full items-center gap-1.5 overflow-x-auto px-5 py-2 sm:px-8 lg:px-10 custom-scrollbar">
           {[
             { number: "01", label: isFilipino ? "Impormasyon ng Aralin" : "Lesson Information" },
             { number: "03", label: "Lesson Proper" },
@@ -4305,10 +4301,10 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
               disabled={item.number === "03" && !lessonInformationComplete}
               title={item.number === "03" && !lessonInformationComplete ? "Complete Lesson Information first." : undefined}
               aria-current={activeNavigationSection === item.number ? "page" : undefined}
-              className={`rounded-lg border px-3 py-1.5 text-center text-xs font-bold transition disabled:cursor-not-allowed disabled:opacity-40 ${
+              className={`shrink-0 whitespace-nowrap rounded-lg px-3 py-1.5 text-xs font-semibold transition disabled:cursor-not-allowed disabled:opacity-40 ${
                 activeNavigationSection === item.number
-                  ? "border-indigo-600 bg-indigo-600 text-white shadow-sm"
-                  : "border-indigo-200 bg-indigo-50 text-indigo-800 hover:border-indigo-400 hover:bg-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white"
               }`}
             >
               {item.label}
@@ -4317,8 +4313,8 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
         </nav>
       </div>
 
-      {/* No extra spacer is needed because the header and Jump To bar stick together. */}
-      <div className="no-print h-[0rem] sm:h-[0rem] md:h-[0rem]" aria-hidden="false" />
+      {/* Main padded workspace container (direct sibling of .ilaw-deped-print so print rules stay exact) */}
+      <div className="w-full min-w-0 px-5 py-6 sm:px-8 lg:px-10 space-y-6">
 
       {approvedEditMode && <div role="status" className="rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-sm font-semibold text-indigo-900">System Admin authorized editing for this approved lesson plan. All lesson fields and formatting controls are enabled. Use <strong>{translate("Save Changes")}</strong> to update the existing approved submission; no reapproval is required.</div>}
       {savedMessage && <div role="status" className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{savedMessage}</div>}
@@ -4404,14 +4400,14 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
 
       {section("03", "Lesson Proper", "Plan the pre-lesson activities, lesson flow, assessment, and ways forward for each session.", <>
         <div className="space-y-4">
-          {/* Per-session navigator: intentionally visually distinct from the main ILAW section navigation. */}
-          <div className="no-print sticky top-[170px] z-[80] rounded-2xl border border-teal-200 bg-gradient-to-r from-teal-50 via-white to-cyan-50 p-3 shadow-lg dark:border-teal-900 dark:from-slate-900 dark:via-slate-900 dark:to-slate-800 sm:top-[130px]">
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          {/* Per-session navigator: clean inline strip so it never collides with the sticky header */}
+          <div className="no-print rounded-xl border border-slate-200/90 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/30">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
               <div>
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-teal-700 dark:text-teal-300">{isFilipino ? "Tagapili ng Sesyon" : "SESSION NAVIGATOR"}</p>
-                <p className="mt-0.5 text-xs text-slate-600 dark:text-slate-300">{isFilipino ? "Pumili ng sesyon na iyong ie-edit." : "Choose an individual session to work on."}</p>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-teal-700 dark:text-teal-400">{isFilipino ? "Tagapili ng Sesyon" : "Session Navigator"}</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{isFilipino ? "Pumili ng sesyon na iyong ie-edit." : "Choose an individual session to work on."}</p>
               </div>
-              <span className="rounded-full bg-teal-100 px-2.5 py-1 text-[10px] font-extrabold text-teal-800 dark:bg-teal-950 dark:text-teal-200">{currentSessionIndex + 1} / {plan.sessions.length}</span>
+              <span className="text-xs font-medium tabular-nums text-slate-500 dark:text-slate-400">{currentSessionIndex + 1} / {plan.sessions.length}</span>
             </div>
             <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5" role="tablist" aria-label={isFilipino ? "Mga sesyon sa Lesson Proper" : "Individual lesson sessions"}>
               {plan.sessions.map((s, i) => {
@@ -4427,52 +4423,54 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                       setActiveSessionTab(s.id);
                       setWorkflowMessage("");
                     }}
-                    className={`group flex min-h-[66px] items-center gap-2 rounded-xl border px-3 py-2 text-left transition-all focus:outline-none focus:ring-2 focus:ring-teal-500 focus:ring-offset-2 ${
+                    className={`group flex min-h-[60px] items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition focus:outline-none focus:ring-2 focus:ring-teal-500/40 ${
                       active
-                        ? "border-teal-700 bg-teal-700 text-white shadow-md ring-2 ring-teal-200 dark:border-teal-400 dark:bg-teal-700"
+                        ? "border-teal-600 bg-teal-600 text-white"
                         : hasReflection
-                          ? "border-emerald-200 bg-emerald-50 text-emerald-900 hover:border-emerald-400 hover:bg-emerald-100 dark:border-emerald-900 dark:bg-emerald-950/50 dark:text-emerald-200"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                          ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                          : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                     }`}
                   >
-                    <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-lg text-xs font-black ${active ? "bg-white/15 text-white" : hasReflection ? "bg-emerald-200 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-slate-100 text-slate-600 dark:bg-slate-700 dark:text-slate-200"}`}>{String(i + 1).padStart(2, "0")}</span>
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${active ? "bg-white/20 text-white" : hasReflection ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{String(i + 1).padStart(2, "0")}</span>
                     <span className="min-w-0 flex-1">
-                      <span className="block text-xs font-extrabold">{isFilipino ? "Sesyon" : "Session"} {i + 1}</span>
-                      <span className={`mt-0.5 block text-[10px] font-semibold ${active ? "text-teal-50" : hasReflection ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"}`}>{hasReflection ? (isFilipino ? "May Pagninilay ✓" : "Reflection complete ✓") : (isFilipino ? "Pagninilay pending" : "Reflection pending")}</span>
+                      <span className="block text-xs font-semibold">{isFilipino ? "Sesyon" : "Session"} {i + 1}</span>
+                      <span className={`mt-0.5 block truncate text-[11px] ${active ? "text-teal-50" : hasReflection ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"}`}>{hasReflection ? (isFilipino ? "May Pagninilay" : "Reflection done") : (isFilipino ? "Pending" : "Pending")}</span>
                     </span>
-                    {hasReflection && <span aria-label="Reflection complete" className={`text-sm font-black ${active ? "text-white" : "text-emerald-600 dark:text-emerald-300"}`}>✓</span>}
+                    {hasReflection && <span aria-label="Reflection complete" className={`text-xs font-bold ${active ? "text-white" : "text-emerald-600 dark:text-emerald-400"}`}>✓</span>}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <div className="rounded-2xl border-2 border-indigo-200 bg-white shadow-md dark:border-indigo-900 dark:bg-slate-900">
-            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-indigo-100 bg-gradient-to-r from-indigo-50 via-white to-violet-50 px-4 py-3 dark:border-indigo-900 dark:from-indigo-950/60 dark:via-slate-900 dark:to-violet-950/40">
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-800/40">
               <div className="min-w-0">
-                <p className="text-[10px] font-black uppercase tracking-[0.18em] text-indigo-600 dark:text-indigo-300">{isFilipino ? "Nilalaman ng Sesyon" : "INDIVIDUAL SESSION WORKSPACE"}</p>
-                <h3 className="mt-0.5 truncate text-base font-extrabold text-indigo-950 dark:text-indigo-100">{isFilipino ? `Sesyon ${currentSessionIndex + 1}` : `Session ${currentSessionIndex + 1}`}{plan.sessions[currentSessionIndex]?.lessonSubtitleTitle ? ` — ${plan.sessions[currentSessionIndex].lessonSubtitleTitle}` : plan.sessions[currentSessionIndex]?.title ? ` — ${plan.sessions[currentSessionIndex].title}` : ""}</h3>
+                <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">{isFilipino ? "Nilalaman ng Sesyon" : "Session Workspace"}</p>
+                <h3 className="mt-0.5 truncate text-base font-semibold text-slate-900 dark:text-white">{isFilipino ? `Sesyon ${currentSessionIndex + 1}` : `Session ${currentSessionIndex + 1}`}{plan.sessions[currentSessionIndex]?.lessonSubtitleTitle ? ` — ${plan.sessions[currentSessionIndex].lessonSubtitleTitle}` : plan.sessions[currentSessionIndex]?.title ? ` — ${plan.sessions[currentSessionIndex].title}` : ""}</h3>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{isFilipino ? "Ang mga bahagi sa ibaba ay para lamang sa napiling sesyon." : "All lesson-planning fields below belong to this selected session."}</p>
               </div>
-              <span className={`shrink-0 rounded-full px-3 py-1 text-xs font-extrabold ${plan.sessions[currentSessionIndex]?.reflection?.trim() ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-950 dark:text-emerald-200" : "bg-amber-100 text-amber-800 dark:bg-amber-950 dark:text-amber-200"}`}>{plan.sessions[currentSessionIndex]?.reflection?.trim() ? (isFilipino ? "Pagninilay kumpleto" : "Reflection complete") : (isFilipino ? "Pagninilay pending" : "Reflection pending")}</span>
+              <span className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${plan.sessions[currentSessionIndex]?.reflection?.trim() ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900" : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900"}`}>{plan.sessions[currentSessionIndex]?.reflection?.trim() ? (isFilipino ? "Pagninilay kumpleto" : "Reflection complete") : (isFilipino ? "Pagninilay pending" : "Reflection pending")}</span>
             </div>
-            <div className="space-y-4 p-4">
-          {/* Lesson Proper category tabs scroll normally; only the ILAW header, JUMP TO, and SESSION NAVIGATOR remain sticky. */}
-          <div className="-mx-1 flex flex-wrap items-center gap-2 rounded-xl border border-slate-200 bg-white p-2 shadow-lg dark:border-slate-700 dark:bg-slate-900" role="tablist" aria-label="Lesson Proper categories">
-            {[
-              { label: isFilipino ? "Intensiyon" : "Intentions", target: "ilaw-intentions-tab" },
-              { label: isFilipino ? "Karanasan sa Pagkatuto" : "Learning Experience", target: "ilaw-learning-experience-tab" },
-              { label: isFilipino ? "Pagtataya" : "Assessment", target: "ilaw-assessment-tab" },
-              { label: isFilipino ? "Mga Susunod na Hakbang" : "Ways Forward", target: "ilaw-ways-forward-tab" },
-            ].map(tab => <button key={tab.target} type="button" role="tab" aria-selected={activeLessonProperTab === tab.label} onClick={() => setActiveLessonProperTab(tab.label)} className={`rounded-lg border px-3 py-2 text-sm font-bold transition ${activeLessonProperTab === tab.label ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-200 bg-slate-50 text-slate-700 hover:bg-indigo-50"}`}>{tab.label}</button>)}
-            <button type="button" onClick={() => void savePlan()} disabled={approvedEditMode && !approvedEditSubmissionId} title={approvedEditMode ? "Save approved-plan edits to the existing submission" : `Save the lesson plan from Session ${currentSessionIndex + 1}`} className="no-print ml-auto inline-flex items-center gap-2 rounded-lg border border-emerald-700 bg-emerald-600 px-4 py-2 text-sm font-extrabold text-white shadow-sm hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:bg-slate-300 disabled:border-slate-300"><Save size={16}/> {approvedEditMode ? "Save Changes" : `Save Session ${currentSessionIndex + 1}`}</button>
-          </div>
-              <div className="mb-3 grid gap-3 rounded-lg border border-teal-200 bg-teal-50/60 p-3 sm:grid-cols-2">
-                <label className="block"><span className="mb-1.5 block text-xs font-bold text-teal-900">{isFilipino ? `Petsa ng Pagsasagawa — Sesyon ${currentSessionIndex + 1}` : `Date of Instruction — Session ${currentSessionIndex + 1}`}</span><input type="date" disabled={controlsLocked} value={plan.sessions[currentSessionIndex]?.dateOfInstruction || ""} onChange={e => updateSession(plan.sessions[currentSessionIndex]?.id || "session-1", "dateOfInstruction", e.target.value)} className="w-full rounded-lg border border-teal-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100"/><span className="mt-1 block text-[11px] text-slate-500">{isFilipino ? "Itakda ang petsa para sa sesyong ito lamang." : "Set the instruction date for this session only."}</span></label>
-                <label className="block"><span className="mb-1.5 block text-xs font-bold text-teal-900">{isFilipino ? "Katayuan ng Pagsasagawa" : "Instruction Status"}</span><select disabled={controlsLocked} value={plan.sessions[currentSessionIndex]?.instructionStatus || "not-marked"} onChange={e => updateSession(plan.sessions[currentSessionIndex]?.id || "session-1", "instructionStatus", e.target.value as Session["instructionStatus"])} className="w-full rounded-lg border border-teal-200 bg-white px-3 py-2 text-sm"><option value="not-marked">{isFilipino ? "Hindi pa minamarkahan" : "Not marked"}</option><option value="executed">{isFilipino ? "Naipatupad" : "Executed"}</option><option value="not-executed">{isFilipino ? "Hindi naipatupad — maaaring i-carry over" : "Not executed — available for carry over"}</option></select></label>
-                <label className="block"><span className="mb-1.5 block text-xs font-bold text-teal-900">{isFilipino ? "Carry Over mula sa Kasalukuyan o Nakaraang Linggo" : "Carry Over from Current or Previous Week"}</span><p className="mb-1.5 text-[11px] font-semibold text-teal-800">{isFilipino ? `Mula sa kasalukuyan o nakaraang linggo → Kasalukuyang Linggo ${selectedWeek || "—"}, Sesyon ${currentSessionIndex + 1}` : `Current or previous week → Current Week ${selectedWeek || "—"}, Current Session ${currentSessionIndex + 1}`}</p><select disabled={controlsLocked || carryOverOptions.length === 0} value="" onChange={e => { if (e.target.value) applyCarryOverSession(e.target.value); }} className="w-full rounded-lg border border-teal-200 bg-white px-3 py-2 text-sm disabled:bg-slate-100"><option value="">{carryOverOptions.length ? (isFilipino ? "Pumili ng hindi naipatupad na sesyon…" : "Select an unexecuted session…") : (isFilipino ? "Walang sesyong minarkahang Hindi Naipatupad sa kasalukuyan o nakaraang linggo" : "No sessions marked Not Executed in the current or previous week")}</option>{carryOverOptions.map(option => <option key={option.key} value={option.key}>{option.weekRelation === "current" ? (isFilipino ? "Kasalukuyang Linggo" : "Current Week") : (isFilipino ? "Nakaraang Linggo" : "Previous Week")} · Term {option.plan.term || "1"} · Week {option.plan.week || "1"} — Session {option.sessionIndex + 1}{option.session.lessonSubtitleTitle?.trim() ? `: ${option.session.lessonSubtitleTitle.trim()}` : option.session.title?.trim() ? `: ${option.session.title.trim()}` : ""}</option>)}</select><p className="mt-1 text-[11px] text-slate-500">{isFilipino ? `Ang nilalaman ay kokopyahin sa kasalukuyang Linggo ${selectedWeek || "—"}, Sesyon ${currentSessionIndex + 1}.` : `The selected lesson content will be copied into the current Week ${selectedWeek || "—"}, Session ${currentSessionIndex + 1}.`}</p></label>
+            <div className="space-y-5 p-4 sm:p-5">
+              {/* Segmented category tabs + Save action */}
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-slate-50/70 p-2 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="flex flex-wrap items-center gap-1" role="tablist" aria-label="Lesson Proper categories">
+                  {[
+                    { label: isFilipino ? "Intensiyon" : "Intentions", target: "ilaw-intentions-tab" },
+                    { label: isFilipino ? "Karanasan sa Pagkatuto" : "Learning Experience", target: "ilaw-learning-experience-tab" },
+                    { label: isFilipino ? "Pagtataya" : "Assessment", target: "ilaw-assessment-tab" },
+                    { label: isFilipino ? "Mga Susunod na Hakbang" : "Ways Forward", target: "ilaw-ways-forward-tab" },
+                  ].map(tab => <button key={tab.target} type="button" role="tab" aria-selected={activeLessonProperTab === tab.label} onClick={() => setActiveLessonProperTab(tab.label)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeLessonProperTab === tab.label ? "bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 dark:bg-slate-900 dark:text-indigo-300 dark:ring-slate-700" : "text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700/50"}`}>{tab.label}</button>)}
+                </div>
+                <button type="button" onClick={() => void savePlan()} disabled={approvedEditMode && !approvedEditSubmissionId} title={approvedEditMode ? "Save approved-plan edits to the existing submission" : `Save the lesson plan from Session ${currentSessionIndex + 1}`} className="no-print inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"><Save size={14}/> {approvedEditMode ? "Save Changes" : `Save Session ${currentSessionIndex + 1}`}</button>
               </div>
-              {plan.sessions[currentSessionIndex]?.carryOverFrom && <p className="mb-3 rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800">{isFilipino ? "Carry over mula sa" : "Carried over from"} {plan.sessions[currentSessionIndex].carryOverFrom}</p>}
+              <div className="grid gap-4 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 md:grid-cols-3 dark:border-slate-800 dark:bg-slate-800/20">
+                <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">{isFilipino ? `Petsa ng Pagsasagawa — Sesyon ${currentSessionIndex + 1}` : `Date of Instruction — Session ${currentSessionIndex + 1}`}</span><input type="date" disabled={controlsLocked} value={plan.sessions[currentSessionIndex]?.dateOfInstruction || ""} onChange={e => updateSession(plan.sessions[currentSessionIndex]?.id || "session-1", "dateOfInstruction", e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"/><span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">{isFilipino ? "Itakda ang petsa para sa sesyong ito lamang." : "Set the instruction date for this session only."}</span></label>
+                <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">{isFilipino ? "Katayuan ng Pagsasagawa" : "Instruction Status"}</span><select disabled={controlsLocked} value={plan.sessions[currentSessionIndex]?.instructionStatus || "not-marked"} onChange={e => updateSession(plan.sessions[currentSessionIndex]?.id || "session-1", "instructionStatus", e.target.value as Session["instructionStatus"])} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"><option value="not-marked">{isFilipino ? "Hindi pa minamarkahan" : "Not marked"}</option><option value="executed">{isFilipino ? "Naipatupad" : "Executed"}</option><option value="not-executed">{isFilipino ? "Hindi naipatupad — maaaring i-carry over" : "Not executed — available for carry over"}</option></select></label>
+                <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">{isFilipino ? "Carry Over mula sa Kasalukuyan o Nakaraang Linggo" : "Carry Over from Current or Previous Week"}</span><select disabled={controlsLocked || carryOverOptions.length === 0} value="" onChange={e => { if (e.target.value) applyCarryOverSession(e.target.value); }} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:disabled:bg-slate-800/50"><option value="">{carryOverOptions.length ? (isFilipino ? "Pumili ng hindi naipatupad na sesyon…" : "Select an unexecuted session…") : (isFilipino ? "Walang sesyong minarkahang Hindi Naipatupad" : "No unexecuted sessions available")}</option>{carryOverOptions.map(option => <option key={option.key} value={option.key}>{option.weekRelation === "current" ? (isFilipino ? "Kasalukuyang Linggo" : "Current Week") : (isFilipino ? "Nakaraang Linggo" : "Previous Week")} · Term {option.plan.term || "1"} · Week {option.plan.week || "1"} — Session {option.sessionIndex + 1}{option.session.lessonSubtitleTitle?.trim() ? `: ${option.session.lessonSubtitleTitle.trim()}` : option.session.title?.trim() ? `: ${option.session.title.trim()}` : ""}</option>)}</select><p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">{isFilipino ? `Kokopyahin sa Linggo ${selectedWeek || "—"}, Sesyon ${currentSessionIndex + 1}.` : `Copies into Week ${selectedWeek || "—"}, Session ${currentSessionIndex + 1}.`}</p></label>
+              </div>
+              {plan.sessions[currentSessionIndex]?.carryOverFrom && <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{isFilipino ? "Carry over mula sa" : "Carried over from"} {plan.sessions[currentSessionIndex].carryOverFrom}</p>}
 
             <div id="ilaw-intentions-tab" className={`mb-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 ${(activeLessonProperTab === "Intensiyon" || activeLessonProperTab === "Intentions") ? "" : "hidden"}` }>
         <div className="mb-3 border-b border-indigo-200 pb-2">
@@ -4801,15 +4799,15 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
         </div>
       </>)}
 
-      {activeNavigationSection === "08" && <section className="no-print rounded-2xl border border-teal-200 bg-white p-5 shadow-sm">
+      {activeNavigationSection === "08" && <section className="no-print rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
-          <div><h2 className="text-lg font-extrabold text-slate-900">{isFilipino ? "Mga Kagamitang Aralin" : "Lesson Materials"}</h2>
-            <p className="mt-1 max-w-3xl text-sm text-slate-600">{isFilipino ? "Pumili ng sesyon upang mag-upload ng mga kagamitang para lamang sa sesyon at Learning Area na ito." : "Choose a session before uploading. Each file is associated with this lesson plan, session, and Learning Area only."}{firestoreUserEmail && <span className="mt-1 block font-semibold text-slate-700">Signed-in user: {firestoreUserEmail}</span>}</p>
+          <div><h2 className="text-base font-semibold text-slate-900 dark:text-white">{isFilipino ? "Mga Kagamitang Aralin" : "Lesson Materials"}</h2>
+            <p className="mt-1 max-w-3xl text-xs text-slate-500 dark:text-slate-400">{isFilipino ? "Pumili ng sesyon upang mag-upload ng mga kagamitang para lamang sa sesyon at Learning Area na ito." : "Choose a session before uploading. Each file is associated with this lesson plan, session, and Learning Area only."}{firestoreUserEmail && <span className="mt-1 block font-medium text-slate-700 dark:text-slate-300">Signed-in user: {firestoreUserEmail}</span>}</p>
           </div>
-          <div className="flex flex-wrap gap-2"><input ref={materialsInputRef} type="file" multiple className="hidden" onChange={e => void uploadLessonMaterials(e.target.files)} /><button type="button" onClick={() => materialsInputRef.current?.click()} disabled={materialsLoading || !plan.sessions.length} className="inline-flex items-center gap-2 rounded-lg bg-teal-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-teal-800 disabled:opacity-50"><Upload size={16}/>{isFilipino ? "Mag-upload sa Sesyong Ito" : "Upload to This Session"}</button><button type="button" onClick={() => void refreshLessonMaterials()} disabled={materialsLoading} className="inline-flex items-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50"><RotateCcw size={15}/>Refresh</button></div>
+          <div className="flex flex-wrap gap-2"><input ref={materialsInputRef} type="file" multiple className="hidden" onChange={e => void uploadLessonMaterials(e.target.files)} /><button type="button" onClick={() => materialsInputRef.current?.click()} disabled={materialsLoading || !plan.sessions.length} className="inline-flex items-center gap-2 rounded-lg bg-teal-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-teal-700 disabled:opacity-50"><Upload size={15}/>{isFilipino ? "Mag-upload sa Sesyong Ito" : "Upload to This Session"}</button><button type="button" onClick={() => void refreshLessonMaterials()} disabled={materialsLoading} className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"><RotateCcw size={14}/>Refresh</button></div>
         </div>
-        <div className="mt-4 flex flex-wrap gap-2" role="tablist" aria-label="Lesson material sessions">
-          {plan.sessions.map((session, index) => <button key={session.id} type="button" role="tab" aria-selected={activeMaterialsSessionIndex === index} onClick={() => setActiveMaterialsSessionIndex(index)} className={`rounded-xl border px-4 py-2 text-sm font-bold ${activeMaterialsSessionIndex === index ? "border-teal-700 bg-teal-700 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-teal-50"}`}>Session {index + 1}</button>)}
+        <div className="mt-4 flex flex-wrap gap-1.5" role="tablist" aria-label="Lesson material sessions">
+          {plan.sessions.map((session, index) => <button key={session.id} type="button" role="tab" aria-selected={activeMaterialsSessionIndex === index} onClick={() => setActiveMaterialsSessionIndex(index)} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold transition ${activeMaterialsSessionIndex === index ? "border-teal-600 bg-teal-600 text-white" : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"}`}>Session {index + 1}</button>)}
         </div>
         {(() => {
           const session = plan.sessions[activeMaterialsSessionIndex] || plan.sessions[0];
@@ -4821,16 +4819,16 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
             // list response omits the optional metadata fields.
             return explicitlyAssigned || metadataMatches;
           });
-          return <div className="mt-4 rounded-xl border border-teal-100 bg-teal-50/40 p-4" role="tabpanel">
-            <div className="mb-3"><h3 className="font-extrabold text-teal-950">Session {activeMaterialsSessionIndex + 1}{session?.lessonSubtitleTitle ? ` — ${session.lessonSubtitleTitle}` : session?.title ? ` — ${session.title}` : ""}</h3><p className="mt-1 text-sm text-slate-600">Learning Area: <span className="font-bold">{plan.learningAreas || "Not selected"}</span> · Term {plan.term || "1"} · Week {plan.week || "1"}</p></div>
-            {materialsMessage && <p role="status" className="mb-3 rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-700">{materialsMessage}</p>}
-            <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white"><table className="w-full min-w-[620px] text-left text-sm"><thead className="bg-slate-50 text-xs uppercase tracking-wide text-slate-600"><tr><th className="px-4 py-3">File name</th><th className="px-4 py-3">Size</th><th className="px-4 py-3">Uploaded</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y divide-slate-100">{materialsLoading && lessonMaterials.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-500">Loading saved materials…</td></tr> : sessionMaterials.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-slate-500">No materials uploaded for this session and Learning Area yet. Select “Upload to This Session” to add files.</td></tr> : sessionMaterials.map(material => <tr key={material.id}><td className="px-4 py-3"><div className="flex items-center gap-2 font-semibold text-slate-800"><BookOpen size={16} className="shrink-0 text-teal-700"/><span className="break-all">{material.name}</span></div><p className="mt-1 text-xs text-slate-500">{material.type}</p></td><td className="px-4 py-3 whitespace-nowrap">{material.size < 1024 * 1024 ? `${Math.max(1, Math.round(material.size / 1024))} KB` : `${(material.size / (1024 * 1024)).toFixed(2)} MB`}</td><td className="px-4 py-3 whitespace-nowrap">{new Date(material.uploadedAt).toLocaleDateString()}</td><td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => void downloadLessonMaterial(material)} className="inline-flex items-center gap-1.5 rounded-lg border border-teal-200 px-3 py-2 text-xs font-bold text-teal-800 hover:bg-teal-50"><Download size={14}/>Download</button><button type="button" onClick={() => void removeLessonMaterial(material)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-bold text-rose-700 hover:bg-rose-50"><Trash2 size={14}/>Delete</button></div></td></tr>)}</tbody></table></div>
+          return <div className="mt-4 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 dark:border-slate-800 dark:bg-slate-800/20" role="tabpanel">
+            <div className="mb-3"><h3 className="text-sm font-semibold text-slate-900 dark:text-white">Session {activeMaterialsSessionIndex + 1}{session?.lessonSubtitleTitle ? ` — ${session.lessonSubtitleTitle}` : session?.title ? ` — ${session.title}` : ""}</h3><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Learning Area: <span className="font-medium text-slate-700 dark:text-slate-300">{plan.learningAreas || "Not selected"}</span> · Term {plan.term || "1"} · Week {plan.week || "1"}</p></div>
+            {materialsMessage && <p role="status" className="mb-3 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200">{materialsMessage}</p>}
+            <div className="overflow-x-auto rounded-lg border border-slate-200/80 bg-white dark:border-slate-800 dark:bg-slate-900"><table className="w-full min-w-[600px] text-left text-sm"><thead className="bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:bg-slate-800/50 dark:text-slate-400"><tr><th className="px-4 py-3">File name</th><th className="px-4 py-3">Size</th><th className="px-4 py-3">Uploaded</th><th className="px-4 py-3 text-right">Actions</th></tr></thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">{materialsLoading && lessonMaterials.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">Loading saved materials…</td></tr> : sessionMaterials.length === 0 ? <tr><td colSpan={4} className="px-4 py-8 text-center text-sm text-slate-500">No materials uploaded for this session and Learning Area yet. Select “Upload to This Session” to add files.</td></tr> : sessionMaterials.map(material => <tr key={material.id} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30"><td className="px-4 py-3"><div className="flex items-center gap-2 font-medium text-slate-800 dark:text-slate-100"><BookOpen size={15} className="shrink-0 text-teal-600 dark:text-teal-400"/><span className="break-all">{material.name}</span></div><p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{material.type}</p></td><td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600 dark:text-slate-300">{material.size < 1024 * 1024 ? `${Math.max(1, Math.round(material.size / 1024))} KB` : `${(material.size / (1024 * 1024)).toFixed(2)} MB`}</td><td className="whitespace-nowrap px-4 py-3 tabular-nums text-slate-600 dark:text-slate-300">{new Date(material.uploadedAt).toLocaleDateString()}</td><td className="px-4 py-3"><div className="flex justify-end gap-2"><button type="button" onClick={() => void downloadLessonMaterial(material)} className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-medium text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800"><Download size={13}/>Download</button><button type="button" onClick={() => void removeLessonMaterial(material)} className="inline-flex items-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/>Delete</button></div></td></tr>)}</tbody></table></div>
           </div>;
         })()}
-        <p className="mt-3 text-xs leading-5 text-slate-500">Files are filtered by the selected session, lesson plan (term/week/title), and Learning Area. The Google Apps Script upload/list endpoint must preserve these metadata fields for the association to remain available after refresh.</p>
+        <p className="mt-3 text-xs leading-5 text-slate-500 dark:text-slate-400">Files are filtered by the selected session, lesson plan (term/week/title), and Learning Area. The Google Apps Script upload/list endpoint must preserve these metadata fields for the association to remain available after refresh.</p>
       </section>}
 
-      {activeNavigationSection === "07" && <section data-ilaw-submission className="no-print rounded-2xl border border-indigo-200 bg-white p-5 shadow-sm">
+      {activeNavigationSection === "07" && <section data-ilaw-submission className="no-print rounded-xl border border-slate-200/90 bg-white p-5 sm:p-6 dark:border-slate-800 dark:bg-slate-900">
         <div className="mb-4 rounded-xs border border-sky-200 bg-sky-50/60 p-4">
           <div className="flex flex-wrap items-start justify-between gap-2">
             <div>
@@ -4955,13 +4953,14 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
           </div>)}</div>
         </div>}
       </section>}
-      {submissions.filter(x => x.plan.lessonTitle === plan.lessonTitle && x.status === "approved" && x.reviewerSignature).slice(0, 1).map(x => <section key={x.id} className="approval-signature-block rounded-xl border border-slate-200 bg-white p-4">
-        <h3 className="font-bold">{isFilipino ? "Pag-apruba ng Punong-Guro" : "School Head Approval"}</h3>
-        <p className="mt-1 text-sm">Status: Approved · {x.reviewedAt ? new Date(x.reviewedAt).toLocaleString() : ""}</p>
-        {x.reviewerNote && <p className="mt-1 text-sm">Remarks: {x.reviewerNote}</p>}
+      {submissions.filter(x => x.plan.lessonTitle === plan.lessonTitle && x.status === "approved" && x.reviewerSignature).slice(0, 1).map(x => <section key={x.id} className="approval-signature-block rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+        <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{isFilipino ? "Pag-apruba ng Punong-Guro" : "School Head Approval"}</h3>
+        <p className="mt-1 text-xs text-slate-600 dark:text-slate-400">Status: Approved · {x.reviewedAt ? new Date(x.reviewedAt).toLocaleString() : ""}</p>
+        {x.reviewerNote && <p className="mt-1 text-xs text-slate-600 dark:text-slate-300">Remarks: {x.reviewerNote}</p>}
         {x.reviewerSignature && <img src={x.reviewerSignature} alt="School head signature" className="mt-3 max-h-20 max-w-56 object-contain"/>}
-        <p className="mt-1 text-sm font-semibold">{x.reviewerName || "School Head"}</p>
+        <p className="mt-1 text-sm font-medium text-slate-800 dark:text-slate-200">{x.reviewerName || "School Head"}</p>
       </section>)}
+      </div>
       <div className="ilaw-deped-print">
         <header className="deped-print-header">
           <div className="deped-print-brand" style={{ display: "flex", alignItems: "center", justifyContent: "space-between", gap: "6px", width: "100%", minHeight: "38px" }}>
