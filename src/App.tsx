@@ -3369,6 +3369,11 @@ export default function App() {
   const [openDropdown, setOpenDropdown] = useState<string | null>(null);
   const [isSettingsDropdownOpen, setIsSettingsDropdownOpen] = useState(false);
   const [isMobileNavOpen, setIsMobileNavOpen] = useState(false);
+  const [isSidebarCollapsed, setIsSidebarCollapsed] = useState(false);
+  const [expandedNavGroups, setExpandedNavGroups] = useState<Set<string>>(new Set());
+  const toggleNavGroup = (groupKey: string) => {
+    setExpandedNavGroups(prev => (prev.has(groupKey) ? new Set() : new Set([groupKey])));
+  };
   const [isSectionSwitcherOpen, setIsSectionSwitcherOpen] = useState(false);
   const [showAdminUsers, setShowAdminUsers] = useState(false);
   const [showAdminStudentList, setShowAdminStudentList] = useState(false);
@@ -7675,23 +7680,556 @@ export default function App() {
     }
   }
 
+  const clearAllGlobalOverlays = () => {
+    setShowAdminUsers(false);
+    setShowAdminSF4(false);
+    setShowAdminSF7(false);
+    setShowAdminPTA(false);
+    setShowMOOE(false);
+    setShowAdminTasks(false);
+    setShowAdminStudentList(false);
+    setShowAdminSchools(false);
+    setShowAdminSchoolYear(false);
+    setShowAdminSchoolCalendar(false);
+    setShowAdminFeedback(false);
+  };
+
+  const renderWithGlobalSidebar = (content: React.ReactNode) => {
+    const role = userProfile?.role;
+    const isAdmin = role === 'admin' || role === 'system_admin';
+    const isSysAdmin = role === 'system_admin';
+    const isSchoolHead = role === 'school_head';
+    const canSeeMOOE = isAdmin || isSchoolHead || isAssignedFinanceEditor || isAssignedFinanceViewer;
+    const canSeeMOOEApprovals = isAdmin || isSchoolHead || isAssignedFinanceEditor || isAssignedFinanceViewer;
+    const canSeePurchaseRequests = role === 'teacher' || isAdmin || isSchoolHead || role === 'admin_staff' || isAssignedFinanceEditor;
+    const canSeeTasks = isAdmin || isSchoolHead || role === 'admin_staff' || isAdminTaskManager || isAssignedFinanceEditor;
+    const canSeePTA = isAdmin || isSchoolHead || isAuthorizedCashier || isAssignedPtaTeacher;
+    const canSeeGlobalSubjects = isSysAdmin;
+    const canSeeARAL = isSysAdmin || isSchoolHead || role === 'admin' || mapUserRoleToAralRole(role, userProfile?.email) === 'ARAL Coordinator';
+    const userEmailLower = String(userProfile?.email || '').trim().toLowerCase();
+    const canSeeTLE = isAdmin || (role === 'teacher' && subjects.some(s => String(s.teacherEmail || '').trim().toLowerCase() === userEmailLower));
+    const canSeeUsers = isAdmin || isAnySectionAdviser;
+    const hasAnyOverlay = showAdminUsers || showAdminSF4 || showAdminSF7 || showAdminPTA || showMOOE || showAdminTasks || showAdminStudentList || showAdminSchools || showAdminSchoolYear || showAdminSchoolCalendar || showAdminFeedback;
+
+    const globalSidebarGroups: Array<{
+      id: string;
+      label: string;
+      items: Array<{
+        id: string;
+        label: string;
+        desc: string;
+        icon: React.ReactNode;
+        isActive?: boolean;
+        badge?: number;
+        onClick: () => void;
+      }>;
+    }> = [
+      {
+        id: 'global-nav',
+        label: 'Navigation',
+        items: [
+          {
+            id: 'all-sections',
+            label: 'All Sections',
+            desc: 'Institutional Dashboard',
+            icon: <LayoutDashboard size={15} />,
+            isActive: !hasAnyOverlay && !selectedSection && activeTab !== 'dtr' && activeTab !== 'subjects' && activeTab !== 'tle-dashboard' && activeTab !== 'aral',
+            onClick: () => { clearAllGlobalOverlays(); setSelectedSection(null); setActiveTab('dashboard'); }
+          },
+          ...(selectedSection ? [{
+            id: 'back-section',
+            label: `Back to ${selectedSection.name}`,
+            desc: 'Return to section workspace',
+            icon: <ArrowLeft size={15} />,
+            onClick: () => { clearAllGlobalOverlays(); }
+          }] : []),
+          {
+            id: 'dtr',
+            label: 'Daily Time Record',
+            desc: 'Staff AM/PM logs',
+            icon: <Clock size={15} />,
+            isActive: !hasAnyOverlay && !selectedSection && activeTab === 'dtr',
+            onClick: () => { clearAllGlobalOverlays(); setSelectedSection(null); setActiveTab('dtr'); }
+          },
+          ...(canSeeARAL ? [{
+            id: 'aral',
+            label: 'ARAL Program',
+            desc: 'Remediation & achievement',
+            icon: <GraduationCap size={15} />,
+            isActive: !hasAnyOverlay && !selectedSection && activeTab === 'aral',
+            onClick: () => { clearAllGlobalOverlays(); setSelectedSection(null); setActiveTab('aral'); }
+          }] : []),
+          ...(canSeeTLE ? [{
+            id: 'tle-dashboard',
+            label: 'TLE Dashboard',
+            desc: 'TLE tracks & enrollees',
+            icon: <BookOpen size={15} />,
+            isActive: !hasAnyOverlay && !selectedSection && activeTab === 'tle-dashboard',
+            onClick: () => { clearAllGlobalOverlays(); setSelectedSection(null); setActiveTab('tle-dashboard'); }
+          }] : []),
+          ...(canSeeGlobalSubjects ? [{
+            id: 'global-subjects',
+            label: 'Global Subjects',
+            desc: 'Global curriculum directory',
+            icon: <BookOpen size={15} />,
+            isActive: !hasAnyOverlay && !selectedSection && activeTab === 'subjects',
+            onClick: () => { clearAllGlobalOverlays(); setSelectedSection(null); setActiveTab('subjects'); }
+          }] : [])
+        ]
+      },
+      {
+        id: 'global-ops',
+        label: 'Operations & Finance',
+        items: [
+          ...(canSeeMOOE ? [{
+            id: 'mooe',
+            label: 'MOOE & Liquidation',
+            desc: 'Budget & financial forms',
+            icon: <Landmark size={15} />,
+            isActive: showMOOE && mooeInitialTab === 'overview',
+            onClick: () => { clearAllGlobalOverlays(); setMooeInitialTab('overview'); setShowMOOE(true); }
+          }] : []),
+          ...(canSeeMOOEApprovals ? [{
+            id: 'mooe-approvals',
+            label: 'MOOE Approvals',
+            desc: 'Review pending requests',
+            icon: <ClipboardCheck size={15} />,
+            isActive: showMOOE && mooeInitialTab === 'approvals',
+            onClick: () => { clearAllGlobalOverlays(); setMooeInitialTab('approvals'); setShowMOOE(true); }
+          }] : []),
+          ...(canSeePurchaseRequests ? [{
+            id: 'purchase-requests',
+            label: 'Purchase Requests',
+            desc: 'Submit & track PRs',
+            icon: <FileText size={15} />,
+            isActive: showMOOE && mooeInitialTab === 'forms',
+            onClick: () => { clearAllGlobalOverlays(); setMooeInitialTab('forms'); setShowMOOE(true); }
+          }] : []),
+          ...(canSeeTasks ? [{
+            id: 'admin-tasks',
+            label: 'Admin Tasks',
+            desc: 'School task tracker',
+            icon: <ClipboardList size={15} />,
+            isActive: showAdminTasks,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminTasks(true); }
+          }] : []),
+          ...(canSeePTA ? [{
+            id: 'school-pta',
+            label: 'School Financial (PTA)',
+            desc: 'PTA fees & statements',
+            icon: <CreditCard size={15} />,
+            isActive: showAdminPTA,
+            onClick: () => { clearAllGlobalOverlays(); setPtaInitialTab('reports'); setShowAdminPTA(true); }
+          }] : [])
+        ]
+      },
+      {
+        id: 'global-reports',
+        label: 'Reports & Directory',
+        items: [
+          ...(isSysAdmin || isSchoolHead ? [{
+            id: 'sf4',
+            label: 'School Form 4 (SF4)',
+            desc: 'Monthly movement report',
+            icon: <FileText size={15} />,
+            isActive: showAdminSF4,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminSF4(true); }
+          }] : []),
+          ...(isSysAdmin || role === 'admin' ? [{
+            id: 'sf7',
+            label: 'School Form 7 (SF7)',
+            desc: 'Staff assignment list',
+            icon: <FileText size={15} />,
+            isActive: showAdminSF7,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminSF7(true); }
+          }] : []),
+          ...(isAdmin ? [{
+            id: 'student-list',
+            label: 'Student Directory',
+            desc: 'All learners across school',
+            icon: <Users size={15} />,
+            isActive: showAdminStudentList,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminStudentList(true); }
+          }] : [])
+        ]
+      },
+      {
+        id: 'global-setup',
+        label: 'Administration',
+        items: [
+          ...(canSeeUsers ? [{
+            id: 'users',
+            label: role === 'teacher' ? 'Verify Students' : 'Manage Users',
+            desc: 'Roles, DTR IDs & approvals',
+            icon: <Users size={15} />,
+            isActive: showAdminUsers,
+            badge: pendingUsersCount > 0 ? pendingUsersCount : undefined,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminUsers(true); }
+          }] : []),
+          ...(isAdmin ? [{
+            id: 'schools',
+            label: 'Manage School',
+            desc: 'School profile & heads',
+            icon: <Building size={15} />,
+            isActive: showAdminSchools,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminSchools(true); }
+          }] : []),
+          ...(role === 'admin' ? [{
+            id: 'sy',
+            label: 'School Year',
+            desc: 'Active terms & lock',
+            icon: <Calendar size={15} />,
+            isActive: showAdminSchoolYear,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminSchoolYear(true); }
+          }] : []),
+          ...(role === 'admin' ? [{
+            id: 'calendar',
+            label: 'School Calendar',
+            desc: 'School days & breaks',
+            icon: <Calendar size={15} />,
+            isActive: showAdminSchoolCalendar,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminSchoolCalendar(true); }
+          }] : [])
+        ]
+      },
+      {
+        id: 'global-tools',
+        label: 'System & Tools',
+        items: [
+          ...(role === 'admin' ? [{
+            id: 'feedback',
+            label: 'Feedback Dashboard',
+            desc: 'User feedback insights',
+            icon: <Sparkles size={15} />,
+            isActive: showAdminFeedback,
+            onClick: () => { clearAllGlobalOverlays(); setShowAdminFeedback(true); }
+          }] : []),
+          ...(role === 'admin' ? [{
+            id: 'themes',
+            label: 'Themes',
+            desc: 'Appearance & themes',
+            icon: <Palette size={15} />,
+            onClick: () => setIsThemeModalOpen(true)
+          }] : []),
+          ...(isSysAdmin || userProfile?.email === 'jessiemangabo@gmail.com' ? [{
+            id: 'mysql',
+            label: 'Firebase to MySQL',
+            desc: 'Data sync utility',
+            icon: <Database size={15} />,
+            onClick: () => setShowFirebaseToMySQL(true)
+          }] : [])
+        ]
+      }
+    ].filter(g => g.items.length > 0);
+
+    return (
+      <div className="h-screen flex overflow-hidden bg-slate-50 print:block print:h-auto print:overflow-visible">
+        {/* Desktop Left Sidebar */}
+        <aside
+          aria-label="Global navigation"
+          className={`hidden lg:flex flex-col bg-white text-slate-700 border-r border-slate-200 shrink-0 transition-all duration-200 z-40 print:hidden ${
+            isSidebarCollapsed ? 'w-[72px]' : 'w-64'
+          }`}
+        >
+          <div className={`h-14 border-b border-slate-100 flex items-center shrink-0 ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'}`}>
+            {!isSidebarCollapsed && (
+              <button
+                type="button"
+                onClick={() => { clearAllGlobalOverlays(); setSelectedSection(null); setActiveTab('dashboard'); }}
+                className="flex items-center gap-2 min-w-0 cursor-pointer"
+              >
+                <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                  <GraduationCap size={17} />
+                </span>
+                <span className="font-bold text-[14px] tracking-tight text-slate-900 whitespace-nowrap truncate">
+                  CLASS Enterprise
+                </span>
+              </button>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsSidebarCollapsed(prev => !prev)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {isSidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+            </button>
+          </div>
+
+          <div className="px-2.5 pt-3 shrink-0">
+            <button
+              type="button"
+              onClick={() => openGlobalScanner()}
+              className={`w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer ${
+                isSidebarCollapsed ? 'p-2.5' : 'px-3 py-2.5'
+              }`}
+              title="Scan ID Card or Teacher Fingerprint"
+            >
+              <QrCode size={15} className="shrink-0" />
+              {!isSidebarCollapsed && <span>Scan ID</span>}
+            </button>
+          </div>
+
+          <nav className="flex-1 overflow-y-auto custom-scrollbar px-2.5 py-3 space-y-3">
+            {globalSidebarGroups.map(group => {
+              const isGroupCollapsed = !isSidebarCollapsed && !expandedNavGroups.has(group.id);
+              return (
+                <div key={group.id} className="space-y-0.5">
+                  {!isSidebarCollapsed && (
+                    <button
+                      type="button"
+                      onClick={() => toggleNavGroup(group.id)}
+                      aria-expanded={!isGroupCollapsed}
+                      className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                    >
+                      <span className="truncate">{group.label}</span>
+                      <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
+                    </button>
+                  )}
+                  <AnimatePresence initial={false}>
+                    {!isGroupCollapsed && (
+                      <motion.div
+                        key={`${group.id}-panel`}
+                        initial={{ height: 0, opacity: 0 }}
+                        animate={{ height: 'auto', opacity: 1 }}
+                        exit={{ height: 0, opacity: 0 }}
+                        transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                        className="overflow-hidden"
+                      >
+                        <div className="space-y-0.5 pt-0.5">
+                          {group.items.map(item => (
+                            <button
+                              key={item.id}
+                              type="button"
+                              onClick={item.onClick}
+                              title={isSidebarCollapsed ? `${item.label} — ${item.desc}` : item.desc}
+                              className={`relative w-full flex items-center rounded-xl transition-colors cursor-pointer text-left ${
+                                isSidebarCollapsed ? 'justify-center p-2.5' : 'justify-between gap-2 px-2.5 py-2'
+                              } ${
+                                item.isActive
+                                  ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                                  : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
+                              }`}
+                            >
+                              {item.isActive && (
+                                <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
+                              )}
+                              <span className="flex items-center gap-2.5 min-w-0">
+                                <span className={`shrink-0 ${item.isActive ? 'text-indigo-600' : 'text-slate-400'}`}>{item.icon}</span>
+                                {!isSidebarCollapsed && <span className="text-[12.5px] truncate">{item.label}</span>}
+                              </span>
+                              {!isSidebarCollapsed && item.badge && (
+                                <span className="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold tabular-nums">{item.badge}</span>
+                              )}
+                            </button>
+                          ))}
+                        </div>
+                      </motion.div>
+                    )}
+                  </AnimatePresence>
+                </div>
+              );
+            })}
+          </nav>
+
+          <div className="border-t border-slate-100 p-2.5 shrink-0">
+            <button
+              type="button"
+              onClick={handleLogout}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className={`w-full flex items-center rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 text-xs font-medium transition-colors cursor-pointer ${
+                isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+              }`}
+            >
+              <LogOut size={15} className="shrink-0" />
+              {!isSidebarCollapsed && <span>Sign Out</span>}
+            </button>
+          </div>
+        </aside>
+
+        {/* Mobile Left Slide-Over Drawer */}
+        <AnimatePresence>
+          {isMobileNavOpen && (
+            <div className="fixed inset-0 z-[250] flex lg:hidden print:hidden">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsMobileNavOpen(false)}
+                className="fixed inset-0 bg-slate-900/30 backdrop-blur-xs"
+              />
+              <motion.aside
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+                className="relative w-72 max-w-[85vw] h-full bg-white text-slate-700 shadow-2xl flex flex-col overflow-hidden z-10 border-r border-slate-200"
+              >
+                <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                      <GraduationCap size={17} />
+                    </span>
+                    <h2 className="text-sm font-bold text-slate-900 truncate">CLASS Enterprise</h2>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileNavOpen(false)}
+                    className="p-2 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                    aria-label="Close menu"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+                <div className="px-3 pt-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => { openGlobalScanner(); setIsMobileNavOpen(false); }}
+                    className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                  >
+                    <QrCode size={15} />
+                    <span>Scan ID</span>
+                  </button>
+                </div>
+                <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 py-3 space-y-3">
+                  {globalSidebarGroups.map(group => {
+                    const isGroupCollapsed = !expandedNavGroups.has(group.id);
+                    return (
+                      <div key={group.id} className="space-y-0.5">
+                        <button
+                          type="button"
+                          onClick={() => toggleNavGroup(group.id)}
+                          aria-expanded={!isGroupCollapsed}
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <span className="truncate">{group.label}</span>
+                          <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
+                        </button>
+                        <AnimatePresence initial={false}>
+                          {!isGroupCollapsed && (
+                            <motion.div
+                              key={`drawer-${group.id}-panel`}
+                              initial={{ height: 0, opacity: 0 }}
+                              animate={{ height: 'auto', opacity: 1 }}
+                              exit={{ height: 0, opacity: 0 }}
+                              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                              className="overflow-hidden"
+                            >
+                              <div className="space-y-0.5 pt-0.5">
+                                {group.items.map(item => (
+                                  <button
+                                    key={`drawer-${item.id}`}
+                                    type="button"
+                                    onClick={() => { item.onClick(); setIsMobileNavOpen(false); }}
+                                    className={`relative w-full flex items-center justify-between gap-2 px-2.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                                      item.isActive
+                                        ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
+                                    }`}
+                                  >
+                                    {item.isActive && (
+                                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
+                                    )}
+                                    <span className="flex items-center gap-2.5 min-w-0">
+                                      <span className={item.isActive ? 'text-indigo-600' : 'text-slate-400'}>{item.icon}</span>
+                                      <span className="text-xs truncate">{item.label}</span>
+                                    </span>
+                                    {item.badge && (
+                                      <span className="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold tabular-nums">{item.badge}</span>
+                                    )}
+                                  </button>
+                                ))}
+                              </div>
+                            </motion.div>
+                          )}
+                        </AnimatePresence>
+                      </div>
+                    );
+                  })}
+                </nav>
+                <div className="border-t border-slate-100 p-3 shrink-0">
+                  <button
+                    type="button"
+                    onClick={handleLogout}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  >
+                    <LogOut size={15} /> Sign Out
+                  </button>
+                </div>
+              </motion.aside>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Right Page Content */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden print:block print:overflow-visible">
+          <div className="lg:hidden h-12 bg-white text-slate-900 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0 print:hidden">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setIsMobileNavOpen(true)}
+                className="p-2 -ml-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                aria-label="Open menu"
+              >
+                <Menu size={18} />
+              </button>
+              <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <GraduationCap size={15} />
+              </span>
+              <span className="text-xs font-semibold truncate">CLASS Enterprise</span>
+            </div>
+            <button
+              type="button"
+              onClick={() => openGlobalScanner()}
+              className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+            >
+              <QrCode size={14} />
+              <span>Scan ID</span>
+            </button>
+          </div>
+          <div className="flex-1 min-h-0 flex flex-col overflow-y-auto overflow-x-hidden custom-scrollbar print:block print:overflow-visible">
+            {content}
+          </div>
+        </div>
+
+        {globalScannerModal}
+        <ThemeCustomizerModal
+          isOpen={isThemeModalOpen}
+          onClose={() => setIsThemeModalOpen(false)}
+          settings={systemThemeSettings}
+          onUpdateSettings={handleUpdateThemeSettings}
+          onResetSettings={() => handleUpdateThemeSettings(DEFAULT_THEME_SETTINGS)}
+        />
+        <FirebaseToMySQLModal
+          isOpen={showFirebaseToMySQL}
+          onClose={() => setShowFirebaseToMySQL(false)}
+          currentUser={userProfile}
+        />
+      </div>
+    );
+  };
+
   if (showAdminUsers && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || isAnySectionAdviser)) {
-    return <AdminUsersView 
-      onBack={() => setShowAdminUsers(false)} 
-      currentUser={userProfile!} 
-      isAnySectionAdviser={isAnySectionAdviser}
-      schoolCalendar={schoolCalendar}
-      globalSettings={globalSettings}
-      onShowFeedback={() => setShowFeedbackModal(true)}
-      isFeedbackOpen={showFeedbackModal}
-      onCloseFeedback={() => setShowFeedbackModal(false)}
-      sections={sections}
-    />;
+    return renderWithGlobalSidebar(
+      <AdminUsersView 
+        onBack={() => setShowAdminUsers(false)} 
+        currentUser={userProfile!} 
+        isAnySectionAdviser={isAnySectionAdviser}
+        schoolCalendar={schoolCalendar}
+        globalSettings={globalSettings}
+        onShowFeedback={() => setShowFeedbackModal(true)}
+        isFeedbackOpen={showFeedbackModal}
+        onCloseFeedback={() => setShowFeedbackModal(false)}
+        sections={sections}
+      />
+    );
   }
 
   if (showAdminSF4 && (userProfile?.role === 'system_admin' || userProfile?.role === 'school_head')) {
-    return (
-      <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
+    return renderWithGlobalSidebar(
+      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
         <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
           <div className="flex items-center gap-4">
             <button 
@@ -7721,8 +8259,8 @@ export default function App() {
   }
 
   if (showAdminSF7 && (userProfile?.role === 'system_admin' || userProfile?.role === 'admin')) {
-    return (
-      <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
+    return renderWithGlobalSidebar(
+      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
         <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
           <div className="flex items-center gap-4">
             <button 
@@ -7752,8 +8290,8 @@ export default function App() {
   }
 
   if (showAdminPTA && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)) {
-    return (
-      <div className="flex flex-col h-screen bg-slate-50">
+    return renderWithGlobalSidebar(
+      <div className="flex flex-col h-full min-h-0 bg-slate-50">
         <div className="p-4 bg-white border-b border-slate-200 flex justify-between items-center shadow-sm z-10 shrink-0">
           <div className="flex items-center gap-3">
             <button 
@@ -7785,7 +8323,7 @@ export default function App() {
   }
 
   if (showMOOE && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || userProfile?.role === 'admin_staff' || userProfile?.role === 'teacher' || isAssignedFinanceEditor || isAssignedFinanceViewer)) {
-    return (
+    return renderWithGlobalSidebar(
       <MOOELiquidationView
         currentUser={currentUser}
         userProfile={userProfile}
@@ -7805,7 +8343,7 @@ export default function App() {
   }
 
   if (showAdminTasks && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || userProfile?.role === 'admin_staff' || isAdminTaskManager || isAssignedFinanceEditor)) {
-    return (
+    return renderWithGlobalSidebar(
       <AdminTasksView
         currentUser={currentUser}
         userProfile={userProfile}
@@ -7822,72 +8360,80 @@ export default function App() {
   }
 
   if (showAdminStudentList && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin')) {
-    return <AdminStudentListView 
-      onBack={() => setShowAdminStudentList(false)}
-      sections={sections}
-      onNavigateToSection={(sectionId) => {
-        const sec = sections.find(s => s.id === sectionId);
-        if (sec) {
-          setSelectedSection(sec);
-          setShowAdminStudentList(false);
-          setActiveTab(userProfile?.role === 'school_head' ? 'sf8' : userProfile?.role === 'guidance_designate' ? 'anecdotes' : 'dashboard');
-        }
-      }}
-      onViewAnecdotals={async (studentLrn, sectionId) => {
-        const sec = sections.find(s => s.id === sectionId);
-        if (sec) {
-          setSelectedSection(sec);
-          setShowAdminStudentList(false);
-          setActiveTab('anecdotes');
-          
-          try {
-            const tempSnap = await getDocs(collection(db, 'sections', sectionId, 'students'));
-            const foundStudent = tempSnap.docs.map(d => ({ id: d.id, ...d.data() } as Student)).find(s => s.lrn === studentLrn);
-            if (foundStudent) {
-              setPreselectedStudentForAnecdotal(foundStudent);
-            }
-          } catch (e) {
-            console.error("Failed to preload target student:", e);
+    return renderWithGlobalSidebar(
+      <AdminStudentListView 
+        onBack={() => setShowAdminStudentList(false)}
+        sections={sections}
+        onNavigateToSection={(sectionId) => {
+          const sec = sections.find(s => s.id === sectionId);
+          if (sec) {
+            setSelectedSection(sec);
+            setShowAdminStudentList(false);
+            setActiveTab(userProfile?.role === 'school_head' ? 'sf8' : userProfile?.role === 'guidance_designate' ? 'anecdotes' : 'dashboard');
           }
-        }
-      }}
-    />;
+        }}
+        onViewAnecdotals={async (studentLrn, sectionId) => {
+          const sec = sections.find(s => s.id === sectionId);
+          if (sec) {
+            setSelectedSection(sec);
+            setShowAdminStudentList(false);
+            setActiveTab('anecdotes');
+            
+            try {
+              const tempSnap = await getDocs(collection(db, 'sections', sectionId, 'students'));
+              const foundStudent = tempSnap.docs.map(d => ({ id: d.id, ...d.data() } as Student)).find(s => s.lrn === studentLrn);
+              if (foundStudent) {
+                setPreselectedStudentForAnecdotal(foundStudent);
+              }
+            } catch (e) {
+              console.error("Failed to preload target student:", e);
+            }
+          }
+        }}
+      />
+    );
   }
 
   if (showAdminSchools && (userProfile?.role === 'admin' || userProfile?.role === 'system_admin')) {
-    return <AdminSchoolsView 
-      onBack={() => setShowAdminSchools(false)} 
-      currentUser={userProfile} 
-      globalSettings={globalSettings}
-      onShowFeedback={() => setShowFeedbackModal(true)}
-      isFeedbackOpen={showFeedbackModal}
-      onCloseFeedback={() => setShowFeedbackModal(false)}
-      sections={sections}
-    />;
+    return renderWithGlobalSidebar(
+      <AdminSchoolsView 
+        onBack={() => setShowAdminSchools(false)} 
+        currentUser={userProfile} 
+        globalSettings={globalSettings}
+        onShowFeedback={() => setShowFeedbackModal(true)}
+        isFeedbackOpen={showFeedbackModal}
+        onCloseFeedback={() => setShowFeedbackModal(false)}
+        sections={sections}
+      />
+    );
   }
 
   if (showAdminSchoolYear && (userProfile?.role === 'admin')) {
-    return <AdminSchoolYearView 
-      onBack={() => setShowAdminSchoolYear(false)} 
-      currentUser={userProfile} 
-      onShowFeedback={() => setShowFeedbackModal(true)}
-      isFeedbackOpen={showFeedbackModal}
-      onCloseFeedback={() => setShowFeedbackModal(false)}
-    />;
+    return renderWithGlobalSidebar(
+      <AdminSchoolYearView 
+        onBack={() => setShowAdminSchoolYear(false)} 
+        currentUser={userProfile} 
+        onShowFeedback={() => setShowFeedbackModal(true)}
+        isFeedbackOpen={showFeedbackModal}
+        onCloseFeedback={() => setShowFeedbackModal(false)}
+      />
+    );
   }
 
   if (showAdminSchoolCalendar && (userProfile?.role === 'admin')) {
-    return <AdminSchoolCalendarView 
-      onBack={() => setShowAdminSchoolCalendar(false)} 
-      onShowFeedback={() => setShowFeedbackModal(true)}
-      isFeedbackOpen={showFeedbackModal}
-      onCloseFeedback={() => setShowFeedbackModal(false)}
-    />;
+    return renderWithGlobalSidebar(
+      <AdminSchoolCalendarView 
+        onBack={() => setShowAdminSchoolCalendar(false)} 
+        onShowFeedback={() => setShowFeedbackModal(true)}
+        isFeedbackOpen={showFeedbackModal}
+        onCloseFeedback={() => setShowFeedbackModal(false)}
+      />
+    );
   }
 
   if (showAdminFeedback && userProfile?.role === 'admin') {
-    return (
-      <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
+    return renderWithGlobalSidebar(
+      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
         <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
           <div className="flex items-center gap-4">
             <button 
@@ -8054,8 +8600,8 @@ export default function App() {
   // Render the DTR workspace before the no-section fallback. DTR is a global
   // workspace and must not require a selected section to be opened.
   if (activeTab === 'dtr' && !selectedSection) {
-    return (
-      <div className="flex flex-col h-screen overflow-hidden bg-slate-100">
+    return renderWithGlobalSidebar(
+      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-100">
         <main className="flex-1 min-h-0 overflow-y-auto p-0">
           <DTR
             scanLogs={[...scanLogs, ...pendingLocalScanLogs]}
@@ -8073,8 +8619,8 @@ export default function App() {
 
 
   if (activeTab === 'subjects') {
-      return (
-        <div className="flex-1 bg-slate-50 min-h-screen">
+      return renderWithGlobalSidebar(
+        <div className="flex-1 bg-slate-50 min-h-full">
           <div className="bg-white border-b border-slate-200 px-6 py-4 flex items-center justify-between sticky top-0 z-[50] shadow-sm">
             <h1 className="text-xl font-bold text-slate-800 flex items-center gap-2">
               <BookOpen size={24} className="text-indigo-600" />
@@ -8112,7 +8658,7 @@ export default function App() {
     }
 
     if (activeTab === 'tle-dashboard') {
-      return (
+      return renderWithGlobalSidebar(
         <TleDashboardView 
           sections={sections}
           subjects={subjects}
@@ -8123,8 +8669,8 @@ export default function App() {
     }
 
     if (activeTab === 'aral') {
-      return (
-        <div className="flex flex-col h-screen overflow-hidden bg-slate-50">
+      return renderWithGlobalSidebar(
+        <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
           <header className="h-20 bg-white border-b border-slate-200 flex items-center justify-between px-8 shrink-0 shadow-sm z-50">
             <div className="flex items-center gap-4">
               <button 
@@ -8556,248 +9102,177 @@ export default function App() {
         };
 
         return (
-          <div className="sticky top-0 z-[100] shrink-0">
-            {/* Tier 1: Executive Dark Slate Brand & Action Bar */}
-            <header className="h-14 bg-slate-900 text-white border-b border-slate-800 flex items-center justify-between gap-3 px-4 sm:px-6 xl:px-8">
-              {/* Left: Back + Brand + Section Switcher */}
-              <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-                <button
-                  type="button"
-                  onClick={() => setSelectedSection(null)}
-                  className="p-2 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-                  title="Back to Sections"
-                  aria-label="Back to Sections"
-                >
-                  <ArrowLeft size={18} />
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setSelectedSection(null)}
-                  className="flex items-center gap-2 shrink-0 cursor-pointer"
-                >
-                  <span className="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shrink-0">
-                    <GraduationCap size={18} />
-                  </span>
-                  <span className="font-bold text-base tracking-tight text-white whitespace-nowrap hidden xs:inline sm:inline">
-                    CLASS
-                  </span>
-                </button>
-
-                {selectedSection && (
-                  <>
-                    <span className="h-5 w-px bg-slate-700 shrink-0 hidden sm:block" aria-hidden="true" />
-                    <div className="relative z-[110] min-w-0">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setIsSectionSwitcherOpen(!isSectionSwitcherOpen);
-                          setOpenDropdown(null);
-                          setIsSettingsDropdownOpen(false);
-                        }}
-                        className="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700/90 border border-slate-700 text-left transition-colors cursor-pointer max-w-[165px] sm:max-w-[260px]"
-                        title="Switch section"
-                      >
-                        <span className="text-xs font-semibold text-white truncate whitespace-nowrap">
-                          {selectedSection.name}
-                        </span>
-                        <span className="hidden md:inline text-[11px] text-slate-400 whitespace-nowrap shrink-0">
-                          {Number(selectedSection.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${selectedSection.gradeLevel}`}
-                        </span>
-                        <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform duration-150 ${isSectionSwitcherOpen ? 'rotate-180' : ''}`} />
-                      </button>
-
-                      {isSectionSwitcherOpen && (
-                        <>
-                          <div className="fixed inset-0 z-40" onClick={() => setIsSectionSwitcherOpen(false)} />
-                          <div className="absolute top-full left-0 mt-2 w-72 bg-white text-slate-900 border border-slate-200 shadow-xl rounded-xl p-1.5 z-50">
-                            <div className="px-3 py-2 border-b border-slate-100 mb-1 flex items-center justify-between text-xs">
-                              <span className="font-semibold text-slate-700">Switch Section</span>
-                              <span className="text-slate-400 tabular-nums">
-                                {sections.filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear).length} total
-                              </span>
-                            </div>
-                            <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-0.5">
-                              {sections
-                                .filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear)
-                                .map(sec => {
-                                  const isCurrent = sec.id === selectedSection.id;
-                                  return (
-                                    <button
-                                      key={sec.id}
-                                      type="button"
-                                      onClick={() => {
-                                        setSelectedSection(sec);
-                                        setIsSectionSwitcherOpen(false);
-                                      }}
-                                      className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors text-xs cursor-pointer ${
-                                        isCurrent
-                                          ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                                          : 'hover:bg-slate-50 text-slate-700 font-medium'
-                                      }`}
-                                    >
-                                      <div className="flex flex-col min-w-0 pr-2">
-                                        <span className="truncate">{sec.name}</span>
-                                        <span className="text-[11px] font-normal text-slate-500 truncate">
-                                          {Number(sec.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${sec.gradeLevel}`} · {sec.adviserName || 'Unassigned'}
-                                        </span>
-                                      </div>
-                                      {isCurrent && <Check size={14} className="text-indigo-600 shrink-0" />}
-                                    </button>
-                                  );
-                                })}
-                            </div>
-                          </div>
-                        </>
-                      )}
-                    </div>
-                  </>
-                )}
-              </div>
-
-              {/* Right: Admin Mega-Menu + Primary Scan ID + Mobile Trigger */}
-              <div className="flex items-center gap-2 shrink-0">
-                {isAdminRole && (
-                  <div className="relative hidden xl:block">
+          <div className="flex flex-1 min-h-0 overflow-hidden print:block">
+            {/* Desktop Left Sidebar Navigation */}
+            <aside
+              aria-label="Primary navigation"
+              className={`hidden lg:flex flex-col bg-white text-slate-700 border-r border-slate-200 shrink-0 transition-all duration-200 z-40 print:hidden ${
+                isSidebarCollapsed ? 'w-[72px]' : 'w-64'
+              }`}
+            >
+              {/* Brand & Collapse Header */}
+              <div className={`h-14 border-b border-slate-100 flex items-center shrink-0 ${isSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'}`}>
+                {!isSidebarCollapsed && (
+                  <div className="flex items-center gap-2 min-w-0">
                     <button
                       type="button"
-                      onClick={() => {
-                        setIsSettingsDropdownOpen(!isSettingsDropdownOpen);
-                        setOpenDropdown(null);
-                        setIsSectionSwitcherOpen(false);
-                      }}
-                      aria-expanded={isSettingsDropdownOpen}
-                      className={`inline-flex items-center gap-1.5 px-3 py-2 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer border ${
-                        isSettingsDropdownOpen
-                          ? 'bg-slate-700 text-white border-slate-600'
-                          : 'bg-slate-800 text-slate-200 border-slate-700 hover:bg-slate-700 hover:text-white'
-                      }`}
+                      onClick={() => setSelectedSection(null)}
+                      className="p-1.5 -ml-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                      title="Back to Sections"
+                      aria-label="Back to Sections"
                     >
-                      <Settings size={14} />
-                      <span>Admin &amp; Setup</span>
-                      <ChevronDown size={13} className={`transition-transform duration-150 ${isSettingsDropdownOpen ? 'rotate-180' : ''}`} />
+                      <ArrowLeft size={16} />
                     </button>
-
-                    {isSettingsDropdownOpen && (
-                      <>
-                        <div className="fixed inset-0 z-40" onClick={() => setIsSettingsDropdownOpen(false)} />
-                        <div className="absolute top-full right-0 mt-2 w-[660px] bg-white text-slate-900 border border-slate-200 shadow-2xl rounded-2xl p-4 z-50 grid grid-cols-3 gap-4">
-                          {adminMenuGroups.map(section => (
-                            <div key={section.title} className="space-y-1.5">
-                              <p className="px-2.5 pb-1 text-[11px] font-bold text-slate-400 border-b border-slate-100">
-                                {section.title}
-                              </p>
-                              <div className="space-y-1 pt-0.5">
-                                {section.items.map(item => (
-                                  <button
-                                    key={item.id}
-                                    type="button"
-                                    onClick={() => {
-                                      item.onClick();
-                                      setIsSettingsDropdownOpen(false);
-                                    }}
-                                    className="w-full flex items-start gap-2.5 p-2 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer group"
-                                  >
-                                    <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600 flex items-center justify-center shrink-0 transition-colors">
-                                      {item.icon}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <p className="text-xs font-semibold text-slate-800 group-hover:text-indigo-700 leading-tight truncate">{item.label}</p>
-                                      <p className="text-[11px] text-slate-400 leading-tight truncate mt-0.5">{item.desc}</p>
-                                    </div>
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          ))}
-                        </div>
-                      </>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => setSelectedSection(null)}
+                      className="flex items-center gap-2 min-w-0 cursor-pointer"
+                    >
+                      <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                        <GraduationCap size={17} />
+                      </span>
+                      <span className="font-bold text-[15px] tracking-tight text-slate-900 whitespace-nowrap truncate">
+                        CLASS
+                      </span>
+                    </button>
                   </div>
                 )}
+                <button
+                  type="button"
+                  onClick={() => setIsSidebarCollapsed(prev => !prev)}
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                  title={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                  aria-label={isSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+                >
+                  {isSidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+                </button>
+              </div>
 
+              {/* Section Switcher */}
+              {selectedSection && (
+                <div className="px-2.5 pt-3 relative shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setIsSectionSwitcherOpen(!isSectionSwitcherOpen);
+                      setOpenDropdown(null);
+                      setIsSettingsDropdownOpen(false);
+                    }}
+                    title={`Section: ${selectedSection.name}`}
+                    className={`w-full flex items-center rounded-xl bg-slate-50 hover:bg-slate-100 border border-slate-200 transition-colors cursor-pointer ${
+                      isSidebarCollapsed ? 'justify-center p-2.5' : 'justify-between gap-2 px-3 py-2 text-left'
+                    }`}
+                  >
+                    {isSidebarCollapsed ? (
+                      <Folder size={16} className="text-indigo-600 shrink-0" />
+                    ) : (
+                      <>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-slate-900 truncate">{selectedSection.name}</p>
+                          <p className="text-[10px] text-slate-500 truncate">
+                            {Number(selectedSection.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${selectedSection.gradeLevel}`}
+                          </p>
+                        </div>
+                        <ChevronDown size={14} className={`text-slate-400 shrink-0 transition-transform duration-150 ${isSectionSwitcherOpen ? 'rotate-180' : ''}`} />
+                      </>
+                    )}
+                  </button>
+
+                  {isSectionSwitcherOpen && (
+                    <>
+                      <div className="fixed inset-0 z-40" onClick={() => setIsSectionSwitcherOpen(false)} />
+                      <div className={`absolute z-50 w-72 bg-white text-slate-900 border border-slate-200 shadow-xl rounded-xl p-1.5 ${
+                        isSidebarCollapsed ? 'left-full top-3 ml-2' : 'left-2.5 top-full mt-1.5'
+                      }`}>
+                        <div className="px-3 py-2 border-b border-slate-100 mb-1 flex items-center justify-between text-xs">
+                          <span className="font-semibold text-slate-700">Switch Section</span>
+                          <span className="text-slate-400 tabular-nums">
+                            {sections.filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear).length} total
+                          </span>
+                        </div>
+                        <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-0.5">
+                          {sections
+                            .filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear)
+                            .map(sec => {
+                              const isCurrent = sec.id === selectedSection.id;
+                              return (
+                                <button
+                                  key={sec.id}
+                                  type="button"
+                                  onClick={() => {
+                                    setSelectedSection(sec);
+                                    setIsSectionSwitcherOpen(false);
+                                  }}
+                                  className={`w-full flex items-center justify-between px-3 py-2 rounded-lg text-left transition-colors text-xs cursor-pointer ${
+                                    isCurrent
+                                      ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                                      : 'hover:bg-slate-50 text-slate-700 font-medium'
+                                  }`}
+                                >
+                                  <div className="flex flex-col min-w-0 pr-2">
+                                    <span className="truncate">{sec.name}</span>
+                                    <span className="text-[11px] font-normal text-slate-500 truncate">
+                                      {Number(sec.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${sec.gradeLevel}`} · {sec.adviserName || 'Unassigned'}
+                                    </span>
+                                  </div>
+                                  {isCurrent && <Check size={14} className="text-indigo-600 shrink-0" />}
+                                </button>
+                              );
+                            })}
+                        </div>
+                      </div>
+                    </>
+                  )}
+                </div>
+              )}
+
+              {/* Primary CTA: Scan ID */}
+              <div className="px-2.5 pt-2.5 shrink-0">
                 <button
                   type="button"
                   onClick={() => openGlobalScanner()}
-                  className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-lg bg-indigo-500 hover:bg-indigo-400 text-white text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                  className={`w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer ${
+                    isSidebarCollapsed ? 'p-2.5' : 'px-3 py-2.5'
+                  }`}
                   title="Scan ID Card or Teacher Fingerprint"
                 >
-                  <QrCode size={15} />
-                  <span>Scan ID</span>
-                </button>
-
-                <button
-                  type="button"
-                  onClick={() => setIsMobileNavOpen(true)}
-                  className="xl:hidden inline-flex items-center gap-1.5 px-3 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                  title="Open navigation menu"
-                  aria-label="Open navigation menu"
-                >
-                  <Menu size={16} />
-                  <span className="hidden sm:inline">Menu</span>
+                  <QrCode size={15} className="shrink-0" />
+                  {!isSidebarCollapsed && <span>Scan ID</span>}
                 </button>
               </div>
-            </header>
 
-            {/* Tier 2: Crisp Module Navigation Strip with 2-Column Mega-Menus (Desktop xl+) */}
-            <nav className="hidden xl:flex h-12 bg-white border-b border-slate-200 px-8 items-center justify-between gap-4" aria-label="Module navigation">
-              <div className="flex items-center gap-1 h-full">
-                {dashboardTab && (
-                  <button
-                    type="button"
-                    onClick={() => handleNavigateTab(dashboardTab.id)}
-                    className={`relative h-full px-3.5 flex items-center gap-2 text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                      activeTab === dashboardTab.id
-                        ? 'text-indigo-700 font-semibold'
-                        : 'text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                  >
-                    <LayoutDashboard size={15} className={activeTab === dashboardTab.id ? 'text-indigo-600' : 'text-slate-400'} />
-                    <span>Dashboard</span>
-                    {activeTab === dashboardTab.id && (
-                      <motion.span layoutId="exec-nav-active" className="absolute bottom-0 left-2 right-2 h-[3px] bg-indigo-600 rounded-t-full" />
-                    )}
-                  </button>
-                )}
-
-                {navGroups.map(group => {
+              {/* Scrollable Left Navigation Links */}
+              <nav className="flex-1 overflow-y-auto custom-scrollbar px-2.5 py-3 space-y-3">
+                {[
+                  ...(dashboardTab ? [{ id: 'overview', label: 'Overview', tabs: [dashboardTab] }] : []),
+                  ...navGroups
+                ].map(group => {
                   if (group.tabs.length === 0) return null;
-                  const isOpen = openDropdown === group.id;
-                  const isGroupActive = group.tabs.some(t => t.id === activeTab);
+                  const isGroupCollapsed = !isSidebarCollapsed && !expandedNavGroups.has(group.id);
                   return (
-                    <div key={group.id} className="relative h-full flex items-center">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setOpenDropdown(isOpen ? null : group.id);
-                          setIsSettingsDropdownOpen(false);
-                          setIsSectionSwitcherOpen(false);
-                        }}
-                        aria-expanded={isOpen}
-                        className={`relative h-full px-3.5 flex items-center gap-2 text-[13px] transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          isGroupActive || isOpen
-                            ? 'text-indigo-700 font-semibold'
-                            : 'text-slate-600 hover:text-slate-900 font-medium'
-                        }`}
-                      >
-                        <span className={isGroupActive || isOpen ? 'text-indigo-600' : 'text-slate-400'}>
-                          {group.icon}
-                        </span>
-                        <span>{group.label}</span>
-                        <ChevronDown size={13} className={`text-slate-400 transition-transform duration-150 ${isOpen ? 'rotate-180 text-indigo-600' : ''}`} />
-                        {isGroupActive && (
-                          <motion.span layoutId="exec-nav-active" className="absolute bottom-0 left-2 right-2 h-[3px] bg-indigo-600 rounded-t-full" />
-                        )}
-                      </button>
-
-                      {isOpen && (
-                        <>
-                          <div className="fixed inset-0 z-40" onClick={() => setOpenDropdown(null)} />
-                          <div className={`absolute top-full left-0 mt-1.5 ${group.width} bg-white border border-slate-200 shadow-2xl rounded-2xl p-3 z-50`}>
-                            <p className="px-2 pb-2 mb-2 text-[11px] font-bold text-slate-400 border-b border-slate-100">
-                              {group.label}
-                            </p>
-                            <div className="grid grid-cols-2 gap-1.5">
+                    <div key={group.id} className="space-y-0.5">
+                      {!isSidebarCollapsed && (
+                        <button
+                          type="button"
+                          onClick={() => toggleNavGroup(group.id)}
+                          aria-expanded={!isGroupCollapsed}
+                          className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                        >
+                          <span className="truncate">{group.label}</span>
+                          <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
+                        </button>
+                      )}
+                      <AnimatePresence initial={false}>
+                        {!isGroupCollapsed && (
+                          <motion.div
+                            key={`${group.id}-panel`}
+                            initial={{ height: 0, opacity: 0 }}
+                            animate={{ height: 'auto', opacity: 1 }}
+                            exit={{ height: 0, opacity: 0 }}
+                            transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                            className="overflow-hidden"
+                          >
+                            <div className="space-y-0.5 pt-0.5">
                               {group.tabs.map(tab => {
                                 const isActive = activeTab === tab.id;
                                 return (
@@ -8805,206 +9280,315 @@ export default function App() {
                                     key={tab.id}
                                     type="button"
                                     onClick={() => handleNavigateTab(tab.id)}
-                                    className={`flex items-start gap-2.5 p-2.5 rounded-xl text-left transition-colors cursor-pointer group ${
+                                    title={isSidebarCollapsed ? `${tab.label} — ${tab.desc}` : tab.desc}
+                                    className={`relative w-full flex items-center rounded-xl transition-colors cursor-pointer text-left ${
+                                      isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                                    } ${
                                       isActive
-                                        ? 'bg-indigo-50 text-indigo-700'
-                                        : 'hover:bg-slate-50 text-slate-700'
+                                        ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
                                     }`}
                                   >
-                                    <span className={`w-8 h-8 rounded-lg flex items-center justify-center shrink-0 transition-colors ${
-                                      isActive
-                                        ? 'bg-indigo-600 text-white'
-                                        : 'bg-slate-100 text-slate-600 group-hover:bg-indigo-50 group-hover:text-indigo-600'
-                                    }`}>
+                                    {isActive && (
+                                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
+                                    )}
+                                    <span className={`shrink-0 ${isActive ? 'text-indigo-600' : 'text-slate-400'}`}>
                                       {tab.icon}
                                     </span>
-                                    <div className="min-w-0 flex-1">
-                                      <p className={`text-xs font-semibold leading-tight truncate ${isActive ? 'text-indigo-800' : 'text-slate-800'}`}>
-                                        {tab.label}
-                                      </p>
-                                      <p className="text-[11px] text-slate-400 leading-tight truncate mt-0.5">
-                                        {tab.desc}
-                                      </p>
-                                    </div>
+                                    {!isSidebarCollapsed && (
+                                      <span className="text-[12.5px] truncate">{tab.label}</span>
+                                    )}
                                   </button>
                                 );
                               })}
                             </div>
-                          </div>
-                        </>
-                      )}
+                          </motion.div>
+                        )}
+                      </AnimatePresence>
                     </div>
                   );
                 })}
+
+                {isAdminRole && (
+                  <div className="pt-3 border-t border-slate-100 space-y-3">
+                    {adminMenuGroups.map(section => {
+                      const adminKey = `admin-${section.title}`;
+                      const isSectionCollapsed = !isSidebarCollapsed && !expandedNavGroups.has(adminKey);
+                      return (
+                        <div key={section.title} className="space-y-0.5">
+                          {!isSidebarCollapsed && (
+                            <button
+                              type="button"
+                              onClick={() => toggleNavGroup(adminKey)}
+                              aria-expanded={!isSectionCollapsed}
+                              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                            >
+                              <span className="truncate">{section.title}</span>
+                              <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isSectionCollapsed ? '-rotate-90' : ''}`} />
+                            </button>
+                          )}
+                          <AnimatePresence initial={false}>
+                            {!isSectionCollapsed && (
+                              <motion.div
+                                key={`${adminKey}-panel`}
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                                className="overflow-hidden"
+                              >
+                                <div className="space-y-0.5 pt-0.5">
+                                  {section.items.map(item => (
+                                    <button
+                                      key={item.id}
+                                      type="button"
+                                      onClick={item.onClick}
+                                      title={isSidebarCollapsed ? `${item.label} — ${item.desc}` : item.desc}
+                                      className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                                        isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                                      }`}
+                                    >
+                                      <span className="text-slate-400 shrink-0">{item.icon}</span>
+                                      {!isSidebarCollapsed && (
+                                        <span className="text-[12.5px] truncate">{item.label}</span>
+                                      )}
+                                    </button>
+                                  ))}
+                                </div>
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </nav>
+
+              {/* Back to Sections Footer */}
+              <div className="p-2.5 border-t border-slate-100 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setSelectedSection(null)}
+                  title="Back to All Sections"
+                  className={`w-full flex items-center rounded-xl text-slate-500 hover:text-slate-900 hover:bg-slate-100 text-xs font-medium transition-colors cursor-pointer ${
+                    isSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                  }`}
+                >
+                  <ArrowLeft size={15} className="shrink-0" />
+                  {!isSidebarCollapsed && <span className="truncate">All Sections</span>}
+                </button>
               </div>
+            </aside>
 
-              {/* Right: Quick 1-Click Daily Shortcuts */}
-              {quickLinks.length > 0 && (
-                <div className="flex items-center gap-1 pl-4 border-l border-slate-200 shrink-0">
-                  <span className="text-[11px] font-medium text-slate-400 mr-1 whitespace-nowrap">Quick:</span>
-                  {quickLinks.map(tab => {
-                    const isActive = activeTab === tab.id;
-                    return (
-                      <button
-                        key={'quick-' + tab.id}
-                        type="button"
-                        onClick={() => handleNavigateTab(tab.id)}
-                        className={`px-2.5 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                          isActive
-                            ? 'bg-indigo-50 text-indigo-700 font-semibold'
-                            : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                        }`}
-                      >
-                        {tab.shortLabel}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
-            </nav>
-
-            {/* Responsive Horizontal Tab Strip (Mobile & Tablet < xl) */}
-            <div className="xl:hidden h-11 bg-white border-b border-slate-200 flex items-center px-3 sm:px-4 shrink-0 overflow-x-auto custom-scrollbar gap-1">
-              {allowedTabs.map(tab => {
-                const isActive = activeTab === tab.id;
-                return (
-                  <button
-                    key={'sub-bar-' + tab.id}
-                    type="button"
-                    onClick={() => handleNavigateTab(tab.id)}
-                    className={`relative h-full px-3 flex items-center gap-1.5 text-xs font-medium whitespace-nowrap shrink-0 transition-colors cursor-pointer ${
-                      isActive
-                        ? 'text-indigo-700 font-semibold'
-                        : 'text-slate-600 hover:text-slate-900'
-                    }`}
-                  >
-                    <span className={isActive ? 'text-indigo-600' : 'text-slate-400'}>{tab.icon}</span>
-                    <span>{tab.shortLabel || tab.label}</span>
-                    {isActive && <span className="absolute bottom-0 left-2 right-2 h-[3px] bg-indigo-600 rounded-t-full" />}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Complete Mobile & Tablet Navigation Drawer (< xl) */}
+            {/* Mobile & Tablet Left Slide-Over Navigation Drawer (< lg) */}
             <AnimatePresence>
               {isMobileNavOpen && (
-                <div className="fixed inset-0 z-[250] flex flex-col justify-end xl:hidden">
+                <div className="fixed inset-0 z-[250] flex lg:hidden">
                   <motion.div
                     initial={{ opacity: 0 }}
                     animate={{ opacity: 1 }}
                     exit={{ opacity: 0 }}
                     onClick={() => setIsMobileNavOpen(false)}
-                    className="fixed inset-0 bg-slate-900/55 backdrop-blur-xs"
+                    className="fixed inset-0 bg-slate-900/30 backdrop-blur-xs"
                   />
 
-                  <motion.div
-                    initial={{ y: '100%' }}
-                    animate={{ y: 0 }}
-                    exit={{ y: '100%' }}
-                    transition={{ type: 'spring', damping: 28, stiffness: 260 }}
-                    className="relative w-full max-h-[86vh] bg-white rounded-t-2xl shadow-2xl flex flex-col overflow-hidden z-10"
+                  <motion.aside
+                    initial={{ x: '-100%' }}
+                    animate={{ x: 0 }}
+                    exit={{ x: '-100%' }}
+                    transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+                    className="relative w-72 max-w-[85vw] h-full bg-white text-slate-700 shadow-2xl flex flex-col overflow-hidden z-10 border-r border-slate-200"
                   >
-                    <div className="px-5 py-4 bg-slate-900 text-white flex items-center justify-between shrink-0">
-                      <div className="min-w-0">
-                        <h2 className="text-base font-bold text-white truncate">Navigation</h2>
-                        {selectedSection && (
-                          <p className="text-xs text-slate-300 truncate mt-0.5">
-                            {selectedSection.name} · {Number(selectedSection.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${selectedSection.gradeLevel}`}
-                          </p>
-                        )}
+                    <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+                      <div className="flex items-center gap-2 min-w-0">
+                        <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                          <GraduationCap size={17} />
+                        </span>
+                        <div className="min-w-0">
+                          <h2 className="text-sm font-bold text-slate-900 truncate">CLASS</h2>
+                          {selectedSection && (
+                            <p className="text-[11px] text-slate-500 truncate">
+                              {selectedSection.name} · {Number(selectedSection.gradeLevel) === 0 ? 'K' : `G${selectedSection.gradeLevel}`}
+                            </p>
+                          )}
+                        </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => setIsMobileNavOpen(false)}
-                        className="p-2 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer"
+                        className="p-2 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
                         aria-label="Close menu"
                       >
-                        <X size={20} />
+                        <X size={18} />
                       </button>
                     </div>
 
-                    <div className="flex-1 overflow-y-auto custom-scrollbar p-5 space-y-6 bg-slate-50/60">
+                    <div className="px-3 pt-3 shrink-0 space-y-2">
+                      <button
+                        type="button"
+                        onClick={() => { openGlobalScanner(); setIsMobileNavOpen(false); }}
+                        className="w-full flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer"
+                      >
+                        <QrCode size={15} />
+                        <span>Scan ID</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => { setSelectedSection(null); setIsMobileNavOpen(false); }}
+                        className="w-full flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 hover:bg-slate-100 text-slate-700 border border-slate-200 text-xs font-medium transition-colors cursor-pointer"
+                      >
+                        <ArrowLeft size={14} />
+                        <span>Back to All Sections</span>
+                      </button>
+                    </div>
+
+                    <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 py-3 space-y-3">
                       {[
                         ...(dashboardTab ? [{ id: 'overview', label: 'Overview', tabs: [dashboardTab] }] : []),
                         ...navGroups
                       ].map(group => {
                         if (group.tabs.length === 0) return null;
+                        const isGroupCollapsed = !expandedNavGroups.has(group.id);
                         return (
-                          <div key={group.id} className="space-y-2.5">
-                            <h3 className="text-xs font-bold text-slate-500 px-1">{group.label}</h3>
-                            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                              {group.tabs.map(t => {
-                                const isActive = activeTab === t.id;
-                                return (
-                                  <button
-                                    key={'drawer-tab-' + t.id}
-                                    type="button"
-                                    onClick={() => handleNavigateTab(t.id)}
-                                    className={`flex items-center gap-3 p-3 rounded-xl border text-left transition-colors cursor-pointer ${
-                                      isActive
-                                        ? 'bg-indigo-600 border-indigo-600 text-white shadow-sm'
-                                        : 'bg-white border-slate-200 text-slate-800 hover:border-indigo-200 hover:bg-indigo-50/30'
-                                    }`}
-                                  >
-                                    <span className={`w-9 h-9 rounded-lg flex items-center justify-center shrink-0 ${
-                                      isActive ? 'bg-white/15 text-white' : 'bg-slate-100 text-slate-600'
-                                    }`}>
-                                      {t.icon}
-                                    </span>
-                                    <div className="min-w-0 flex-1">
-                                      <p className="text-xs font-semibold truncate">{t.label}</p>
-                                      <p className={`text-[11px] truncate mt-0.5 ${isActive ? 'text-indigo-100' : 'text-slate-500'}`}>
-                                        {t.desc}
-                                      </p>
-                                    </div>
-                                    {isActive && <Check size={15} className="text-white shrink-0" />}
-                                  </button>
-                                );
-                              })}
-                            </div>
+                          <div key={group.id} className="space-y-0.5">
+                            <button
+                              type="button"
+                              onClick={() => toggleNavGroup(group.id)}
+                              aria-expanded={!isGroupCollapsed}
+                              className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                            >
+                              <span className="truncate">{group.label}</span>
+                              <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isGroupCollapsed ? '-rotate-90' : ''}`} />
+                            </button>
+                            <AnimatePresence initial={false}>
+                              {!isGroupCollapsed && (
+                                <motion.div
+                                  key={`drawer-${group.id}-panel`}
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: 'auto', opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                                  className="overflow-hidden"
+                                >
+                                  <div className="space-y-0.5 pt-0.5">
+                                    {group.tabs.map(t => {
+                                      const isActive = activeTab === t.id;
+                                      return (
+                                        <button
+                                          key={'drawer-tab-' + t.id}
+                                          type="button"
+                                          onClick={() => handleNavigateTab(t.id)}
+                                          className={`relative w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-left transition-colors cursor-pointer ${
+                                            isActive
+                                              ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                                              : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
+                                          }`}
+                                        >
+                                          {isActive && (
+                                            <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
+                                          )}
+                                          <span className={isActive ? 'text-indigo-600' : 'text-slate-400'}>{t.icon}</span>
+                                          <div className="min-w-0 flex-1">
+                                            <p className="text-xs truncate">{t.label}</p>
+                                          </div>
+                                          {isActive && <Check size={14} className="text-indigo-600 shrink-0" />}
+                                        </button>
+                                      );
+                                    })}
+                                  </div>
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
                           </div>
                         );
                       })}
 
                       {isAdminRole && (
-                        <div className="space-y-5 pt-4 border-t border-slate-200">
-                          {adminMenuGroups.map(section => (
-                            <div key={section.title} className="space-y-2.5">
-                              <h3 className="text-xs font-bold text-slate-500 px-1">{section.title}</h3>
-                              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                {section.items.map(item => (
-                                  <button
-                                    key={'drawer-admin-' + item.id}
-                                    type="button"
-                                    onClick={() => {
-                                      item.onClick();
-                                      setIsMobileNavOpen(false);
-                                    }}
-                                    className="flex items-center gap-3 p-3 rounded-xl border border-slate-200 bg-white hover:border-indigo-200 hover:bg-indigo-50/30 text-left transition-colors cursor-pointer"
-                                  >
-                                    <span className="w-8 h-8 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0">
-                                      {item.icon}
-                                    </span>
-                                    <div className="min-w-0">
-                                      <p className="text-xs font-semibold text-slate-800 truncate">{item.label}</p>
-                                      <p className="text-[11px] text-slate-500 truncate">{item.desc}</p>
-                                    </div>
-                                  </button>
-                                ))}
+                        <div className="space-y-3 pt-3 border-t border-slate-100">
+                          {adminMenuGroups.map(section => {
+                            const adminKey = `admin-${section.title}`;
+                            const isSectionCollapsed = !expandedNavGroups.has(adminKey);
+                            return (
+                              <div key={section.title} className="space-y-0.5">
+                                <button
+                                  type="button"
+                                  onClick={() => toggleNavGroup(adminKey)}
+                                  aria-expanded={!isSectionCollapsed}
+                                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                                >
+                                  <span className="truncate">{section.title}</span>
+                                  <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${isSectionCollapsed ? '-rotate-90' : ''}`} />
+                                </button>
+                                <AnimatePresence initial={false}>
+                                  {!isSectionCollapsed && (
+                                    <motion.div
+                                      key={`drawer-${adminKey}-panel`}
+                                      initial={{ height: 0, opacity: 0 }}
+                                      animate={{ height: 'auto', opacity: 1 }}
+                                      exit={{ height: 0, opacity: 0 }}
+                                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                                      className="overflow-hidden"
+                                    >
+                                      <div className="space-y-0.5 pt-0.5">
+                                        {section.items.map(item => (
+                                          <button
+                                            key={'drawer-admin-' + item.id}
+                                            type="button"
+                                            onClick={() => {
+                                              item.onClick();
+                                              setIsMobileNavOpen(false);
+                                            }}
+                                            className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 text-left transition-colors cursor-pointer"
+                                          >
+                                            <span className="text-slate-400 shrink-0">{item.icon}</span>
+                                            <span className="text-xs font-medium truncate">{item.label}</span>
+                                          </button>
+                                        ))}
+                                      </div>
+                                    </motion.div>
+                                  )}
+                                </AnimatePresence>
                               </div>
-                            </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       )}
-                    </div>
-                  </motion.div>
+                    </nav>
+                  </motion.aside>
                 </div>
               )}
             </AnimatePresence>
-          </div>
-        );
-      })()}
+
+            {/* Right Main Content Column */}
+            <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+              {/* Mobile/Tablet Compact Trigger Bar (< lg only) */}
+              <div className="lg:hidden h-12 bg-white text-slate-900 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0 print:hidden">
+                <div className="flex items-center gap-2 min-w-0">
+                  <button
+                    type="button"
+                    onClick={() => setIsMobileNavOpen(true)}
+                    className="p-2 -ml-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                    aria-label="Open menu"
+                  >
+                    <Menu size={18} />
+                  </button>
+                  <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <GraduationCap size={15} />
+                  </span>
+                  <span className="text-xs font-semibold truncate">
+                    {selectedSection ? selectedSection.name : 'CLASS'}
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => openGlobalScanner()}
+                  className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer shrink-0"
+                >
+                  <QrCode size={14} />
+                  <span>Scan ID</span>
+                </button>
+              </div>
 
       {/* Workspace Area */}
       <main className={`flex-1 overflow-auto bg-[#fcfdfe] scroll-smooth custom-scrollbar ${['gradebook', 'summary', 'individual-record', 'test-analysis', 'dashboard', 'subjects', 'enroll', 'guide', 'sf8', 'transfers', 'sf10', 'observed-values', 'pta', 'tle-dashboard', 'dtr', 'anecdotes'].includes(activeTab) ? 'p-0' : 'p-6 md:p-12'}`}>
@@ -9017,7 +9601,7 @@ export default function App() {
                 animate={{ opacity: 1, y: 0 }}
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
-                className="flex flex-col"
+                className="w-full flex flex-col"
               >
                 <TleDashboardView 
                   sections={sections}
@@ -9639,6 +10223,10 @@ export default function App() {
         </div>
         <p className="text-[9px] font-black text-slate-300 uppercase tracking-widest"> 2024 Centralized Learner Assessment & School System  Professional Edition</p>
       </footer>
+            </div>
+          </div>
+        );
+      })()}
 
       <FeedbackModal 
         isOpen={showFeedbackModal}
@@ -11692,6 +12280,11 @@ function SectionsView({
   const [showILAWLessonPlan, setShowILAWLessonPlan] = useState(false);
   const [isBannerPaying, setIsBannerPaying] = useState(false);
   const [isSettingsOpen, setIsSettingsOpen] = useState(false);
+  const [isDashSidebarCollapsed, setIsDashSidebarCollapsed] = useState(false);
+  const [expandedDashGroups, setExpandedDashGroups] = useState<Set<string>>(new Set());
+  const toggleDashGroup = (groupKey: string) => {
+    setExpandedDashGroups(prev => (prev.has(groupKey) ? new Set() : new Set([groupKey])));
+  };
   const [sectionToDelete, setSectionToDelete] = useState<Section | null>(null);
   const [isSectionEmpty, setIsSectionEmpty] = useState<boolean | null>(null);
   const [sectionToEdit, setSectionToEdit] = useState<Section | null>(null);
@@ -12720,378 +13313,746 @@ function SectionsView({
           )}
         </div>
       )}
-      <header className="h-14 bg-slate-900 text-white px-4 sm:px-6 md:px-8 flex items-center justify-between shrink-0 gap-4 relative z-50 border-b border-slate-800 print:hidden">
-        {/* Left: Brand Mark */}
-        <div className="flex items-center gap-2.5 shrink-0 min-w-0">
-          {showILAWLessonPlan && (
-            <button
-              type="button"
-              onClick={() => setShowILAWLessonPlan(false)}
-              title="Back to Institutional Dashboard"
-              aria-label="Back to Institutional Dashboard"
-              className="p-2 -ml-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-            >
-              <ArrowLeft size={18} />
-            </button>
-          )}
-          <span className="w-8 h-8 rounded-lg bg-indigo-500 text-white flex items-center justify-center shrink-0">
-            <GraduationCap size={18} />
-          </span>
-          <span className="font-bold text-base tracking-tight text-white whitespace-nowrap shrink-0">
-            CLASS Enterprise
-          </span>
-        </div>
-
-        {/* Center: Role-Aware Navigation Links */}
-        <nav className="hidden lg:flex items-center gap-1" aria-label="Portal navigation">
-          {(isMainAdmin || user?.role === 'system_admin') && !!globalSettings?.finalizationDeadline && (
-            <button
-              type="button"
-              onClick={() => setShowRequestsModal(true)}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
-            >
-              <AlertTriangle size={14} className="text-amber-400" />
-              <span>Requests{pendingRequests.length > 0 ? ` (${pendingRequests.length})` : ''}</span>
-            </button>
-          )}
-
-          {user?.role === 'system_admin' && onManageUsers && (
-            <button
-              type="button"
-              onClick={onManageUsers}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
-            >
-              <Users size={14} className="text-slate-400" />
-              <span>Users{pendingUsersCount > 0 ? ` (${pendingUsersCount})` : ''}</span>
-            </button>
-          )}
-
-          {user?.role === 'system_admin' && onManageSchools && (
-            <button
-              type="button"
-              onClick={onManageSchools}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <Building size={14} className="text-slate-400" />
-              <span>School</span>
-            </button>
-          )}
-
-          {user?.role === 'system_admin' && !!globalSettings?.finalizationDeadline && !isEntireSchoolFinalized && !isSchoolDbFinalized && (
-            <button
-              type="button"
-              onClick={handleFinalizeEntireSchool}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-emerald-300 hover:text-emerald-200 hover:bg-emerald-950/60 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <CheckCircle size={14} />
-              <span>Finalize School</span>
-            </button>
-          )}
-
-          {user?.role === 'teacher' && onShowPurchaseRequests && (
-            <button
-              type="button"
-              onClick={onShowPurchaseRequests}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-              title="Submit and track your Purchase Requests (PR) for AO / ADAS / PO approval"
-            >
-              <FileText size={14} className="text-emerald-400" />
-              <span>Purchase Requests</span>
-            </button>
-          )}
-
-          {user?.role === 'teacher' && isAnySectionAdviser && onManageUsers && (
-            <button
-              type="button"
-              onClick={onManageUsers}
-              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
-            >
-              <Users size={14} className="text-indigo-400" />
-              <span>Verify Students{pendingUsersCount > 0 ? ` (${pendingUsersCount})` : ''}</span>
-            </button>
-          )}
-
-          {user?.role === 'admin' && (
-            <>
-              {onManageUsers && (
+      <div className="flex flex-1 min-h-0 overflow-hidden print:block">
+        {/* Desktop Left Sidebar (Institutional Dashboard) */}
+        <aside
+          aria-label="Portal navigation"
+          className={`hidden lg:flex flex-col bg-white text-slate-700 border-r border-slate-200 shrink-0 transition-all duration-200 z-40 print:hidden ${
+            isDashSidebarCollapsed ? 'w-[72px]' : 'w-64'
+          }`}
+        >
+          {/* Brand & Collapse Header */}
+          <div className={`h-14 border-b border-slate-100 flex items-center shrink-0 ${isDashSidebarCollapsed ? 'justify-center px-2' : 'justify-between px-3.5'}`}>
+            {!isDashSidebarCollapsed && (
+              <div className="flex items-center gap-2 min-w-0">
+                {showILAWLessonPlan && (
+                  <button
+                    type="button"
+                    onClick={() => setShowILAWLessonPlan(false)}
+                    title="Back to Institutional Dashboard"
+                    aria-label="Back to Institutional Dashboard"
+                    className="p-1.5 -ml-1 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                  >
+                    <ArrowLeft size={16} />
+                  </button>
+                )}
                 <button
                   type="button"
-                  onClick={onManageUsers}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer tabular-nums"
+                  onClick={() => { setShowProfile(false); setShowSOA(false); setShowILAWLessonPlan(false); }}
+                  className="flex items-center gap-2 min-w-0 cursor-pointer"
                 >
-                  <Users size={14} className="text-slate-400" />
-                  <span>Users{pendingUsersCount > 0 ? ` (${pendingUsersCount})` : ''}</span>
+                  <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                    <GraduationCap size={17} />
+                  </span>
+                  <span className="font-bold text-[14px] tracking-tight text-slate-900 whitespace-nowrap truncate">
+                    CLASS Enterprise
+                  </span>
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              onClick={() => setIsDashSidebarCollapsed(prev => !prev)}
+              className="p-1.5 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+              title={isDashSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+              aria-label={isDashSidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {isDashSidebarCollapsed ? <ChevronRight size={17} /> : <ChevronLeft size={17} />}
+            </button>
+          </div>
+
+          {/* Primary CTA: Scan ID */}
+          {onScanID && (
+            <div className="px-2.5 pt-3 shrink-0">
+              <button
+                type="button"
+                onClick={onScanID}
+                title="Scan ID Card or Teacher Fingerprint"
+                className={`w-full flex items-center justify-center gap-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold transition-colors cursor-pointer ${
+                  isDashSidebarCollapsed ? 'p-2.5' : 'px-3 py-2.5'
+                }`}
+              >
+                <QrCode size={15} className="shrink-0" />
+                {!isDashSidebarCollapsed && <span>Scan ID</span>}
+              </button>
+            </div>
+          )}
+
+          {/* Role-Aware Sidebar Links */}
+          <nav className="flex-1 overflow-y-auto custom-scrollbar px-2.5 py-3 space-y-3">
+            <div className="space-y-0.5">
+              {!isDashSidebarCollapsed && (
+                <button
+                  type="button"
+                  onClick={() => toggleDashGroup('navigation')}
+                  aria-expanded={expandedDashGroups.has('navigation')}
+                  className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                >
+                  <span className="truncate">Navigation</span>
+                  <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('navigation') ? '' : '-rotate-90'}`} />
                 </button>
               )}
-              {onManageSchools && (
-                <button
-                  type="button"
-                  onClick={onManageSchools}
-                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold text-slate-200 hover:text-white hover:bg-slate-800 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+              <AnimatePresence initial={false}>
+              {(isDashSidebarCollapsed || expandedDashGroups.has('navigation')) && (
+                <motion.div
+                  key="dash-navigation-panel"
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                  className="overflow-hidden"
                 >
-                  <Building size={14} className="text-slate-400" />
-                  <span>School</span>
-                </button>
-              )}
-              <div className="relative">
-                <button
-                  type="button"
-                  onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-                  aria-expanded={isSettingsOpen}
-                  className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
-                    isSettingsOpen
-                      ? 'bg-slate-700 text-white'
-                      : 'text-slate-200 hover:text-white hover:bg-slate-800'
-                  }`}
-                >
-                  <Settings size={14} className="text-slate-400" />
-                  <span>Administration</span>
-                  <ChevronDown size={13} className={`text-slate-400 transition-transform duration-150 ${isSettingsOpen ? 'rotate-180' : ''}`} />
-                </button>
+                <div className="space-y-0.5 pt-0.5">
+                  <button
+                    type="button"
+                    onClick={() => { setShowProfile(false); setShowSOA(false); setShowILAWLessonPlan(false); }}
+                    title="Institutional Dashboard"
+                    className={`relative w-full flex items-center rounded-xl transition-colors cursor-pointer text-left ${
+                      isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                    } ${
+                      !showProfile && !showSOA && !showILAWLessonPlan
+                        ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
+                    }`}
+                  >
+                    {!showProfile && !showSOA && !showILAWLessonPlan && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
+                    )}
+                    <LayoutDashboard size={15} className={!showProfile && !showSOA && !showILAWLessonPlan ? 'text-indigo-600 shrink-0' : 'text-slate-400 shrink-0'} />
+                    {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Dashboard</span>}
+                  </button>
 
-                {isSettingsOpen && (
-                  <>
-                    <div className="fixed inset-0 z-40" onClick={() => setIsSettingsOpen(false)} />
-                    <div className="absolute right-0 mt-2 w-[440px] bg-white text-slate-900 border border-slate-200 rounded-2xl shadow-2xl p-3 z-50">
-                      <p className="px-2 pb-2 mb-2 text-[11px] font-bold text-slate-400 border-b border-slate-100">
-                        School Administration &amp; Workspace
-                      </p>
-                      <div className="grid grid-cols-2 gap-1.5">
-                        {onManageUsers && (
+                  {(isMainAdmin || user?.role === 'system_admin') && !!globalSettings?.finalizationDeadline && (
+                    <button
+                      type="button"
+                      onClick={() => setShowRequestsModal(true)}
+                      title="Unfinalize Requests"
+                      className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                        isDashSidebarCollapsed ? 'justify-center p-2.5' : 'justify-between gap-2 px-2.5 py-2'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <AlertTriangle size={15} className="text-amber-600 shrink-0" />
+                        {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Requests</span>}
+                      </span>
+                      {!isDashSidebarCollapsed && pendingRequests.length > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold tabular-nums">{pendingRequests.length}</span>
+                      )}
+                    </button>
+                  )}
+
+                  {user?.role === 'teacher' && onShowPurchaseRequests && (
+                    <button
+                      type="button"
+                      onClick={onShowPurchaseRequests}
+                      title="Submit and track your Purchase Requests (PR) for AO / ADAS / PO approval"
+                      className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                        isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                      }`}
+                    >
+                      <FileText size={15} className="text-emerald-600 shrink-0" />
+                      {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Purchase Requests</span>}
+                    </button>
+                  )}
+
+                  {user?.role === 'teacher' && isAnySectionAdviser && onManageUsers && (
+                    <button
+                      type="button"
+                      onClick={onManageUsers}
+                      title="Verify Students"
+                      className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                        isDashSidebarCollapsed ? 'justify-center p-2.5' : 'justify-between gap-2 px-2.5 py-2'
+                      }`}
+                    >
+                      <span className="flex items-center gap-2.5 min-w-0">
+                        <Users size={15} className="text-indigo-600 shrink-0" />
+                        {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Verify Students</span>}
+                      </span>
+                      {!isDashSidebarCollapsed && pendingUsersCount > 0 && (
+                        <span className="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold tabular-nums">{pendingUsersCount}</span>
+                      )}
+                    </button>
+                  )}
+
+                  {user?.role === 'system_admin' && !!globalSettings?.finalizationDeadline && !isEntireSchoolFinalized && !isSchoolDbFinalized && (
+                    <button
+                      type="button"
+                      onClick={handleFinalizeEntireSchool}
+                      title="Finalize School"
+                      className={`w-full flex items-center rounded-xl text-emerald-700 hover:bg-emerald-50 font-medium transition-colors cursor-pointer text-left ${
+                        isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                      }`}
+                    >
+                      <CheckCircle size={15} className="shrink-0" />
+                      {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Finalize School</span>}
+                    </button>
+                  )}
+                </div>
+                </motion.div>
+              )}
+              </AnimatePresence>
+            </div>
+
+            {(user?.role === 'admin' || user?.role === 'system_admin') && (
+              <div className="pt-3 border-t border-slate-100 space-y-0.5">
+                {!isDashSidebarCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => toggleDashGroup('administration')}
+                    aria-expanded={expandedDashGroups.has('administration')}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <span className="truncate">Administration</span>
+                    <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('administration') ? '' : '-rotate-90'}`} />
+                  </button>
+                )}
+                <AnimatePresence initial={false}>
+                {(isDashSidebarCollapsed || expandedDashGroups.has('administration')) && (
+                  <motion.div
+                    key="dash-administration-panel"
+                    initial={{ height: 0, opacity: 0 }}
+                    animate={{ height: 'auto', opacity: 1 }}
+                    exit={{ height: 0, opacity: 0 }}
+                    transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                    className="overflow-hidden"
+                  >
+                  <div className="space-y-0.5 pt-0.5">
+                    {onManageUsers && (
+                      <button
+                        type="button"
+                        onClick={onManageUsers}
+                        title="Manage Users"
+                        className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                          isDashSidebarCollapsed ? 'justify-center p-2.5' : 'justify-between gap-2 px-2.5 py-2'
+                        }`}
+                      >
+                        <span className="flex items-center gap-2.5 min-w-0">
+                          <Users size={15} className="text-slate-400 shrink-0" />
+                          {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Manage Users</span>}
+                        </span>
+                        {!isDashSidebarCollapsed && pendingUsersCount > 0 && (
+                          <span className="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold tabular-nums">{pendingUsersCount}</span>
+                        )}
+                      </button>
+                    )}
+                    {onManageSchools && (
+                      <button
+                        type="button"
+                        onClick={onManageSchools}
+                        title="Manage School"
+                        className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                          isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                        }`}
+                      >
+                        <Building size={15} className="text-slate-400 shrink-0" />
+                        {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Manage School</span>}
+                      </button>
+                    )}
+                    {user?.role === 'admin' && onManageSchoolYears && (
+                      <button
+                        type="button"
+                        onClick={onManageSchoolYears}
+                        title="School Year"
+                        className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                          isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                        }`}
+                      >
+                        <Calendar size={15} className="text-slate-400 shrink-0" />
+                        {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">School Year</span>}
+                      </button>
+                    )}
+                    {user?.role === 'admin' && onManageCalendar && (
+                      <button
+                        type="button"
+                        onClick={onManageCalendar}
+                        title="School Calendar"
+                        className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                          isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                        }`}
+                      >
+                        <Calendar size={15} className="text-slate-400 shrink-0" />
+                        {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">School Calendar</span>}
+                      </button>
+                    )}
+                    {user?.role === 'admin' && onShowFeedbackDashboard && (
+                      <button
+                        type="button"
+                        onClick={onShowFeedbackDashboard}
+                        title="Feedback Dashboard"
+                        className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                          isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                        }`}
+                      >
+                        <Sparkles size={15} className="text-slate-400 shrink-0" />
+                        {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Feedback Dashboard</span>}
+                      </button>
+                    )}
+                    {user?.role === 'admin' && onOpenThemeModal && (
+                      <button
+                        type="button"
+                        onClick={onOpenThemeModal}
+                        title="Appearance & Themes"
+                        className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                          isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                        }`}
+                      >
+                        <Palette size={15} className="text-slate-400 shrink-0" />
+                        {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Themes</span>}
+                      </button>
+                    )}
+                  </div>
+                  </motion.div>
+                )}
+                </AnimatePresence>
+              </div>
+            )}
+            {/* Operations & Finance (Institutional Dashboard) */}
+            {(onShowMOOE || onShowMOOEApprovals || onShowPurchaseRequests || onShowAdminTasks || onShowFinancialStatement || onSetActiveTab) && (
+              <div className="pt-3 border-t border-slate-100 space-y-0.5">
+                {!isDashSidebarCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => toggleDashGroup('operations')}
+                    aria-expanded={expandedDashGroups.has('operations')}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <span className="truncate">Operations & Finance</span>
+                    <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('operations') ? '' : '-rotate-90'}`} />
+                  </button>
+                )}
+                <AnimatePresence initial={false}>
+                  {(isDashSidebarCollapsed || expandedDashGroups.has('operations')) && (
+                    <motion.div
+                      key="dash-operations-panel"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-0.5 pt-0.5">
+                        {onSetActiveTab && (
                           <button
                             type="button"
-                            onClick={() => { onManageUsers(); setIsSettingsOpen(false); }}
-                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                            onClick={() => onSetActiveTab('dtr')}
+                            title="Daily Time Record"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
                           >
-                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Users size={14} /></span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">Manage Users</p>
-                              <p className="text-[11px] text-slate-400 truncate tabular-nums">{pendingUsersCount > 0 ? `${pendingUsersCount} pending` : 'Roles & access'}</p>
-                            </div>
+                            <Clock size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Daily Time Record</span>}
                           </button>
                         )}
-                        {onManageSchools && (
+                        {onSetActiveTab && (user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin' || (mapUserRoleToAralRole && mapUserRoleToAralRole(user?.role, user?.email) === 'ARAL Coordinator')) && (
                           <button
                             type="button"
-                            onClick={() => { onManageSchools(); setIsSettingsOpen(false); }}
-                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                            onClick={() => onSetActiveTab('aral')}
+                            title="ARAL Program"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
                           >
-                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Building size={14} /></span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">Manage School</p>
-                              <p className="text-[11px] text-slate-400 truncate">Profile &amp; heads</p>
-                            </div>
+                            <GraduationCap size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">ARAL Program</span>}
                           </button>
                         )}
-                        {onManageSchoolYears && (
+                        {onSetActiveTab && (user?.role === 'admin' || user?.role === 'system_admin' || (user?.role === 'teacher' && hasAssignedSubjects)) && (
                           <button
                             type="button"
-                            onClick={() => { onManageSchoolYears(); setIsSettingsOpen(false); }}
-                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                            onClick={() => onSetActiveTab('tle-dashboard')}
+                            title="TLE Dashboard"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
                           >
-                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Calendar size={14} /></span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">School Year</p>
-                              <p className="text-[11px] text-slate-400 truncate">Terms &amp; locking</p>
-                            </div>
+                            <BookOpen size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">TLE Dashboard</span>}
                           </button>
                         )}
-                        {onManageCalendar && (
+                        {onSetActiveTab && user?.role === 'system_admin' && (
                           <button
                             type="button"
-                            onClick={() => { onManageCalendar(); setIsSettingsOpen(false); }}
-                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                            onClick={() => onSetActiveTab('subjects')}
+                            title="Global Subjects"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
                           >
-                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Calendar size={14} /></span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">School Calendar</p>
-                              <p className="text-[11px] text-slate-400 truncate">Days &amp; vacations</p>
-                            </div>
+                            <BookOpen size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Global Subjects</span>}
                           </button>
                         )}
-                        {onShowFeedbackDashboard && (
+                        {onShowMOOE && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer) && (
                           <button
                             type="button"
-                            onClick={() => { onShowFeedbackDashboard(); setIsSettingsOpen(false); }}
-                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                            onClick={onShowMOOE}
+                            title="MOOE & Liquidation"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
                           >
-                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Sparkles size={14} /></span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">Feedback</p>
-                              <p className="text-[11px] text-slate-400 truncate">Dashboard &amp; logs</p>
-                            </div>
+                            <Landmark size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">MOOE & Liquidation</span>}
                           </button>
                         )}
-                        {onOpenThemeModal && (
+                        {onShowMOOEApprovals && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer) && (
                           <button
                             type="button"
-                            onClick={() => { onOpenThemeModal(); setIsSettingsOpen(false); }}
-                            className="flex items-start gap-2.5 p-2.5 rounded-xl hover:bg-slate-50 transition-colors text-left cursor-pointer"
+                            onClick={onShowMOOEApprovals}
+                            title="MOOE Approvals"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
                           >
-                            <span className="w-7 h-7 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"><Palette size={14} /></span>
-                            <div className="min-w-0">
-                              <p className="text-xs font-semibold text-slate-800 truncate">Themes</p>
-                              <p className="text-[11px] text-slate-400 truncate">Appearance setup</p>
-                            </div>
+                            <ClipboardCheck size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">MOOE Approvals</span>}
+                          </button>
+                        )}
+                        {onShowAdminTasks && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAdminTaskManager || isAssignedFinanceEditor) && (
+                          <button
+                            type="button"
+                            onClick={onShowAdminTasks}
+                            title="Admin Tasks"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
+                          >
+                            <ClipboardList size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Admin Tasks</span>}
+                          </button>
+                        )}
+                        {onShowFinancialStatement && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher) && (
+                          <button
+                            type="button"
+                            onClick={onShowFinancialStatement}
+                            title="School Financial (PTA)"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
+                          >
+                            <CreditCard size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">School Financial (PTA)</span>}
                           </button>
                         )}
                       </div>
-                    </div>
-                  </>
-                )}
+                    </motion.div>
+                  )}
+                </AnimatePresence>
               </div>
-            </>
-          )}
-        </nav>
+            )}
 
-        {/* Right: Mobile Menu + Scan ID + Account + Logout */}
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="relative lg:hidden">
+            {/* Reports & Directory (Institutional Dashboard) */}
+            {((onShowSF4 && (user?.role === 'system_admin' || user?.role === 'school_head')) ||
+              (onShowSF7 && (user?.role === 'system_admin' || user?.role === 'admin')) ||
+              (onManageStudentList && (user?.role === 'admin' || user?.role === 'system_admin'))) && (
+              <div className="pt-3 border-t border-slate-100 space-y-0.5">
+                {!isDashSidebarCollapsed && (
+                  <button
+                    type="button"
+                    onClick={() => toggleDashGroup('reports')}
+                    aria-expanded={expandedDashGroups.has('reports')}
+                    className="w-full flex items-center justify-between px-2.5 py-1.5 rounded-lg text-[10px] font-semibold uppercase tracking-wider text-slate-400 hover:text-slate-700 hover:bg-slate-50 transition-colors cursor-pointer"
+                  >
+                    <span className="truncate">Reports & Directory</span>
+                    <ChevronDown size={13} className={`shrink-0 text-slate-400 transition-transform duration-200 ease-out ${expandedDashGroups.has('reports') ? '' : '-rotate-90'}`} />
+                  </button>
+                )}
+                <AnimatePresence initial={false}>
+                  {(isDashSidebarCollapsed || expandedDashGroups.has('reports')) && (
+                    <motion.div
+                      key="dash-reports-panel"
+                      initial={{ height: 0, opacity: 0 }}
+                      animate={{ height: 'auto', opacity: 1 }}
+                      exit={{ height: 0, opacity: 0 }}
+                      transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+                      className="overflow-hidden"
+                    >
+                      <div className="space-y-0.5 pt-0.5">
+                        {onShowSF4 && (user?.role === 'system_admin' || user?.role === 'school_head') && (
+                          <button
+                            type="button"
+                            onClick={onShowSF4}
+                            title="School Form 4 (SF4)"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
+                          >
+                            <FileText size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">School Form 4 (SF4)</span>}
+                          </button>
+                        )}
+                        {onShowSF7 && (user?.role === 'system_admin' || user?.role === 'admin') && (
+                          <button
+                            type="button"
+                            onClick={onShowSF7}
+                            title="School Form 7 (SF7)"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
+                          >
+                            <FileText size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">School Form 7 (SF7)</span>}
+                          </button>
+                        )}
+                        {onManageStudentList && (user?.role === 'admin' || user?.role === 'system_admin') && (
+                          <button
+                            type="button"
+                            onClick={onManageStudentList}
+                            title="Student Directory"
+                            className={`w-full flex items-center rounded-xl text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium transition-colors cursor-pointer text-left ${
+                              isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+                            }`}
+                          >
+                            <Users size={15} className="text-slate-400 shrink-0" />
+                            {!isDashSidebarCollapsed && <span className="text-[12.5px] truncate">Student Directory</span>}
+                          </button>
+                        )}
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
+          </nav>
+
+          {/* Bottom Account & Sign Out */}
+          <div className="border-t border-slate-100 p-2.5 space-y-1 shrink-0">
             <button
               type="button"
-              onClick={() => setIsSettingsOpen(!isSettingsOpen)}
-              className="inline-flex items-center gap-1.5 px-2.5 py-2 rounded-lg border border-slate-700 bg-slate-800 hover:bg-slate-700 text-slate-100 text-xs font-semibold transition-colors cursor-pointer"
-              aria-label="Open menu"
+              onClick={() => setShowProfile(!showProfile)}
+              title={user?.displayName || 'My Profile'}
+              className={`w-full flex items-center rounded-xl transition-colors cursor-pointer text-left ${
+                isDashSidebarCollapsed ? 'justify-center p-2' : 'gap-2.5 px-2 py-2'
+              } ${showProfile ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'}`}
             >
-              <Menu size={16} />
-              <span className="hidden sm:inline">Menu</span>
+              <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                <User size={15} />
+              </div>
+              {!isDashSidebarCollapsed && (
+                <div className="min-w-0 flex-1">
+                  <p className="text-xs font-semibold text-slate-900 leading-tight truncate">{user?.displayName}</p>
+                  <p className="text-[10.5px] text-slate-500 leading-tight truncate capitalize">{user?.role?.replace('_', ' ')}</p>
+                </div>
+              )}
             </button>
+            <button
+              type="button"
+              onClick={onLogout}
+              title="Sign Out"
+              aria-label="Sign Out"
+              className={`w-full flex items-center rounded-xl text-slate-500 hover:text-rose-600 hover:bg-rose-50 text-xs font-medium transition-colors cursor-pointer ${
+                isDashSidebarCollapsed ? 'justify-center p-2.5' : 'gap-2.5 px-2.5 py-2'
+              }`}
+            >
+              <LogOut size={15} className="shrink-0" />
+              {!isDashSidebarCollapsed && <span>Sign Out</span>}
+            </button>
+          </div>
+        </aside>
 
-            {isSettingsOpen && (
-              <>
-                <div className="fixed inset-0 z-40" onClick={() => setIsSettingsOpen(false)} />
-                <div className="absolute right-0 mt-2 w-64 bg-white text-slate-900 border border-slate-200 rounded-xl shadow-2xl p-1.5 z-50 space-y-0.5">
+        {/* Mobile Left Slide-Over Drawer (Institutional Dashboard < lg) */}
+        <AnimatePresence>
+          {isSettingsOpen && (
+            <div className="fixed inset-0 z-[250] flex lg:hidden print:hidden">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setIsSettingsOpen(false)}
+                className="fixed inset-0 bg-slate-900/30 backdrop-blur-xs"
+              />
+              <motion.aside
+                initial={{ x: '-100%' }}
+                animate={{ x: 0 }}
+                exit={{ x: '-100%' }}
+                transition={{ type: 'spring', damping: 30, stiffness: 300 }}
+                className="relative w-72 max-w-[85vw] h-full bg-white text-slate-700 shadow-2xl flex flex-col overflow-hidden z-10 border-r border-slate-200"
+              >
+                <div className="px-4 py-3.5 border-b border-slate-100 flex items-center justify-between shrink-0">
+                  <div className="flex items-center gap-2 min-w-0">
+                    <span className="w-8 h-8 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                      <GraduationCap size={17} />
+                    </span>
+                    <span className="font-bold text-sm text-slate-900 truncate">CLASS Enterprise</span>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() => setIsSettingsOpen(false)}
+                    className="p-2 rounded-lg text-slate-400 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer"
+                    aria-label="Close menu"
+                  >
+                    <X size={18} />
+                  </button>
+                </div>
+
+                <nav className="flex-1 overflow-y-auto custom-scrollbar px-3 py-3 space-y-0.5">
+                  <button
+                    type="button"
+                    onClick={() => { setShowProfile(false); setShowSOA(false); setShowILAWLessonPlan(false); setIsSettingsOpen(false); }}
+                    className={`relative w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs transition-colors cursor-pointer ${
+                      !showProfile && !showSOA && !showILAWLessonPlan
+                        ? 'bg-indigo-50 text-indigo-700 font-semibold'
+                        : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900 font-medium'
+                    }`}
+                  >
+                    {!showProfile && !showSOA && !showILAWLessonPlan && (
+                      <span className="absolute left-0 top-1.5 bottom-1.5 w-[3px] rounded-r-full bg-indigo-600" aria-hidden="true" />
+                    )}
+                    <LayoutDashboard size={15} className={!showProfile && !showSOA && !showILAWLessonPlan ? 'text-indigo-600' : 'text-slate-400'} /> Dashboard
+                  </button>
+                  {onScanID && (
+                    <button
+                      type="button"
+                      onClick={() => { onScanID(); setIsSettingsOpen(false); }}
+                      className="w-full flex items-center justify-center gap-2 px-2.5 py-2.5 rounded-xl text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white transition-colors cursor-pointer my-1.5"
+                    >
+                      <QrCode size={15} /> Scan ID
+                    </button>
+                  )}
                   {(isMainAdmin || user?.role === 'system_admin') && !!globalSettings?.finalizationDeadline && (
                     <button
                       type="button"
                       onClick={() => { setShowRequestsModal(true); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <span className="flex items-center gap-2"><AlertTriangle size={14} className="text-amber-500" /> Unfinalize Requests</span>
-                      {pendingRequests.length > 0 && <span className="text-rose-600 font-semibold tabular-nums">{pendingRequests.length}</span>}
+                      <span className="flex items-center gap-2.5"><AlertTriangle size={15} className="text-amber-600" /> Unfinalize Requests</span>
+                      {pendingRequests.length > 0 && <span className="px-1.5 py-0.5 rounded-md bg-amber-50 text-amber-700 text-[10px] font-bold tabular-nums">{pendingRequests.length}</span>}
                     </button>
                   )}
                   {user?.role === 'teacher' && onShowPurchaseRequests && (
                     <button
                       type="button"
                       onClick={() => { onShowPurchaseRequests(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <FileText size={14} className="text-emerald-600" /> Purchase Requests
+                      <FileText size={15} className="text-emerald-600" /> Purchase Requests
                     </button>
                   )}
                   {((user?.role === 'admin' || user?.role === 'system_admin') || (user?.role === 'teacher' && isAnySectionAdviser)) && onManageUsers && (
                     <button
                       type="button"
                       onClick={() => { onManageUsers(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center justify-between px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center justify-between px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <span className="flex items-center gap-2"><Users size={14} className="text-slate-400" /> {user?.role === 'teacher' ? 'Verify Students' : 'Manage Users'}</span>
-                      {pendingUsersCount > 0 && <span className="text-rose-600 font-semibold tabular-nums">{pendingUsersCount}</span>}
+                      <span className="flex items-center gap-2.5"><Users size={15} className={user?.role === 'teacher' ? 'text-indigo-600' : 'text-slate-400'} /> {user?.role === 'teacher' ? 'Verify Students' : 'Manage Users'}</span>
+                      {pendingUsersCount > 0 && <span className="px-1.5 py-0.5 rounded-md bg-rose-50 text-rose-600 text-[10px] font-bold tabular-nums">{pendingUsersCount}</span>}
                     </button>
                   )}
                   {(user?.role === 'admin' || user?.role === 'system_admin') && onManageSchools && (
                     <button
                       type="button"
                       onClick={() => { onManageSchools(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <Building size={14} className="text-slate-400" /> Manage School
+                      <Building size={15} className="text-slate-400" /> Manage School
                     </button>
                   )}
                   {user?.role === 'admin' && onManageSchoolYears && (
                     <button
                       type="button"
                       onClick={() => { onManageSchoolYears(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <Calendar size={14} className="text-slate-400" /> School Year
+                      <Calendar size={15} className="text-slate-400" /> School Year
                     </button>
                   )}
                   {user?.role === 'admin' && onManageCalendar && (
                     <button
                       type="button"
                       onClick={() => { onManageCalendar(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <Calendar size={14} className="text-slate-400" /> School Calendar
+                      <Calendar size={15} className="text-slate-400" /> School Calendar
                     </button>
                   )}
                   {user?.role === 'system_admin' && !!globalSettings?.finalizationDeadline && !isEntireSchoolFinalized && !isSchoolDbFinalized && (
                     <button
                       type="button"
                       onClick={() => { handleFinalizeEntireSchool(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-emerald-700 hover:bg-emerald-50 cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs font-medium text-emerald-700 hover:bg-emerald-50 transition-colors cursor-pointer"
                     >
-                      <CheckCircle size={14} /> Finalize Entire School
+                      <CheckCircle size={15} /> Finalize Entire School
                     </button>
                   )}
                   {user?.role === 'admin' && onShowFeedbackDashboard && (
                     <button
                       type="button"
                       onClick={() => { onShowFeedbackDashboard(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <Sparkles size={14} className="text-slate-400" /> Feedback Dashboard
+                      <Sparkles size={15} className="text-slate-400" /> Feedback Dashboard
                     </button>
                   )}
                   {user?.role === 'admin' && onOpenThemeModal && (
                     <button
                       type="button"
                       onClick={() => { onOpenThemeModal(); setIsSettingsOpen(false); }}
-                      className="w-full flex items-center gap-2 px-3 py-2 rounded-lg text-xs font-medium text-slate-700 hover:bg-slate-50 cursor-pointer"
+                      className="w-full flex items-center gap-2.5 px-2.5 py-2.5 rounded-xl text-xs font-medium text-slate-600 hover:bg-slate-50 hover:text-slate-900 transition-colors cursor-pointer"
                     >
-                      <Palette size={14} className="text-slate-400" /> Appearance &amp; Themes
+                      <Palette size={15} className="text-slate-400" /> Appearance &amp; Themes
                     </button>
                   )}
+                </nav>
+
+                <div className="border-t border-slate-100 p-3 space-y-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => { setShowProfile(true); setIsSettingsOpen(false); }}
+                    className={`w-full flex items-center gap-2.5 px-2 py-2 rounded-xl text-left transition-colors cursor-pointer ${
+                      showProfile ? 'bg-indigo-50 text-indigo-700' : 'hover:bg-slate-50 text-slate-700'
+                    }`}
+                  >
+                    <div className="w-8 h-8 rounded-lg bg-slate-100 border border-slate-200 text-slate-600 flex items-center justify-center shrink-0">
+                      <User size={15} />
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-semibold text-slate-900 truncate">{user?.displayName}</p>
+                      <p className="text-[10.5px] text-slate-500 truncate capitalize">{user?.role?.replace('_', ' ')}</p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={onLogout}
+                    className="w-full flex items-center gap-2.5 px-2.5 py-2 rounded-xl text-xs font-medium text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                  >
+                    <LogOut size={15} /> Sign Out
+                  </button>
                 </div>
-              </>
+              </motion.aside>
+            </div>
+          )}
+        </AnimatePresence>
+
+        {/* Right Main Content Column */}
+        <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
+          {/* Mobile/Tablet Compact Trigger Bar (< lg only) */}
+          <div className="lg:hidden h-12 bg-white text-slate-900 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0 print:hidden">
+            <div className="flex items-center gap-2 min-w-0">
+              <button
+                type="button"
+                onClick={() => setIsSettingsOpen(true)}
+                className="p-2 -ml-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                aria-label="Open menu"
+              >
+                <Menu size={18} />
+              </button>
+              <span className="w-7 h-7 rounded-lg bg-indigo-600 text-white flex items-center justify-center shrink-0">
+                <GraduationCap size={15} />
+              </span>
+              <span className="text-xs font-semibold truncate">CLASS Enterprise</span>
+            </div>
+            {onScanID && (
+              <button
+                type="button"
+                onClick={onScanID}
+                className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+              >
+                <QrCode size={14} />
+                <span>Scan ID</span>
+              </button>
             )}
           </div>
-
-          {onScanID && (
-            <button
-              type="button"
-              onClick={onScanID}
-              className="inline-flex items-center gap-1.5 bg-indigo-500 hover:bg-indigo-400 text-white font-semibold text-xs px-3.5 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-            >
-              <QrCode size={15} />
-              <span>Scan ID</span>
-            </button>
-          )}
-
-          <span className="h-5 w-px bg-slate-700 shrink-0 hidden sm:block" aria-hidden="true" />
-
-          <button
-            type="button"
-            onClick={() => setShowProfile(!showProfile)}
-            className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-            title={user?.displayName || 'Profile'}
-          >
-            <div className="w-8 h-8 rounded-lg bg-slate-800 border border-slate-700 text-slate-200 flex items-center justify-center shrink-0">
-              <User size={16} />
-            </div>
-            <div className="hidden md:flex flex-col items-start max-w-[140px]">
-              <span className="text-xs font-semibold text-white leading-tight truncate w-full">
-                {user?.displayName}
-              </span>
-              <span className="text-[11px] text-slate-400 leading-tight truncate w-full capitalize">
-                {user?.role?.replace('_', ' ')}
-              </span>
-            </div>
-          </button>
-
-          <button
-            type="button"
-            onClick={onLogout}
-            className="p-2 rounded-lg text-slate-400 hover:text-rose-400 hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
-            title="Sign Out"
-            aria-label="Sign Out"
-          >
-            <LogOut size={18} />
-          </button>
-        </div>
-      </header>
 
       <main className={`flex-1 overflow-y-auto print:overflow-hidden print:h-auto print:block print:p-0 ${showILAWLessonPlan ? 'p-0 pt-0' : 'p-12'} custom-scrollbar`}>
         <div className={showILAWLessonPlan ? 'w-full min-w-0' : 'max-w-full 2xl:max-w-[1600px] w-full mx-auto space-y-12'}>
@@ -14614,6 +15575,8 @@ function SectionsView({
           )}
         </div>
       </main>
+        </div>
+      </div>
 
       <AnimatePresence>
         {/* Behavioral Records PopUp Read & Open */}
@@ -22485,7 +23448,7 @@ function GradebookView({
   }, [selectedSection?.schoolId, selectedSection?.headOfSchool]);
 
   const [showActivityModal, setShowActivityModal] = useState(false);
-  const [showActivityLegend, setShowActivityLegend] = useState(true);
+  const [showActivityLegend, setShowActivityLegend] = useState(false);
   const [confirmFinalizeConfig, setConfirmFinalizeConfig] = useState<{ subjectId: string, term: number, finalize: boolean } | null>(null);
 
   const [localGrades, setLocalGrades] = useState<Record<string, Record<string, Record<number, any>>>>({});
@@ -24026,9 +24989,9 @@ function GradebookView({
   }
 
   return (
-    <div className="flex flex-col bg-slate-50 dark:bg-slate-950 min-h-screen">
-      <div className="bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
-        <div className="px-6 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
+    <div className="w-full flex flex-col bg-slate-50 dark:bg-slate-950 min-h-screen">
+      <div className="w-full bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
+        <div className="w-full px-4 sm:px-6 lg:px-8 py-4 flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
           <div className="flex items-center gap-4 w-full md:w-auto">
             <div className="w-10 h-10 bg-indigo-50 dark:bg-indigo-900/30 text-indigo-600 rounded-lg flex items-center justify-center shrink-0">
                <TableIcon size={20} />
@@ -24111,9 +25074,9 @@ function GradebookView({
 
       {/* Sticky Grade Actions Header
           Keeps Save / Finalize controls visible while the gradebook is scrolled. */}
-      <div className="sticky top-0 z-40 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm py-3">
+      <div className="w-full sticky top-0 z-40 bg-slate-50/95 dark:bg-slate-950/95 backdrop-blur-md border-b border-slate-200 dark:border-slate-800 shadow-sm py-3">
       {isSubjectTermFinalized ? (
-        <div className="mx-6">
+        <div className="px-4 sm:px-6 lg:px-8">
           <div className="p-3 border border-emerald-200 bg-emerald-50 dark:bg-emerald-950/30 dark:border-emerald-800 text-emerald-900 dark:text-emerald-200 rounded-lg flex items-center justify-between text-xs">
             <div className="flex items-center gap-3">
               <CheckCircle size={26} className="text-emerald-600" />
@@ -24133,8 +25096,8 @@ function GradebookView({
           </div>
         </div>
       ) : (
-        <div className="mx-6 flex items-center justify-between gap-4">
-           <div className={`p-3 rounded-lg border flex items-center gap-3 text-xs w-full max-w-lg ${
+        <div className="px-4 sm:px-6 lg:px-8 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+           <div className={`p-3 rounded-lg border flex items-center gap-3 text-xs flex-1 min-w-0 ${
              hasUnsavedChanges 
                ? 'bg-amber-50 border-amber-200 text-amber-800' 
                : 'bg-white border-slate-200 text-slate-500'
@@ -24180,7 +25143,7 @@ function GradebookView({
         </div>
       )}
       {releaseNotice && (
-        <div className="mx-6 mt-2">
+        <div className="px-4 sm:px-6 lg:px-8 mt-2">
           <div
             className={`px-3 py-2 rounded-lg border flex items-center justify-between gap-3 text-xs ${
               releaseNotice.type === 'success'
@@ -24212,7 +25175,7 @@ function GradebookView({
       </div>
 
       {/* Main Table Container */}
-      <div className="px-6 py-6">
+      <div className="w-full px-4 sm:px-6 lg:px-8 py-6">
         {isTermLocked ? (
            <div className="p-8 bg-slate-50 border border-slate-200 rounded-xl flex flex-col items-center justify-center gap-3 text-slate-500">
              <Lock size={24} />
@@ -24222,7 +25185,19 @@ function GradebookView({
         <>
         {/* Active Activities & Topics Overview Legend */}
         <div className="mb-6 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-lg p-4">
-          <div className="flex items-center justify-between">
+          <div
+            onClick={() => setShowActivityLegend(prev => !prev)}
+            role="button"
+            tabIndex={0}
+            aria-expanded={showActivityLegend}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                setShowActivityLegend(prev => !prev);
+              }
+            }}
+            className="flex items-center justify-between cursor-pointer select-none"
+          >
             <div className="flex items-center gap-3">
               <BookOpen size={16} className="text-slate-400" />
               <div>
@@ -24233,22 +25208,40 @@ function GradebookView({
             </div>
             <div className="flex items-center gap-2">
               <button 
-                onClick={() => setShowActivityModal(true)}
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowActivityModal(true);
+                }}
                 className="text-xs font-medium text-indigo-600 dark:text-indigo-500 hover:underline flex items-center gap-1 cursor-pointer px-2 py-1"
               >
                 <Edit size={12} />
                 Edit Configurations
               </button>
               <button 
-                onClick={() => setShowActivityLegend(!showActivityLegend)} 
-                className="text-xs text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200 transition-colors px-2 py-1 cursor-pointer"
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  setShowActivityLegend(prev => !prev);
+                }} 
+                className="text-xs text-slate-500 dark:text-slate-400 font-medium hover:text-slate-800 dark:hover:text-slate-200 transition-colors px-2 py-1 cursor-pointer flex items-center gap-1"
               >
-                {showActivityLegend ? "Hide" : "Show Details"}
+                <span>{showActivityLegend ? "Hide" : "Show Details"}</span>
+                <ChevronDown size={14} className={`transition-transform duration-200 ease-out ${showActivityLegend ? 'rotate-180' : ''}`} />
               </button>
             </div>
           </div>
 
+          <AnimatePresence initial={false}>
           {showActivityLegend && (
+            <motion.div
+              key="activity-legend-panel"
+              initial={{ height: 0, opacity: 0 }}
+              animate={{ height: 'auto', opacity: 1 }}
+              exit={{ height: 0, opacity: 0 }}
+              transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
+              className="overflow-hidden"
+            >
             <div className="mt-4 grid grid-cols-1 md:grid-cols-3 gap-6 pt-4 border-t border-slate-100 dark:border-slate-800 text-xs">
               <div>
                 <h4 className="font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-2">
@@ -24334,11 +25327,13 @@ function GradebookView({
                 </div>
               </div>
             </div>
+            </motion.div>
           )}
+          </AnimatePresence>
         </div>
 
-        <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm">
-          <div className="relative">
+        <div className="w-full bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-sm overflow-hidden">
+          <div className="relative w-full overflow-auto max-h-[calc(100vh-220px)] min-h-[360px] custom-scrollbar">
             <table ref={eClassTableRef} className={`w-full border-collapse text-xs border border-slate-200 dark:border-slate-800 ${recordConfig.isGmrc ? (showReleaseCol ? 'min-w-[2760px]' : 'min-w-[2650px]') : (showReleaseCol ? 'min-w-[1910px]' : 'min-w-[1800px]')}`}>
                <thead className="sticky top-0 z-30 bg-white dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800">
                  {/* Visual Header Grouping */}
@@ -24628,7 +25623,7 @@ function GradebookView({
         )}
 
         {/* MPS Summary Section */}
-        <section className="mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 pb-12">
+        <section className="w-full mt-8 grid grid-cols-1 md:grid-cols-3 gap-6 pb-12">
           {[
             { label: 'Male', stats: mpsMale, color: 'emerald', icon: <Mars size={16} /> },
             { label: 'Female', stats: mpsFemale, color: 'blue', icon: <Venus size={16} /> },
