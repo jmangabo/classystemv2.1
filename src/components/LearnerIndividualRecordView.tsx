@@ -12,7 +12,6 @@ import {
   X
 } from 'lucide-react';
 import jsPDF from 'jspdf';
-import html2canvas from 'html2canvas-pro';
 import { collection, query, where } from 'firebase/firestore';
 import { db, safeGetDocs as getDocs } from '../firebase';
 import {
@@ -28,6 +27,7 @@ import {
 import { formatStudentName, isTleSubject } from '../utils';
 import { getSubjectRecordConfig, getComponentItemInfo } from '../lib/calculations';
 import { DEPED_LOGO_DATA_URI, DEPED_SEAL_DATA_URI } from './ClassRecordReportModal';
+import { drawLearnerRecordPage, loadPdfImageAsset } from '../lib/learnerRecordPdf';
 
 interface LearnerIndividualRecordViewProps {
   students: Student[];
@@ -995,7 +995,6 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
   getDescriptiveRemark,
 }) => {
   const recordRef = useRef<HTMLDivElement>(null);
-  const batchStageRef = useRef<HTMLDivElement>(null);
   const batchCancelRef = useRef(false);
 
   const [isExportingPdf, setIsExportingPdf] = useState(false);
@@ -1003,7 +1002,6 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
   const [batchProgress, setBatchProgress] = useState<{ current: number; total: number } | null>(
     null
   );
-  const [batchStudent, setBatchStudent] = useState<Student | null>(null);
   const [exportNotice, setExportNotice] = useState<{
     type: 'success' | 'error';
     text: string;
@@ -1244,29 +1242,6 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
     getDescriptiveRemark,
   ]);
 
-  const batchRecordData = useMemo<ComputedLearnerRecord | null>(() => {
-    if (!batchStudent) return null;
-    return buildLearnerRecordData(
-      batchStudent,
-      selectedSubject,
-      localTerm,
-      refTermData,
-      wwIndices,
-      ptIndices,
-      calculateGrade,
-      getDescriptiveRemark
-    );
-  }, [
-    batchStudent,
-    selectedSubject,
-    localTerm,
-    refTermData,
-    wwIndices,
-    ptIndices,
-    calculateGrade,
-    getDescriptiveRemark,
-  ]);
-
   const teacherDisplayName = useMemo(() => {
     const email = (
       selectedSubject?.teacherEmail ||
@@ -1310,49 +1285,35 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
     DEPED_LOGO_DATA_URI;
   const schoolYearDisplay = selectedSection?.schoolYear || '';
 
-  const addCanvasPageToPdf = (
-    pdf: jsPDF,
-    canvas: HTMLCanvasElement,
-    isFirstPage: boolean,
-    useJpeg: boolean
-  ) => {
-    if (!isFirstPage) {
-      pdf.addPage('a4', 'landscape');
-    }
-    const pageWidth = pdf.internal.pageSize.getWidth();
-    const pageHeight = pdf.internal.pageSize.getHeight();
-    const margin = 10;
-    const maxW = pageWidth - margin * 2;
-    const maxH = pageHeight - margin * 2;
-    const ratio = Math.min(maxW / canvas.width, maxH / canvas.height);
-    const imgW = canvas.width * ratio;
-    const imgH = canvas.height * ratio;
-    const x = (pageWidth - imgW) / 2;
-    const y = (pageHeight - imgH) / 2;
-
-    if (useJpeg) {
-      pdf.addImage(canvas.toDataURL('image/jpeg', 0.92), 'JPEG', x, y, imgW, imgH, undefined, 'FAST');
-    } else {
-      pdf.addImage(canvas.toDataURL('image/png'), 'PNG', x, y, imgW, imgH);
-    }
-  };
-
   const handleDownloadSinglePdf = async () => {
-    if (!recordRef.current || !selectedStudent || !selectedSubject) return;
+    if (!selectedStudent || !selectedRecordData || !selectedSubject) return;
     setIsExportingPdf(true);
     setExportNotice(null);
     try {
-      const canvas = await html2canvas(recordRef.current, {
-        scale: 3,
-        useCORS: true,
-        backgroundColor: '#ffffff',
-      });
+      const [schoolLogoAsset, depEdLogoAsset, parentSignatureAsset] = await Promise.all([
+        loadPdfImageAsset(schoolLogoUrl),
+        loadPdfImageAsset(depEdLogoUrl),
+        loadPdfImageAsset(selectedRecordData.parentSignatureUrl),
+      ]);
       const pdf = new jsPDF({
         orientation: 'landscape',
         unit: 'mm',
         format: 'a4',
       });
-      addCanvasPageToPdf(pdf, canvas, true, false);
+      drawLearnerRecordPage({
+        pdf,
+        student: selectedStudent,
+        data: selectedRecordData,
+        selectedSubject,
+        selectedSection,
+        localTerm,
+        schoolNameDisplay,
+        schoolYearDisplay,
+        teacherDisplayName,
+        schoolLogoAsset,
+        depEdLogoAsset,
+        parentSignatureAsset,
+      });
       const safeStudent = formatStudentName(selectedStudent).replace(/[^a-zA-Z0-9_-]+/g, '_');
       const safeSubj = (selectedSubject.name || 'Subject').replace(/[^a-zA-Z0-9_-]+/g, '_');
       pdf.save(`Individual_Record_${safeStudent}_${safeSubj}_Term_${localTerm}.pdf`);
@@ -1375,6 +1336,12 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
     setBatchProgress({ current: 0, total: sortedStudents.length });
 
     try {
+      // Load shared school & DepEd logos once for the whole batch
+      const [schoolLogoAsset, depEdLogoAsset] = await Promise.all([
+        loadPdfImageAsset(schoolLogoUrl),
+        loadPdfImageAsset(depEdLogoUrl),
+      ]);
+
       const pdf = new jsPDF({
         orientation: 'landscape',
         unit: 'mm',
@@ -1385,29 +1352,46 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
       for (let i = 0; i < sortedStudents.length; i++) {
         if (batchCancelRef.current) break;
         const st = sortedStudents[i];
-        setBatchStudent(st);
         setBatchProgress({ current: i + 1, total: sortedStudents.length });
 
-        // Wait for React to commit the learner's sheet in the offscreen capture stage
-        await nextFrame();
+        const data = buildLearnerRecordData(
+          st,
+          selectedSubject,
+          localTerm,
+          refTermData,
+          wwIndices,
+          ptIndices,
+          calculateGrade,
+          getDescriptiveRemark
+        );
+        const parentSignatureAsset = data.parentSignatureUrl
+          ? await loadPdfImageAsset(data.parentSignatureUrl)
+          : null;
         if (batchCancelRef.current) break;
 
-        const targetEl = batchStageRef.current;
-        if (!targetEl) continue;
-
-        await waitForImagesInContainer(targetEl);
-        if (batchCancelRef.current) break;
-
-        const canvas = await html2canvas(targetEl, {
-          scale: 2,
-          useCORS: true,
-          backgroundColor: '#ffffff',
-          width: 960,
-          windowWidth: 1024,
+        if (exportedCount > 0) {
+          pdf.addPage('a4', 'landscape');
+        }
+        drawLearnerRecordPage({
+          pdf,
+          student: st,
+          data,
+          selectedSubject,
+          selectedSection,
+          localTerm,
+          schoolNameDisplay,
+          schoolYearDisplay,
+          teacherDisplayName,
+          schoolLogoAsset,
+          depEdLogoAsset,
+          parentSignatureAsset,
         });
-
-        addCanvasPageToPdf(pdf, canvas, exportedCount === 0, true);
         exportedCount++;
+
+        // Yield periodically so progress UI stays responsive on large classes
+        if (i % 6 === 5) {
+          await new Promise<void>((resolve) => window.setTimeout(resolve, 0));
+        }
       }
 
       if (batchCancelRef.current) {
@@ -1426,7 +1410,7 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
         );
         setExportNotice({
           type: 'success',
-          text: `Exported ${exportedCount} Learner Individual Record${exportedCount === 1 ? '' : 's'} into one printable PDF.`,
+          text: `Exported ${exportedCount} Learner Individual Record${exportedCount === 1 ? '' : 's'} into one crisp printable PDF.`,
         });
       }
     } catch (error) {
@@ -1436,7 +1420,6 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
         text: 'Could not complete the batch PDF export. Please try again.',
       });
     } finally {
-      setBatchStudent(null);
       setBatchProgress(null);
       setIsExportingAll(false);
     }
@@ -1630,41 +1613,7 @@ export const LearnerIndividualRecordView: React.FC<LearnerIndividualRecordViewPr
         </div>
       )}
 
-      {/* Offscreen fixed-width capture stage for batch export (renders 1 learner per page cleanly) */}
-      {batchStudent && batchRecordData && (
-        <div
-          aria-hidden="true"
-          className="print:hidden"
-          style={{
-            position: 'fixed',
-            left: '-14000px',
-            top: 0,
-            width: '960px',
-            pointerEvents: 'none',
-            backgroundColor: '#ffffff',
-            zIndex: -1,
-          }}
-        >
-          <div ref={batchStageRef} style={{ width: '960px', backgroundColor: '#ffffff' }}>
-            <LearnerRecordSheet
-              student={batchStudent}
-              data={batchRecordData}
-              selectedSubject={selectedSubject}
-              selectedSection={selectedSection}
-              localTerm={localTerm}
-              recordConfig={recordConfig}
-              wwIndices={wwIndices}
-              ptIndices={ptIndices}
-              schoolNameDisplay={schoolNameDisplay}
-              schoolYearDisplay={schoolYearDisplay}
-              schoolLogoUrl={schoolLogoUrl}
-              depEdLogoUrl={depEdLogoUrl}
-              teacherDisplayName={teacherDisplayName}
-              fixedExportLayout={true}
-            />
-          </div>
-        </div>
-      )}
+
 
       {/* Main Content: Left Learner List + Right Individual Record Sheet */}
       <div className="p-4 sm:p-6 md:p-8 flex-1">
