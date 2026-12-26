@@ -6,6 +6,7 @@ import { Scanner } from "@yudiel/react-qr-scanner";
 import { QrCode, Fingerprint } from "lucide-react";
 import { TeacherFingerprintPanel, BiometricMatchedTeacher } from "./components/TeacherFingerprintPanel";
 import { TeacherIdCardModal } from "./components/TeacherIdCardModal";
+import loginCampusVisual from "./assets/images/login_campus_visual_1798167403487.jpg";
 import QRCode from "react-qr-code";
 import * as XLSX from "xlsx-js-style";
 import jsPDF from "jspdf";
@@ -11671,7 +11672,7 @@ function LoginView({
       {/* Left Architectural Visual Panel (Desktop) */}
       <div className="hidden lg:flex lg:col-span-6 xl:col-span-7 relative overflow-hidden bg-slate-900">
         <img
-          src="/src/assets/images/login_campus_visual_1798167403487.jpg"
+          src={loginCampusVisual}
           alt="Sunlit modern school library atrium"
           referrerPolicy="no-referrer"
           className="absolute inset-0 w-full h-full object-cover"
