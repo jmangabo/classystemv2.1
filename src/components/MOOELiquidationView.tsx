@@ -3598,42 +3598,55 @@ export function MOOELiquidationView({
                 </div>
               )}
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+              {formState.formType === 'PR' && !formState.isLiquidated ? (
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1">{formState.formType === 'AOQ' ? 'Awarded Supplier' : 'Payee / Claimant / Supplier'}</label>
+                  <label className="font-bold text-slate-600 block mb-1">Target Period / Month</label>
                   <input
                     type="text"
-                    value={formState.formType === 'AOQ' ? formState.awardedSupplier : formState.payee}
-                    onChange={e => setFormState(p => formState.formType === 'AOQ' ? { ...p, awardedSupplier: e.target.value } : { ...p, payee: e.target.value })}
+                    value={formState.period}
+                    onChange={e => setFormState(p => ({ ...p, period: e.target.value }))}
                     className="w-full p-2.5 border border-slate-200 rounded-xl"
-                    placeholder="Name of payee or supplier"
+                    placeholder="e.g., December 2026 or Q1 2027"
                   />
                 </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">TIN / Reference Doc No.</label>
-                  <input
-                    type="text"
-                    value={formState.formType === 'AOQ' || formState.formType === 'IAR' ? formState.linkedRefNo : formState.tin}
-                    onChange={e => setFormState(p => (formState.formType === 'AOQ' || formState.formType === 'IAR') ? { ...p, linkedRefNo: e.target.value } : { ...p, tin: e.target.value })}
-                    className="w-full p-2.5 border border-slate-200 rounded-xl font-mono"
-                    placeholder={formState.formType === 'AOQ' ? 'PR No.' : formState.formType === 'IAR' ? 'PO / Invoice No.' : '000-000-000'}
-                  />
+              ) : (
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                  <div>
+                    <label className="font-bold text-slate-600 block mb-1">{formState.formType === 'AOQ' ? 'Awarded Supplier' : 'Payee / Claimant / Supplier'}</label>
+                    <input
+                      type="text"
+                      value={formState.formType === 'AOQ' ? formState.awardedSupplier : formState.payee}
+                      onChange={e => setFormState(p => formState.formType === 'AOQ' ? { ...p, awardedSupplier: e.target.value } : { ...p, payee: e.target.value })}
+                      className="w-full p-2.5 border border-slate-200 rounded-xl"
+                      placeholder="Name of payee or supplier"
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600 block mb-1">TIN / Reference Doc No.</label>
+                    <input
+                      type="text"
+                      value={formState.formType === 'AOQ' || formState.formType === 'IAR' ? formState.linkedRefNo : formState.tin}
+                      onChange={e => setFormState(p => (formState.formType === 'AOQ' || formState.formType === 'IAR') ? { ...p, linkedRefNo: e.target.value } : { ...p, tin: e.target.value })}
+                      className="w-full p-2.5 border border-slate-200 rounded-xl font-mono"
+                      placeholder={formState.formType === 'AOQ' ? 'PR No.' : formState.formType === 'IAR' ? 'PO / Invoice No.' : '000-000-000'}
+                    />
+                  </div>
+                  <div>
+                    <label className="font-bold text-slate-600 block mb-1">Period / Mode</label>
+                    {formState.formType === 'DV' ? (
+                      <select value={formState.modeOfPayment} onChange={e => setFormState(p => ({ ...p, modeOfPayment: e.target.value as any }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                        <option>MDS Check</option>
+                        <option>Commercial Check</option>
+                        <option>ADA</option>
+                        <option>Cash</option>
+                        <option>Petty Cash</option>
+                      </select>
+                    ) : (
+                      <input type="text" value={formState.period} onChange={e => setFormState(p => ({ ...p, period: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl" placeholder="e.g., December 2026" />
+                    )}
+                  </div>
                 </div>
-                <div>
-                  <label className="font-bold text-slate-600 block mb-1">Period / Mode</label>
-                  {formState.formType === 'DV' ? (
-                    <select value={formState.modeOfPayment} onChange={e => setFormState(p => ({ ...p, modeOfPayment: e.target.value as any }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
-                      <option>MDS Check</option>
-                      <option>Commercial Check</option>
-                      <option>ADA</option>
-                      <option>Cash</option>
-                      <option>Petty Cash</option>
-                    </select>
-                  ) : (
-                    <input type="text" value={formState.period} onChange={e => setFormState(p => ({ ...p, period: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl" placeholder="e.g., December 2026" />
-                  )}
-                </div>
-              </div>
+              )}
 
               {formState.formType === 'AOQ' && (
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 bg-violet-50/60 border border-violet-100 rounded-2xl p-3">
