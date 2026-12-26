@@ -1,35 +1,44 @@
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import QRCode from 'react-qr-code';
-import html2canvas from 'html2canvas-pro';
+import { jsPDF } from 'jspdf';
 import {
   X,
   Printer,
   Download,
+  FileDown,
   IdCard,
   Check,
   QrCode,
-  ShieldCheck,
   Loader2,
   AlertCircle,
   Palette
 } from 'lucide-react';
+import { collection, getDocs, limit, query, where } from 'firebase/firestore';
+import { db } from '../firebase';
 import { School, UserProfile } from '../types';
+import {
+  CARD_EXPORT_SCALE,
+  CARD_LOGICAL_HEIGHT,
+  CARD_LOGICAL_WIDTH,
+  CARD_MM_HEIGHT,
+  CARD_MM_WIDTH,
+  TeacherIdSchoolSpec,
+  TeacherIdThemeSpec,
+  combineCardCanvasesToPngDataUrl,
+  dataUrlToBlob,
+  getQrPayload,
+  getUserPhoto,
+  loadImageSafe,
+  loadSvgElementAsImage,
+  renderTeacherIdBackCanvas,
+  renderTeacherIdFrontCanvas,
+  triggerBlobDownload
+} from '../lib/teacherIdCardRenderer';
 
 export type TeacherIdThemeKey = 'navy' | 'indigo' | 'emerald' | 'slate';
 
-interface ThemePreset {
-  label: string;
-  headerBg: string;
-  accentBg: string;
-  accentText: string;
-  border: string;
-  badgeBg: string;
-  badgeText: string;
-  dot: string;
-}
-
-const THEME_PRESETS: Record<TeacherIdThemeKey, ThemePreset> = {
+const THEME_PRESETS: Record<TeacherIdThemeKey, TeacherIdThemeSpec> = {
   navy: {
     label: 'DepEd Navy',
     headerBg: '#0f294a',
@@ -73,10 +82,38 @@ const THEME_PRESETS: Record<TeacherIdThemeKey, ThemePreset> = {
 };
 
 export interface TeacherIdSchoolInfo extends Partial<School> {
+  schoolLogo?: string;
+  school_logo?: string;
+  logoUrl?: string;
+  logoURL?: string;
+  schoolLogoUrl?: string;
+  school_logo_url?: string;
   logo?: string;
+  depEdLogo?: string;
+  schoolSignature?: string;
   principalSignature?: string;
   contactNumber?: string;
 }
+
+const resolveSchoolLogo = (s?: TeacherIdSchoolInfo | null): string => {
+  if (!s) return '';
+  return String(
+    s.schoolLogo ||
+      s.school_logo ||
+      s.logoUrl ||
+      s.logoURL ||
+      s.schoolLogoUrl ||
+      s.school_logo_url ||
+      s.logo ||
+      s.depEdLogo ||
+      ''
+  ).trim();
+};
+
+const resolveSchoolSignature = (s?: TeacherIdSchoolInfo | null): string => {
+  if (!s) return '';
+  return String(s.schoolSignature || s.principalSignature || '').trim();
+};
 
 interface TeacherIdCardModalProps {
   isOpen: boolean;
@@ -88,460 +125,12 @@ interface TeacherIdCardModalProps {
   advisoryMap?: Record<string, string[]>;
 }
 
-const formatRoleLabel = (user: UserProfile): string => {
-  if (user.role === 'admin_staff' && user.adminDesignation) {
-    return `${user.adminDesignation} • Admin Staff`;
-  }
-  switch (user.role) {
-    case 'teacher':
-      return 'FACULTY / TEACHER';
-    case 'school_head':
-      return 'SCHOOL HEAD / PRINCIPAL';
-    case 'guidance_designate':
-      return 'GUIDANCE DESIGNATE';
-    case 'admin_staff':
-      return 'ADMINISTRATIVE STAFF';
-    case 'system_admin':
-      return 'SYSTEM ADMINISTRATOR';
-    case 'admin':
-      return 'ADMINISTRATOR';
-    default:
-      return String(user.role || 'PERSONNEL').replace(/_/g, ' ').toUpperCase();
-  }
-};
-
-const getQrPayload = (user: UserProfile): string => {
-  const dtr = String(user.dtrId || '').trim();
-  if (dtr) return dtr;
-  return String(user.uid || user.email || '').trim();
-};
-
-const getUserPhoto = (user: UserProfile): string => {
-  const raw = (user as any)?.photoURL || (user as any)?.photo || '';
-  return typeof raw === 'string' ? raw : '';
-};
-
-const getInitials = (user: UserProfile): string => {
-  const name = String(user.displayName || user.email || 'T').trim();
-  const parts = name.split(/\s+/).filter(Boolean);
-  if (parts.length >= 2) {
-    return `${parts[0][0]}${parts[parts.length - 1][0]}`.toUpperCase();
-  }
-  return name.slice(0, 2).toUpperCase();
-};
-
-interface CardFaceProps {
-  user: UserProfile;
-  school?: TeacherIdSchoolInfo | null;
-  schoolYear?: string;
-  theme: ThemePreset;
-  advisoryNames?: string[];
-  compactPrint?: boolean;
+interface RenderedCardPair {
+  frontDataUrl: string;
+  backDataUrl: string;
+  frontCanvas: HTMLCanvasElement;
+  backCanvas: HTMLCanvasElement;
 }
-
-const TeacherIdFrontFace: React.FC<CardFaceProps> = ({
-  user,
-  school,
-  schoolYear,
-  theme,
-  compactPrint = false
-}) => {
-  const qrValue = getQrPayload(user);
-  const photo = getUserPhoto(user);
-  const displayName = (user.displayName || user.email || 'Unnamed Staff').toUpperCase();
-  const schoolName = (school?.name || 'DepEd Public School').toUpperCase();
-  const regionDivision = [school?.region, school?.division].filter(Boolean).join(' • ') || 'Department of Education';
-
-  return (
-    <div
-      className="relative flex flex-col overflow-hidden rounded-[12px] bg-white text-slate-900 select-none"
-      style={{
-        width: compactPrint ? '54mm' : '280px',
-        height: compactPrint ? '85.6mm' : '444px',
-        border: `1.5px solid ${theme.border}`,
-        boxShadow: compactPrint ? 'none' : '0 16px 40px -16px rgba(15, 23, 42, 0.35)',
-        WebkitPrintColorAdjust: 'exact',
-        printColorAdjust: 'exact'
-      }}
-    >
-      {/* Header Band — natural flow height so long school names never overlap */}
-      <div
-        className="shrink-0 flex flex-col items-center text-center text-white"
-        style={{
-          backgroundColor: theme.headerBg,
-          padding: compactPrint ? '2.2mm 2.4mm 1.8mm' : '12px 14px 10px',
-          gap: compactPrint ? '1.3mm' : '7px'
-        }}
-      >
-        <div
-          className="flex items-center w-full"
-          style={{ gap: compactPrint ? '1.6mm' : '9px' }}
-        >
-          {school?.logo ? (
-            <img
-              src={school.logo}
-              alt="School Logo"
-              className="rounded-full bg-white object-cover border border-white/60 shrink-0"
-              style={{
-                width: compactPrint ? '8.5mm' : '38px',
-                height: compactPrint ? '8.5mm' : '38px'
-              }}
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div
-              className="rounded-full bg-white/15 border border-white/40 flex items-center justify-center font-black shrink-0"
-              style={{
-                width: compactPrint ? '8.5mm' : '38px',
-                height: compactPrint ? '8.5mm' : '38px'
-              }}
-            >
-              <ShieldCheck size={compactPrint ? 13 : 18} />
-            </div>
-          )}
-          <div className="min-w-0 flex-1 text-left" style={{ lineHeight: 1.2 }}>
-            <p
-              className="font-semibold uppercase tracking-wide opacity-85"
-              style={{
-                fontSize: compactPrint ? '4.1pt' : '7.5px',
-                whiteSpace: 'nowrap',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis'
-              }}
-            >
-              {regionDivision}
-            </p>
-            <p
-              className="font-black uppercase tracking-tight"
-              style={{
-                fontSize: compactPrint ? '5.7pt' : '10.5px',
-                lineHeight: 1.18,
-                marginTop: compactPrint ? '0.4mm' : '2px',
-                display: '-webkit-box',
-                WebkitLineClamp: 2,
-                WebkitBoxOrient: 'vertical',
-                overflow: 'hidden',
-                wordBreak: 'break-word'
-              }}
-            >
-              {schoolName}
-            </p>
-            {school?.schoolId && (
-              <p
-                className="font-mono opacity-85"
-                style={{
-                  fontSize: compactPrint ? '4.1pt' : '7.5px',
-                  marginTop: compactPrint ? '0.3mm' : '2px'
-                }}
-              >
-                School ID: {school.schoolId}
-              </p>
-            )}
-          </div>
-        </div>
-        <div
-          className="w-full rounded-sm font-black uppercase tracking-[0.16em] text-center"
-          style={{
-            backgroundColor: 'rgba(255,255,255,0.16)',
-            fontSize: compactPrint ? '4.5pt' : '8px',
-            lineHeight: 1.2,
-            padding: compactPrint ? '0.7mm 1mm' : '3px 6px'
-          }}
-        >
-          Personnel Identification Card
-        </div>
-      </div>
-
-      {/* Gold/Accent Stripe */}
-      <div
-        className="shrink-0"
-        style={{ height: compactPrint ? '0.9mm' : '4px', backgroundColor: '#f59e0b', width: '100%' }}
-      />
-
-      {/* Body — balanced spacing to avoid any vertical overlap */}
-      <div
-        className="flex-1 min-h-0 flex flex-col items-center justify-between text-center bg-white"
-        style={{
-          padding: compactPrint ? '1.5mm 2mm' : '8px 12px 8px',
-          gap: compactPrint ? '0.8mm' : '4px'
-        }}
-      >
-        {/* Photo */}
-        <div
-          className="rounded-xl overflow-hidden border-2 shadow-sm bg-slate-100 flex items-center justify-center shrink-0"
-          style={{
-            width: compactPrint ? '15mm' : '70px',
-            height: compactPrint ? '15mm' : '70px',
-            borderColor: theme.border
-          }}
-        >
-          {photo ? (
-            <img
-              src={photo}
-              alt={user.displayName || 'Teacher'}
-              className="w-full h-full object-cover"
-              referrerPolicy="no-referrer"
-            />
-          ) : (
-            <div
-              className="w-full h-full flex items-center justify-center font-black text-white"
-              style={{
-                backgroundColor: theme.accentBg,
-                fontSize: compactPrint ? '11pt' : '24px'
-              }}
-            >
-              {getInitials(user)}
-            </div>
-          )}
-        </div>
-
-        {/* Name & Role */}
-        <div className="w-full min-w-0 flex flex-col items-center" style={{ gap: compactPrint ? '0.5mm' : '3px' }}>
-          <p
-            className="font-black text-slate-900 px-0.5 w-full"
-            style={{
-              fontSize: compactPrint ? '6.8pt' : '13px',
-              lineHeight: 1.15,
-              display: '-webkit-box',
-              WebkitLineClamp: 2,
-              WebkitBoxOrient: 'vertical',
-              overflow: 'hidden',
-              wordBreak: 'break-word'
-            }}
-          >
-            {displayName}
-          </p>
-          <span
-            className="inline-block rounded-md font-extrabold uppercase tracking-wider max-w-full truncate"
-            style={{
-              backgroundColor: theme.badgeBg,
-              color: theme.badgeText,
-              fontSize: compactPrint ? '4.5pt' : '8.5px',
-              lineHeight: 1.2,
-              padding: compactPrint ? '0.6mm 1.8mm' : '3px 9px'
-            }}
-          >
-            {formatRoleLabel(user)}
-          </span>
-        </div>
-
-        {/* QR Code Box */}
-        <div className="flex flex-col items-center w-full shrink-0" style={{ gap: compactPrint ? '0.5mm' : '3px' }}>
-          <div
-            className="bg-white rounded-lg border border-slate-200 flex items-center justify-center shadow-2xs"
-            style={{ padding: compactPrint ? '1mm' : '6px' }}
-          >
-            <QRCode
-              value={qrValue}
-              size={compactPrint ? 88 : 136}
-              level="M"
-              bgColor="#FFFFFF"
-              fgColor="#0f172a"
-              style={{
-                width: compactPrint ? '23mm' : '136px',
-                height: compactPrint ? '23mm' : '136px',
-                display: 'block'
-              }}
-            />
-          </div>
-          <div className="leading-tight w-full min-w-0 px-1">
-            <p
-              className="font-black uppercase tracking-[0.14em] text-slate-400"
-              style={{ fontSize: compactPrint ? '4pt' : '7.5px' }}
-            >
-              {user.dtrId ? 'DTR / Employee ID' : 'Account ID (QR)'}
-            </p>
-            <p
-              className="font-mono font-black text-slate-900 truncate w-full"
-              style={{ fontSize: compactPrint ? '5.6pt' : '11px' }}
-            >
-              {qrValue}
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Footer Band */}
-      <div
-        className="shrink-0 w-full px-2.5 text-white flex items-center justify-between font-bold uppercase tracking-wider"
-        style={{
-          backgroundColor: theme.headerBg,
-          height: compactPrint ? '5mm' : '24px',
-          fontSize: compactPrint ? '4.4pt' : '8.5px'
-        }}
-      >
-        <span>{schoolYear ? `SY ${schoolYear}` : 'Official ID'}</span>
-        <span>Scan for DTR</span>
-      </div>
-    </div>
-  );
-};
-
-const TeacherIdBackFace: React.FC<CardFaceProps> = ({
-  user,
-  school,
-  schoolYear,
-  theme,
-  advisoryNames = [],
-  compactPrint = false
-}) => {
-  const qrValue = getQrPayload(user);
-  const schoolName = school?.name || 'DepEd Public School';
-
-  return (
-    <div
-      className="relative flex flex-col overflow-hidden rounded-[12px] bg-white text-slate-800 select-none"
-      style={{
-        width: compactPrint ? '54mm' : '280px',
-        height: compactPrint ? '85.6mm' : '444px',
-        border: `1.5px solid ${theme.border}`,
-        boxShadow: compactPrint ? 'none' : '0 16px 40px -16px rgba(15, 23, 42, 0.35)',
-        WebkitPrintColorAdjust: 'exact',
-        printColorAdjust: 'exact'
-      }}
-    >
-      {/* Top Strip */}
-      <div
-        className="shrink-0 w-full px-3 py-2 text-center text-white font-black uppercase tracking-[0.16em]"
-        style={{
-          backgroundColor: theme.headerBg,
-          fontSize: compactPrint ? '5.2pt' : '9px',
-          padding: compactPrint ? '2mm 2.5mm' : '10px 14px'
-        }}
-      >
-        Official Identification
-      </div>
-      <div
-        className="shrink-0"
-        style={{ height: compactPrint ? '0.8mm' : '4px', backgroundColor: '#f59e0b', width: '100%' }}
-      />
-
-      <div
-        className="flex-1 min-h-0 flex flex-col justify-between text-left"
-        style={{ padding: compactPrint ? '2.2mm 2.6mm' : '14px 16px' }}
-      >
-        {/* Details */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: compactPrint ? '1.3mm' : '8px' }}>
-          <div>
-            <p className="font-bold uppercase tracking-wider text-slate-400" style={{ fontSize: compactPrint ? '4.2pt' : '7.5px' }}>
-              Official Email
-            </p>
-            <p className="font-semibold text-slate-800 break-all leading-tight" style={{ fontSize: compactPrint ? '5.3pt' : '10px' }}>
-              {user.email}
-            </p>
-          </div>
-          <div className="grid grid-cols-2 gap-2 pt-1 border-t border-slate-100">
-            <div>
-              <p className="font-bold uppercase tracking-wider text-slate-400" style={{ fontSize: compactPrint ? '4.2pt' : '7.5px' }}>
-                School Year
-              </p>
-              <p className="font-bold text-slate-800" style={{ fontSize: compactPrint ? '5.3pt' : '10px' }}>
-                {schoolYear || 'Active SY'}
-              </p>
-            </div>
-            <div>
-              <p className="font-bold uppercase tracking-wider text-slate-400" style={{ fontSize: compactPrint ? '4.2pt' : '7.5px' }}>
-                Status
-              </p>
-              <p className="font-bold text-emerald-700 uppercase" style={{ fontSize: compactPrint ? '5.3pt' : '10px' }}>
-                {user.approvalStatus === 'approved' ? 'Active' : (user.approvalStatus || 'Active')}
-              </p>
-            </div>
-          </div>
-          {advisoryNames.length > 0 && (
-            <div className="pt-1 border-t border-slate-100">
-              <p className="font-bold uppercase tracking-wider text-slate-400" style={{ fontSize: compactPrint ? '4.2pt' : '7.5px' }}>
-                Advisory Class
-              </p>
-              <p className="font-bold text-slate-800 leading-tight line-clamp-2" style={{ fontSize: compactPrint ? '5.3pt' : '10px' }}>
-                {advisoryNames.join(', ')}
-              </p>
-            </div>
-          )}
-          <div className="pt-1 border-t border-slate-100">
-            <p className="font-bold uppercase tracking-wider text-slate-400" style={{ fontSize: compactPrint ? '4.2pt' : '7.5px' }}>
-              Station / School
-            </p>
-            <p className="font-bold text-slate-800 leading-tight line-clamp-2" style={{ fontSize: compactPrint ? '5.3pt' : '10px' }}>
-              {schoolName}
-            </p>
-            {school?.district && (
-              <p className="text-slate-500 leading-tight" style={{ fontSize: compactPrint ? '4.6pt' : '8.5px' }}>
-                District of {school.district}
-              </p>
-            )}
-          </div>
-        </div>
-
-        {/* Verification Mini QR */}
-        <div
-          className="rounded-lg bg-slate-50 border border-slate-200 flex items-center shrink-0"
-          style={{ padding: compactPrint ? '1.4mm' : '9px', gap: compactPrint ? '1.6mm' : '10px' }}
-        >
-          <div className="bg-white rounded border border-slate-200 shrink-0" style={{ padding: compactPrint ? '0.8mm' : '5px' }}>
-            <QRCode
-              value={qrValue}
-              size={compactPrint ? 54 : 74}
-              level="M"
-              bgColor="#FFFFFF"
-              fgColor="#0f172a"
-              style={{
-                width: compactPrint ? '14mm' : '74px',
-                height: compactPrint ? '14mm' : '74px',
-                display: 'block'
-              }}
-            />
-          </div>
-          <div className="min-w-0 leading-snug">
-            <p className="font-black uppercase tracking-wider text-slate-700" style={{ fontSize: compactPrint ? '4.6pt' : '8.5px' }}>
-              DTR Quick-Scan QR
-            </p>
-            <p className="text-slate-500" style={{ fontSize: compactPrint ? '4.3pt' : '8px' }}>
-              Present at the school ID scanner to record AM/PM Time In &amp; Time Out.
-            </p>
-          </div>
-        </div>
-
-        {/* Notice & Principal Signature */}
-        <div className="text-center shrink-0" style={{ display: 'flex', flexDirection: 'column', gap: compactPrint ? '1.6mm' : '10px' }}>
-          <p className="text-slate-500 italic leading-snug" style={{ fontSize: compactPrint ? '4.3pt' : '8px' }}>
-            This ID card is non-transferable and remains the property of {schoolName}. If found, please return to the School Office.
-          </p>
-          <div className="flex flex-col items-center">
-            {school?.principalSignature && (
-              <img
-                src={school.principalSignature}
-                alt="School Head Signature"
-                className="mx-auto object-contain mb-0.5"
-                style={{ maxHeight: compactPrint ? '7mm' : '26px' }}
-                referrerPolicy="no-referrer"
-              />
-            )}
-            <div className="border-t border-slate-700 w-[82%] pt-0.5">
-              <p className="font-black uppercase text-slate-900 truncate" style={{ fontSize: compactPrint ? '5.3pt' : '9.5px' }}>
-                {school?.headOfSchool || 'School Head / Principal'}
-              </p>
-              <p className="font-semibold uppercase tracking-wider text-slate-500" style={{ fontSize: compactPrint ? '4.2pt' : '7.5px' }}>
-                Authorized Signatory
-              </p>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div
-        className="shrink-0 w-full text-center text-white font-bold uppercase tracking-[0.14em] flex items-center justify-center"
-        style={{
-          backgroundColor: theme.headerBg,
-          height: compactPrint ? '5mm' : '24px',
-          fontSize: compactPrint ? '4.3pt' : '8px'
-        }}
-      >
-        Authorized Personnel Only
-      </div>
-    </div>
-  );
-};
 
 export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
   isOpen,
@@ -553,107 +142,479 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
   advisoryMap = {}
 }) => {
   const staffUsers = useMemo(
-    () => users.filter(u => u.role !== 'student'),
+    () => users.filter((u) => u.role !== 'student'),
     [users]
   );
 
   const [selectedUids, setSelectedUids] = useState<string[]>(() => {
     if (initialSelectedUid) return [initialSelectedUid];
-    return staffUsers.slice(0, 1).map(u => u.uid);
+    return staffUsers.slice(0, 1).map((u) => u.uid);
   });
   const [themeKey, setThemeKey] = useState<TeacherIdThemeKey>('navy');
   const [includeBack, setIncludeBack] = useState<boolean>(true);
-  const [isDownloading, setIsDownloading] = useState(false);
-  const [notice, setNotice] = useState<string | null>(null);
-  const previewCardRef = useRef<HTMLDivElement | null>(null);
+  const [isRendering, setIsRendering] = useState(false);
+  const [isDownloadingPng, setIsDownloadingPng] = useState(false);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
+  const [notice, setNotice] = useState<{ type: 'error' | 'info'; text: string } | null>(null);
+  const [renderedCards, setRenderedCards] = useState<Record<string, RenderedCardPair>>({});
+
+  const qrBankRef = useRef<HTMLDivElement | null>(null);
+  const renderSeqRef = useRef(0);
 
   // Sync selection whenever opened with a specific teacher
-  React.useEffect(() => {
+  useEffect(() => {
     if (!isOpen) return;
     setNotice(null);
     if (initialSelectedUid) {
       setSelectedUids([initialSelectedUid]);
     } else if (staffUsers.length > 0) {
-      setSelectedUids(staffUsers.map(u => u.uid));
+      setSelectedUids(staffUsers.map((u) => u.uid));
     }
   }, [isOpen, initialSelectedUid, staffUsers.length]);
 
-  if (!isOpen) return null;
-
   const theme = THEME_PRESETS[themeKey];
-  const selectedUsers = staffUsers.filter(u => selectedUids.includes(u.uid));
+  const selectedUsers = useMemo(
+    () => staffUsers.filter((u) => selectedUids.includes(u.uid)),
+    [staffUsers, selectedUids]
+  );
   const previewUser = selectedUsers[0] || staffUsers[0] || null;
   const allSelected = staffUsers.length > 0 && selectedUsers.length === staffUsers.length;
-  const missingDtrCount = selectedUsers.filter(u => !String(u.dtrId || '').trim()).length;
+  const missingDtrCount = selectedUsers.filter((u) => !String(u.dtrId || '').trim()).length;
+
+  const [fallbackSchool, setFallbackSchool] = useState<TeacherIdSchoolInfo | null>(null);
+
+  // One-time Firestore lookup if the passed activeSchool prop is missing the saved schoolLogo or signature
+  useEffect(() => {
+    if (!isOpen) return;
+    const passedLogo = resolveSchoolLogo(school);
+    const passedSig = resolveSchoolSignature(school);
+    if (passedLogo && passedSig) {
+      setFallbackSchool(null);
+      return;
+    }
+
+    const targetSchoolId = String(
+      school?.schoolId || previewUser?.schoolId || ''
+    ).trim();
+
+    let cancelled = false;
+    const fetchSavedSchool = async () => {
+      try {
+        const q = targetSchoolId
+          ? query(collection(db, 'schools'), where('schoolId', '==', targetSchoolId), limit(1))
+          : query(collection(db, 'schools'), limit(1));
+        const snap = await getDocs(q);
+        if (!cancelled && !snap.empty) {
+          const data = snap.docs[0].data() as TeacherIdSchoolInfo;
+          setFallbackSchool({ id: snap.docs[0].id, ...data });
+        }
+      } catch (err) {
+        console.warn('Could not load fallback school record for Teacher ID logo:', err);
+      }
+    };
+    fetchSavedSchool();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, school?.schoolId, school?.schoolLogo, school?.logo, school?.schoolSignature, school?.principalSignature, previewUser?.schoolId]);
+
+  const effectiveSchool: TeacherIdSchoolInfo | null = useMemo(() => {
+    if (!school && !fallbackSchool) return null;
+    return {
+      ...(fallbackSchool || {}),
+      ...(school || {}),
+      schoolLogo: resolveSchoolLogo(school) || resolveSchoolLogo(fallbackSchool) || undefined,
+      schoolSignature:
+        resolveSchoolSignature(school) || resolveSchoolSignature(fallbackSchool) || undefined
+    };
+  }, [school, fallbackSchool]);
+
+  const resolvedLogo = resolveSchoolLogo(effectiveSchool);
+  const resolvedSignature = resolveSchoolSignature(effectiveSchool);
+
+  // Normalized school spec for renderer
+  const schoolSpec: TeacherIdSchoolSpec | null = useMemo(() => {
+    if (!effectiveSchool) return null;
+    return {
+      name: effectiveSchool.name,
+      region: effectiveSchool.region,
+      division: effectiveSchool.division,
+      district: effectiveSchool.district,
+      schoolId: effectiveSchool.schoolId,
+      headOfSchool: effectiveSchool.headOfSchool,
+      logo: resolvedLogo || undefined,
+      principalSignature: resolvedSignature || undefined,
+      contactNumber: effectiveSchool.contactNumber
+    };
+  }, [
+    effectiveSchool?.name,
+    effectiveSchool?.region,
+    effectiveSchool?.division,
+    effectiveSchool?.district,
+    effectiveSchool?.schoolId,
+    effectiveSchool?.headOfSchool,
+    resolvedLogo,
+    resolvedSignature,
+    effectiveSchool?.contactNumber
+  ]);
+
+  // Pre-render exact high-DPI Front & Back cards so preview, PNG, Print, and PDF are 100% identical
+  useEffect(() => {
+    if (!isOpen) return;
+    const usersToRender = selectedUsers.length > 0 ? selectedUsers : previewUser ? [previewUser] : [];
+    if (usersToRender.length === 0) {
+      setRenderedCards({});
+      return;
+    }
+
+    const seq = ++renderSeqRef.current;
+    let cancelled = false;
+
+    const runRender = async () => {
+      setIsRendering(true);
+      try {
+        // Wait for web fonts (Plus Jakarta Sans / JetBrains Mono) so Canvas matches system typography
+        if (document.fonts && document.fonts.ready) {
+          await Promise.race([
+            document.fonts.ready,
+            new Promise<void>((res) => window.setTimeout(res, 1500))
+          ]);
+        }
+        // Allow hidden QR SVGs to mount in DOM
+        await new Promise<void>((res) => requestAnimationFrame(() => res()));
+        if (cancelled || seq !== renderSeqRef.current) return;
+
+        const [logoImg, signatureImg] = await Promise.all([
+          loadImageSafe(schoolSpec?.logo),
+          loadImageSafe(schoolSpec?.principalSignature)
+        ]);
+        if (cancelled || seq !== renderSeqRef.current) return;
+
+        const nextMap: Record<string, RenderedCardPair> = {};
+
+        for (const u of usersToRender) {
+          if (cancelled || seq !== renderSeqRef.current) return;
+          const svgEl = qrBankRef.current?.querySelector(
+            `[data-qr-uid="${CSS.escape(u.uid)}"] svg`
+          ) as SVGSVGElement | null;
+          const [photoImg, qrImg] = await Promise.all([
+            loadImageSafe(getUserPhoto(u)),
+            loadSvgElementAsImage(svgEl)
+          ]);
+          const advisoryNames = advisoryMap[(u.email || '').trim().toLowerCase()] || [];
+          const common = {
+            user: u,
+            school: schoolSpec,
+            schoolYear,
+            theme,
+            advisoryNames,
+            assets: { logoImg, photoImg, signatureImg, qrImg },
+            scale: CARD_EXPORT_SCALE
+          };
+          const frontCanvas = renderTeacherIdFrontCanvas(common);
+          const backCanvas = renderTeacherIdBackCanvas(common);
+          nextMap[u.uid] = {
+            frontCanvas,
+            backCanvas,
+            frontDataUrl: frontCanvas.toDataURL('image/png'),
+            backDataUrl: backCanvas.toDataURL('image/png')
+          };
+        }
+
+        if (!cancelled && seq === renderSeqRef.current) {
+          setRenderedCards(nextMap);
+        }
+      } catch {
+        if (!cancelled && seq === renderSeqRef.current) {
+          setNotice({
+            type: 'error',
+            text: 'Could not render ID card graphics. Please try again.'
+          });
+        }
+      } finally {
+        if (!cancelled && seq === renderSeqRef.current) {
+          setIsRendering(false);
+        }
+      }
+    };
+
+    runRender();
+    return () => {
+      cancelled = true;
+    };
+  }, [isOpen, selectedUsers, previewUser?.uid, themeKey, schoolSpec, schoolYear, advisoryMap]);
+
+  if (!isOpen) return null;
 
   const toggleUser = (uid: string) => {
-    setSelectedUids(prev => (prev.includes(uid) ? prev.filter(id => id !== uid) : [...prev, uid]));
+    setSelectedUids((prev) =>
+      prev.includes(uid) ? prev.filter((id) => id !== uid) : [...prev, uid]
+    );
   };
 
   const toggleAll = () => {
     if (allSelected) {
       setSelectedUids([]);
     } else {
-      setSelectedUids(staffUsers.map(u => u.uid));
+      setSelectedUids(staffUsers.map((u) => u.uid));
     }
   };
 
+  const allSelectedReady =
+    selectedUsers.length > 0 && selectedUsers.every((u) => Boolean(renderedCards[u.uid]));
+
+  // Synchronous print inside user click gesture so browsers allow the print dialog reliably
   const handlePrint = () => {
     if (selectedUsers.length === 0) {
-      setNotice('Select at least one teacher or staff member to print.');
+      setNotice({ type: 'error', text: 'Select at least one teacher or staff member to print.' });
+      return;
+    }
+    if (!allSelectedReady) {
+      setNotice({ type: 'info', text: 'Cards are still finishing rendering. Please click Print again in a moment.' });
       return;
     }
     setNotice(null);
-    // Allow React portal print container to settle before printing
-    setTimeout(() => window.print(), 80);
-  };
-
-  const handleDownloadPng = async () => {
-    if (!previewCardRef.current || !previewUser) return;
-    setIsDownloading(true);
-    setNotice(null);
     try {
-      const canvas = await html2canvas(previewCardRef.current, {
-        scale: 3,
-        backgroundColor: '#f8fafc',
-        useCORS: true
-      });
-      const link = document.createElement('a');
-      const safeName = (previewUser.displayName || 'teacher').replace(/[^a-zA-Z0-9_-]+/g, '_');
-      link.download = `Teacher_ID_${safeName}.png`;
-      link.href = canvas.toDataURL('image/png');
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
+      window.print();
     } catch {
-      setNotice('Could not generate PNG image. Please use Print / Save as PDF instead.');
-    } finally {
-      setIsDownloading(false);
+      setNotice({
+        type: 'info',
+        text: 'Your browser blocked direct printing here. Click "Download PDF" for a ready-to-print CR80 sheet.'
+      });
     }
   };
 
+  const handleDownloadPng = async () => {
+    if (!previewUser) return;
+    const pair = renderedCards[previewUser.uid];
+    if (!pair) {
+      setNotice({ type: 'info', text: 'Card preview is still rendering. Please wait a moment.' });
+      return;
+    }
+    setIsDownloadingPng(true);
+    setNotice(null);
+    try {
+      const pngDataUrl = combineCardCanvasesToPngDataUrl(
+        pair.frontCanvas,
+        includeBack ? pair.backCanvas : null
+      );
+      const safeName = (previewUser.displayName || 'teacher').replace(/[^a-zA-Z0-9_-]+/g, '_');
+      const suffix = includeBack ? 'Front_Back' : 'Front';
+      triggerBlobDownload(dataUrlToBlob(pngDataUrl), `Teacher_ID_${safeName}_${suffix}.png`);
+    } catch {
+      setNotice({
+        type: 'error',
+        text: 'Could not generate PNG image. Please try Download PDF instead.'
+      });
+    } finally {
+      setIsDownloadingPng(false);
+    }
+  };
+
+  const handleDownloadPdf = async () => {
+    if (selectedUsers.length === 0) {
+      setNotice({ type: 'error', text: 'Select at least one teacher or staff member to export.' });
+      return;
+    }
+    if (!allSelectedReady) {
+      setNotice({ type: 'info', text: 'Cards are still rendering. Please wait a moment and click Download PDF.' });
+      return;
+    }
+    setIsDownloadingPdf(true);
+    setNotice(null);
+    try {
+      const doc = new jsPDF({
+        orientation: 'portrait',
+        unit: 'mm',
+        format: 'a4'
+      });
+
+      const pageW = 210;
+
+      if (includeBack) {
+        // 1 Front+Back pair per row, 3 rows per A4 portrait page with crisp dashed cut lines
+        const pairPad = 1.5;
+        const innerGap = 3;
+        const boxW = CARD_MM_WIDTH * 2 + innerGap + pairPad * 2; // 114mm
+        const boxH = CARD_MM_HEIGHT + pairPad * 2; // 88.6mm
+        const startX = (pageW - boxW) / 2;
+        const startY = 7;
+        const rowGap = 6;
+        const perPage = 3;
+
+        selectedUsers.forEach((u, idx) => {
+          const card = renderedCards[u.uid];
+          if (!card) return;
+          if (idx > 0 && idx % perPage === 0) {
+            doc.addPage();
+          }
+          const row = idx % perPage;
+          const x = startX;
+          const y = startY + row * (boxH + rowGap);
+
+          // Dashed cut guide around pair
+          doc.setDrawColor(180, 190, 205);
+          doc.setLineWidth(0.2);
+          doc.setLineDashPattern([1.5, 1.5], 0);
+          doc.roundedRect(x, y, boxW, boxH, 3, 3, 'S');
+          doc.setLineDashPattern([], 0);
+
+          doc.addImage(
+            card.frontDataUrl,
+            'PNG',
+            x + pairPad,
+            y + pairPad,
+            CARD_MM_WIDTH,
+            CARD_MM_HEIGHT,
+            undefined,
+            'FAST'
+          );
+          doc.addImage(
+            card.backDataUrl,
+            'PNG',
+            x + pairPad + CARD_MM_WIDTH + innerGap,
+            y + pairPad,
+            CARD_MM_WIDTH,
+            CARD_MM_HEIGHT,
+            undefined,
+            'FAST'
+          );
+        });
+      } else {
+        // Front only: 3 cards x 3 rows = 9 CR80 ID cards per A4 portrait page
+        const cardPad = 1.5;
+        const boxW = CARD_MM_WIDTH + cardPad * 2; // 57mm
+        const boxH = CARD_MM_HEIGHT + cardPad * 2; // 88.6mm
+        const colGap = 6;
+        const rowGap = 6;
+        const totalRowW = boxW * 3 + colGap * 2; // 183mm
+        const startX = (pageW - totalRowW) / 2;
+        const startY = 7;
+        const cols = 3;
+        const perPage = 9;
+
+        selectedUsers.forEach((u, idx) => {
+          const card = renderedCards[u.uid];
+          if (!card) return;
+          if (idx > 0 && idx % perPage === 0) {
+            doc.addPage();
+          }
+          const slot = idx % perPage;
+          const col = slot % cols;
+          const row = Math.floor(slot / cols);
+          const x = startX + col * (boxW + colGap);
+          const y = startY + row * (boxH + rowGap);
+
+          doc.setDrawColor(180, 190, 205);
+          doc.setLineWidth(0.2);
+          doc.setLineDashPattern([1.5, 1.5], 0);
+          doc.roundedRect(x, y, boxW, boxH, 3, 3, 'S');
+          doc.setLineDashPattern([], 0);
+
+          doc.addImage(
+            card.frontDataUrl,
+            'PNG',
+            x + cardPad,
+            y + cardPad,
+            CARD_MM_WIDTH,
+            CARD_MM_HEIGHT,
+            undefined,
+            'FAST'
+          );
+        });
+      }
+
+      const fileName =
+        selectedUsers.length === 1
+          ? `Teacher_ID_${(selectedUsers[0].displayName || 'teacher').replace(/[^a-zA-Z0-9_-]+/g, '_')}_CR80.pdf`
+          : `Teacher_ID_Cards_${selectedUsers.length}_CR80.pdf`;
+      doc.save(fileName);
+    } catch {
+      setNotice({
+        type: 'error',
+        text: 'Could not generate PDF file. Please try printing directly or saving PNG.'
+      });
+    } finally {
+      setIsDownloadingPdf(false);
+    }
+  };
+
+  const previewPair = previewUser ? renderedCards[previewUser.uid] : undefined;
+  const usersForQrBank = selectedUsers.length > 0 ? selectedUsers : previewUser ? [previewUser] : [];
+
   return (
     <>
-      {/* Screen-only print stylesheet scoped to #teacher-id-print-root */}
+      {/* Scoped print stylesheet that works cleanly alongside src/index.css */}
       <style>{`
+        @page teacher-id-sheet {
+          size: A4 portrait;
+          margin: 7mm;
+        }
         @media print {
+          html, body {
+            background: #ffffff !important;
+            margin: 0 !important;
+            padding: 0 !important;
+            height: auto !important;
+            overflow: visible !important;
+            -webkit-print-color-adjust: exact !important;
+            print-color-adjust: exact !important;
+          }
           body > *:not(#teacher-id-print-root) {
             display: none !important;
           }
           #teacher-id-print-root {
+            page: teacher-id-sheet;
             display: block !important;
-            position: static !important;
+            visibility: visible !important;
+            position: absolute !important;
+            top: 0 !important;
+            left: 0 !important;
             width: 100% !important;
+            min-height: 100% !important;
             background: #ffffff !important;
-            padding: 6mm !important;
+            padding: 0 !important;
             margin: 0 !important;
+            z-index: 999999 !important;
+          }
+          #teacher-id-print-root * {
+            visibility: visible !important;
           }
           .teacher-id-print-pair {
-            break-inside: avoid;
-            page-break-inside: avoid;
+            break-inside: avoid !important;
+            page-break-inside: avoid !important;
           }
         }
       `}</style>
+
+      {/* Offscreen QR SVG Bank — serialized into crisp vector images for our Canvas 2D renderer */}
+      <div
+        ref={qrBankRef}
+        aria-hidden="true"
+        className="print:hidden"
+        style={{
+          position: 'fixed',
+          left: '-99999px',
+          top: 0,
+          width: 0,
+          height: 0,
+          overflow: 'hidden',
+          visibility: 'hidden',
+          pointerEvents: 'none'
+        }}
+      >
+        {usersForQrBank.map((u) => (
+          <div key={`qr-bank-${u.uid}`} data-qr-uid={u.uid}>
+            <QRCode
+              value={getQrPayload(u)}
+              size={512}
+              level="M"
+              bgColor="#FFFFFF"
+              fgColor="#0f172a"
+            />
+          </div>
+        ))}
+      </div>
 
       {/* Full-Screen Studio UI */}
       <div className="fixed inset-0 z-[140] bg-white flex flex-col overflow-hidden print:hidden">
@@ -669,7 +630,7 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
                   Teacher &amp; Staff QR ID Card Studio
                 </h3>
                 <p className="text-xs text-slate-500 font-medium truncate">
-                  Generate and print CR80 scannable ID cards for DTR Time In &amp; Time Out
+                  Exact-match preview, PNG export, Print, and CR80 PDF for DTR scanning
                 </p>
               </div>
             </div>
@@ -694,7 +655,7 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
                     <Palette size={12} /> Card Theme
                   </p>
                   <div className="grid grid-cols-2 gap-1.5">
-                    {(Object.keys(THEME_PRESETS) as TeacherIdThemeKey[]).map(key => (
+                    {(Object.keys(THEME_PRESETS) as TeacherIdThemeKey[]).map((key) => (
                       <button
                         key={key}
                         type="button"
@@ -705,14 +666,17 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
                             : 'bg-white border-slate-200 text-slate-600 hover:bg-slate-50'
                         }`}
                       >
-                        <span className="w-3 h-3 rounded-full shrink-0" style={{ backgroundColor: THEME_PRESETS[key].dot }} />
+                        <span
+                          className="w-3 h-3 rounded-full shrink-0"
+                          style={{ backgroundColor: THEME_PRESETS[key].dot }}
+                        />
                         <span className="truncate">{THEME_PRESETS[key].label}</span>
                       </button>
                     ))}
                   </div>
                 </div>
                 <label className="flex items-center justify-between gap-2 text-xs font-bold text-slate-700 cursor-pointer">
-                  <span>Include Back Side on Print</span>
+                  <span>Include Back Side</span>
                   <input
                     type="checkbox"
                     checked={includeBack}
@@ -741,7 +705,7 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
                     No teachers or staff found.
                   </p>
                 ) : (
-                  staffUsers.map(u => {
+                  staffUsers.map((u) => {
                     const checked = selectedUids.includes(u.uid);
                     return (
                       <button
@@ -752,15 +716,22 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
                           checked ? 'bg-indigo-50/70' : 'hover:bg-slate-100/70'
                         }`}
                       >
-                        <div className={`w-4.5 h-4.5 rounded border flex items-center justify-center shrink-0 transition-colors ${
-                          checked ? 'bg-indigo-600 border-indigo-600 text-white' : 'bg-white border-slate-300'
-                        }`}>
+                        <div
+                          className={`w-4.5 h-4.5 rounded border flex items-center justify-center shrink-0 transition-colors ${
+                            checked
+                              ? 'bg-indigo-600 border-indigo-600 text-white'
+                              : 'bg-white border-slate-300'
+                          }`}
+                        >
                           {checked && <Check size={11} strokeWidth={3} />}
                         </div>
                         <div className="min-w-0 flex-1">
-                          <p className="text-xs font-bold text-slate-800 truncate">{u.displayName || u.email}</p>
+                          <p className="text-xs font-bold text-slate-800 truncate">
+                            {u.displayName || u.email}
+                          </p>
                           <p className="text-[10px] text-slate-500 truncate font-mono">
-                            {u.dtrId ? `DTR: ${u.dtrId}` : 'No DTR ID (uses UID)'} • {u.role.replace('_', ' ')}
+                            {u.dtrId ? `DTR: ${u.dtrId}` : 'No DTR ID (uses UID)'} •{' '}
+                            {u.role.replace('_', ' ')}
                           </p>
                         </div>
                       </button>
@@ -773,9 +744,15 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
             {/* Right Preview Area */}
             <div className="lg:col-span-9 xl:col-span-9 flex flex-col min-h-0 overflow-y-auto custom-scrollbar bg-slate-100/80 p-5 sm:p-8">
               {notice && (
-                <div className="mb-4 px-4 py-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold flex items-center gap-2 shrink-0">
+                <div
+                  className={`mb-4 px-4 py-2.5 rounded-xl border text-xs font-bold flex items-center gap-2 shrink-0 ${
+                    notice.type === 'error'
+                      ? 'bg-rose-50 border-rose-200 text-rose-700'
+                      : 'bg-sky-50 border-sky-200 text-sky-800'
+                  }`}
+                >
                   <AlertCircle size={15} className="shrink-0" />
-                  <span>{notice}</span>
+                  <span>{notice.text}</span>
                 </div>
               )}
 
@@ -793,50 +770,94 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
               {!previewUser ? (
                 <div className="flex-1 flex flex-col items-center justify-center text-center py-12">
                   <IdCard size={40} className="text-slate-300 mb-3" />
-                  <p className="text-sm font-bold text-slate-700">Select a teacher or staff member</p>
-                  <p className="text-xs text-slate-400 mt-1">Check one or more names on the left to preview and print ID cards.</p>
+                  <p className="text-sm font-bold text-slate-700">
+                    Select a teacher or staff member
+                  </p>
+                  <p className="text-xs text-slate-400 mt-1">
+                    Check one or more names on the left to preview, save, and print ID cards.
+                  </p>
                 </div>
               ) : (
                 <div className="flex flex-col items-center my-auto">
-                  <div className="mb-3 flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
+                  <div className="mb-3 flex flex-wrap items-center justify-center gap-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
                     <span>Previewing: {previewUser.displayName || previewUser.email}</span>
                     {selectedUsers.length > 1 && (
                       <span className="px-2 py-0.5 rounded-md bg-indigo-100 text-indigo-700 text-[10px]">
-                        +{selectedUsers.length - 1} more on print sheet
+                        +{selectedUsers.length - 1} more on print / PDF sheet
+                      </span>
+                    )}
+                    {isRendering && (
+                      <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-200 text-slate-600 text-[10px]">
+                        <Loader2 size={10} className="animate-spin" /> Rendering
                       </span>
                     )}
                   </div>
 
-                  {/* Capture wrapper for single PNG download */}
-                  <div
-                    ref={previewCardRef}
-                    className="flex flex-col sm:flex-row items-center justify-center gap-5 p-4 rounded-2xl"
-                  >
+                  {/* Exact rendered high-DPI card images — 100% identical to PNG, Print, and PDF */}
+                  <div className="flex flex-col sm:flex-row items-center justify-center gap-6 p-3 rounded-2xl">
                     <div className="flex flex-col items-center gap-1.5">
-                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Front</span>
-                      <TeacherIdFrontFace
-                        user={previewUser}
-                        school={school}
-                        schoolYear={schoolYear}
-                        theme={theme}
-                      />
+                      <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                        Front
+                      </span>
+                      {previewPair ? (
+                        <img
+                          src={previewPair.frontDataUrl}
+                          alt={`${previewUser.displayName || 'Teacher'} ID Front`}
+                          className="rounded-[12px] shadow-xl bg-white"
+                          style={{
+                            width: `${CARD_LOGICAL_WIDTH}px`,
+                            height: `${CARD_LOGICAL_HEIGHT}px`,
+                            display: 'block'
+                          }}
+                        />
+                      ) : (
+                        <div
+                          className="rounded-[12px] bg-white border border-slate-200 shadow-sm flex flex-col items-center justify-center gap-2 text-slate-400"
+                          style={{
+                            width: `${CARD_LOGICAL_WIDTH}px`,
+                            height: `${CARD_LOGICAL_HEIGHT}px`
+                          }}
+                        >
+                          <Loader2 size={22} className="animate-spin" />
+                          <span className="text-xs font-semibold">Generating card…</span>
+                        </div>
+                      )}
                     </div>
+
                     {includeBack && (
                       <div className="flex flex-col items-center gap-1.5">
-                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Back</span>
-                        <TeacherIdBackFace
-                          user={previewUser}
-                          school={school}
-                          schoolYear={schoolYear}
-                          theme={theme}
-                          advisoryNames={advisoryMap[(previewUser.email || '').trim().toLowerCase()] || []}
-                        />
+                        <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">
+                          Back
+                        </span>
+                        {previewPair ? (
+                          <img
+                            src={previewPair.backDataUrl}
+                            alt={`${previewUser.displayName || 'Teacher'} ID Back`}
+                            className="rounded-[12px] shadow-xl bg-white"
+                            style={{
+                              width: `${CARD_LOGICAL_WIDTH}px`,
+                              height: `${CARD_LOGICAL_HEIGHT}px`,
+                              display: 'block'
+                            }}
+                          />
+                        ) : (
+                          <div
+                            className="rounded-[12px] bg-white border border-slate-200 shadow-sm flex flex-col items-center justify-center gap-2 text-slate-400"
+                            style={{
+                              width: `${CARD_LOGICAL_WIDTH}px`,
+                              height: `${CARD_LOGICAL_HEIGHT}px`
+                            }}
+                          >
+                            <Loader2 size={22} className="animate-spin" />
+                            <span className="text-xs font-semibold">Generating card…</span>
+                          </div>
+                        )}
                       </div>
                     )}
                   </div>
 
                   <p className="mt-2 text-[11px] text-slate-500 text-center">
-                    Standard CR80 ID size (54 × 85.6 mm) • Ready to print, cut, laminate, and scan at the school ID Scanner.
+                    Exact CR80 ID size (54 × 85.6 mm) • PNG export, Print, and PDF match this preview 1:1.
                   </p>
                 </div>
               )}
@@ -844,9 +865,10 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
           </div>
 
           {/* Footer Actions */}
-          <div className="px-5 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
+          <div className="px-4 sm:px-5 py-3.5 border-t border-slate-200 bg-white flex flex-wrap items-center justify-between gap-3 shrink-0">
             <p className="text-xs font-semibold text-slate-500">
-              {selectedUsers.length} ID card{selectedUsers.length === 1 ? '' : 's'} queued for printing
+              {selectedUsers.length} ID card{selectedUsers.length === 1 ? '' : 's'} queued
+              {isRendering ? ' (preparing print quality…)' : ''}
             </p>
             <div className="flex items-center gap-2 flex-wrap">
               <button
@@ -859,72 +881,107 @@ export const TeacherIdCardModal: React.FC<TeacherIdCardModalProps> = ({
               <button
                 type="button"
                 onClick={handleDownloadPng}
-                disabled={!previewUser || isDownloading}
+                disabled={!previewPair || isDownloadingPng}
                 className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-slate-800 text-xs font-extrabold inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-40"
               >
-                {isDownloading ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
-                <span>Save Preview PNG</span>
+                {isDownloadingPng ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <Download size={14} />
+                )}
+                <span>Save PNG</span>
+              </button>
+              <button
+                type="button"
+                onClick={handleDownloadPdf}
+                disabled={!allSelectedReady || isDownloadingPdf}
+                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition-colors cursor-pointer disabled:opacity-40"
+              >
+                {isDownloadingPdf ? (
+                  <Loader2 size={14} className="animate-spin" />
+                ) : (
+                  <FileDown size={14} />
+                )}
+                <span>Download PDF (CR80)</span>
               </button>
               <button
                 type="button"
                 onClick={handlePrint}
-                disabled={selectedUsers.length === 0}
+                disabled={!allSelectedReady}
                 className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider inline-flex items-center gap-2 shadow-sm transition-colors cursor-pointer disabled:opacity-40"
               >
                 <Printer size={14} />
-                <span>Print {selectedUsers.length > 1 ? `${selectedUsers.length} ID Cards` : 'ID Card'}</span>
+                <span>
+                  Print {selectedUsers.length > 1 ? `${selectedUsers.length} ID Cards` : 'ID Card'}
+                </span>
               </button>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Dedicated Print Sheet rendered via portal to body so only the cards print */}
+      {/* Dedicated Print Sheet rendered via portal to body — exact CR80 54x85.6mm high-DPI images */}
       {typeof document !== 'undefined' &&
         createPortal(
-          <div id="teacher-id-print-root" style={{ display: 'none' }}>
+          <div
+            id="teacher-id-print-root"
+            className="print-modal-container"
+            style={{ display: 'none' }}
+          >
             <div
               style={{
                 display: 'flex',
                 flexWrap: 'wrap',
-                gap: '6mm',
-                justifyContent: 'flex-start',
-                alignItems: 'flex-start'
+                gap: includeBack ? '6mm' : '5mm',
+                justifyContent: includeBack ? 'center' : 'flex-start',
+                alignItems: 'flex-start',
+                width: '100%',
+                background: '#ffffff'
               }}
             >
-              {selectedUsers.map(u => (
-                <div
-                  key={`print-${u.uid}`}
-                  className="teacher-id-print-pair"
-                  style={{
-                    display: 'inline-flex',
-                    flexDirection: 'row',
-                    gap: '3mm',
-                    padding: '2mm',
-                    border: '0.5pt dashed #cbd5e1',
-                    borderRadius: '4mm',
-                    backgroundColor: '#ffffff'
-                  }}
-                >
-                  <TeacherIdFrontFace
-                    user={u}
-                    school={school}
-                    schoolYear={schoolYear}
-                    theme={theme}
-                    compactPrint={true}
-                  />
-                  {includeBack && (
-                    <TeacherIdBackFace
-                      user={u}
-                      school={school}
-                      schoolYear={schoolYear}
-                      theme={theme}
-                      advisoryNames={advisoryMap[(u.email || '').trim().toLowerCase()] || []}
-                      compactPrint={true}
+              {selectedUsers.map((u) => {
+                const pair = renderedCards[u.uid];
+                if (!pair) return null;
+                return (
+                  <div
+                    key={`print-${u.uid}`}
+                    className="teacher-id-print-pair"
+                    style={{
+                      display: 'inline-flex',
+                      flexDirection: 'row',
+                      gap: '3mm',
+                      padding: '1.5mm',
+                      border: '0.35mm dashed #94a3b8',
+                      borderRadius: '3mm',
+                      backgroundColor: '#ffffff',
+                      boxSizing: 'border-box'
+                    }}
+                  >
+                    <img
+                      src={pair.frontDataUrl}
+                      alt={`${u.displayName || 'Teacher'} ID Front`}
+                      style={{
+                        width: `${CARD_MM_WIDTH}mm`,
+                        height: `${CARD_MM_HEIGHT}mm`,
+                        display: 'block',
+                        borderRadius: '2.3mm'
+                      }}
                     />
-                  )}
-                </div>
-              ))}
+                    {includeBack && (
+                      <img
+                        src={pair.backDataUrl}
+                        alt={`${u.displayName || 'Teacher'} ID Back`}
+                        style={{
+                          width: `${CARD_MM_WIDTH}mm`,
+                          height: `${CARD_MM_HEIGHT}mm`,
+                          display: 'block',
+                          borderRadius: '2.3mm'
+                        }}
+                      />
+                    )}
+                  </div>
+                );
+              })}
             </div>
           </div>,
           document.body

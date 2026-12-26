@@ -193,6 +193,9 @@ export interface School {
   region?: string;
   division?: string;
   district?: string;
+  schoolLogo?: string;
+  depEdLogo?: string;
+  schoolSignature?: string;
   createdAt?: string;
   isFinalized?: boolean;
 }
