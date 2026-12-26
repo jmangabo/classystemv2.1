@@ -5,6 +5,7 @@ import { motion, AnimatePresence } from "motion/react";
 import { Scanner } from "@yudiel/react-qr-scanner";
 import { QrCode, Fingerprint } from "lucide-react";
 import { TeacherFingerprintPanel, BiometricMatchedTeacher } from "./components/TeacherFingerprintPanel";
+import { TeacherIdCardModal } from "./components/TeacherIdCardModal";
 import QRCode from "react-qr-code";
 import * as XLSX from "xlsx-js-style";
 import jsPDF from "jspdf";
@@ -8841,6 +8842,7 @@ export default function App() {
         isFeedbackOpen={showFeedbackModal}
         onCloseFeedback={() => setShowFeedbackModal(false)}
         sections={sections}
+        school={activeSchool}
       />
     );
   }
@@ -36671,7 +36673,8 @@ function AdminUsersView({
   onShowFeedback,
   isFeedbackOpen,
   onCloseFeedback,
-  sections = []
+  sections = [],
+  school = null
 }: { 
   onBack: () => void, 
   currentUser: UserProfile, 
@@ -36681,7 +36684,8 @@ function AdminUsersView({
   onShowFeedback: () => void,
   isFeedbackOpen: boolean,
   onCloseFeedback: () => void,
-  sections?: Section[]
+  sections?: Section[],
+  school?: (School & { logo?: string; principalSignature?: string; contactNumber?: string }) | null
 }) {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
@@ -36713,6 +36717,8 @@ function AdminUsersView({
   const [purgingAuditLogs, setPurgingAuditLogs] = useState(false);
   const [showPurgeConfirm, setShowPurgeConfirm] = useState(false);
   const [viewingAssignmentsUser, setViewingAssignmentsUser] = useState<UserProfile | null>(null);
+  const [showTeacherIdModal, setShowTeacherIdModal] = useState(false);
+  const [teacherIdTargetUid, setTeacherIdTargetUid] = useState<string | null>(null);
   const [expandedSYAccordions, setExpandedSYAccordions] = useState<Record<string, boolean>>({});
   const [diagCounts, setDiagCounts] = useState({
     sectionsCount: 0,
@@ -38804,6 +38810,20 @@ function AdminUsersView({
                       </span>
                     )}
                   </button>
+                  {(currentUser.role === 'system_admin' || currentUser.role === 'admin') && staffCount > 0 && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setTeacherIdTargetUid(null);
+                        setShowTeacherIdModal(true);
+                      }}
+                      className="flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all bg-indigo-600 hover:bg-indigo-700 text-white shadow-sm whitespace-nowrap cursor-pointer"
+                      title="Generate and print QR ID cards for teachers and staff"
+                    >
+                      <IdCard size={15} />
+                      <span>Print Teacher IDs</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -38923,6 +38943,19 @@ function AdminUsersView({
                               </td>
                               <td className="px-5 py-3.5 align-top text-right whitespace-nowrap">
                                 <div className="flex items-center justify-end gap-1">
+                                  {(currentUser.role === 'system_admin' || currentUser.role === 'admin') && u.role !== 'student' && (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setTeacherIdTargetUid(u.uid);
+                                        setShowTeacherIdModal(true);
+                                      }}
+                                      className="p-2 text-indigo-600 hover:text-indigo-700 hover:bg-indigo-50 rounded-lg transition-colors cursor-pointer"
+                                      title="View & Print QR ID Card"
+                                    >
+                                      <IdCard size={16} />
+                                    </button>
+                                  )}
                                   {u.role !== 'admin' && u.email !== 'jessiemangabo@gmail.com' && canManage && (
                                     <>
                                       {u.approvalStatus !== 'approved' && (
@@ -38978,6 +39011,25 @@ function AdminUsersView({
           );
         })()}
       </main>
+
+      {(currentUser.role === 'system_admin' || currentUser.role === 'admin') && (
+        <TeacherIdCardModal
+          isOpen={showTeacherIdModal}
+          onClose={() => setShowTeacherIdModal(false)}
+          users={users}
+          initialSelectedUid={teacherIdTargetUid}
+          school={school}
+          schoolYear={globalSettings?.activeSchoolYear || undefined}
+          advisoryMap={sections.reduce<Record<string, string[]>>((acc, sec) => {
+            const key = String(sec.adviserEmail || '').trim().toLowerCase();
+            if (!key) return acc;
+            const label = Number(sec.gradeLevel) === 0 ? `K - ${sec.name}` : `G${sec.gradeLevel} - ${sec.name}`;
+            if (!acc[key]) acc[key] = [];
+            if (!acc[key].includes(label)) acc[key].push(label);
+            return acc;
+          }, {})}
+        />
+      )}
     </div>
   );
 }
