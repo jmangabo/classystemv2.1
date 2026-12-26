@@ -3408,7 +3408,9 @@ export default function App() {
   const [pendingLocalScanLogs, setPendingLocalScanLogs] = useState<AttendanceScanLog[]>(() => {
     try {
       const saved = localStorage.getItem('paperlessph_pending_scan_logs_v1');
-      return saved ? JSON.parse(saved) as AttendanceScanLog[] : [];
+      if (!saved) return [];
+      const parsed = JSON.parse(saved);
+      return Array.isArray(parsed) ? (parsed.filter(Boolean) as AttendanceScanLog[]) : [];
     } catch (error) {
       console.warn('Could not restore locally saved QR scan logs:', error);
       return [];
@@ -3511,6 +3513,10 @@ export default function App() {
   const globalIdleSubmitTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scannerViewMode, setScannerViewMode] = useState<'scanner' | 'all_logs'>('scanner');
   const [allLogsSearchQuery, setAllLogsSearchQuery] = useState('');
+  const [confirmClearAllLogs, setConfirmClearAllLogs] = useState(false);
+  const [confirmClearLocalLogs, setConfirmClearLocalLogs] = useState(false);
+  const [isClearingAllLogs, setIsClearingAllLogs] = useState(false);
+  const [scanLogsNotice, setScanLogsNotice] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
 
   useEffect(() => {
     try {
@@ -3890,7 +3896,11 @@ export default function App() {
   // Persist pending scan logs locally so they survive refreshes and temporary internet loss.
   useEffect(() => {
     try {
-      localStorage.setItem('paperlessph_pending_scan_logs_v1', JSON.stringify(pendingLocalScanLogs));
+      if (pendingLocalScanLogs.length === 0) {
+        localStorage.removeItem('paperlessph_pending_scan_logs_v1');
+      } else {
+        localStorage.setItem('paperlessph_pending_scan_logs_v1', JSON.stringify(pendingLocalScanLogs));
+      }
     } catch (error) {
       console.error('Unable to save QR scan logs locally. Browser storage may be full or disabled:', error);
     }
@@ -3931,48 +3941,162 @@ export default function App() {
   const handleSaveLocalScanLogsToDatabase = async () => {
     if (!pendingLocalScanLogs.length || isSavingLocalScanLogs) return;
     setIsSavingLocalScanLogs(true);
+    setScanLogsNotice(null);
     try {
-      // Deterministic IDs prevent duplicate database records if the operation is retried.
+      // Deterministic cloud IDs prevent duplicate database records if the operation is retried.
       for (const log of pendingLocalScanLogs) {
-        const logId = log.id || `${String(log.lrn || 'learner')}_${String(log.timestamp || Date.now()).replace(/[^a-zA-Z0-9]/g, '_')}`;
+        const rawId = String(log.id || `${String(log.lrn || 'learner')}_${String(log.timestamp || Date.now())}`);
+        const cloudId = rawId.startsWith('local_')
+          ? `scan_${rawId.slice('local_'.length).replace(/[^a-zA-Z0-9_-]/g, '_')}`
+          : rawId.replace(/[^a-zA-Z0-9_-]/g, '_');
         const { id: _localId, ...data } = log;
-        await setDoc(doc(db, 'attendance_scan_logs', logId), { ...data, id: logId });
+        await setDoc(doc(db, 'attendance_scan_logs', cloudId), { ...data, id: cloudId });
       }
       setPendingLocalScanLogs([]);
-      alert('Saved QR scan logs to the database successfully.');
+      try {
+        localStorage.removeItem('paperlessph_pending_scan_logs_v1');
+      } catch {
+        // Ignore storage errors
+      }
+      setScanLogsNotice({ type: 'success', text: 'Saved QR scan logs to the database successfully.' });
     } catch (err) {
       console.error('Error syncing locally saved QR scan logs:', err);
-      handleFirestoreError(err, 'write', 'attendance_scan_logs');
-      alert('Some scan logs could not be saved. Your local queue has been kept; please try again.');
+      setScanLogsNotice({
+        type: 'error',
+        text: err instanceof Error ? err.message : 'Some scan logs could not be saved. Your local queue has been kept; please try again.'
+      });
     } finally {
       setIsSavingLocalScanLogs(false);
     }
   };
 
-  const handleDeleteScanLog = async (logId: string) => {
+  const handleClearLocalStorageOnly = () => {
+    const count = pendingLocalScanLogs.length;
+    setPendingLocalScanLogs([]);
+    setConfirmClearLocalLogs(false);
     try {
-      await deleteDoc(doc(db, 'attendance_scan_logs', logId));
+      localStorage.removeItem('paperlessph_pending_scan_logs_v1');
     } catch (err) {
-      console.error("Error deleting scan log:", err);
-      handleFirestoreError(err, 'delete', `attendance_scan_logs/${logId}`);
+      console.error('Error clearing local scan logs storage:', err);
+      setScanLogsNotice({ type: 'error', text: 'Unable to clear browser local storage.' });
+      return;
     }
+    setScanLogsNotice({
+      type: 'success',
+      text: count > 0
+        ? `Cleared ${count} unsaved local scan log${count === 1 ? '' : 's'} from browser storage.`
+        : 'Browser local scan storage is already empty.'
+    });
+  };
+
+  const handleDeleteScanLog = async (logId: string, localMeta?: { isLocalPending?: boolean; timestamp?: string; lrn?: string }) => {
+    setScanLogsNotice(null);
+
+    const matchLocalItem = (l: AttendanceScanLog) => {
+      if (logId && l.id === logId) return true;
+      if (localMeta?.isLocalPending && !logId && localMeta.timestamp && l.timestamp === localMeta.timestamp && (l.lrn || '') === (localMeta.lrn || '')) {
+        return true;
+      }
+      return false;
+    };
+
+    const isPendingLocal = Boolean(localMeta?.isLocalPending) || pendingLocalScanLogs.some(matchLocalItem);
+    const existsInCloud = Boolean(logId) && scanLogs.some(l => l.id === logId);
+
+    if (isPendingLocal) {
+      const nextLocal = pendingLocalScanLogs.filter(l => !matchLocalItem(l));
+      setPendingLocalScanLogs(nextLocal);
+      try {
+        if (nextLocal.length === 0) {
+          localStorage.removeItem('paperlessph_pending_scan_logs_v1');
+        } else {
+          localStorage.setItem('paperlessph_pending_scan_logs_v1', JSON.stringify(nextLocal));
+        }
+      } catch (err) {
+        console.error('Error updating local scan logs storage:', err);
+      }
+    }
+
+    if (existsInCloud || (logId && !isPendingLocal)) {
+      try {
+        await deleteDoc(doc(db, 'attendance_scan_logs', logId));
+        setScanLogs(prev => prev.filter(l => l.id !== logId));
+      } catch (err) {
+        console.error("Error deleting scan log:", err);
+        setScanLogsNotice({
+          type: 'error',
+          text: err instanceof Error ? err.message : 'Unable to delete scan log from database.'
+        });
+        return;
+      }
+    }
+
+    setScanLogsNotice({
+      type: 'success',
+      text: isPendingLocal && !existsInCloud ? 'Local scan log removed from browser storage.' : 'Scan log deleted.'
+    });
   };
 
   const handleClearScanLogs = async (logIds?: string[]) => {
+    setScanLogsNotice(null);
+    setIsClearingAllLogs(true);
     try {
       if (logIds && logIds.length > 0) {
-        const batchOps = logIds.map(id => deleteDoc(doc(db, 'attendance_scan_logs', id)));
-        await Promise.all(batchOps);
+        const idSet = new Set(logIds);
+        const nextLocal = pendingLocalScanLogs.filter(l => !idSet.has(l.id));
+        setPendingLocalScanLogs(nextLocal);
+        try {
+          if (nextLocal.length === 0) {
+            localStorage.removeItem('paperlessph_pending_scan_logs_v1');
+          } else {
+            localStorage.setItem('paperlessph_pending_scan_logs_v1', JSON.stringify(nextLocal));
+          }
+        } catch {
+          // Ignore storage errors
+        }
+
+        const cloudIds = logIds.filter(id => Boolean(id) && scanLogs.some(l => l.id === id));
+        if (cloudIds.length > 0) {
+          await Promise.all(cloudIds.map(id => deleteDoc(doc(db, 'attendance_scan_logs', id))));
+          const cloudSet = new Set(cloudIds);
+          setScanLogs(prev => prev.filter(l => !cloudSet.has(l.id)));
+        }
+        setScanLogsNotice({ type: 'success', text: 'Selected scan logs cleared.' });
       } else {
+        setPendingLocalScanLogs([]);
+        try {
+          localStorage.removeItem('paperlessph_pending_scan_logs_v1');
+        } catch {
+          // Ignore storage errors
+        }
         const snap = await getDocs(collection(db, 'attendance_scan_logs'));
-        const batchOps = snap.docs.map(d => deleteDoc(d.ref));
-        await Promise.all(batchOps);
+        if (!snap.empty) {
+          await Promise.all(snap.docs.map(d => deleteDoc(d.ref)));
+        }
+        setScanLogs([]);
+        setScanLogsNotice({ type: 'success', text: 'All local and database scan logs cleared.' });
       }
     } catch (err) {
       console.error("Error clearing scan logs:", err);
-      handleFirestoreError(err, 'delete', 'attendance_scan_logs');
+      setScanLogsNotice({
+        type: 'error',
+        text: `Local storage was cleared, but database logs could not be cleared: ${err instanceof Error ? err.message : 'Permission or network error.'}`
+      });
+    } finally {
+      setIsClearingAllLogs(false);
+      setConfirmClearAllLogs(false);
+      setConfirmClearLocalLogs(false);
     }
   };
+
+  const combinedAllScanLogs = useMemo(() => {
+    const cloudIds = new Set(scanLogs.map(l => l.id).filter(Boolean));
+    const localRows = pendingLocalScanLogs
+      .filter(l => !l.id || !cloudIds.has(l.id))
+      .map(l => ({ ...l, _isLocalPending: true as const }));
+    const cloudRows = scanLogs.map(l => ({ ...l, _isLocalPending: false as const }));
+    return [...localRows, ...cloudRows];
+  }, [pendingLocalScanLogs, scanLogs]);
 
   const globalScannerConstraints = useMemo(() => ({
     facingMode: globalScannerFacingMode
@@ -7073,10 +7197,42 @@ export default function App() {
                     onClick={() => setScannerViewMode('all_logs')}
                     className={`px-3 py-1.5 rounded-xl text-xs font-extrabold transition-all cursor-pointer flex items-center gap-1.5 ${scannerViewMode === 'all_logs' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-700 hover:bg-slate-50 border border-slate-200/80'}`}
                   >
-                    <span>All Scanned QR IDs ({scanLogs.length + pendingLocalScanLogs.length})</span>
+                    <span>All Scanned QR IDs ({combinedAllScanLogs.length})</span>
                   </button>
-                  <div className="ml-auto flex items-center gap-2">
+                  <div className="ml-auto flex items-center gap-2 flex-wrap">
                     <span className="hidden md:inline text-[10px] font-bold text-slate-500">{pendingLocalScanLogs.length} unsaved locally</span>
+                    {pendingLocalScanLogs.length > 0 && (
+                      confirmClearLocalLogs ? (
+                        <div className="inline-flex items-center gap-1">
+                          <button
+                            type="button"
+                            onClick={handleClearLocalStorageOnly}
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow-sm transition-colors cursor-pointer"
+                            title="Permanently remove unsaved logs from browser local storage"
+                          >
+                            <Trash2 size={12} />
+                            <span>Confirm Clear Local</span>
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => setConfirmClearLocalLogs(false)}
+                            className="px-2 py-1.5 rounded-xl text-xs font-bold bg-white hover:bg-slate-100 text-slate-600 border border-slate-200 transition-colors cursor-pointer"
+                          >
+                            Cancel
+                          </button>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => setConfirmClearLocalLogs(true)}
+                          className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-50 hover:bg-amber-100 text-amber-800 border border-amber-200 transition-colors cursor-pointer"
+                          title="Delete unsaved scan logs from Local Storage only"
+                        >
+                          <Trash2 size={13} />
+                          <span className="hidden sm:inline">Clear Local</span>
+                        </button>
+                      )
+                    )}
                     <button
                       type="button"
                       onClick={handleSaveLocalScanLogsToDatabase}
@@ -7096,14 +7252,18 @@ export default function App() {
                     <div className="flex flex-col sm:flex-row items-center justify-between gap-4 bg-slate-50 p-4 rounded-2xl border border-slate-200">
                       <div className="flex items-center gap-3 w-full sm:w-auto">
                         <div className="w-10 h-10 bg-indigo-100 text-indigo-700 rounded-xl flex items-center justify-center font-black">
-                          {scanLogs.length + pendingLocalScanLogs.length}
+                          {combinedAllScanLogs.length}
                         </div>
                         <div>
                           <h4 className="text-sm font-black text-slate-800">All Scanned QR IDs & Attendance Logs</h4>
-                          <p className="text-xs text-slate-500">Real-time scan logs across all sections and students</p>
+                          <p className="text-xs text-slate-500">
+                            {pendingLocalScanLogs.length > 0
+                              ? `${pendingLocalScanLogs.length} in Local Storage • ${scanLogs.length} saved in database`
+                              : 'Real-time scan logs across all sections and students'}
+                          </p>
                         </div>
                       </div>
-                      <div className="flex items-center gap-2 w-full sm:w-auto">
+                      <div className="flex items-center gap-2 w-full sm:w-auto flex-wrap">
                         <input 
                           type="text"
                           placeholder="Search student name, LRN, or section..."
@@ -7111,24 +7271,63 @@ export default function App() {
                           onChange={(e) => setAllLogsSearchQuery(e.target.value)}
                           className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-medium focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 shadow-sm text-black placeholder:text-slate-400 w-full sm:w-64"
                         />
-                        {(scanLogs.length > 0 || pendingLocalScanLogs.length > 0) && (
-                          <button
-                            type="button"
-                            onClick={() => {
-                              if (window.confirm("Are you sure you want to clear all scan logs?")) {
-                                handleClearScanLogs();
-                              }
-                            }}
-                            className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-extrabold transition-colors cursor-pointer border border-rose-200 shrink-0"
-                          >
-                            Clear All Logs
-                          </button>
+                        {combinedAllScanLogs.length > 0 && (
+                          confirmClearAllLogs ? (
+                            <div className="flex items-center gap-1.5 shrink-0">
+                              <button
+                                type="button"
+                                disabled={isClearingAllLogs}
+                                onClick={() => {
+                                  void handleClearScanLogs();
+                                }}
+                                className="px-3 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl text-xs font-extrabold transition-colors cursor-pointer disabled:opacity-50 inline-flex items-center gap-1.5"
+                              >
+                                {isClearingAllLogs ? <Loader2 size={13} className="animate-spin" /> : <Trash2 size={13} />}
+                                <span>{isClearingAllLogs ? 'Clearing...' : 'Confirm Clear All'}</span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isClearingAllLogs}
+                                onClick={() => setConfirmClearAllLogs(false)}
+                                className="px-2.5 py-2 bg-white hover:bg-slate-100 text-slate-600 rounded-xl text-xs font-bold border border-slate-200 transition-colors cursor-pointer"
+                              >
+                                Cancel
+                              </button>
+                            </div>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmClearAllLogs(true)}
+                              className="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 rounded-xl text-xs font-extrabold transition-colors cursor-pointer border border-rose-200 shrink-0 inline-flex items-center gap-1.5"
+                            >
+                              <Trash2 size={13} />
+                              <span>Clear All Logs</span>
+                            </button>
+                          )
                         )}
                       </div>
                     </div>
 
+                    {scanLogsNotice && (
+                      <div className={`px-4 py-2.5 rounded-xl border text-xs font-bold flex items-center justify-between gap-2 ${
+                        scanLogsNotice.type === 'error'
+                          ? 'bg-rose-50 border-rose-200 text-rose-700'
+                          : 'bg-emerald-50 border-emerald-200 text-emerald-700'
+                      }`}>
+                        <span>{scanLogsNotice.text}</span>
+                        <button
+                          type="button"
+                          onClick={() => setScanLogsNotice(null)}
+                          className="opacity-70 hover:opacity-100 cursor-pointer"
+                          title="Dismiss"
+                        >
+                          <X size={14} />
+                        </button>
+                      </div>
+                    )}
+
                     <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-xs flex-1">
-                      {[...pendingLocalScanLogs, ...scanLogs].filter(log => {
+                      {combinedAllScanLogs.filter(log => {
                         if (!allLogsSearchQuery) return true;
                         const q = allLogsSearchQuery.toLowerCase();
                         return (
@@ -7154,12 +7353,12 @@ export default function App() {
                                 <th className="p-3.5">Section</th>
                                 <th className="p-3.5">Scan Type</th>
                                 <th className="p-3.5">Date & Time</th>
-                                <th className="p-3.5">Scanned By</th>
+                                <th className="p-3.5">Storage / Scanned By</th>
                                 <th className="p-3.5 text-right">Actions</th>
                               </tr>
                             </thead>
                             <tbody className="divide-y divide-slate-100 text-xs font-medium text-slate-700">
-                              {[...pendingLocalScanLogs, ...scanLogs].filter(log => {
+                              {combinedAllScanLogs.filter(log => {
                                 if (!allLogsSearchQuery) return true;
                                 const q = allLogsSearchQuery.toLowerCase();
                                 return (
@@ -7168,8 +7367,8 @@ export default function App() {
                                   log.sectionName?.toLowerCase().includes(q) ||
                                   log.scanDate?.toLowerCase().includes(q)
                                 );
-                              }).map((log) => (
-                                <tr key={log.id} className="hover:bg-slate-50/80 transition-colors">
+                              }).map((log, rowIdx) => (
+                                <tr key={`${log._isLocalPending ? 'local' : 'cloud'}_${log.id || `${log.timestamp || 't'}_${rowIdx}`}`} className="hover:bg-slate-50/80 transition-colors">
                                   <td className="p-3.5">
                                     <div className="flex items-center gap-1.5">
                                       <p className="font-extrabold text-slate-900">{log.studentName}</p>
@@ -7234,14 +7433,27 @@ export default function App() {
                                     )}
                                   </td>
                                   <td className="p-3.5 text-slate-500 text-[11px]">
-                                    {log.id?.startsWith('local_') ? 'LOCAL • ' : ''}{log.scannedBy || 'ID Scanner'}
+                                    <span className={`inline-flex px-1.5 py-0.5 mr-1.5 rounded text-[9px] font-black uppercase tracking-wider border ${
+                                      log._isLocalPending
+                                        ? 'bg-amber-50 text-amber-700 border-amber-200'
+                                        : 'bg-emerald-50 text-emerald-700 border-emerald-200'
+                                    }`}>
+                                      {log._isLocalPending ? 'Local' : 'Saved'}
+                                    </span>
+                                    <span>{log.scannedBy || 'ID Scanner'}</span>
                                   </td>
                                   <td className="p-3.5 text-right">
                                     <button
                                       type="button"
-                                      onClick={() => handleDeleteScanLog(log.id)}
+                                      onClick={() => {
+                                        void handleDeleteScanLog(log.id, {
+                                          isLocalPending: log._isLocalPending,
+                                          timestamp: log.timestamp,
+                                          lrn: log.lrn
+                                        });
+                                      }}
                                       className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg transition-colors cursor-pointer"
-                                      title="Delete Log"
+                                      title={log._isLocalPending ? 'Delete Local Log' : 'Delete Saved Log'}
                                     >
                                       <Trash2 size={14} />
                                     </button>
