@@ -40,6 +40,11 @@ export interface AttendanceScanLog {
   scannedBy?: string;
   status?: 'On Time' | 'Late' | 'Regular' | 'Early Leave';
   remarks?: string;
+  smsStatus?: 'sending' | 'sent' | 'not_configured' | 'no_contact' | 'invalid_number' | 'skipped' | 'failed';
+  smsRecipient?: string;
+  smsProvider?: string;
+  smsSentAt?: string;
+  smsError?: string;
 }
 
 export interface TermData {

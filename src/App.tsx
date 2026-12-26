@@ -3418,6 +3418,7 @@ export default function App() {
   const [showGlobalScanner, setShowGlobalScanner] = useState(false);
   const [isScannerFullScreen, setIsScannerFullScreen] = useState(false);
   const [globalScannerFacingMode, setGlobalScannerFacingMode] = useState<'user' | 'environment'>('environment');
+  const [globalScannerRetryKey, setGlobalScannerRetryKey] = useState(0);
   const [globalRecentScan, setGlobalRecentScan] = useState<{
     status: 'success' | 'error';
     message: string;
@@ -3443,6 +3444,15 @@ export default function App() {
     } | null;
     scanType?: 'IN' | 'OUT';
     scanTime?: string;
+    scanLogId?: string;
+    sms?: {
+      status: 'sending' | 'sent' | 'not_configured' | 'no_contact' | 'invalid_number' | 'skipped' | 'failed' | 'disabled';
+      recipient?: string;
+      message?: string;
+      provider?: string | null;
+      error?: string;
+      sentAt?: string;
+    };
   } | null>(null);
   const [globalScanDirection, setGlobalScanDirection] = useState<'AUTO' | 'IN' | 'OUT'>('AUTO');
   const [officialOfficeHours, setOfficialOfficeHours] = useState<{ amIn: string; amOut: string; pmIn: string; pmOut: string }>({
@@ -3477,6 +3487,18 @@ export default function App() {
       return true;
     }
   });
+  const [globalAutoSmsEnabled, setGlobalAutoSmsEnabled] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('paperlessph_scanner_auto_sms_v1') !== 'false';
+    } catch {
+      return true;
+    }
+  });
+  const [smsGatewayStatus, setSmsGatewayStatus] = useState<{
+    checked: boolean;
+    configured: boolean;
+    provider: string | null;
+  }>({ checked: false, configured: false, provider: null });
   const [globalEquipmentFocused, setGlobalEquipmentFocused] = useState(false);
   const [globalIsVerifyingScan, setGlobalIsVerifyingScan] = useState(false);
   const [globalLastRawCapture, setGlobalLastRawCapture] = useState<{ code: string; source: 'camera' | 'equipment' | 'manual'; time: string } | null>(null);
@@ -3513,6 +3535,180 @@ export default function App() {
       // Ignore storage quota errors
     }
   }, [globalScannerAutoSubmit]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem('paperlessph_scanner_auto_sms_v1', String(globalAutoSmsEnabled));
+    } catch {
+      // Ignore storage quota errors
+    }
+  }, [globalAutoSmsEnabled]);
+
+  useEffect(() => {
+    if (!showGlobalScanner || !currentUser) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const token = await auth.currentUser?.getIdToken();
+        if (!token || cancelled) return;
+        const res = await fetch('/api/sms/status', {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        if (!res.ok || cancelled) return;
+        const data = await res.json();
+        if (!cancelled) {
+          setSmsGatewayStatus({
+            checked: true,
+            configured: Boolean(data?.configured),
+            provider: typeof data?.provider === 'string' ? data.provider : null,
+          });
+        }
+      } catch {
+        if (!cancelled) {
+          setSmsGatewayStatus({ checked: true, configured: false, provider: null });
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [showGlobalScanner, currentUser]);
+
+  const buildSafeSmsHref = useCallback((rawNumber: string | undefined, body: string): string | null => {
+    if (!rawNumber) return null;
+    const cleaned = rawNumber.trim();
+    if (!/^\+?[\d\s().-]+$/.test(cleaned)) return null;
+    const digits = cleaned.replace(/\D/g, '');
+    if (digits.length < 10 || digits.length > 15) return null;
+    const target = /^09\d{9}$/.test(digits)
+      ? `+63${digits.slice(1)}`
+      : /^9\d{9}$/.test(digits)
+      ? `+63${digits}`
+      : /^639\d{9}$/.test(digits)
+      ? `+${digits}`
+      : cleaned.startsWith('+')
+      ? `+${digits}`
+      : null;
+    if (!target) return null;
+    return `sms:${encodeURIComponent(target)}?body=${encodeURIComponent(body)}`;
+  }, []);
+
+  const triggerParentAttendanceSms = useCallback(async (params: {
+    scanLogId: string;
+    student: Student;
+    section: Section;
+    scanType: 'IN' | 'OUT';
+    scanDate: string;
+    scanTime: string;
+    force?: boolean;
+  }) => {
+    const { scanLogId, student, section, scanType, scanDate, scanTime, force = false } = params;
+    const rawContact = String(student.contactNumber || '').trim();
+    const studentName = formatStudentName(student);
+    const gradeSecLabel = Number(section.gradeLevel) === 0
+      ? `Kindergarten - ${section.name}`
+      : `Grade ${section.gradeLevel} - ${section.name}`;
+    const schoolLabel = String(section.schoolName || activeSchool?.name || 'School').trim();
+    const actionLabel = scanType === 'IN' ? 'TIME IN' : 'TIME OUT';
+    const message = `Good day! ${studentName} (${gradeSecLabel}) has logged ${actionLabel} at ${schoolLabel} on ${scanDate} at ${scanTime}.`;
+
+    const applySmsPatch = (patch: {
+      status: 'sending' | 'sent' | 'not_configured' | 'no_contact' | 'invalid_number' | 'skipped' | 'failed' | 'disabled';
+      recipient?: string;
+      provider?: string | null;
+      error?: string;
+      sentAt?: string;
+    }) => {
+      setGlobalRecentScan(prev => {
+        if (!prev || prev.scanLogId !== scanLogId) return prev;
+        return {
+          ...prev,
+          sms: {
+            ...patch,
+            message,
+          },
+        };
+      });
+      if (patch.status !== 'disabled') {
+        const logPatch: Partial<AttendanceScanLog> = {
+          smsStatus: patch.status,
+          ...(patch.recipient ? { smsRecipient: patch.recipient } : {}),
+          ...(patch.provider ? { smsProvider: patch.provider } : {}),
+          ...(patch.sentAt ? { smsSentAt: patch.sentAt } : {}),
+          ...(patch.error ? { smsError: patch.error } : { smsError: '' }),
+        };
+        setPendingLocalScanLogs(prev => prev.map(l => (l.id === scanLogId ? { ...l, ...logPatch } : l)));
+      }
+    };
+
+    if (!rawContact) {
+      applySmsPatch({ status: 'no_contact', error: 'No parent contact number registered for this learner.' });
+      return;
+    }
+
+    if (!force && !globalAutoSmsEnabled) {
+      applySmsPatch({ status: 'disabled', recipient: rawContact, error: 'Auto-SMS is turned off.' });
+      return;
+    }
+
+    applySmsPatch({ status: 'sending', recipient: rawContact });
+
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        applySmsPatch({ status: 'failed', recipient: rawContact, error: 'Please sign in again to send SMS notifications.' });
+        return;
+      }
+
+      const res = await fetch('/api/sms/send', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          to: rawContact,
+          message,
+          studentId: student.id,
+          studentName,
+          scanType,
+          force,
+        }),
+      });
+      const data = await res.json().catch(() => null);
+      const status = (data?.status || (res.ok ? 'sent' : 'failed')) as
+        | 'sent'
+        | 'not_configured'
+        | 'invalid_number'
+        | 'skipped'
+        | 'failed';
+
+      if (status === 'sent') {
+        applySmsPatch({
+          status: 'sent',
+          recipient: data?.recipient || rawContact,
+          provider: data?.provider || null,
+          sentAt: new Date().toISOString(),
+        });
+      } else {
+        if (status === 'not_configured') {
+          setSmsGatewayStatus({ checked: true, configured: false, provider: null });
+        }
+        applySmsPatch({
+          status,
+          recipient: data?.recipient || rawContact,
+          provider: data?.provider || null,
+          error: typeof data?.error === 'string' ? data.error : 'Could not send SMS notification.',
+        });
+      }
+    } catch {
+      applySmsPatch({
+        status: 'failed',
+        recipient: rawContact,
+        error: 'Network error while reaching the SMS service.',
+      });
+    }
+  }, [activeSchool?.name, globalAutoSmsEnabled]);
 
   const playScannerFeedbackTone = useCallback((kind: 'success' | 'error') => {
     if (!globalScannerBeepEnabled) return;
@@ -4140,8 +4336,9 @@ export default function App() {
 
     // Queue the scan locally immediately. Firestore scan-log sync happens only
     // when the user presses the explicit Save to Database button.
+    const localScanLogId = `local_${student.id}_${today.getTime()}`;
     const localScanLog: AttendanceScanLog = {
-      id: `local_${student.id}_${today.getTime()}`,
+      id: localScanLogId,
       studentId: student.id,
       studentName: formatStudentName(student),
       lrn: student.lrn || '',
@@ -4282,6 +4479,15 @@ export default function App() {
         student,
         section: targetSection,
         scanType,
+        scanTime,
+        scanLogId: localScanLogId
+      });
+      void triggerParentAttendanceSms({
+        scanLogId: localScanLogId,
+        student,
+        section: targetSection,
+        scanType,
+        scanDate,
         scanTime
       });
       return;
@@ -4325,6 +4531,15 @@ export default function App() {
         student,
         section: targetSection,
         scanType,
+        scanTime,
+        scanLogId: localScanLogId
+      });
+      void triggerParentAttendanceSms({
+        scanLogId: localScanLogId,
+        student,
+        section: targetSection,
+        scanType,
+        scanDate,
         scanTime
       });
     } catch (err) {
@@ -4350,13 +4565,28 @@ export default function App() {
   }, [handleGlobalScan]);
 
   const handleGlobalScannerError = useCallback((err: any) => {
-    console.error("Scanner Error:", err?.message || err);
+    const errName = (err && typeof err === 'object' ? (err.name || err.kind || '') : '') as string;
+    const errMsgStr = (
+      typeof err === 'string'
+        ? err
+        : (err && typeof err === 'object' ? String(err.message || '') : '')
+    ).toLowerCase();
+
+    // Benign interruption when React/browser cancels or restarts a pending camera stream
+    // (e.g. closing the modal, switching camera/mode, or StrictMode remount).
+    if (
+      errName === 'AbortError' ||
+      errMsgStr.includes('the operation was aborted') ||
+      errMsgStr.includes('play() request was interrupted') ||
+      errMsgStr.includes('interrupted by a call to pause')
+    ) {
+      return;
+    }
+
+    console.warn("Scanner Error:", err?.message || err);
     let errMsg = "Unable to access camera.";
     
     if (err && typeof err === 'object') {
-      const errName = err.name || err.kind || '';
-      const errMsgStr = (err.message || '').toLowerCase();
-      
       const isPermissionDenied = 
         errName === 'NotAllowedError' || 
         errName === 'PermissionDeniedError' || 
@@ -4370,14 +4600,15 @@ export default function App() {
         errMsg = "Camera permission denied or blocked. If you are using this app inside the preview frame, please click 'Open in New Tab' at the top-right of the preview to allow camera access.";
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError' || errName === 'no-camera' || errMsgStr.includes('notfound') || errMsgStr.includes('no camera')) {
         errMsg = "No camera device found.";
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        errMsg = "Camera is busy or used by another app/tab. Close it and tap Retry Camera.";
       } else if (errName === 'OverconstrainedError' || errName === 'overconstrained') {
         errMsg = "Selected camera type is not available. Please try switching cameras.";
       } else if (err.message) {
         errMsg = err.message;
       }
     } else if (typeof err === 'string') {
-      const lowerErr = err.toLowerCase();
-      if (lowerErr.includes('not allowed') || lowerErr.includes('permission') || lowerErr.includes('denied') || lowerErr.includes('current context')) {
+      if (errMsgStr.includes('not allowed') || errMsgStr.includes('permission') || errMsgStr.includes('denied') || errMsgStr.includes('current context')) {
         errMsg = "Camera permission denied or blocked. If you are using this app inside the preview frame, please click 'Open in New Tab' at the top-right of the preview to allow camera access.";
       } else {
         errMsg = err;
@@ -6975,6 +7206,32 @@ export default function App() {
                                   <td className="p-3.5">
                                     <p className="font-bold text-slate-800">{log.scanDate}</p>
                                     <p className="text-[10px] text-slate-500">{log.scanTime}</p>
+                                    {log.personType !== 'teacher' && log.smsStatus && (
+                                      <span className={`inline-flex items-center gap-1 mt-1 px-1.5 py-0.5 rounded text-[9px] font-bold uppercase tracking-wider ${
+                                        log.smsStatus === 'sent'
+                                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                          : log.smsStatus === 'sending'
+                                          ? 'bg-indigo-50 text-indigo-700 border border-indigo-200'
+                                          : log.smsStatus === 'not_configured' || log.smsStatus === 'skipped'
+                                          ? 'bg-amber-50 text-amber-700 border border-amber-200'
+                                          : 'bg-rose-50 text-rose-700 border border-rose-200'
+                                      }`}>
+                                        <MessageSquare size={9} />
+                                        {log.smsStatus === 'sent'
+                                          ? 'SMS Sent'
+                                          : log.smsStatus === 'sending'
+                                          ? 'Sending...'
+                                          : log.smsStatus === 'no_contact'
+                                          ? 'No Contact'
+                                          : log.smsStatus === 'invalid_number'
+                                          ? 'Invalid #'
+                                          : log.smsStatus === 'not_configured'
+                                          ? 'No Gateway'
+                                          : log.smsStatus === 'skipped'
+                                          ? 'Duplicate Skipped'
+                                          : 'SMS Failed'}
+                                      </span>
+                                    )}
                                   </td>
                                   <td className="p-3.5 text-slate-500 text-[11px]">
                                     {log.id?.startsWith('local_') ? 'LOCAL • ' : ''}{log.scannedBy || 'ID Scanner'}
@@ -7083,6 +7340,25 @@ export default function App() {
                           {' | '}
                           <span className="font-bold text-indigo-900">{formatScheduleTime12(officialOfficeHours.pmIn)}–{formatScheduleTime12(officialOfficeHours.pmOut)}</span>
                         </p>
+                        {globalScannerMode !== 'fingerprint' && (
+                          <button
+                            type="button"
+                            onClick={() => setGlobalAutoSmsEnabled(v => !v)}
+                            className={`inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg border text-[10px] font-black uppercase tracking-wider transition-all cursor-pointer whitespace-nowrap ${
+                              globalAutoSmsEnabled
+                                ? 'bg-emerald-50 border-emerald-200 text-emerald-700 hover:bg-emerald-100'
+                                : 'bg-slate-50 border-slate-200 text-slate-500 hover:bg-slate-100'
+                            }`}
+                            title={
+                              smsGatewayStatus.configured
+                                ? `Auto-SMS via ${smsGatewayStatus.provider || 'SMS gateway'}`
+                                : 'Auto-SMS enabled (SMS gateway not yet configured; device SMS fallback available)'
+                            }
+                          >
+                            <MessageSquare size={12} />
+                            <span>Auto-SMS {globalAutoSmsEnabled ? 'ON' : 'OFF'}</span>
+                          </button>
+                        )}
                       </div>
                     </div>
 
@@ -7112,7 +7388,10 @@ export default function App() {
                               <div className="grid grid-cols-2 gap-2 w-full">
                                 <button
                                   type="button"
-                                  onClick={() => setGlobalScannerFacingMode('environment')}
+                                  onClick={() => {
+                                    setGlobalScannerError(null);
+                                    setGlobalScannerFacingMode('environment');
+                                  }}
                                   className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${globalScannerFacingMode === 'environment' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'}`}
                                 >
                                   <Camera size={14} />
@@ -7120,7 +7399,10 @@ export default function App() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => setGlobalScannerFacingMode('user')}
+                                  onClick={() => {
+                                    setGlobalScannerError(null);
+                                    setGlobalScannerFacingMode('user');
+                                  }}
                                   className={`px-3 py-2 rounded-xl text-[10px] font-black uppercase tracking-wider transition-all duration-200 cursor-pointer flex items-center justify-center gap-1.5 ${globalScannerFacingMode === 'user' ? 'bg-indigo-600 text-white shadow-sm' : 'bg-white text-slate-600 hover:bg-slate-100 border border-slate-200'}`}
                                 >
                                   <User size={14} />
@@ -7131,6 +7413,7 @@ export default function App() {
                               {/* Strictly Contained Scanner Camera Frame */}
                               <div className="relative w-full max-w-[360px] aspect-[4/3] max-h-[260px] sm:max-h-[300px] lg:max-h-[320px] rounded-xl overflow-hidden bg-slate-950 shadow-inner border-2 border-slate-200 isolate shrink-0 mx-auto">
                                 <Scanner
+                                  key={globalScannerRetryKey}
                                   onScan={handleGlobalScannerScan}
                                   onError={handleGlobalScannerError}
                                   constraints={globalScannerConstraints}
@@ -7153,17 +7436,30 @@ export default function App() {
                                       <p>2. Click the browser lock/camera icon, choose <b>Allow</b>, and refresh.</p>
                                       <p>3. On mobile, enable camera permission in settings.</p>
                                     </div>
-                                    <button
-                                      type="button"
-                                      onClick={() => {
-                                        setGlobalScannerMode('equipment');
-                                        setGlobalScannerError(null);
-                                      }}
-                                      className="mt-2.5 px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
-                                    >
-                                      <ScanBarcode size={13} />
-                                      <span>Use Equipment Instead</span>
-                                    </button>
+                                    <div className="mt-2.5 flex items-center gap-2 flex-wrap justify-center">
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setGlobalScannerError(null);
+                                          setGlobalScannerRetryKey(k => k + 1);
+                                        }}
+                                        className="px-3 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-[11px] font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                      >
+                                        <RefreshCw size={13} />
+                                        <span>Retry Camera</span>
+                                      </button>
+                                      <button
+                                        type="button"
+                                        onClick={() => {
+                                          setGlobalScannerMode('equipment');
+                                          setGlobalScannerError(null);
+                                        }}
+                                        className="px-3 py-1.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-extrabold flex items-center gap-1.5 transition-colors cursor-pointer"
+                                      >
+                                        <ScanBarcode size={13} />
+                                        <span>Use Equipment Instead</span>
+                                      </button>
+                                    </div>
                                   </div>
                                 )}
 
@@ -7386,6 +7682,25 @@ export default function App() {
                             </button>
                           </div>
 
+                          <div className="flex items-center justify-between gap-3 pt-2 border-t border-slate-200/70">
+                            <div className="min-w-0">
+                              <span className="text-[11px] font-bold text-slate-700 block">Auto-SMS Parent on Scan</span>
+                              <span className="text-[10px] text-slate-400 font-medium block truncate">
+                                {smsGatewayStatus.configured
+                                  ? `Active gateway: ${smsGatewayStatus.provider}`
+                                  : 'Gateway not configured — uses device SMS link'}
+                              </span>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => setGlobalAutoSmsEnabled(v => !v)}
+                              className={`relative inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors cursor-pointer ${globalAutoSmsEnabled ? 'bg-emerald-600' : 'bg-slate-300'}`}
+                              title="Automatically send an SMS notification to the parent contact number after scanning a student ID"
+                            >
+                              <span className={`inline-block h-3.5 w-3.5 transform rounded-full bg-white transition-transform ${globalAutoSmsEnabled ? 'translate-x-4.5' : 'translate-x-1'}`} />
+                            </button>
+                          </div>
+
                           {globalLastRawCapture && (
                             <div className="pt-2 border-t border-slate-200/70 flex items-center justify-between text-[11px]">
                               <span className="text-slate-500 font-semibold">Last captured</span>
@@ -7508,6 +7823,97 @@ export default function App() {
                                 <p className="text-slate-700 font-bold mt-1 truncate">{globalRecentScan.student.guardianName || 'None'}</p>
                               </div>
                             </div>
+
+                            {/* Parent SMS Notification Status */}
+                            {globalRecentScan.sms && (() => {
+                              const sms = globalRecentScan.sms;
+                              const fallbackHref = buildSafeSmsHref(
+                                globalRecentScan.student?.contactNumber,
+                                sms.message || ''
+                              );
+                              const tone =
+                                sms.status === 'sent'
+                                  ? 'bg-emerald-50 border-emerald-200 text-emerald-800'
+                                  : sms.status === 'sending'
+                                  ? 'bg-indigo-50 border-indigo-200 text-indigo-800'
+                                  : sms.status === 'not_configured' || sms.status === 'skipped' || sms.status === 'disabled'
+                                  ? 'bg-amber-50 border-amber-200 text-amber-800'
+                                  : 'bg-rose-50 border-rose-200 text-rose-800';
+                              const headline =
+                                sms.status === 'sent'
+                                  ? `Parent SMS Sent${sms.recipient ? ` to ${sms.recipient}` : ''}`
+                                  : sms.status === 'sending'
+                                  ? `Sending parent SMS${sms.recipient ? ` to ${sms.recipient}` : ''}...`
+                                  : sms.status === 'no_contact'
+                                  ? 'No registered parent contact number'
+                                  : sms.status === 'invalid_number'
+                                  ? 'Invalid parent contact number'
+                                  : sms.status === 'not_configured'
+                                  ? 'SMS Gateway Not Configured'
+                                  : sms.status === 'skipped'
+                                  ? 'Duplicate SMS Skipped'
+                                  : sms.status === 'disabled'
+                                  ? 'Auto-SMS is turned off'
+                                  : 'Parent SMS Failed';
+                              return (
+                                <div className={`mt-4 pt-4 border-t border-slate-200/60 relative z-10`}>
+                                  <div className={`rounded-xl border px-3.5 py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 ${tone}`}>
+                                    <div className="flex items-start gap-2.5 min-w-0">
+                                      {sms.status === 'sending' ? (
+                                        <Loader2 size={15} className="animate-spin shrink-0 mt-0.5" />
+                                      ) : sms.status === 'sent' ? (
+                                        <CheckCircle size={15} className="shrink-0 mt-0.5" />
+                                      ) : (
+                                        <MessageSquare size={15} className="shrink-0 mt-0.5" />
+                                      )}
+                                      <div className="min-w-0">
+                                        <p className="text-[11px] font-black leading-snug">{headline}</p>
+                                        {sms.error && (
+                                          <p className="text-[10px] font-medium opacity-85 mt-0.5 leading-snug">{sms.error}</p>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <div className="flex items-center gap-1.5 shrink-0 flex-wrap">
+                                      {(sms.status === 'failed' || sms.status === 'disabled' || sms.status === 'skipped') &&
+                                        globalRecentScan.student &&
+                                        globalRecentScan.section &&
+                                        globalRecentScan.scanType &&
+                                        globalRecentScan.scanLogId &&
+                                        globalRecentScan.student.contactNumber && (
+                                          <button
+                                            type="button"
+                                            onClick={() => {
+                                              const now = new Date();
+                                              const dateStr = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+                                              void triggerParentAttendanceSms({
+                                                scanLogId: globalRecentScan.scanLogId!,
+                                                student: globalRecentScan.student!,
+                                                section: globalRecentScan.section!,
+                                                scanType: globalRecentScan.scanType!,
+                                                scanDate: dateStr,
+                                                scanTime: globalRecentScan.scanTime || now.toLocaleTimeString('en-US'),
+                                                force: true,
+                                              });
+                                            }}
+                                            className="px-2.5 py-1 rounded-lg bg-white border border-current/20 text-[10px] font-black uppercase tracking-wider hover:bg-white/80 transition-colors cursor-pointer"
+                                          >
+                                            {sms.status === 'failed' ? 'Retry SMS' : 'Send SMS Now'}
+                                          </button>
+                                        )}
+                                      {fallbackHref && (sms.status === 'not_configured' || sms.status === 'failed' || sms.status === 'disabled') && (
+                                        <a
+                                          href={fallbackHref}
+                                          className="px-2.5 py-1 rounded-lg bg-white border border-current/20 text-[10px] font-black uppercase tracking-wider hover:bg-white/80 transition-colors inline-flex items-center gap-1"
+                                        >
+                                          <ExternalLink size={11} />
+                                          <span>Open SMS App</span>
+                                        </a>
+                                      )}
+                                    </div>
+                                  </div>
+                                </div>
+                              );
+                            })()}
                           </div>
                         )}
 
@@ -26410,13 +26816,26 @@ function DashboardView({
   }, [handleScan]);
 
   const handleLocalScannerError = useCallback((err: any) => {
-    console.error("Scanner Error:", err?.message || err);
+    const errName = (err && typeof err === 'object' ? (err.name || err.kind || '') : '') as string;
+    const errMsgStr = (
+      typeof err === 'string'
+        ? err
+        : (err && typeof err === 'object' ? String(err.message || '') : '')
+    ).toLowerCase();
+
+    if (
+      errName === 'AbortError' ||
+      errMsgStr.includes('the operation was aborted') ||
+      errMsgStr.includes('play() request was interrupted') ||
+      errMsgStr.includes('interrupted by a call to pause')
+    ) {
+      return;
+    }
+
+    console.warn("Scanner Error:", err?.message || err);
     let errMsg = "Unable to access camera.";
     
     if (err && typeof err === 'object') {
-      const errName = err.name || err.kind || '';
-      const errMsgStr = (err.message || '').toLowerCase();
-      
       const isPermissionDenied = 
         errName === 'NotAllowedError' || 
         errName === 'PermissionDeniedError' || 
@@ -26430,14 +26849,15 @@ function DashboardView({
         errMsg = "Camera permission denied or blocked. If you are using this app inside the preview frame, please click 'Open in New Tab' at the top-right of the preview to allow camera access.";
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError' || errName === 'no-camera' || errMsgStr.includes('notfound') || errMsgStr.includes('no camera')) {
         errMsg = "No camera device found.";
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        errMsg = "Camera is busy or used by another app/tab. Close it and try again.";
       } else if (errName === 'OverconstrainedError' || errName === 'overconstrained') {
         errMsg = "Selected camera type is not available. Please try switching cameras.";
       } else if (err.message) {
         errMsg = err.message;
       }
     } else if (typeof err === 'string') {
-      const lowerErr = err.toLowerCase();
-      if (lowerErr.includes('not allowed') || lowerErr.includes('permission') || lowerErr.includes('denied') || lowerErr.includes('current context')) {
+      if (errMsgStr.includes('not allowed') || errMsgStr.includes('permission') || errMsgStr.includes('denied') || errMsgStr.includes('current context')) {
         errMsg = "Camera permission denied or blocked. If you are using this app inside the preview frame, please click 'Open in New Tab' at the top-right of the preview to allow camera access.";
       } else {
         errMsg = err;

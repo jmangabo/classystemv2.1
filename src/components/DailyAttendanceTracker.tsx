@@ -371,13 +371,26 @@ export const DailyAttendanceTracker: React.FC<DailyAttendanceTrackerProps> = ({
   }, [handleScan]);
 
   const handleScannerError = useCallback((err: any) => {
-    console.error("Scanner Error:", err?.message || err);
+    const errName = (err && typeof err === 'object' ? (err.name || err.kind || '') : '') as string;
+    const errMsgStr = (
+      typeof err === 'string'
+        ? err
+        : (err && typeof err === 'object' ? String(err.message || '') : '')
+    ).toLowerCase();
+
+    if (
+      errName === 'AbortError' ||
+      errMsgStr.includes('the operation was aborted') ||
+      errMsgStr.includes('play() request was interrupted') ||
+      errMsgStr.includes('interrupted by a call to pause')
+    ) {
+      return;
+    }
+
+    console.warn("Scanner Error:", err?.message || err);
     let errMsg = "Unable to access camera.";
     
     if (err && typeof err === 'object') {
-      const errName = err.name || err.kind || '';
-      const errMsgStr = (err.message || '').toLowerCase();
-      
       const isPermissionDenied = 
         errName === 'NotAllowedError' || 
         errName === 'PermissionDeniedError' || 
@@ -391,14 +404,15 @@ export const DailyAttendanceTracker: React.FC<DailyAttendanceTrackerProps> = ({
         errMsg = "Camera permission denied or blocked. If you are using this app inside the preview frame, please click 'Open in New Tab' at the top-right of the preview to allow camera access.";
       } else if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError' || errName === 'no-camera' || errMsgStr.includes('notfound') || errMsgStr.includes('no camera')) {
         errMsg = "No camera device found.";
+      } else if (errName === 'NotReadableError' || errName === 'TrackStartError') {
+        errMsg = "Camera is busy or used by another app/tab. Close it and try again.";
       } else if (errName === 'OverconstrainedError' || errName === 'overconstrained') {
         errMsg = "Selected camera type is not available. Please try switching cameras.";
       } else if (err.message) {
         errMsg = err.message;
       }
     } else if (typeof err === 'string') {
-      const lowerErr = err.toLowerCase();
-      if (lowerErr.includes('not allowed') || lowerErr.includes('permission') || lowerErr.includes('denied') || lowerErr.includes('current context')) {
+      if (errMsgStr.includes('not allowed') || errMsgStr.includes('permission') || errMsgStr.includes('denied') || errMsgStr.includes('current context')) {
         errMsg = "Camera permission denied or blocked. If you are using this app inside the preview frame, please click 'Open in New Tab' at the top-right of the preview to allow camera access.";
       } else {
         errMsg = err;

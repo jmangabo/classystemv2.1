@@ -7,6 +7,7 @@ import { getOrCreateUser } from "./src/db/users.ts";
 import { db } from "./src/db/index.ts";
 import { students, subjects, sections, schools, attendance, users } from "./src/db/schema.ts";
 import { eq, and } from "drizzle-orm";
+import { getSmsConfig, sendParentSms } from "./src/lib/sms.ts";
 
 async function startServer() {
   const app = express();
@@ -19,6 +20,39 @@ async function startServer() {
   // 1. API ROUTES FIRST
   app.get("/api/health", (req, res) => {
     res.json({ status: "ok", message: "Class Record Management Enterprise Server" });
+  });
+
+  // SMS Gateway status (never exposes secrets)
+  app.get("/api/sms/status", requireAuth, (_req: AuthRequest, res) => {
+    const config = getSmsConfig();
+    res.json({
+      configured: Boolean(config.provider),
+      provider: config.provider,
+    });
+  });
+
+  // Send parent attendance SMS notification
+  app.post("/api/sms/send", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const result = await sendParentSms({
+        to: body.to,
+        message: body.message,
+        studentId: body.studentId,
+        studentName: body.studentName,
+        scanType: body.scanType,
+        force: body.force === true,
+        requestedByUid: req.user?.uid,
+      });
+      res.status(result.status === "invalid_number" ? 400 : 200).json(result);
+    } catch {
+      res.status(500).json({
+        sent: false,
+        status: "failed",
+        provider: getSmsConfig().provider,
+        error: "Unexpected error while sending SMS notification.",
+      });
+    }
   });
 
   // Sync current user info to database
