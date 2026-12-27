@@ -735,6 +735,10 @@
       "schema": "ILAWChangeRequest",
       "description": "Requests to modify approved lesson plans"
     },
+    "ilawLessonPlanShares/{shareId}": {
+      "schema": "ILAWLessonPlanRecord",
+      "description": "Lesson plan session and whole-subject sharing invitations between teachers"
+    },
     "mooe_allotments/{allotmentId}": {
       "schema": "MOOEAllotment",
       "description": "DepEd school MOOE and fund source allotments"

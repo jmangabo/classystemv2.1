@@ -294,6 +294,8 @@
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
     text-rendering: optimizeLegibility;
+    -webkit-tap-highlight-color: transparent;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
@@ -301,6 +303,25 @@
     color: var(--ink);
     font-family: var(--font-sans);
     transition: background-color 0.2s ease, color 0.2s ease;
+    overscroll-behavior-y: contain;
+    min-height: 100vh;
+    min-height: 100dvh;
+  }
+
+  @media screen and (display-mode: standalone) {
+    body {
+      padding-top: env(safe-area-inset-top);
+      padding-bottom: env(safe-area-inset-bottom);
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
+  }
+
+  @media screen and (max-width: 1024px) {
+    body {
+      padding-left: env(safe-area-inset-left);
+      padding-right: env(safe-area-inset-right);
+    }
   }
 
   h1, h2, h3 {
@@ -318,6 +339,7 @@
 
   button, a, select {
     transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+    touch-action: manipulation;
   }
 }
 
@@ -458,6 +480,10 @@
 
   .btn-tab-inactive {
     @apply text-slate-500 hover:bg-slate-100 hover:text-slate-800;
+  }
+
+  .custom-scrollbar {
+    -webkit-overflow-scrolling: touch;
   }
 
   .custom-scrollbar::-webkit-scrollbar {

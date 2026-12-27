@@ -1,8 +1,17 @@
 import {createRoot} from 'react-dom/client';
+import { registerSW } from 'virtual:pwa-register';
 import App from './App';
+import { OfflineIndicator } from './components/OfflineIndicator';
 import './index.css';
 
 if (typeof window !== 'undefined') {
+  registerSW({
+    immediate: true,
+    onRegisterError(error) {
+      console.warn('Service worker registration skipped:', error);
+    },
+  });
+
   const originalConsoleWarn = console.warn;
   const originalConsoleError = console.error;
   const isTransientFirestoreOfflineLog = (args: any[]) => {
@@ -44,5 +53,8 @@ if (typeof window !== 'undefined') {
 }
 
 createRoot(document.getElementById('root')!).render(
-  <App />
+  <>
+    <App />
+    <OfflineIndicator />
+  </>
 );

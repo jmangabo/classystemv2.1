@@ -1,6 +1,6 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { collection, deleteDoc, doc, getDoc, getDocs, onSnapshot, query, setDoc, where } from "firebase/firestore";
+import { collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, where, writeBatch } from "firebase/firestore";
 import { db } from "../firebase";
 import { BookOpen, Plus, Trash2, Printer, Save, ClipboardCheck, ChevronDown, ChevronUp, Send, CheckCircle2, Upload, Download, RotateCcw, HardDrive, Cloud, X, ArrowLeft, ArrowRight, Pencil, Share2 } from "lucide-react";
 
@@ -130,6 +130,149 @@ const isILAWPartsComplete = (plan?: Partial<Plan> | null): boolean => {
     hasText(session.waysForward) &&
     hasText(session.extendedLearning)
   );
+};
+
+const stripRichTextToPlain = (value: unknown): string =>
+  String(value ?? "")
+    .replace(/<style[\s\S]*?<\/style>/gi, " ")
+    .replace(/<script[\s\S]*?<\/script>/gi, " ")
+    .replace(/<[^>]+>/g, " ")
+    .replace(/&nbsp;/gi, " ")
+    .trim();
+
+type UncreatedSessionInfo = {
+  id: string;
+  number: number;
+  reason: "missing" | "empty";
+};
+
+const getSessionPlanCoverage = (plan?: Partial<Plan> | null): {
+  expectedCount: number;
+  createdCount: number;
+  uncreatedSessions: UncreatedSessionInfo[];
+} => {
+  const sessions = Array.isArray(plan?.sessions) ? plan.sessions : [];
+  const rawExpected = parseInt(String(plan?.noOfSessions || "").trim(), 10);
+  const expectedCount = Math.max(
+    Number.isFinite(rawExpected) && rawExpected > 0 ? Math.min(rawExpected, 10) : 0,
+    sessions.length
+  );
+  const hasSessionContent = (session?: Session | null): boolean => {
+    if (!session) return false;
+    const textFields: unknown[] = [
+      session.title,
+      session.lessonSubtitleTitle,
+      session.competencyStandards,
+      session.objectives,
+      session.learnerContext,
+      session.preLesson,
+      session.flow,
+      session.examination,
+      session.summative,
+      session.assessment,
+      session.learningResources,
+      session.extendedLearning,
+      session.reflection,
+      session.waysForward,
+    ];
+    if (textFields.some(value => stripRichTextToPlain(value).length > 0)) return true;
+    if (Array.isArray(session.lessonMaterialIds) && session.lessonMaterialIds.length > 0) return true;
+    if (Array.isArray(session.assessmentAttachments) && session.assessmentAttachments.length > 0) return true;
+    return false;
+  };
+
+  const uncreatedSessions: UncreatedSessionInfo[] = [];
+  for (let index = 0; index < expectedCount; index += 1) {
+    const session = sessions[index];
+    if (!session) {
+      uncreatedSessions.push({ id: `session-${index + 1}`, number: index + 1, reason: "missing" });
+    } else if (!hasSessionContent(session)) {
+      uncreatedSessions.push({ id: session.id || `session-${index + 1}`, number: index + 1, reason: "empty" });
+    }
+  }
+  return {
+    expectedCount,
+    createdCount: Math.max(0, expectedCount - uncreatedSessions.length),
+    uncreatedSessions,
+  };
+};
+
+type SessionApprovalStatus = "approved" | "returned" | "pending" | "not-submitted";
+
+const getSessionApprovalStatus = (
+  submission: { status?: string; approvedSessionIds?: string[]; submittedSessionIds?: string[]; sessionStatuses?: Record<string, "pending" | "approved" | "returned"> } | null | undefined,
+  sessionId: string
+): SessionApprovalStatus => {
+  if (!submission || !sessionId) return "not-submitted";
+  const explicit = submission.sessionStatuses?.[sessionId];
+  if (explicit === "approved" || (submission.approvedSessionIds || []).includes(sessionId)) return "approved";
+  if (explicit === "returned") return "returned";
+  // Legacy whole-plan approvals created before per-session tracking
+  const hasPerSessionMaps = Boolean(
+    (submission.approvedSessionIds && submission.approvedSessionIds.length > 0) ||
+    (submission.sessionStatuses && Object.keys(submission.sessionStatuses).length > 0)
+  );
+  if (!hasPerSessionMaps && submission.status === "approved") return "approved";
+  const submittedIds = submission.submittedSessionIds;
+  if (Array.isArray(submittedIds)) {
+    return submittedIds.includes(sessionId) ? "pending" : "not-submitted";
+  }
+  if (explicit === "pending") return "pending";
+  return submission.status === "pending" ? "pending" : "not-submitted";
+};
+
+const getSubmissionDisplaySummary = (
+  submission: { status?: string; approvedSessionIds?: string[]; submittedSessionIds?: string[]; sessionStatuses?: Record<string, "pending" | "approved" | "returned">; plan?: Partial<Plan> }
+) => {
+  const sessions = Array.isArray(submission.plan?.sessions) ? submission.plan!.sessions! : [];
+  const approvedSessions: number[] = [];
+  const pendingSessions: number[] = [];
+  const returnedSessions: number[] = [];
+  sessions.forEach((session, index) => {
+    const st = getSessionApprovalStatus(submission, session.id);
+    if (st === "approved") approvedSessions.push(index + 1);
+    else if (st === "pending") pendingSessions.push(index + 1);
+    else if (st === "returned") returnedSessions.push(index + 1);
+  });
+  const approvedCount = approvedSessions.length;
+  const pendingCount = pendingSessions.length;
+  const returnedCount = returnedSessions.length;
+  const totalSessions = sessions.length;
+
+  let badgeLabel = "Pending";
+  let badgeStyle = "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900";
+  let kind: "approved" | "partial" | "returned" | "pending" = "pending";
+
+  if ((totalSessions > 0 && approvedCount === totalSessions) || (submission.status === "approved" && pendingCount === 0 && returnedCount === 0)) {
+    badgeLabel = "Approved";
+    badgeStyle = "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900";
+    kind = "approved";
+  } else if (approvedCount > 0 && pendingCount === 0 && returnedCount === 0) {
+    badgeLabel = `${approvedCount}/${totalSessions} Approved`;
+    badgeStyle = "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900";
+    kind = "approved";
+  } else if (approvedCount > 0 && (pendingCount > 0 || returnedCount > 0)) {
+    badgeLabel = `${approvedCount} Approved · ${pendingCount > 0 ? `${pendingCount} Pending` : `${returnedCount} Returned`}`;
+    badgeStyle = "bg-teal-50 text-teal-800 ring-teal-200 dark:bg-teal-950/40 dark:text-teal-300 dark:ring-teal-900";
+    kind = "partial";
+  } else if (returnedCount > 0 && pendingCount === 0) {
+    badgeLabel = "Returned";
+    badgeStyle = "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900";
+    kind = "returned";
+  }
+
+  return {
+    approvedSessions,
+    pendingSessions,
+    returnedSessions,
+    approvedCount,
+    pendingCount,
+    returnedCount,
+    totalSessions,
+    badgeLabel,
+    badgeStyle,
+    kind,
+  };
 };
 
 const FLOW_SEQUENCE_TEMPLATES: Record<string, { label: string; preLesson: string; flow: string; assessment: string }> = {
@@ -736,6 +879,8 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
   const [plan, setPlan] = useState<Plan>(() => blankPlan());
   const [savedPlans, setSavedPlans] = useState<Plan[]>([]);
   const [incomingSharedPlans, setIncomingSharedPlans] = useState<any[]>([]);
+  const [isBulkSharing, setIsBulkSharing] = useState(false);
+  const [acceptingShareBatchKey, setAcceptingShareBatchKey] = useState<string | null>(null);
   const [hasStartedPlan, setHasStartedPlan] = useState(false);
   const [selectedTerm, setSelectedTerm] = useState("");
   const [selectedWeek, setSelectedWeek] = useState("");
@@ -769,7 +914,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     setLearnerContextApplyTargetsBySession(plan.learnerContextApplyTargetsBySession || {});
   }, [plan.objectivesApplyTargetsBySession, plan.intentionApplyTargetsBySession, plan.learnerContextApplyTargetsBySession]);
 
-  const openOrLoadPlan = (planToLoad: Plan, statusMsg?: string) => {
+  const openOrLoadPlan = (planToLoad: Plan, statusMsg?: string, initialSessionId?: string, initialSection?: string) => {
     const normalized = normalizeStoredPlan(planToLoad);
     (normalized.sessions || []).forEach(session => {
       flowDraftsRef.current[session.id] = String(session.flow || "");
@@ -783,9 +928,17 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     setSelectedTerm(String(normalized.term || "1"));
     setSelectedWeek(String(normalized.week || "1"));
     setSelectedSubject(String(normalized.learningAreas || ""));
-    setActiveSessionTab(normalized.sessions[0]?.id || "session-1");
-    // Every newly created or opened lesson starts on Lesson Information.
-    setActiveNavigationSection("01");
+    const targetSession = initialSessionId
+      ? normalized.sessions.find(session => session.id === initialSessionId)
+      : undefined;
+    setActiveSessionTab(targetSession?.id || normalized.sessions[0]?.id || "session-1");
+    const hasLessonInfo = Boolean(
+      String(normalized.learningAreas || "").trim() &&
+      String(normalized.gradeSection || "").trim() &&
+      String(normalized.noOfSessions || "").trim()
+    );
+    const nextSection = initialSection === "03" && !hasLessonInfo ? "01" : (initialSection || "01");
+    setActiveNavigationSection(nextSection);
     setHasStartedPlan(true);
     setShowTermWeekModal(false);
     if (statusMsg) setWorkflowMessage(statusMsg);
@@ -873,7 +1026,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
   // Approval is tracked per session. A previously approved session must not lock
   // the other sessions in the same weekly lesson plan.
   const currentTeacherSubmission = submissions.find(item =>
-    item.teacherEmail === String(currentUser?.email || "").trim().toLowerCase() &&
+    String(item.teacherEmail || "").trim().toLowerCase() === String(currentUser?.email || "").trim().toLowerCase() &&
     String(item.plan.schoolId || "") === String(plan.schoolId || "") &&
     getPlanSchoolYear(item.plan) === getPlanSchoolYear(plan) &&
     getPlanGradeLevel(item.plan) === getPlanGradeLevel(plan) &&
@@ -881,12 +1034,19 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     String(item.plan.week || "1") === String(plan.week || "1") &&
     String(item.plan.learningAreas || "").trim().toLowerCase() === String(plan.learningAreas || "").trim().toLowerCase() &&
     String(item.plan.lessonTitle || "").trim() === String(plan.lessonTitle || "").trim()
+  ) || submissions.find(item =>
+    String(item.teacherEmail || "").trim().toLowerCase() === String(currentUser?.email || "").trim().toLowerCase() &&
+    String(item.plan.schoolId || "") === String(plan.schoolId || "") &&
+    getPlanSchoolYear(item.plan) === getPlanSchoolYear(plan) &&
+    getPlanGradeLevel(item.plan) === getPlanGradeLevel(plan) &&
+    String(item.plan.term || "1") === String(plan.term || "1") &&
+    String(item.plan.week || "1") === String(plan.week || "1") &&
+    String(item.plan.learningAreas || "").trim().toLowerCase() === String(plan.learningAreas || "").trim().toLowerCase()
   );
   const activeSessionId = plan.sessions[currentSessionIndex]?.id;
-  const activeSessionReviewStatus = activeSessionId
-    ? (currentTeacherSubmission?.sessionStatuses?.[activeSessionId] ||
-      ((currentTeacherSubmission?.approvedSessionIds || []).includes(activeSessionId) ? "approved" : "pending"))
-    : "pending";
+  const activeSessionReviewStatus: SessionApprovalStatus = activeSessionId
+    ? getSessionApprovalStatus(currentTeacherSubmission, activeSessionId)
+    : "not-submitted";
   const isCurrentSessionApproved = !approvedEditMode && !!activeSessionId && activeSessionReviewStatus === "approved";
   const isCurrentPlanApproved = isCurrentSessionApproved;
   // Pending or returned sessions stay fully editable even if an older/stale
@@ -1684,14 +1844,17 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     }
   };
 
-  const persistSubmissions = (next: Submission[]) => {
+  const persistSubmissions = (next: Submission[], changedIds?: string[]) => {
     setSubmissions(next);
     try { localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(next)); } catch {
       setWorkflowMessage("Could not save approval workflow data in this browser. The signature image may be too large.");
     }
-    // Keep the same submission record in Firestore so School Head decisions are visible
-    // to the teacher even when they use different devices or browsers.
-    void Promise.all(next.map(async item => {
+    // Only write the specific submission(s) modified by this action so stale browser
+    // cache entries never overwrite a School Head approval on another lesson plan.
+    const itemsToSync = Array.isArray(changedIds)
+      ? next.filter(item => changedIds.includes(item.id))
+      : next;
+    void Promise.all(itemsToSync.map(async item => {
       try {
         await setDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, item.id), item, { merge: true });
       } catch (error) {
@@ -1701,45 +1864,34 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
   };
 
   useEffect(() => {
-    let cancelled = false;
-    const loadCloudSubmissions = async () => {
-      try {
-        const snapshot = await getDocs(collection(db, SUBMISSIONS_CLOUD_COLLECTION));
-        if (cancelled) return;
-        const cloudItems = snapshot.docs.map(entry => {
-          const raw = { ...(entry.data() as Submission), id: entry.id };
-          if (!String(raw.plan?.schoolId || "").trim() && String(schoolId || "").trim()) {
-            const migratedPlan = normalizeStoredPlan({
-              ...raw.plan,
-              schoolId,
-              schoolName: schoolDisplayName || String(currentUser?.schoolName || currentUser?.school?.schoolName || ""),
-              schoolYear: getPlanSchoolYear(raw.plan) || String(currentSchoolYear || currentUser?.currentSchoolYear || currentUser?.schoolYear || currentUser?.currentSY || getSchoolYearLabel(new Date())),
-              gradeLevel: getPlanGradeLevel(raw.plan),
-            });
-            const migrated = { ...raw, schoolId, schoolYear: getPlanSchoolYear(migratedPlan), gradeLevel: getPlanGradeLevel(migratedPlan), plan: migratedPlan };
-            void setDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, entry.id), migrated, { merge: true })
-              .catch(error => console.warn("Could not migrate legacy ILAW submission school scope:", error));
-            return migrated;
-          }
-          return raw;
-        });
-        if (!cloudItems.length) return;
-        setSubmissions(previous => {
-          const merged = new Map<string, Submission>();
-          previous.forEach(item => merged.set(item.id, item));
-          cloudItems.forEach(item => merged.set(item.id, item));
-          const next = Array.from(merged.values()).sort((a, b) =>
-            new Date(b.reviewedAt || b.submittedAt).getTime() - new Date(a.reviewedAt || a.submittedAt).getTime()
-          );
-          try { localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(next)); } catch { /* Firestore remains the source of truth. */ }
-          return next;
-        });
-      } catch (error) {
-        console.warn("Could not load ILAW submissions from Firestore; using browser cache:", error);
-      }
-    };
-    void loadCloudSubmissions();
-    return () => { cancelled = true; };
+    const submissionsQuery = query(collection(db, SUBMISSIONS_CLOUD_COLLECTION), limit(500));
+    const unsubscribe = onSnapshot(submissionsQuery, snapshot => {
+      const cloudItems = snapshot.docs.map(entry => {
+        const raw = { ...(entry.data() as Submission), id: entry.id };
+        if (!String(raw.plan?.schoolId || "").trim() && String(schoolId || "").trim()) {
+          const migratedPlan = normalizeStoredPlan({
+            ...raw.plan,
+            schoolId,
+            schoolName: schoolDisplayName || String(currentUser?.schoolName || currentUser?.school?.schoolName || ""),
+            schoolYear: getPlanSchoolYear(raw.plan) || String(currentSchoolYear || currentUser?.currentSchoolYear || currentUser?.schoolYear || currentUser?.currentSY || getSchoolYearLabel(new Date())),
+            gradeLevel: getPlanGradeLevel(raw.plan),
+          });
+          const migrated = { ...raw, schoolId, schoolYear: getPlanSchoolYear(migratedPlan), gradeLevel: getPlanGradeLevel(migratedPlan), plan: migratedPlan };
+          void setDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, entry.id), migrated, { merge: true })
+            .catch(error => console.warn("Could not migrate legacy ILAW submission school scope:", error));
+          return migrated;
+        }
+        return raw;
+      });
+      const next = cloudItems.sort((a, b) =>
+        new Date(b.reviewedAt || b.submittedAt).getTime() - new Date(a.reviewedAt || a.submittedAt).getTime()
+      );
+      setSubmissions(next);
+      try { localStorage.setItem(SUBMISSIONS_KEY, JSON.stringify(next)); } catch { /* Firestore remains the source of truth. */ }
+    }, error => {
+      console.warn("Could not sync ILAW submissions from Firestore; using browser cache:", error);
+    });
+    return () => unsubscribe();
   }, [schoolId, currentUser?.uid, currentUser?.id, currentSchoolYear]);
 
   const persistChangeRequests = (next: ApprovedPlanChangeRequest[]) => {
@@ -1780,7 +1932,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       setIncomingSharedPlans([]);
       return;
     }
-    const sharedQuery = query(collection(db, "ilawLessonPlanShares"), where("recipientUid", "==", uid));
+    const sharedQuery = query(collection(db, "ilawLessonPlanShares"), where("recipientUid", "==", uid), limit(300));
     const unsubscribe = onSnapshot(sharedQuery, snapshot => {
       const items = snapshot.docs.map(entry => ({ ...(entry.data() as any), id: entry.id }))
         // Accepted shares are no longer invitations; the accepted plan now lives
@@ -1795,46 +1947,22 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     return () => unsubscribe();
   }, [currentUser?.uid, currentUser?.id, currentUser?.userId, currentUser?.user_id, currentUser?.profile?.uid, currentUser?.profile?.id, schoolId]);
 
-  const shareLessonPlanAsNew = async (sourcePlan: Plan) => {
+  const makeSharePlanKey = (targetPlan: any, sessionId: string) => [
+    targetPlan?.schoolId || schoolId || "",
+    targetPlan?.schoolYear || targetPlan?.school_year || activeSchoolYear || "",
+    targetPlan?.gradeLevel || targetPlan?.grade_level || "",
+    targetPlan?.term || "1",
+    targetPlan?.week || "1",
+    targetPlan?.learningAreas || targetPlan?.learningArea || "",
+    sessionId,
+  ].map(value => String(value).trim().toLowerCase().replace(/\s+/g, " ")).join("::");
+
+  const pickShareRecipient = async (title: string, message: string, confirmLabel = "Share") => {
     const normalizeSchool = (value: any) => String(value ?? "").trim().replace(/\s+/g, "");
     const senderUid = String(currentUser?.uid || currentUser?.id || currentUser?.userId || currentUser?.user_id || currentUser?.profile?.uid || currentUser?.profile?.id || "").trim();
-    const sourceSessions = Array.isArray(sourcePlan.sessions) ? sourcePlan.sessions : [];
-    if (!sourceSessions.length) {
-      await showMessageWindow({ title: "No Sessions Available", message: "This lesson plan has no sessions to share.", mode: "info" });
-      return;
-    }
-    const sessionOptions = sourceSessions.map((session: any, index: number) => {
-      const title = String(session.lessonSubtitleTitle || session.title || "").trim();
-      return `Session ${index + 1}${title ? ` — ${title}` : ""}`;
-    });
-    const selectedSessionChoice = await showMessageWindow({
-      title: "Select Session to Share",
-      message: "Choose only one session to share. Other sessions in this lesson plan will not be included.",
-      mode: "select",
-      inputLabel: "Session",
-      options: sessionOptions,
-      initialValue: sessionOptions[0],
-      confirmLabel: "Continue",
-    });
-    if (typeof selectedSessionChoice !== "string") return;
-    const selectedSessionIndex = sessionOptions.indexOf(selectedSessionChoice);
-    if (selectedSessionIndex < 0) return;
-    const selectedSourceSession: any = sourceSessions[selectedSessionIndex];
-    const sourceSessionId = String(selectedSourceSession.id || `session-${selectedSessionIndex + 1}`);
-    // Keep the originating teacher's Term and Week as immutable sharing metadata.
-    const sourceTerm = String(sourcePlan.term || "1");
-    const sourceWeek = String(sourcePlan.week || "1");
-    const sessionOnlyPlan = normalizeStoredPlan({
-      ...sourcePlan,
-      term: sourceTerm,
-      week: sourceWeek,
-      noOfSessions: "1",
-      sessions: [{ ...selectedSourceSession, id: "session-1" }],
-      savedSessionIds: ["session-1"],
-    });
     let eligibleUsers: any[] = [];
     try {
-      const usersSnapshot = await getDocs(collection(db, "users"));
+      const usersSnapshot = await getDocs(query(collection(db, "users"), limit(500)));
       eligibleUsers = usersSnapshot.docs.map(entry => ({ id: entry.id, ...entry.data() }))
         .filter((record: any) => {
           const recordEmail = String(record.email || record.emailAddress || record.userEmail || record.googleEmail || record.mail || "").trim().toLowerCase();
@@ -1872,54 +2000,263 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     } catch (error) {
       console.error("Could not load ILAW share recipients:", error);
       await showMessageWindow({ title: "Unable to Load Users", message: "The registered users could not be loaded. Please check the Firestore users collection permissions and try again.", mode: "info" });
-      return;
+      return null;
     }
     if (!eligibleUsers.length) {
       await showMessageWindow({ title: "No Eligible Users", message: "No other registered users were found in your school. Only eligible teacher/staff accounts with a registered email address and matching school ID can receive a shared copy. System Admin, School Head, and Student/Learner accounts are excluded.", mode: "info" });
-      return;
+      return null;
     }
     const recipientOptions = eligibleUsers.map((record: any) => `${record.displayNameForShare} (${record.email})`);
     const recipientChoice = await showMessageWindow({
-      title: "Share Selected Session",
-      message: `You selected Session ${selectedSessionIndex + 1}. Select an eligible teacher/staff account from your school. Only this session will be sent; the recipient must accept it before it is added to My Lesson Plan Submissions. Your original lesson plan will not be changed.`,
+      title,
+      message,
       mode: "select",
       inputLabel: "Select recipient",
       options: recipientOptions,
       initialValue: recipientOptions[0],
-      confirmLabel: "Share",
+      confirmLabel,
     });
-    if (typeof recipientChoice !== "string") return;
+    if (typeof recipientChoice !== "string") return null;
     const recipient = eligibleUsers.find((record: any) => `${record.displayNameForShare} (${record.email})` === recipientChoice);
-    if (!recipient) return;
+    if (!recipient) return null;
     const recipientEmail = recipient.email;
     const recipientUid = String(recipient.uid || recipient.userId || recipient.user_id || recipient.authUid || recipient.id || "").trim();
     if (!recipientUid) {
       await showMessageWindow({ title: "Cannot Share", message: "The recipient's Firestore user record does not contain a usable account UID.", mode: "info" });
-      return;
+      return null;
     }
     if (!senderUid || recipientUid === senderUid) {
       await showMessageWindow({ title: "Cannot Share", message: "Please choose another registered teacher in your school.", mode: "info" });
-      return;
+      return null;
     }
     const recipientName = String(recipient.displayName || recipient.fullName || recipient.full_name || recipient.name ||
       [recipient.firstName || recipient.first_name, recipient.lastName || recipient.last_name].filter(Boolean).join(" ") || recipientEmail);
+    return { senderUid, recipientUid, recipientEmail, recipientName };
+  };
 
-    // Prevent the same sender from sharing the same weekly lesson plan with
-    // the same recipient more than once. Check existing records as well as
-    // the sourcePlanKey added to new share records (including older records
-    // that predate this key).
-    const makeSharePlanKey = (plan: any, sessionId: string) => [
-      plan?.schoolId || schoolId || "",
-      plan?.schoolYear || plan?.school_year || activeSchoolYear || "",
-      plan?.gradeLevel || plan?.grade_level || "",
-      plan?.term || "1",
-      plan?.week || "1",
-      plan?.learningAreas || plan?.learningArea || "",
-      sessionId,
-    ].map(value => String(value).trim().toLowerCase().replace(/\s+/g, " ")).join("::");
+  const sharePlansBatch = async (sourcePlans: Plan[], subjectLabel: string, scopeLabel: "subject" | "plan", dialogHeading: string) => {
+    if (isBulkSharing) return;
+    const uniquePlansMap = new Map<string, Plan>();
+    sourcePlans.forEach(candidate => {
+      if (!candidate) return;
+      const key = planListIdentity(candidate);
+      const existing = uniquePlansMap.get(key);
+      if (!existing || (candidate.sessions || []).length >= (existing.sessions || []).length) {
+        uniquePlansMap.set(key, candidate);
+      }
+    });
+    const uniquePlans = Array.from(uniquePlansMap.values());
+    const entriesToShare: { sourcePlan: Plan; session: any; sessionIndex: number; sourceSessionId: string; sourcePlanKey: string }[] = [];
+    uniquePlans.forEach(sourcePlan => {
+      const sessions = Array.isArray(sourcePlan.sessions) ? sourcePlan.sessions : [];
+      sessions.forEach((session: any, idx: number) => {
+        const sourceSessionId = String(session.id || `session-${idx + 1}`);
+        entriesToShare.push({
+          sourcePlan,
+          session,
+          sessionIndex: idx,
+          sourceSessionId,
+          sourcePlanKey: makeSharePlanKey(sourcePlan, sourceSessionId),
+        });
+      });
+    });
+
+    if (!entriesToShare.length) {
+      await showMessageWindow({ title: "No Sessions Available", message: `No sessions were found to share for ${subjectLabel}.`, mode: "info" });
+      return;
+    }
+
+    const recipientInfo = await pickShareRecipient(
+      dialogHeading,
+      scopeLabel === "subject"
+        ? `Share all ${entriesToShare.length} session(s) across ${uniquePlans.length} lesson plan(s) for ${subjectLabel}. Select an eligible teacher/staff account from your school. Already-shared sessions will be skipped automatically, and your originals will not be changed.`
+        : `Share all ${entriesToShare.length} session(s) from this lesson plan. Select an eligible teacher/staff account from your school. Already-shared sessions will be skipped automatically, and your original lesson plan will not be changed.`,
+      scopeLabel === "subject" ? "Share Entire Subject" : "Share All Sessions"
+    );
+    if (!recipientInfo) return;
+    const { senderUid, recipientUid, recipientEmail, recipientName } = recipientInfo;
+
+    setIsBulkSharing(true);
+    try {
+      const priorSharesQuery = query(collection(db, "ilawLessonPlanShares"), where("senderUid", "==", senderUid), limit(500));
+      const priorSharesSnapshot = await getDocs(priorSharesQuery);
+      const existingKeys = new Set<string>();
+      priorSharesSnapshot.docs.forEach(entry => {
+        const previousShare: any = entry.data();
+        if (String(previousShare.recipientUid || "") !== recipientUid) return;
+        if (previousShare.sourcePlanKey) {
+          existingKeys.add(String(previousShare.sourcePlanKey));
+        }
+        const previousSessionId = String(previousShare.sourceSessionId || "");
+        if (previousSessionId && previousShare.plan) {
+          existingKeys.add(makeSharePlanKey(previousShare.plan, previousSessionId));
+        }
+        if (Array.isArray(previousShare.plan?.sessions)) {
+          previousShare.plan.sessions.forEach((s: any) => {
+            if (s?.id) existingKeys.add(makeSharePlanKey(previousShare.plan, String(s.id)));
+          });
+        }
+      });
+
+      const pendingEntries = entriesToShare.filter(entry => !existingKeys.has(entry.sourcePlanKey));
+      const skippedCount = entriesToShare.length - pendingEntries.length;
+
+      if (!pendingEntries.length) {
+        await showMessageWindow({
+          title: "Already Shared",
+          message: `All ${entriesToShare.length} session(s) for ${subjectLabel} have already been shared with ${recipientName} (${recipientEmail}). No duplicate invitations were sent.`,
+          mode: "info",
+        });
+        return;
+      }
+
+      const shareBatchId = `ilaw-batch-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+      const now = new Date().toISOString();
+      const senderEmail = String(currentUser?.email || currentUser?.profile?.email || "").trim().toLowerCase();
+
+      const CHUNK_SIZE = 350;
+      for (let start = 0; start < pendingEntries.length; start += CHUNK_SIZE) {
+        const chunk = pendingEntries.slice(start, start + CHUNK_SIZE);
+        const batch = writeBatch(db);
+        chunk.forEach((entry, offset) => {
+          const shareId = `ilaw-share-${Date.now()}-${start + offset}-${Math.random().toString(36).slice(2, 7)}`;
+          const sourceTerm = String(entry.sourcePlan.term || "1");
+          const sourceWeek = String(entry.sourcePlan.week || "1");
+          const sessionOnlyPlan = normalizeStoredPlan({
+            ...entry.sourcePlan,
+            term: sourceTerm,
+            week: sourceWeek,
+            noOfSessions: "1",
+            sessions: [{ ...entry.session, id: "session-1" }],
+            savedSessionIds: ["session-1"],
+          });
+          const independentCopy = normalizeStoredPlan(JSON.parse(JSON.stringify({
+            ...sessionOnlyPlan,
+            teacherNames: recipientName,
+            schoolId,
+            schoolName: schoolDisplayName || entry.sourcePlan.schoolName || "",
+            schoolYear: getPlanSchoolYear(entry.sourcePlan) || activeSchoolYear,
+            gradeLevel: getPlanGradeLevel(entry.sourcePlan),
+          })));
+          batch.set(doc(db, "ilawLessonPlanShares", shareId), {
+            id: shareId,
+            shareBatchId,
+            shareScope: scopeLabel,
+            shareSubjectName: subjectLabel,
+            recipientUid,
+            recipientEmail,
+            recipientName,
+            sourcePlanKey: entry.sourcePlanKey,
+            sourceSessionId: entry.sourceSessionId,
+            sourceTerm,
+            sourceWeek,
+            sourceSessionNumber: entry.sessionIndex + 1,
+            sourceSessionTitle: String(entry.session.lessonSubtitleTitle || entry.session.title || `Session ${entry.sessionIndex + 1}`),
+            senderUid,
+            senderEmail,
+            senderName: userDisplayName,
+            schoolId,
+            schoolYear: getPlanSchoolYear(independentCopy),
+            plan: independentCopy,
+            sharedAt: now,
+            status: "pending",
+          });
+        });
+        await batch.commit();
+      }
+
+      const skipNote = skippedCount > 0 ? ` (${skippedCount} already-shared session(s) skipped)` : "";
+      const summaryMsg = scopeLabel === "subject"
+        ? `Sent ${pendingEntries.length} session(s) across ${uniquePlans.length} lesson plan(s) for ${subjectLabel} to ${recipientName} (${recipientEmail})${skipNote}. They can accept the entire subject in one click from their Shared with Me inbox.`
+        : `Sent ${pendingEntries.length} session(s) from this lesson plan to ${recipientName} (${recipientEmail})${skipNote}.`;
+      setWorkflowMessage(summaryMsg);
+      await showMessageWindow({
+        title: scopeLabel === "subject" ? "Entire Subject Shared" : "Lesson Plan Shared",
+        message: summaryMsg,
+        mode: "info",
+      });
+    } catch (error) {
+      console.error("Could not batch-share ILAW lesson plans:", error);
+      const detail = error instanceof Error ? error.message : "Unknown Firestore error.";
+      await showMessageWindow({
+        title: "Share Failed",
+        message: `The subject could not be shared. Check Firestore permissions for the ilawLessonPlanShares collection. Details: ${detail}`,
+        mode: "info",
+      });
+    } finally {
+      setIsBulkSharing(false);
+    }
+  };
+
+  const shareEntireSubject = async (subjectName: string, plans: Plan[], kindLabel = "lesson plans") => {
+    if (!plans.length) {
+      await showMessageWindow({ title: "No Lesson Plans", message: `No ${kindLabel} are available to share for ${subjectName}.`, mode: "info" });
+      return;
+    }
+    await sharePlansBatch(plans, subjectName, "subject", `Share Entire Subject — ${subjectName}`);
+  };
+
+  const shareLessonPlanAsNew = async (sourcePlan: Plan) => {
+    const sourceSessions = Array.isArray(sourcePlan.sessions) ? sourcePlan.sessions : [];
+    if (!sourceSessions.length) {
+      await showMessageWindow({ title: "No Sessions Available", message: "This lesson plan has no sessions to share.", mode: "info" });
+      return;
+    }
+    const allSessionsOption = `All sessions in this lesson plan (${sourceSessions.length})`;
+    const sessionOptions = sourceSessions.length > 1
+      ? [
+          allSessionsOption,
+          ...sourceSessions.map((session: any, index: number) => {
+            const title = String(session.lessonSubtitleTitle || session.title || "").trim();
+            return `Session ${index + 1}${title ? ` — ${title}` : ""}`;
+          }),
+        ]
+      : sourceSessions.map((session: any, index: number) => {
+          const title = String(session.lessonSubtitleTitle || session.title || "").trim();
+          return `Session ${index + 1}${title ? ` — ${title}` : ""}`;
+        });
+    const selectedSessionChoice = await showMessageWindow({
+      title: "Select What to Share",
+      message: sourceSessions.length > 1
+        ? "Choose whether to share all sessions in this lesson plan or just a single session."
+        : "Choose the session to share.",
+      mode: "select",
+      inputLabel: "Session",
+      options: sessionOptions,
+      initialValue: sessionOptions[0],
+      confirmLabel: "Continue",
+    });
+    if (typeof selectedSessionChoice !== "string") return;
+    if (sourceSessions.length > 1 && selectedSessionChoice === allSessionsOption) {
+      await sharePlansBatch([sourcePlan], String(sourcePlan.learningAreas || "Untitled Learning Area"), "plan", "Share All Sessions");
+      return;
+    }
+    const rawOffset = sourceSessions.length > 1 ? 1 : 0;
+    const selectedSessionIndex = sessionOptions.indexOf(selectedSessionChoice) - rawOffset;
+    if (selectedSessionIndex < 0) return;
+    const selectedSourceSession: any = sourceSessions[selectedSessionIndex];
+    const sourceSessionId = String(selectedSourceSession.id || `session-${selectedSessionIndex + 1}`);
+    const sourceTerm = String(sourcePlan.term || "1");
+    const sourceWeek = String(sourcePlan.week || "1");
+    const sessionOnlyPlan = normalizeStoredPlan({
+      ...sourcePlan,
+      term: sourceTerm,
+      week: sourceWeek,
+      noOfSessions: "1",
+      sessions: [{ ...selectedSourceSession, id: "session-1" }],
+      savedSessionIds: ["session-1"],
+    });
+    const recipientInfo = await pickShareRecipient(
+      "Share Selected Session",
+      `You selected Session ${selectedSessionIndex + 1}. Select an eligible teacher/staff account from your school. Only this session will be sent; the recipient must accept it before it is added to My Lesson Plan Submissions. Your original lesson plan will not be changed.`,
+      "Share"
+    );
+    if (!recipientInfo) return;
+    const { senderUid, recipientUid, recipientEmail, recipientName } = recipientInfo;
+
     const sourcePlanKey = makeSharePlanKey(sourcePlan, sourceSessionId);
     try {
-      const priorSharesQuery = query(collection(db, "ilawLessonPlanShares"), where("senderUid", "==", senderUid));
+      const priorSharesQuery = query(collection(db, "ilawLessonPlanShares"), where("senderUid", "==", senderUid), limit(500));
       const priorSharesSnapshot = await getDocs(priorSharesQuery);
       const alreadyShared = priorSharesSnapshot.docs.some(entry => {
         const previousShare: any = entry.data();
@@ -2113,6 +2450,166 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     }
   };
 
+  const acceptSharedSubjectBatch = async (batchKey: string, subjectName: string, sharedItems: any[]) => {
+    const recipientUid = String(currentUser?.uid || currentUser?.id || currentUser?.userId || currentUser?.user_id || currentUser?.profile?.uid || currentUser?.profile?.id || "").trim();
+    if (!recipientUid) {
+      await showMessageWindow({ title: "Sign In Required", message: "Please sign in before accepting shared lesson plans.", mode: "info" });
+      return;
+    }
+    const eligibleItems = sharedItems.filter(item =>
+      String(item.status || "").toLowerCase() !== "accepted" &&
+      String(item.recipientUid || "") === recipientUid &&
+      Array.isArray(item.plan?.sessions) &&
+      item.plan.sessions[0]
+    );
+    if (!eligibleItems.length) return;
+
+    setAcceptingShareBatchKey(batchKey);
+    const now = new Date().toISOString();
+    const ownerEmail = String(currentUser?.email || currentUser?.profile?.email || eligibleItems[0]?.recipientEmail || "").trim().toLowerCase();
+    const teacherName = userDisplayName || ownerEmail;
+
+    try {
+      // Group incoming session invitations by target weekly plan identity
+      const mergedByIdentity = new Map<string, Plan>();
+      savedPlans.forEach(existing => {
+        mergedByIdentity.set(planListIdentity(existing), existing);
+      });
+
+      const updatedPlanMeta = new Map<string, { plan: Plan; lastShareId: string; senderUid: string; senderName: string }>();
+      const acceptedShareIds: { id: string; recordId: string }[] = [];
+      let addedSessionCount = 0;
+
+      // Sort cleanly by term, week, then session number
+      const sortedItems = [...eligibleItems].sort((a, b) => {
+        const termDiff = Number(a.sourceTerm ?? a.plan?.term ?? 1) - Number(b.sourceTerm ?? b.plan?.term ?? 1);
+        if (termDiff !== 0) return termDiff;
+        const weekDiff = Number(a.sourceWeek ?? a.plan?.week ?? 1) - Number(b.sourceWeek ?? b.plan?.week ?? 1);
+        if (weekDiff !== 0) return weekDiff;
+        return Number(a.sourceSessionNumber ?? 1) - Number(b.sourceSessionNumber ?? 1);
+      });
+
+      sortedItems.forEach(sharedItem => {
+        const sharedSession = sharedItem.plan.sessions[0];
+        const sourceTerm = String(sharedItem.sourceTerm ?? sharedItem.plan?.term ?? "1");
+        const sourceWeek = String(sharedItem.sourceWeek ?? sharedItem.plan?.week ?? "1");
+        const sharedPlanBase = normalizeStoredPlan({
+          ...sharedItem.plan,
+          term: sourceTerm,
+          week: sourceWeek,
+          teacherNames: teacherName,
+          schoolId,
+          schoolName: schoolDisplayName || sharedItem.plan?.schoolName || "",
+          schoolYear: getPlanSchoolYear(sharedItem.plan) || activeSchoolYear,
+          gradeLevel: getPlanGradeLevel(sharedItem.plan),
+        });
+        const identity = planListIdentity(sharedPlanBase);
+        const currentPlan = mergedByIdentity.get(identity) || sharedPlanBase;
+        const alreadyAdded = (currentPlan.sessions || []).some((session: any) => String(session.sharedFromShareId || "") === String(sharedItem.id));
+        const recordId = planRecordId(currentPlan, recipientUid);
+        if (alreadyAdded) {
+          acceptedShareIds.push({ id: sharedItem.id, recordId });
+          return;
+        }
+        const nextSessionNumber = (currentPlan.sessions || []).length + 1;
+        const acceptedSession = {
+          ...sharedSession,
+          id: `session-${nextSessionNumber}`,
+          sharedFromShareId: sharedItem.id,
+          sharedFromSessionId: String(sharedItem.sourceSessionId || sharedSession.id || ""),
+        } as any;
+        const nextPlan = normalizeStoredPlan({
+          ...currentPlan,
+          term: sourceTerm,
+          week: sourceWeek,
+          teacherNames: teacherName,
+          schoolId,
+          schoolName: schoolDisplayName || currentPlan.schoolName || "",
+          schoolYear: getPlanSchoolYear(currentPlan) || activeSchoolYear,
+          gradeLevel: getPlanGradeLevel(currentPlan),
+          sessions: [...(currentPlan.sessions || []), acceptedSession],
+          noOfSessions: String((currentPlan.sessions || []).length + 1),
+          savedSessionIds: Array.from(new Set([...(currentPlan.savedSessionIds || []), acceptedSession.id])),
+        });
+        mergedByIdentity.set(identity, nextPlan);
+        updatedPlanMeta.set(identity, {
+          plan: nextPlan,
+          lastShareId: sharedItem.id,
+          senderUid: String(sharedItem.senderUid || ""),
+          senderName: String(sharedItem.senderName || sharedItem.senderEmail || ""),
+        });
+        acceptedShareIds.push({ id: sharedItem.id, recordId });
+        addedSessionCount += 1;
+      });
+
+      // Write updated weekly plan records first
+      const planUpdates = Array.from(updatedPlanMeta.values());
+      const CHUNK_SIZE = 350;
+      for (let i = 0; i < planUpdates.length; i += CHUNK_SIZE) {
+        const batch = writeBatch(db);
+        planUpdates.slice(i, i + CHUNK_SIZE).forEach(entry => {
+          const recId = planRecordId(entry.plan, recipientUid);
+          batch.set(doc(db, PLAN_RECORDS_COLLECTION, recId), {
+            ownerUid: recipientUid,
+            ownerEmail,
+            schoolId,
+            schoolYear: getPlanSchoolYear(entry.plan),
+            gradeLevel: getPlanGradeLevel(entry.plan),
+            plan: entry.plan,
+            term: String(entry.plan.term || "1"),
+            week: String(entry.plan.week || "1"),
+            lessonTitle: getLessonProperTitle(entry.plan),
+            updatedAt: now,
+            createdAt: now,
+            createdFromShareId: entry.lastShareId,
+            sharedByUid: entry.senderUid,
+            sharedByName: entry.senderName,
+          }, { merge: true });
+        });
+        await batch.commit();
+      }
+
+      // Then mark all invitations accepted
+      for (let i = 0; i < acceptedShareIds.length; i += CHUNK_SIZE) {
+        const batch = writeBatch(db);
+        acceptedShareIds.slice(i, i + CHUNK_SIZE).forEach(entry => {
+          batch.set(doc(db, "ilawLessonPlanShares", entry.id), {
+            status: "accepted",
+            acceptedAt: now,
+            acceptedByUid: recipientUid,
+            acceptedPlanRecordId: entry.recordId,
+          }, { merge: true });
+        });
+        await batch.commit();
+      }
+
+      const acceptedIdsSet = new Set(acceptedShareIds.map(e => e.id));
+      setSavedPlans(previous => {
+        const nextMap = new Map<string, Plan>();
+        previous.forEach(item => nextMap.set(planListIdentity(item), item));
+        updatedPlanMeta.forEach((entry, identity) => nextMap.set(identity, entry.plan));
+        return Array.from(nextMap.values());
+      });
+      setIncomingSharedPlans(previous => previous.filter(item => !acceptedIdsSet.has(item.id)));
+
+      await showMessageWindow({
+        title: "Subject Accepted",
+        message: `Added ${addedSessionCount} session(s) across ${planUpdates.length} lesson plan(s) for ${subjectName} to your My Lesson Plan Submissions.`,
+        mode: "info",
+      });
+    } catch (error) {
+      console.error("Could not accept shared ILAW subject:", error);
+      const detail = error instanceof Error ? error.message : "Unknown Firestore error.";
+      await showMessageWindow({
+        title: "Acceptance Failed",
+        message: `Some shared lesson plans could not be added. Check Firestore permissions for ${PLAN_RECORDS_COLLECTION} and ilawLessonPlanShares. Details: ${detail}`,
+        mode: "info",
+      });
+    } finally {
+      setAcceptingShareBatchKey(null);
+    }
+  };
+
   const requestApprovedPlanChange = async (item: Submission, type: "edit" | "delete") => {
     if (item.status !== "approved") return;
     const existing = changeRequests.find(request => request.submissionId === item.id && request.status === "pending");
@@ -2181,7 +2678,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
           reviewedAt: target.reviewedAt || new Date().toISOString(),
           reviewerNote: `System Admin authorized editing. The teacher may save changes directly without reapproval. ${note.trim()}`.trim(),
         };
-        persistSubmissions(submissions.map(item => item.id === target.id ? editableRecord : item));
+        persistSubmissions(submissions.map(item => item.id === target.id ? editableRecord : item), [target.id]);
       }
     }
     setWorkflowMessage(decision === "approved"
@@ -2194,13 +2691,12 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     // Check approval for the specific target session, not whichever session happens to be selected in the editor.
     const identity = planListIdentity(plan);
     const matchingSubmission = submissions.find(item =>
-      item.teacherEmail === email && planListIdentity(item.plan) === identity &&
+      String(item.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(item.plan) === identity &&
       String(item.plan.lessonTitle || "").trim() === String(plan.lessonTitle || "").trim()
+    ) || submissions.find(item =>
+      String(item.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(item.plan) === identity
     );
-    const targetAlreadyApproved = !!matchingSubmission && (
-      (matchingSubmission.approvedSessionIds || []).includes(targetSessionId) ||
-      matchingSubmission.sessionStatuses?.[targetSessionId] === "approved"
-    );
+    const targetAlreadyApproved = !!matchingSubmission && getSessionApprovalStatus(matchingSubmission, targetSessionId) === "approved";
     if (targetAlreadyApproved && !approvedEditMode) {
       setWorkflowMessage("This session has already been approved. Please print your lesson plan for signature.");
       return;
@@ -2251,51 +2747,33 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       }
     }
     const existing = submissions.find(x =>
-      x.teacherEmail === email && planListIdentity(x.plan) === identity &&
+      String(x.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(x.plan) === identity &&
       String(x.plan.lessonTitle || "").trim() === String(planSnapshot.lessonTitle || "").trim()
+    ) || submissions.find(x =>
+      String(x.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(x.plan) === identity
     );
     if (existing) {
-      // Approval belongs to each session, not to the whole submission. Keep approvals
-      // for sessions whose content has not changed; only changed/new sessions need review.
-      const previousSessions = new Map<string, Session>((existing.plan.sessions || []).map(session => [session.id, session]));
+      // Approval belongs to each session independently. Submitting one session must
+      // never revoke approval on other sessions (including when reflections, coaching
+      // notes, or rich-text whitespace are updated after approval).
       const nextSessions = planSnapshot.sessions || [];
-      const sameSessionContent = (before: Session | undefined, after: Session) => {
-        if (!before) return false;
-        const comparable = (session: Session) => ({
-          competencyStandards: session.competencyStandards || "",
-          objectives: session.objectives || "",
-          learnerContext: session.learnerContext || "",
-          preLesson: session.preLesson || "",
-          title: session.title || "",
-          lessonSubtitleTitle: session.lessonSubtitleTitle || "",
-          flow: session.flow || "",
-          flowSequence: session.flowSequence || "",
-          examination: session.examination || "",
-          summative: session.summative || "",
-          assessment: session.assessment || "",
-          extendedLearning: session.extendedLearning || "",
-          reflection: session.reflection || "",
-          waysForward: session.waysForward || "",
-          coachingNotes: session.coachingNotes || "",
-        });
-        return JSON.stringify(comparable(before)) === JSON.stringify(comparable(after));
-      };
-      const previouslyApproved = new Set(existing.approvedSessionIds || []);
-      const nextApproved = nextSessions
-        .filter(session => previouslyApproved.has(session.id) && sameSessionContent(previousSessions.get(session.id), session))
-        .map(session => session.id);
+      const previouslyApproved = new Set(
+        nextSessions
+          .filter(session => getSessionApprovalStatus(existing, session.id) === "approved")
+          .map(session => session.id)
+      );
+      const nextApproved = Array.from(previouslyApproved).filter(id => id !== targetSessionId || !approvedEditMode);
       const previouslySubmitted = new Set(existing.submittedSessionIds || (existing.status === "pending"
         ? nextSessions.filter(session => existing.sessionStatuses?.[session.id] === "pending" || (!existing.sessionStatuses?.[session.id] && !previouslyApproved.has(session.id))).map(session => session.id)
         : []));
       const nextSubmitted = nextSessions
-        .filter(session => previouslySubmitted.has(session.id) && sameSessionContent(previousSessions.get(session.id), session))
+        .filter(session => previouslySubmitted.has(session.id) || previouslyApproved.has(session.id))
         .map(session => session.id);
       if (nextSessions.some(session => session.id === targetSessionId) && !nextSubmitted.includes(targetSessionId)) nextSubmitted.push(targetSessionId);
       const nextSessionStatuses: Record<string, "pending" | "approved" | "returned"> = {};
       nextSessions.forEach(session => {
-        const unchanged = sameSessionContent(previousSessions.get(session.id), session);
-        const oldStatus = existing.sessionStatuses?.[session.id] || (previouslyApproved.has(session.id) ? "approved" : undefined);
-        if (unchanged && oldStatus === "approved" && session.id !== targetSessionId) {
+        const oldStatus = existing.sessionStatuses?.[session.id];
+        if (nextApproved.includes(session.id)) {
           nextSessionStatuses[session.id] = "approved";
         } else if (session.id === targetSessionId) {
           nextSessionStatuses[session.id] = "pending";
@@ -2303,11 +2781,8 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
           nextSessionStatuses[session.id] = oldStatus === "returned" ? "returned" : "pending";
         }
       });
-      nextApproved.forEach(sessionId => { nextSessionStatuses[sessionId] = "approved"; });
-      const nextReviewNotes = Object.fromEntries(
-        Object.entries((existing.sessionReviewNotes || {}) as Record<string, string>).filter(([sessionId]) => nextSessions.some(session => session.id === sessionId) && sameSessionContent(previousSessions.get(sessionId), nextSessions.find(session => session.id === sessionId)!))
-      );
       const allSessionsApproved = nextSessions.length > 0 && nextSessions.every(session => nextApproved.includes(session.id));
+      const nextReviewNotes = { ...((existing.sessionReviewNotes || {}) as Record<string, string>) };
       const updated: Submission = {
         ...existing,
         plan: JSON.parse(JSON.stringify(planSnapshot)),
@@ -2320,11 +2795,11 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
         sessionStatuses: nextSessionStatuses,
         submittedSessionIds: nextSubmitted,
       };
-      persistSubmissions(submissions.map(item => item.id === existing.id ? updated : item));
+      persistSubmissions(submissions.map(item => item.id === existing.id ? updated : item), [updated.id]);
       setPlan(planSnapshot);
       const preservedCount = nextApproved.length;
       setWorkflowMessage(preservedCount
-        ? `Weekly plan updated. ${preservedCount} unchanged session approval${preservedCount === 1 ? " was" : "s were"} preserved. Only new or changed sessions need approval; each session is reviewed independently.`
+        ? `Weekly plan updated. ${preservedCount} session approval${preservedCount === 1 ? " was" : "s were"} preserved. Only the newly submitted session needs approval; each session is reviewed independently.`
         : "The weekly plan was updated. Each session will be reviewed independently; no duplicate submission was created.");
       return;
     }
@@ -2341,7 +2816,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       submittedSessionIds: [targetSessionId],
       sessionStatuses: { [targetSessionId]: "pending" }
     };
-    persistSubmissions([item, ...submissions]);
+    persistSubmissions([item, ...submissions], [item.id]);
     setPlan(planSnapshot);
     setWorkflowMessage("Submitted for School Head approval. Status will sync through the database when access is available.");
   };
@@ -2359,7 +2834,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
         coachingNotesUpdatedBy: String(currentUser?.displayName || currentUser?.name || currentUser?.email || "School Head")
       } as Submission;
     });
-    persistSubmissions(updated);
+    persistSubmissions(updated, [item.id]);
     setWorkflowMessage("Instructional Coaching Notes saved. They will appear in the teacher's ILAW Lesson Plan when the submission syncs.");
   };
 
@@ -2371,23 +2846,32 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     const sessions = Array.isArray(item.plan.sessions) ? item.plan.sessions : [];
     const alreadyApproved = item.approvedSessionIds || [];
     const nextApproved = status === "approved" ? Array.from(new Set([...alreadyApproved, sessionId])) : alreadyApproved.filter(id => id !== sessionId);
+    const nextSubmittedIds = Array.isArray(item.submittedSessionIds)
+      ? Array.from(new Set([...item.submittedSessionIds, sessionId]))
+      : undefined;
     const nextSessionStatuses: Record<string, "pending" | "approved" | "returned"> = { ...(item.sessionStatuses || {}) };
-    sessions.forEach(session => {
-      if (!nextSessionStatuses[session.id]) nextSessionStatuses[session.id] = alreadyApproved.includes(session.id) ? "approved" : "pending";
+    alreadyApproved.forEach(id => {
+      if (!nextSessionStatuses[id]) nextSessionStatuses[id] = "approved";
     });
+    if (Array.isArray(nextSubmittedIds)) {
+      nextSubmittedIds.forEach(id => {
+        if (!nextSessionStatuses[id]) nextSessionStatuses[id] = nextApproved.includes(id) ? "approved" : "pending";
+      });
+    }
     nextSessionStatuses[sessionId] = status === "approved" ? "approved" : "returned";
     const allSessionsApproved = sessions.length > 0 && sessions.every(session => nextApproved.includes(session.id));
     const next = submissions.map(x => x.id === item.id ? {
       ...x,
       status: allSessionsApproved ? "approved" as const : "pending" as const,
       approvedSessionIds: nextApproved,
+      ...(nextSubmittedIds ? { submittedSessionIds: nextSubmittedIds } : {}),
       sessionStatuses: nextSessionStatuses,
       sessionReviewNotes: { ...(x.sessionReviewNotes || {}), [sessionId]: reviewNote },
       reviewerName: String(currentUser?.displayName || currentUser?.name || "School Head"),
       reviewedAt: new Date().toISOString(),
       reviewerNote: reviewNote
     } : x);
-    persistSubmissions(next);
+    persistSubmissions(next, [item.id]);
     const sessionNumber = sessions.findIndex(session => session.id === sessionId) + 1;
     setWorkflowMessage(status === "approved"
       ? `Session ${sessionNumber} approved independently. ${allSessionsApproved ? "Every current session now has its own approval record." : "Other sessions keep their own approval status and can still be reviewed separately."}`
@@ -2635,7 +3119,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       ) || (approvedEditSubmissionId ? submissions.find(item => item.id === approvedEditSubmissionId) : undefined);
       if (matchingSubmission) {
         const updatedSubmission = { ...matchingSubmission, plan: { ...matchingSubmission.plan, selfCheckItems: checklist } };
-        persistSubmissions(submissions.map(item => item.id === matchingSubmission.id ? updatedSubmission : item));
+        persistSubmissions(submissions.map(item => item.id === matchingSubmission.id ? updatedSubmission : item), [matchingSubmission.id]);
       }
       if (uid) {
         const recordId = planRecordId(planWithChecklist, uid);
@@ -2705,7 +3189,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
         editApproved: false,
         reviewerNote: "Teacher saved changes after an approved edit request. Existing approval retained; no reapproval required.",
       };
-      persistSubmissions(submissions.map(item => item.id === updated.id ? updated : item));
+      persistSubmissions(submissions.map(item => item.id === updated.id ? updated : item), [updated.id]);
       setSavedPlanSignature(JSON.stringify(planSnapshot));
       setApprovedEditSubmissionId(null);
       // After saving edits to an already-approved session, explicitly remain in
@@ -2755,7 +3239,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
           submittedAt: new Date().toISOString(),
         };
         const nextSubmissions = submissions.map(item => item.id === matchingSub.id ? updatedSub : item);
-        persistSubmissions(nextSubmissions);
+        persistSubmissions(nextSubmissions, [updatedSub.id]);
       }
 
       const nextSavedPlans = [...savedPlans.filter(item => planListIdentity(item) !== planListIdentity(planSnapshot)), planSnapshot]
@@ -2835,7 +3319,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       );
       if (matchingSub) {
         const updatedSub = { ...matchingSub, plan: JSON.parse(JSON.stringify(planSnapshot)) };
-        persistSubmissions(submissions.map(item => item.id === updatedSub.id ? updatedSub : item));
+        persistSubmissions(submissions.map(item => item.id === updatedSub.id ? updatedSub : item), [updatedSub.id]);
       }
       setSavedMessage("Additional signatories saved automatically.");
       setWorkflowMessage("Additional signatories saved automatically and will appear in Print PDF.");
@@ -3397,7 +3881,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     } else {
       if (item.status === "approved") return;
       if (await showMessageWindow({ title: "Edit submission?", message: `Edit “${title}”? This will remove the pending submission from the approval queue so you can revise it and submit it again.`, mode: "confirm", confirmLabel: "Continue editing" }) !== true) return;
-      persistSubmissions(submissions.filter(submission => submission.id !== item.id));
+      persistSubmissions(submissions.filter(submission => submission.id !== item.id), []);
     }
     openOrLoadPlan(item.plan, item.editApproved ? "Editing approved lesson plan is enabled. Update any fields and select Save Changes; the existing approval will remain valid." : "Pending submission removed from the approval queue. Edit the lesson plan, save it, then submit it again when ready.");
   };
@@ -3414,7 +3898,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       const sessionNumber = Number(sessionMatch[1]);
       const updatedPlan: Plan = { ...item.plan, sessions: (item.plan.sessions || []).filter((_, index) => index !== sessionNumber - 1), noOfSessions: String(Math.max(1, (item.plan.sessions || []).length - 1)) };
       const updatedItem: Submission = { ...item, plan: updatedPlan };
-      persistSubmissions(submissions.map(submission => submission.id === item.id ? updatedItem : submission));
+      persistSubmissions(submissions.map(submission => submission.id === item.id ? updatedItem : submission), [item.id]);
       setSavedPlans(savedPlans.map(saved => planListIdentity(saved) === planListIdentity(item.plan) ? updatedPlan : saved));
       try {
         await setDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, item.id), updatedItem, { merge: true });
@@ -3425,7 +3909,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       }
       return;
     }
-    persistSubmissions(submissions.filter(submission => submission.id !== item.id));
+    persistSubmissions(submissions.filter(submission => submission.id !== item.id), []);
     setSavedPlans(savedPlans.filter(saved => planListIdentity(saved) !== planListIdentity(item.plan)));
     try {
       await deleteDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, item.id));
@@ -3470,10 +3954,19 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       const updatedPlan: Plan = { ...item.plan, sessions: item.plan.sessions.filter((_, index) => index !== sessionNumber - 1), noOfSessions: String(Math.max(1, item.plan.sessions.length - 1)) };
       const remainingSessions = updatedPlan.sessions || [];
       const approvedSessionIds = (item.approvedSessionIds || []).filter(id => remainingSessions.some(session => session.id === id));
-      const sessionStatuses = Object.fromEntries(remainingSessions.map(session => [session.id, item.sessionStatuses?.[session.id] || (approvedSessionIds.includes(session.id) ? "approved" : "pending")]));
+      const sessionStatuses: Record<string, "pending" | "approved" | "returned"> = {};
+      remainingSessions.forEach(session => {
+        if (approvedSessionIds.includes(session.id) || item.sessionStatuses?.[session.id] === "approved") {
+          sessionStatuses[session.id] = "approved";
+        } else if (item.sessionStatuses?.[session.id]) {
+          sessionStatuses[session.id] = item.sessionStatuses[session.id];
+        } else if (Array.isArray(item.submittedSessionIds) && item.submittedSessionIds.includes(session.id)) {
+          sessionStatuses[session.id] = "pending";
+        }
+      });
       const allRemainingApproved = remainingSessions.length > 0 && remainingSessions.every(session => approvedSessionIds.includes(session.id));
       const updatedItem: Submission = { ...item, plan: updatedPlan, approvedSessionIds, sessionStatuses, status: allRemainingApproved ? "approved" : "pending", reviewerNote: `Session ${sessionNumber} was deleted by the teacher after an approved request. Approval statuses for remaining sessions were preserved.` };
-      persistSubmissions(submissions.map(submission => submission.id === item.id ? updatedItem : submission));
+      persistSubmissions(submissions.map(submission => submission.id === item.id ? updatedItem : submission), [item.id]);
       const nextSavedPlans = savedPlans.map(saved => planListIdentity(saved) === planListIdentity(item.plan) ? updatedPlan : saved);
       setSavedPlans(nextSavedPlans);
       try { await setDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, item.id), updatedItem, { merge: true }); setWorkflowMessage(`Deleted Session ${sessionNumber} from “${title}”. The updated plan is pending review.`); }
@@ -3482,7 +3975,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
     }
     const nextSubmissions = submissions.filter(submission => submission.id !== item.id);
     const nextSavedPlans = savedPlans.filter(saved => planListIdentity(saved) !== planListIdentity(item.plan));
-    persistSubmissions(nextSubmissions);
+    persistSubmissions(nextSubmissions, []);
     setSavedPlans(nextSavedPlans);
     try {
       await deleteDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, item.id));
@@ -3506,7 +3999,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       await deleteDoc(doc(db, SUBMISSIONS_CLOUD_COLLECTION, item.id));
       const nextSubmissions = submissions.filter(submission => submission.id !== item.id);
       const nextSavedPlans = savedPlans.filter(saved => planListIdentity(saved) !== planListIdentity(item.plan));
-      persistSubmissions(nextSubmissions);
+      persistSubmissions(nextSubmissions, []);
       setSavedPlans(nextSavedPlans);
       setWorkflowMessage(`System Admin permanently deleted the entire ${item.status} lesson plan: ${title}.`);
     } catch (error) {
@@ -3599,14 +4092,18 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                 <th className="border-b border-slate-100 px-4 py-3 dark:border-slate-800">Status</th>
                 <th className="border-b border-slate-100 px-4 py-3 text-right dark:border-slate-800">Action</th></tr>
                 </thead><tbody className="divide-y divide-slate-100 dark:divide-slate-800">
-              {adminSubmissions.map(item =>
+              {adminSubmissions.map(item => {
+                const statusSummary = getSubmissionDisplaySummary(item);
+                return (
                 <tr key={`admin-plan-${item.id}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
                   <td className="whitespace-nowrap px-4 py-3.5 font-medium tabular-nums text-slate-900 dark:text-slate-100">Term {item.plan.term || "1"} · Week {item.plan.week || "1"}</td>
                   <td className="px-4 py-3.5">{item.teacherName || "—"}<p className="text-xs text-slate-500 dark:text-slate-400">{item.teacherEmail}</p></td>
                   <td className="px-4 py-3.5 text-slate-700 dark:text-slate-200">{item.plan.learningAreas || "—"}</td>
-                  <td className="px-4 py-3.5"><span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${item.status === "approved" ? "bg-emerald-50 text-emerald-700 ring-1 ring-inset ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900" : item.status === "returned" ? "bg-rose-50 text-rose-700 ring-1 ring-inset ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900" : "bg-amber-50 text-amber-700 ring-1 ring-inset ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900"}`}>{item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending"}</span><p className="mt-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">{(item.plan.sessions || []).length} session(s)</p></td>
+                  <td className="px-4 py-3.5"><span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ring-1 ring-inset ${statusSummary.badgeStyle}`}>{statusSummary.badgeLabel}</span><p className="mt-1 text-xs tabular-nums text-slate-500 dark:text-slate-400">{(item.plan.sessions || []).length} session(s)</p></td>
                   <td className="px-4 py-3.5 text-right"><button type="button" onClick={() => void deleteAdminSubmission(item)} className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:bg-slate-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete Entire Plan</button></td>
-                  </tr>)}
+                  </tr>
+                );
+              })}
             </tbody></table></div>}
         </section>
       </div>
@@ -3862,6 +4359,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
             {submissionSubjectGroups.map(([subjectKey, subjectName]) => {
               const subjectColor = getSubjectColorClasses(subjectName);
               const subjectItems = filteredTeacherSubmissions.filter(item => getSubjectKey(item.plan.learningAreas) === subjectKey);
+              const subjectMissingSessions = subjectItems.reduce((sum, it) => sum + getSessionPlanCoverage(it.plan).uncreatedSessions.length, 0);
               return (
                 <details key={`submission-subject-${subjectKey}`} open className="group overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800/70">
@@ -3869,21 +4367,43 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-900 ${subjectColor.text}`}>{subjectItems.length}</span>
                       <span className="min-w-0">
                         <span className="block break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{subjectName}</span>
-                        <span className="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">{subjectItems.length} submitted lesson plan(s)</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                          {subjectItems.length} submitted lesson plan(s) · {subjectItems.reduce((sum, it) => sum + getSessionPlanCoverage(it.plan).expectedCount, 0)} session(s)
+                          {subjectMissingSessions > 0 && <span className="font-semibold text-amber-700 dark:text-amber-400"> · {subjectMissingSessions} without lesson plan</span>}
+                        </span>
                       </span>
                     </span>
-                    <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                    <span className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBulkSharing}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void shareEntireSubject(String(subjectName || "Untitled Learning Area"), subjectItems.map(it => it.plan), "submitted lesson plans");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                      >
+                        <Share2 size={13} />
+                        <span className="hidden sm:inline">{isBulkSharing ? "Sharing..." : "Share Subject"}</span>
+                        <span className="sm:hidden">{isBulkSharing ? "..." : "Share"}</span>
+                      </button>
+                      <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                    </span>
                   </summary>
                   <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
                     {subjectItems.map(item => {
-                      const statusLabel = item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending";
-                      const statusStyle = item.status === "approved"
-                        ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900"
-                        : item.status === "returned"
-                          ? "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900"
-                          : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900";
+                      const statusSummary = getSubmissionDisplaySummary(item);
+                      const statusLabel = statusSummary.badgeLabel;
+                      const statusStyle = statusSummary.badgeStyle;
                       const pendingDelete = changeRequests.some(request => request.submissionId === item.id && request.status === "pending");
                       const approvedDelete = changeRequests.some(request => request.submissionId === item.id && request.teacherEmail === currentTeacherEmail && request.type === "delete" && request.status === "approved");
+                      const coverage = getSessionPlanCoverage(item.plan);
+                      const sessionStatusEntries = (item.plan.sessions || []).map((session, idx) => ({
+                        id: session.id,
+                        number: idx + 1,
+                        status: getSessionApprovalStatus(item, session.id),
+                      })).filter(entry => entry.status !== "not-submitted");
                       return (
                         <article key={`submission-${item.id}`} className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
                           <div>
@@ -3895,10 +4415,59 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                               <span className={`shrink-0 rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset ${statusStyle}`}>{translate(statusLabel)}</span>
                             </div>
                             <p className="mt-2.5 flex flex-wrap items-center gap-x-2 text-xs text-slate-500 dark:text-slate-400">
-                              <span className="tabular-nums">{(item.plan.sessions || []).length} session(s)</span>
+                              <span className="tabular-nums">{coverage.createdCount}/{coverage.expectedCount} session(s) created</span>
                               <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
                               <span className="truncate">{item.teacherName || currentUser?.displayName || "Teacher submission"}</span>
                             </p>
+                            {sessionStatusEntries.length > 0 && (
+                              <div className="mt-2 flex flex-wrap gap-1.5">
+                                {sessionStatusEntries.map(entry => {
+                                  const chipClass = entry.status === "approved"
+                                    ? "bg-emerald-50 text-emerald-700 ring-emerald-200 hover:bg-emerald-100 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900"
+                                    : entry.status === "returned"
+                                      ? "bg-rose-50 text-rose-700 ring-rose-200 hover:bg-rose-100 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900"
+                                      : "bg-amber-50 text-amber-700 ring-amber-200 hover:bg-amber-100 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900";
+                                  const chipText = entry.status === "approved"
+                                    ? (isFilipino ? `S${entry.number} Aprubado` : `S${entry.number} Approved`)
+                                    : entry.status === "returned"
+                                      ? (isFilipino ? `S${entry.number} Ibinalik` : `S${entry.number} Returned`)
+                                      : (isFilipino ? `S${entry.number} Nakabinbin` : `S${entry.number} Pending`);
+                                  return (
+                                    <button
+                                      key={`${item.id}-status-${entry.id}`}
+                                      type="button"
+                                      onClick={() => openOrLoadPlan(item.plan, `Opened Session ${entry.number} (${chipText}).`, entry.id, "03")}
+                                      className={`rounded-md px-2 py-0.5 text-[11px] font-semibold ring-1 ring-inset transition ${chipClass}`}
+                                    >
+                                      {chipText}
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                            {coverage.uncreatedSessions.length > 0 ? (
+                              <div className="mt-2.5 rounded-lg border border-amber-200/90 bg-amber-50/70 px-2.5 py-2 dark:border-amber-900/70 dark:bg-amber-950/30">
+                                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                  {isFilipino ? "Sesyon na wala pang banghay-aralin:" : "No lesson plan created:"}
+                                </p>
+                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                  {coverage.uncreatedSessions.map(missing => (
+                                    <button
+                                      key={`${item.id}-missing-${missing.id}`}
+                                      type="button"
+                                      onClick={() => openOrLoadPlan(item.plan, `Opened Session ${missing.number} to create its lesson plan.`, missing.id, "03")}
+                                      className="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/60"
+                                    >
+                                      {isFilipino ? `Sesyon ${missing.number}` : `Session ${missing.number}`}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : coverage.expectedCount > 0 ? (
+                              <p className="mt-2 flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 size={12} /> {isFilipino ? "May banghay-aralin na ang lahat ng sesyon" : "All sessions have a lesson plan"}
+                              </p>
+                            ) : null}
                           </div>
                           <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
                             <button type="button" onClick={() => openOrLoadPlan(item.plan, `${item.status === "approved" ? "Approved" : item.status === "returned" ? "Returned" : "Pending"} lesson plan opened.`)} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"><BookOpen size={13}/>{translate("View Plan")}</button>
@@ -3917,34 +4486,83 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
               );
             })}
 
-            {incomingSharedPlans.filter(shared => getPlanSchoolYear(shared.plan) === selectedListSchoolYear).length > 0 && (
-              <section className="rounded-xl border border-violet-200/80 bg-violet-50/40 p-5 dark:border-violet-900 dark:bg-violet-950/20">
-                <div className="mb-3 flex items-center gap-2.5">
-                  <Share2 size={17} className="text-violet-700 dark:text-violet-300"/>
-                  <div>
-                    <h3 className="text-sm font-semibold text-violet-950 dark:text-violet-100">Shared with Me — New Copies</h3>
-                    <p className="text-xs text-violet-800/80 dark:text-violet-300">Review individual session invitations. Only the selected session is added to your submissions after you accept it.</p>
+            {(() => {
+              const filteredIncoming = incomingSharedPlans.filter(shared => getPlanSchoolYear(shared.plan) === selectedListSchoolYear);
+              if (!filteredIncoming.length) return null;
+              const groupedMap = new Map<string, { key: string; senderName: string; subjectName: string; items: any[] }>();
+              filteredIncoming.forEach(shared => {
+                const sName = String(shared.shareSubjectName || shared.plan?.learningAreas || "Untitled Learning Area").trim();
+                const sender = String(shared.senderName || shared.senderEmail || "Teacher").trim();
+                const gKey = `${String(shared.senderUid || sender)}::${sName.toLowerCase()}`;
+                const existing = groupedMap.get(gKey);
+                if (existing) existing.items.push(shared);
+                else groupedMap.set(gKey, { key: gKey, senderName: sender, subjectName: sName, items: [shared] });
+              });
+              const incomingGroups = Array.from(groupedMap.values());
+              return (
+                <section className="rounded-xl border border-violet-200/80 bg-violet-50/40 p-5 dark:border-violet-900 dark:bg-violet-950/20">
+                  <div className="mb-4 flex items-center gap-2.5">
+                    <Share2 size={17} className="text-violet-700 dark:text-violet-300"/>
+                    <div>
+                      <h3 className="text-sm font-semibold text-violet-950 dark:text-violet-100">Shared with Me — New Copies</h3>
+                      <p className="text-xs text-violet-800/80 dark:text-violet-300">Accept an entire shared subject in one click, or accept individual sessions one at a time.</p>
+                    </div>
                   </div>
-                </div>
-                <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                  {incomingSharedPlans.filter(shared => getPlanSchoolYear(shared.plan) === selectedListSchoolYear).map(shared => (
-                    <article key={shared.id} className="flex flex-col justify-between gap-3 rounded-xl border border-violet-200/80 bg-white p-4 dark:border-violet-900 dark:bg-slate-900">
-                      <div>
-                        <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">Shared by {shared.senderName || shared.senderEmail || "Teacher"}</p>
-                        <h4 className="mt-1 text-sm font-semibold text-slate-900 dark:text-slate-100">{shared.plan?.learningAreas || "Untitled Learning Area"} — Term {shared.sourceTerm ?? shared.plan?.term ?? "1"}, Week {shared.sourceWeek ?? shared.plan?.week ?? "1"}</h4>
-                        <p className="mt-1 text-xs font-medium text-violet-700 dark:text-violet-300">Session {shared.sourceSessionNumber || "1"}{shared.sourceSessionTitle ? ` — ${shared.sourceSessionTitle}` : ""}</p>
-                        <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Only this session is included in the invitation.</p>
-                      </div>
-                      <button type="button" onClick={() => void acceptSharedLessonPlan(shared)} className="inline-flex items-center justify-center gap-2 rounded-lg bg-violet-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-violet-700"><CheckCircle2 size={14}/> Accept This Session</button>
-                    </article>
-                  ))}
-                </div>
-              </section>
-            )}
+                  <div className="space-y-4">
+                    {incomingGroups.map(group => {
+                      const isAcceptingThis = acceptingShareBatchKey === group.key;
+                      const distinctWeeks = new Set(group.items.map(it => `T${it.sourceTerm ?? it.plan?.term ?? "1"}W${it.sourceWeek ?? it.plan?.week ?? "1"}`)).size;
+                      return (
+                        <div key={group.key} className="overflow-hidden rounded-xl border border-violet-200 bg-white dark:border-violet-900 dark:bg-slate-900">
+                          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-violet-100 bg-violet-50/60 px-4 py-3 dark:border-violet-900/70 dark:bg-violet-950/40">
+                            <div className="min-w-0">
+                              <p className="text-[11px] font-semibold uppercase tracking-wider text-violet-700 dark:text-violet-300">Shared by {group.senderName}</p>
+                              <h4 className="text-sm font-bold text-slate-900 dark:text-slate-100">
+                                {group.subjectName} <span className="font-normal text-slate-500 dark:text-slate-400">· {group.items.length} session(s) across {distinctWeeks} week(s)</span>
+                              </h4>
+                            </div>
+                            {group.items.length > 1 && (
+                              <button
+                                type="button"
+                                disabled={isAcceptingThis}
+                                onClick={() => void acceptSharedSubjectBatch(group.key, group.subjectName, group.items)}
+                                className="inline-flex items-center justify-center gap-1.5 rounded-lg bg-violet-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-violet-700 disabled:cursor-not-allowed disabled:opacity-60"
+                              >
+                                <CheckCircle2 size={14} />
+                                {isAcceptingThis ? "Accepting..." : `Accept All (${group.items.length})`}
+                              </button>
+                            )}
+                          </div>
+                          <div className="grid grid-cols-1 gap-3 p-3.5 lg:grid-cols-2">
+                            {group.items.map(shared => (
+                              <article key={shared.id} className="flex flex-col justify-between gap-3 rounded-lg border border-slate-200/80 bg-slate-50/50 p-3.5 dark:border-slate-800 dark:bg-slate-800/40">
+                                <div>
+                                  <h5 className="text-xs font-semibold text-slate-900 dark:text-slate-100">Term {shared.sourceTerm ?? shared.plan?.term ?? "1"}, Week {shared.sourceWeek ?? shared.plan?.week ?? "1"}</h5>
+                                  <p className="mt-0.5 text-xs font-medium text-violet-700 dark:text-violet-300">Session {shared.sourceSessionNumber || "1"}{shared.sourceSessionTitle ? ` — ${shared.sourceSessionTitle}` : ""}</p>
+                                </div>
+                                <button
+                                  type="button"
+                                  disabled={isAcceptingThis}
+                                  onClick={() => void acceptSharedLessonPlan(shared)}
+                                  className="inline-flex items-center justify-center gap-1.5 rounded-lg border border-violet-300 bg-white px-3 py-1.5 text-xs font-semibold text-violet-700 transition hover:bg-violet-50 disabled:cursor-not-allowed disabled:opacity-60 dark:border-violet-800 dark:bg-slate-900 dark:text-violet-300 dark:hover:bg-violet-950/60"
+                                >
+                                  <CheckCircle2 size={13}/> Accept This Session
+                                </button>
+                              </article>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              );
+            })()}
 
             {draftSubjectGroups.map(([subjectKey, subjectName]) => {
               const subjectColor = getSubjectColorClasses(subjectName);
               const subjectItems = filteredVisibleSavedPlans.filter(item => getSubjectKey(item.learningAreas) === subjectKey);
+              const subjectMissingSessions = subjectItems.reduce((sum, it) => sum + getSessionPlanCoverage(it).uncreatedSessions.length, 0);
               return (
                 <details key={`draft-subject-${subjectKey}`} open className="group overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
                   <summary className="flex cursor-pointer list-none items-center justify-between gap-3 border-b border-slate-100 bg-slate-50/60 px-5 py-3.5 transition hover:bg-slate-50 [&::-webkit-details-marker]:hidden dark:border-slate-800 dark:bg-slate-800/40 dark:hover:bg-slate-800/70">
@@ -3952,32 +4570,77 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                       <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200/80 bg-white text-xs font-semibold tabular-nums dark:border-slate-700 dark:bg-slate-900 ${subjectColor.text}`}>{subjectItems.length}</span>
                       <span className="min-w-0">
                         <span className="block break-words text-sm font-semibold text-slate-900 dark:text-slate-100">{subjectName}</span>
-                        <span className="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">{subjectItems.length} saved draft(s)</span>
+                        <span className="block text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                          {subjectItems.length} saved draft(s) · {subjectItems.reduce((sum, it) => sum + getSessionPlanCoverage(it).expectedCount, 0)} session(s)
+                          {subjectMissingSessions > 0 && <span className="font-semibold text-amber-700 dark:text-amber-400"> · {subjectMissingSessions} without lesson plan</span>}
+                        </span>
                       </span>
                     </span>
-                    <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                    <span className="flex shrink-0 items-center gap-2">
+                      <button
+                        type="button"
+                        disabled={isBulkSharing}
+                        onClick={(e) => {
+                          e.preventDefault();
+                          e.stopPropagation();
+                          void shareEntireSubject(String(subjectName || "Untitled Learning Area"), subjectItems, "draft lesson plans");
+                        }}
+                        className="inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50 px-2.5 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 disabled:cursor-not-allowed disabled:opacity-50 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                      >
+                        <Share2 size={13} />
+                        <span className="hidden sm:inline">{isBulkSharing ? "Sharing..." : "Share Subject"}</span>
+                        <span className="sm:hidden">{isBulkSharing ? "..." : "Share"}</span>
+                      </button>
+                      <ChevronDown size={17} className="shrink-0 text-slate-400 transition-transform duration-200 group-open:rotate-180" />
+                    </span>
                   </summary>
                   <div className="grid grid-cols-1 gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
-                    {subjectItems.map((item, i) => (
-                      <article key={`draft-${item.term}-${item.week}-${item.lessonTitle}-${i}`} className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
-                        <div>
-                          <div className="flex items-start justify-between gap-2">
-                            <div className="min-w-0">
-                              <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">Term {item.term || "1"} · Week {item.week || "1"}</p>
-                              <h3 className="mt-1 break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{item.learningAreas || "Untitled Learning Area"}</h3>
+                    {subjectItems.map((item, i) => {
+                      const coverage = getSessionPlanCoverage(item);
+                      return (
+                        <article key={`draft-${item.term}-${item.week}-${item.lessonTitle}-${i}`} className="flex min-w-0 flex-col justify-between rounded-xl border border-slate-200/80 bg-white p-4 transition hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700">
+                          <div>
+                            <div className="flex items-start justify-between gap-2">
+                              <div className="min-w-0">
+                                <p className="text-[11px] font-medium tabular-nums text-slate-500 dark:text-slate-400">Term {item.term || "1"} · Week {item.week || "1"}</p>
+                                <h3 className="mt-1 break-words text-sm font-semibold leading-snug text-slate-900 dark:text-slate-100">{item.learningAreas || "Untitled Learning Area"}</h3>
+                              </div>
+                              <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{translate("Draft")}</span>
                             </div>
-                            <span className="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[11px] font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300">{translate("Draft")}</span>
+                            <p className="mt-2.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">{coverage.createdCount}/{coverage.expectedCount} session(s) created</p>
+                            {coverage.uncreatedSessions.length > 0 ? (
+                              <div className="mt-2.5 rounded-lg border border-amber-200/90 bg-amber-50/70 px-2.5 py-2 dark:border-amber-900/70 dark:bg-amber-950/30">
+                                <p className="text-[11px] font-semibold text-amber-800 dark:text-amber-300">
+                                  {isFilipino ? "Sesyon na wala pang banghay-aralin:" : "No lesson plan created:"}
+                                </p>
+                                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                                  {coverage.uncreatedSessions.map(missing => (
+                                    <button
+                                      key={`draft-${i}-missing-${missing.id}`}
+                                      type="button"
+                                      onClick={() => openOrLoadPlan(item, `Opened Session ${missing.number} to create its lesson plan.`, missing.id, "03")}
+                                      className="rounded-md border border-amber-300 bg-white px-2 py-0.5 text-[11px] font-semibold text-amber-800 transition hover:bg-amber-100 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/60"
+                                    >
+                                      {isFilipino ? `Sesyon ${missing.number}` : `Session ${missing.number}`}
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                            ) : coverage.expectedCount > 0 ? (
+                              <p className="mt-2 flex items-center gap-1 text-[11px] font-medium text-emerald-700 dark:text-emerald-400">
+                                <CheckCircle2 size={12} /> {isFilipino ? "May banghay-aralin na ang lahat ng sesyon" : "All sessions have a lesson plan"}
+                              </p>
+                            ) : null}
                           </div>
-                          <p className="mt-2.5 text-xs tabular-nums text-slate-500 dark:text-slate-400">{(item.sessions || []).length} session(s)</p>
-                        </div>
-                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
-                          <button type="button" onClick={() => openOrLoadPlan(item, "Draft opened.")} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"><BookOpen size={13}/>{translate("Open Draft")}</button>
-                          <button type="button" onClick={() => void shareLessonPlanAsNew(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"><Share2 size={13}/> Share</button>
-                          <button type="button" onClick={() => editSavedPlan(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-800 transition hover:bg-amber-50 dark:border-amber-900 dark:text-amber-300 dark:hover:bg-amber-950/30"><Pencil size={13}/> Edit</button>
-                          <button type="button" onClick={() => deleteSavedPlan(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete</button>
-                        </div>
-                      </article>
-                    ))}
+                          <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-100 pt-3 dark:border-slate-800">
+                            <button type="button" onClick={() => openOrLoadPlan(item, "Draft opened.")} className="inline-flex flex-1 items-center justify-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/60 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"><BookOpen size={13}/>{translate("Open Draft")}</button>
+                            <button type="button" onClick={() => void shareLessonPlanAsNew(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"><Share2 size={13}/> Share</button>
+                            <button type="button" onClick={() => editSavedPlan(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-amber-200 px-2.5 py-1.5 text-xs font-medium text-amber-800 transition hover:bg-amber-50 dark:border-amber-900 dark:text-amber-300 dark:hover:bg-amber-950/30"><Pencil size={13}/> Edit</button>
+                            <button type="button" onClick={() => deleteSavedPlan(item)} className="inline-flex items-center justify-center gap-1 rounded-lg border border-rose-200 px-2.5 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 dark:border-rose-900 dark:text-rose-300 dark:hover:bg-rose-950/30"><Trash2 size={13}/> Delete</button>
+                          </div>
+                        </article>
+                      );
+                    })}
                   </div>
                 </details>
               );
@@ -4031,20 +4694,25 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
       if (!confirmation) return;
       const now = new Date().toISOString();
       const reviewer = String(currentUser?.displayName || currentUser?.name || currentUser?.email || "School Head");
+      const changedIds: string[] = [];
       const next = submissions.map(item => {
         if (item.status !== "pending") return item;
         const sessions = Array.isArray(item.plan.sessions) ? item.plan.sessions : [];
         const submittedIds = item.submittedSessionIds;
         const approvedIds = new Set(item.approvedSessionIds || []);
         const nextStatuses: Record<string, "pending" | "approved" | "returned"> = { ...(item.sessionStatuses || {}) };
+        let modified = false;
         sessions.forEach(session => {
           const state = nextStatuses[session.id];
           const isSubmitted = submittedIds ? submittedIds.includes(session.id) : (state === "pending" || state === "returned" || (item.status === "pending" && !approvedIds.has(session.id)));
           if (isSubmitted && state !== "returned" && state !== "approved" && !approvedIds.has(session.id)) {
             nextStatuses[session.id] = "approved";
             approvedIds.add(session.id);
+            modified = true;
           }
         });
+        if (!modified) return item;
+        changedIds.push(item.id);
         const allSessionsApproved = sessions.length > 0 && sessions.every(session => approvedIds.has(session.id) || nextStatuses[session.id] === "approved");
         return {
           ...item,
@@ -4056,7 +4724,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
           reviewerNote: "All pending submitted sessions approved by School Head using Approve All Pending Sessions."
         };
       });
-      persistSubmissions(next);
+      persistSubmissions(next, changedIds);
       setViewingSubmissionId(null);
       setWorkflowMessage(`Approved ${pendingSessionCount} pending session${pendingSessionCount === 1 ? "" : "s"} across all lesson plans awaiting approval.`);
       await showMessageWindow({ title: "Bulk Approval Complete", message: `${pendingSessionCount} pending session${pendingSessionCount === 1 ? " was" : "s were"} approved successfully. Sessions returned for revision and sessions not submitted were left unchanged.`, mode: "info" });
@@ -4189,7 +4857,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
               return sessionEntries.length > 0 ? <>
                 <tr><th className="w-1/4 border border-slate-300 bg-slate-100 px-3 py-2 text-left align-top text-xs font-extrabold text-slate-700">Select Session</th><td className="border border-slate-300 px-3 py-2">
                   <div className="mt-2 flex flex-wrap gap-2">{sessionEntries.map(({ session, index, isApproved, isSubmitted }) => <button key={session.id || index} type="button" disabled={!isSubmitted} onClick={() => { setReviewSessionIndex(index); setReviewCoachingNote(String(reviewPlan.sessions?.[index]?.coachingNotes || "")); }} className={`rounded-full px-3 py-1 text-xs font-extrabold disabled:cursor-not-allowed disabled:opacity-60 ${isApproved ? "bg-emerald-100 text-emerald-800" : isSubmitted ? "bg-amber-100 text-amber-800" : "bg-slate-100 text-slate-500"}`}>Session {index + 1}: {isApproved ? "Approved" : isSubmitted ? (viewingSubmission.sessionStatuses?.[session.id] === "returned" ? "Returned" : "Pending") : "Not submitted"}</button>)}</div></td></tr>
-                {(() => { const session = selectedEntry.session; const index = selectedEntry.index; const isApproved = selectedEntry.isApproved; return <><tr><th colSpan={2} className={`border px-3 py-2 text-left text-sm font-extrabold ${isApproved ? "border-emerald-200 bg-emerald-50 text-emerald-900" : "border-amber-200 bg-amber-50 text-amber-900"}`}>Session {index + 1} Status: {isApproved ? "Approved" : "Pending Approval"}{viewingSubmission.sessionReviewNotes?.[session.id] ? ` — Remarks: ${viewingSubmission.sessionReviewNotes[session.id]}` : ""}</th></tr>{!session.hideLessonSubtitleTitle && columnRow(`Session ${index + 1} — Lesson Subtitle Title`, session.lessonSubtitleTitle)}{columnRow(`Session ${index + 1} — Session Focus / Duration`, session.title)}{columnRow(`Session ${index + 1} — Learning Resources`, session.learningResources)}{columnRow(`Session ${index + 1} — Learning Objectives`, session.objectives)}{columnRow(`Session ${index + 1} — Pre-Lesson`, session.preLesson)}{columnRow(`Session ${index + 1} — Learning Activities / Flow`, <div className="whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: /<[a-z][\s\S]*>/i.test(session.flow || "") ? assessmentHtml(session.flow || "") : flowMarkdownToHtml(session.flow || "") }} />)}{columnRow(`Session ${index + 1} — Formative Assessment`, <div className="ilaw-assessment-content" dangerouslySetInnerHTML={{ __html: assessmentHtml(session.assessment || reviewPlan.formativeAssessment || "") }} />)}{columnRow(`Session ${index + 1} — Assessment Materials (04. ASSESSMENT)`, (session.assessmentAttachments || []).length ? <div className="space-y-2">{(session.assessmentAttachments || []).map(attachment => <div key={attachment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3"><div className="min-w-0"><p className="break-all font-semibold text-slate-800">{attachment.name}</p><p className="text-xs text-slate-500">{attachment.included === false ? "Not included by teacher" : "Included in assessment"} · {attachment.type?.includes("pdf") || attachment.name.toLowerCase().endsWith(".pdf") ? "PDF" : "Word document"}</p></div><button type="button" disabled={materialsLoading} onClick={() => void previewAssessmentAttachment(attachment, viewingSubmission.teacherEmail || viewingSubmission.teacherName || materialsOwner)} className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"><BookOpen size={14}/>{isFilipino ? "I-preview ang File" : "Preview File"}</button></div>)}</div> : <span className="text-sm text-slate-500">No assessment files uploaded for this session.</span>)}{columnRow(`Session ${index + 1} — Extended Learning`, session.extendedLearning || reviewPlan.extendedLearning)}{columnRow(`Session ${index + 1} — Reflection`, session.reflection || reviewPlan.reflections)}{columnRow(`Session ${index + 1} — Ways Forward`, session.waysForward)}{columnRow(`Session ${index + 1} — Instructional Coaching Notes`, session.coachingNotes)}</>; })()}
+                {(() => { const session = selectedEntry.session; const index = selectedEntry.index; const isApproved = selectedEntry.isApproved; const sessionStatus = getSessionApprovalStatus(viewingSubmission, session.id); const statusText = isApproved ? "Approved" : sessionStatus === "returned" ? "Returned for Revision" : sessionStatus === "not-submitted" ? "Not Submitted" : "Pending Approval"; const bannerStyle = isApproved ? "border-emerald-200 bg-emerald-50 text-emerald-900" : sessionStatus === "returned" ? "border-rose-200 bg-rose-50 text-rose-900" : sessionStatus === "not-submitted" ? "border-slate-200 bg-slate-50 text-slate-700" : "border-amber-200 bg-amber-50 text-amber-900"; return <><tr><th colSpan={2} className={`border px-3 py-2 text-left text-sm font-extrabold ${bannerStyle}`}>Session {index + 1} Status: {statusText}{viewingSubmission.sessionReviewNotes?.[session.id] ? ` — Remarks: ${viewingSubmission.sessionReviewNotes[session.id]}` : ""}</th></tr>{!session.hideLessonSubtitleTitle && columnRow(`Session ${index + 1} — Lesson Subtitle Title`, session.lessonSubtitleTitle)}{columnRow(`Session ${index + 1} — Session Focus / Duration`, session.title)}{columnRow(`Session ${index + 1} — Learning Resources`, session.learningResources)}{columnRow(`Session ${index + 1} — Learning Objectives`, session.objectives)}{columnRow(`Session ${index + 1} — Pre-Lesson`, session.preLesson)}{columnRow(`Session ${index + 1} — Learning Activities / Flow`, <div className="whitespace-pre-wrap break-words" dangerouslySetInnerHTML={{ __html: /<[a-z][\s\S]*>/i.test(session.flow || "") ? assessmentHtml(session.flow || "") : flowMarkdownToHtml(session.flow || "") }} />)}{columnRow(`Session ${index + 1} — Formative Assessment`, <div className="ilaw-assessment-content" dangerouslySetInnerHTML={{ __html: assessmentHtml(session.assessment || reviewPlan.formativeAssessment || "") }} />)}{columnRow(`Session ${index + 1} — Assessment Materials (04. ASSESSMENT)`, (session.assessmentAttachments || []).length ? <div className="space-y-2">{(session.assessmentAttachments || []).map(attachment => <div key={attachment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200 bg-white p-3"><div className="min-w-0"><p className="break-all font-semibold text-slate-800">{attachment.name}</p><p className="text-xs text-slate-500">{attachment.included === false ? "Not included by teacher" : "Included in assessment"} · {attachment.type?.includes("pdf") || attachment.name.toLowerCase().endsWith(".pdf") ? "PDF" : "Word document"}</p></div><button type="button" disabled={materialsLoading} onClick={() => void previewAssessmentAttachment(attachment, viewingSubmission.teacherEmail || viewingSubmission.teacherName || materialsOwner)} className="inline-flex shrink-0 items-center gap-2 rounded-lg border border-indigo-200 bg-indigo-50 px-3 py-2 text-xs font-extrabold text-indigo-700 hover:bg-indigo-100 disabled:opacity-50"><BookOpen size={14}/>{isFilipino ? "I-preview ang File" : "Preview File"}</button></div>)}</div> : <span className="text-sm text-slate-500">No assessment files uploaded for this session.</span>)}{columnRow(`Session ${index + 1} — Extended Learning`, session.extendedLearning || reviewPlan.extendedLearning)}{columnRow(`Session ${index + 1} — Reflection`, session.reflection || reviewPlan.reflections)}{columnRow(`Session ${index + 1} — Ways Forward`, session.waysForward)}{columnRow(`Session ${index + 1} — Instructional Coaching Notes`, session.coachingNotes)}</>; })()}
               </> : <tr><td colSpan={2} className="border border-slate-300 bg-slate-50 px-3 py-4 text-sm font-semibold text-slate-600">No sessions found in this lesson plan.</td></tr>;
             })()}
             {columnRow("References", reviewPlan.references)}
@@ -4413,6 +5081,19 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
               {plan.sessions.map((s, i) => {
                 const active = activeSessionTab === s.id;
                 const hasReflection = !!s.reflection?.trim();
+                const approvalStatus = getSessionApprovalStatus(currentTeacherSubmission, s.id);
+                const isApproved = approvalStatus === "approved";
+                const isReturned = approvalStatus === "returned";
+                const isPendingApproval = approvalStatus === "pending";
+                const subLabel = isApproved
+                  ? (hasReflection ? (isFilipino ? "Aprubado · Tapos" : "Approved · Done") : (isFilipino ? "Aprubado" : "Approved"))
+                  : isReturned
+                    ? (isFilipino ? "Ibinalik" : "Returned")
+                    : isPendingApproval
+                      ? (isFilipino ? "Naghihintay ng pag-apruba" : "Awaiting approval")
+                      : hasReflection
+                        ? (isFilipino ? "May Pagninilay" : "Reflection done")
+                        : (isFilipino ? "Draft" : "Draft");
                 return (
                   <button
                     key={s.id}
@@ -4426,17 +5107,47 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                     className={`group flex min-h-[60px] items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition focus:outline-none focus:ring-2 focus:ring-teal-500/40 ${
                       active
                         ? "border-teal-600 bg-teal-600 text-white"
-                        : hasReflection
+                        : isApproved
                           ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
-                          : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                          : isReturned
+                            ? "border-rose-200 bg-rose-50/70 text-rose-900 hover:border-rose-300 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+                            : isPendingApproval
+                              ? "border-amber-200 bg-amber-50/70 text-amber-900 hover:border-amber-300 dark:border-amber-900 dark:bg-amber-950/40 dark:text-amber-200"
+                              : hasReflection
+                                ? "border-emerald-200 bg-emerald-50/70 text-emerald-900 hover:border-emerald-300 dark:border-emerald-900 dark:bg-emerald-950/40 dark:text-emerald-200"
+                                : "border-slate-200 bg-white text-slate-700 hover:border-teal-300 hover:bg-teal-50/50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
                     }`}
                   >
-                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${active ? "bg-white/20 text-white" : hasReflection ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200" : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"}`}>{String(i + 1).padStart(2, "0")}</span>
+                    <span className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-semibold tabular-nums ${
+                      active
+                        ? "bg-white/20 text-white"
+                        : isApproved
+                          ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                          : isReturned
+                            ? "bg-rose-100 text-rose-800 dark:bg-rose-900 dark:text-rose-200"
+                            : isPendingApproval
+                              ? "bg-amber-100 text-amber-800 dark:bg-amber-900 dark:text-amber-200"
+                              : hasReflection
+                                ? "bg-emerald-100 text-emerald-800 dark:bg-emerald-900 dark:text-emerald-200"
+                                : "bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-300"
+                    }`}>{String(i + 1).padStart(2, "0")}</span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-xs font-semibold">{isFilipino ? "Sesyon" : "Session"} {i + 1}</span>
-                      <span className={`mt-0.5 block truncate text-[11px] ${active ? "text-teal-50" : hasReflection ? "text-emerald-700 dark:text-emerald-300" : "text-slate-500 dark:text-slate-400"}`}>{hasReflection ? (isFilipino ? "May Pagninilay" : "Reflection done") : (isFilipino ? "Pending" : "Pending")}</span>
+                      <span className={`mt-0.5 block truncate text-[11px] ${
+                        active
+                          ? "text-teal-50"
+                          : isApproved
+                            ? "text-emerald-700 dark:text-emerald-300"
+                            : isReturned
+                              ? "text-rose-700 dark:text-rose-300"
+                              : isPendingApproval
+                                ? "text-amber-700 dark:text-amber-300"
+                                : hasReflection
+                                  ? "text-emerald-700 dark:text-emerald-300"
+                                  : "text-slate-500 dark:text-slate-400"
+                      }`}>{subLabel}</span>
                     </span>
-                    {hasReflection && <span aria-label="Reflection complete" className={`text-xs font-bold ${active ? "text-white" : "text-emerald-600 dark:text-emerald-400"}`}>✓</span>}
+                    {(isApproved || hasReflection) && <span aria-label={isApproved ? "Approved" : "Reflection complete"} className={`text-xs font-bold ${active ? "text-white" : "text-emerald-600 dark:text-emerald-400"}`}>✓</span>}
                   </button>
                 );
               })}
@@ -4450,7 +5161,24 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                 <h3 className="mt-0.5 truncate text-base font-semibold text-slate-900 dark:text-white">{isFilipino ? `Sesyon ${currentSessionIndex + 1}` : `Session ${currentSessionIndex + 1}`}{plan.sessions[currentSessionIndex]?.lessonSubtitleTitle ? ` — ${plan.sessions[currentSessionIndex].lessonSubtitleTitle}` : plan.sessions[currentSessionIndex]?.title ? ` — ${plan.sessions[currentSessionIndex].title}` : ""}</h3>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">{isFilipino ? "Ang mga bahagi sa ibaba ay para lamang sa napiling sesyon." : "All lesson-planning fields below belong to this selected session."}</p>
               </div>
-              <span className={`shrink-0 rounded-md px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${plan.sessions[currentSessionIndex]?.reflection?.trim() ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900" : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900"}`}>{plan.sessions[currentSessionIndex]?.reflection?.trim() ? (isFilipino ? "Pagninilay kumpleto" : "Reflection complete") : (isFilipino ? "Pagninilay pending" : "Reflection pending")}</span>
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
+                {activeSessionReviewStatus !== "not-submitted" && (
+                  <span className={`rounded-md px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${
+                    activeSessionReviewStatus === "approved"
+                      ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900"
+                      : activeSessionReviewStatus === "returned"
+                        ? "bg-rose-50 text-rose-700 ring-rose-200 dark:bg-rose-950/40 dark:text-rose-300 dark:ring-rose-900"
+                        : "bg-amber-50 text-amber-700 ring-amber-200 dark:bg-amber-950/40 dark:text-amber-300 dark:ring-amber-900"
+                  }`}>
+                    {activeSessionReviewStatus === "approved"
+                      ? (isFilipino ? "Naaprubahan" : "Approved")
+                      : activeSessionReviewStatus === "returned"
+                        ? (isFilipino ? "Ibinalik para baguhin" : "Returned")
+                        : (isFilipino ? "Naghihintay ng pag-apruba" : "Awaiting approval")}
+                  </span>
+                )}
+                <span className={`rounded-md px-2.5 py-1 text-xs font-semibold ring-1 ring-inset ${plan.sessions[currentSessionIndex]?.reflection?.trim() ? "bg-emerald-50 text-emerald-700 ring-emerald-200 dark:bg-emerald-950/40 dark:text-emerald-300 dark:ring-emerald-900" : "bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-800 dark:text-slate-300 dark:ring-slate-700"}`}>{plan.sessions[currentSessionIndex]?.reflection?.trim() ? (isFilipino ? "Pagninilay kumpleto" : "Reflection done") : (isFilipino ? "Wala pang pagninilay" : "No reflection yet")}</span>
+              </div>
             </div>
             <div className="space-y-5 p-4 sm:p-5">
               {/* Segmented category tabs + Save action */}
@@ -4841,8 +5569,9 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                 // Check approval first and ask for confirmation BEFORE opening a new tab.
                 const savedSessions = plan.sessions.filter(item => (plan.savedSessionIds || []).includes(item.id));
                 const email = String(currentUser?.email || "").trim().toLowerCase();
-                const relatedSubmission = submissions.find(item => item.teacherEmail === email && planListIdentity(item.plan) === planListIdentity(plan) && String(item.plan.lessonTitle || "").trim() === String(plan.lessonTitle || "").trim());
-                const allSavedSessionsApproved = savedSessions.length > 0 && savedSessions.every(item => (relatedSubmission?.approvedSessionIds || []).includes(item.id) || relatedSubmission?.sessionStatuses?.[item.id] === "approved");
+                const relatedSubmission = submissions.find(item => String(item.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(item.plan) === planListIdentity(plan) && String(item.plan.lessonTitle || "").trim() === String(plan.lessonTitle || "").trim())
+                  || submissions.find(item => String(item.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(item.plan) === planListIdentity(plan));
+                const allSavedSessionsApproved = savedSessions.length > 0 && savedSessions.every(item => getSessionApprovalStatus(relatedSubmission, item.id) === "approved");
                 if (!allSavedSessionsApproved) {
                   const proceed = await showMessageWindow({
                     title: isFilipino ? "Hindi pa Ganap na Naaprubahan" : "Not Yet Fully Approved",
@@ -4871,11 +5600,11 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
               : plan.sessions.filter(session => (plan.savedSessionIds || []).includes(session.id)).map(session => {
               const sessionIndex = plan.sessions.findIndex(item => item.id === session.id);
               const email = String(currentUser?.email || "").trim().toLowerCase();
-              const relatedSubmission = submissions.find(item => item.teacherEmail === email && planListIdentity(item.plan) === planListIdentity(plan) && String(item.plan.lessonTitle || "").trim() === String(plan.lessonTitle || "").trim());
-              const explicitStatus = relatedSubmission?.sessionStatuses?.[session.id];
-              const isApproved = (relatedSubmission?.approvedSessionIds || []).includes(session.id) || explicitStatus === "approved";
-              const isSubmitted = (relatedSubmission?.submittedSessionIds || []).includes(session.id) || (!relatedSubmission?.submittedSessionIds && !!relatedSubmission && (explicitStatus === "pending" || explicitStatus === "returned"));
-              const status = isApproved ? "approved" : explicitStatus === "returned" ? "returned" : isSubmitted ? "pending" : "saved";
+              const relatedSubmission = submissions.find(item => String(item.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(item.plan) === planListIdentity(plan) && String(item.plan.lessonTitle || "").trim() === String(plan.lessonTitle || "").trim())
+                || submissions.find(item => String(item.teacherEmail || "").trim().toLowerCase() === email && planListIdentity(item.plan) === planListIdentity(plan));
+              const sessionApproval = getSessionApprovalStatus(relatedSubmission, session.id);
+              const isApproved = sessionApproval === "approved";
+              const status = sessionApproval === "not-submitted" ? "saved" : sessionApproval;
               const statusLabel = status === "approved" ? (isFilipino ? "Naaprubahan" : "Approved") : status === "returned" ? (isFilipino ? "Ibinabalik para baguhin" : "Returned for revision") : status === "pending" ? (isFilipino ? "Naghihintay ng pag-apruba" : "Awaiting approval") : (isFilipino ? "Naka-save · Handa nang isumite" : "Saved · Ready to submit");
               const statusClass = status === "approved" ? "bg-emerald-100 text-emerald-800" : status === "returned" ? "bg-rose-100 text-rose-800" : status === "pending" ? "bg-amber-100 text-amber-800" : "bg-sky-100 text-sky-800";
               const buttonLabel = approvedEditMode ? (isFilipino ? "I-save muna ang mga pagbabago" : "Save Changes first") : isApproved ? (isFilipino ? "Naaprubahan na" : "Already Approved") : status === "pending" ? (isFilipino ? "Naisumite na" : "Submitted") : (isFilipino ? `Isumite ang Sesyon ${sessionIndex + 1} para sa Pag-apruba` : `Submit Session ${sessionIndex + 1} for Approval`);
@@ -4912,20 +5641,42 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
           </div>
         </div>
         {workflowMessage && <p role="status" className="mt-3 rounded-lg bg-sky-50 p-3 text-sm text-sky-800">{workflowMessage}</p>}
-        <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div><h4 className="font-extrabold text-emerald-900">{translate("Lesson Plans with Approved Sessions")}</h4><p className="mt-1 text-xs text-slate-600">{translate("These plans contain sessions approved individually by the School Head. Approval applies to each listed session, not automatically to the entire week.")}</p></div>
-            <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">{submissions.filter(x => x.status === "approved" && x.teacherEmail === String(currentUser?.email || "").trim().toLowerCase()).length} Approved</span>
-          </div>
-          {submissions.filter(x => x.status === "approved" && x.teacherEmail === String(currentUser?.email || "").trim().toLowerCase()).length === 0
-            ? <p className="mt-3 rounded-lg border border-emerald-100 bg-white p-3 text-sm text-slate-500">{translate("No approved lesson plans are available for your account yet.")}</p>
-            : <div className="mt-3 space-y-2">{submissions.filter(x => x.status === "approved" && x.teacherEmail === String(currentUser?.email || "").trim().toLowerCase()).sort((a, b) => new Date(b.reviewedAt || b.submittedAt).getTime() - new Date(a.reviewedAt || a.submittedAt).getTime()).map(x => <div key={x.id} className="flex flex-col gap-3 rounded-lg border border-emerald-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
-              <div className="min-w-0"><p className="font-bold text-slate-800">{getLessonProperTitle(x.plan) || "Untitled lesson plan"}</p><p className="mt-1 text-xs text-slate-500">Term {x.plan.term || "—"} · Week {x.plan.week || "—"} · {x.plan.learningAreas || "Learning area not specified"} · {x.plan.gradeSection || "Section not specified"}</p><p className="mt-1 text-xs text-emerald-700">Approved by {x.reviewerName || "School Head"}{x.reviewedAt ? ` · ${new Date(x.reviewedAt).toLocaleDateString()}` : ""}</p>{x.reviewerNote && <p className="mt-1 text-xs text-slate-600">Remarks: {x.reviewerNote}</p>}</div>
-              <div className="no-print flex shrink-0 flex-wrap gap-2">
-                <button type="button" onClick={() => { const previewWindow = window.open("", "_blank"); if (!previewWindow) { void showMessageWindow({ title: "Pop-up blocked", message: "Please allow pop-ups for this site to view the approved ILAW PDF preview.", mode: "info" }); return; } previewWindow.document.write('<!doctype html><title>Preparing ILAW PDF Preview</title><body style="font:16px Arial,sans-serif;padding:32px">Preparing approved ILAW Lesson Plan…</body>'); pendingApprovedPdfWindowRef.current = previewWindow; openOrLoadPlan(x.plan); setPreviewApprovedPlanOnRender(true); setWorkflowMessage(`Viewing approved ILAW Lesson Plan: ${getLessonProperTitle(x.plan) || "Untitled lesson plan"}. Use Print to save it as PDF.`); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"><Printer size={14}/> {translate("View PDF / Print")}</button>
+        {(() => {
+          const email = String(currentUser?.email || "").trim().toLowerCase();
+          const plansWithApprovals = submissions
+            .filter(x => String(x.teacherEmail || "").trim().toLowerCase() === email && getSubmissionDisplaySummary(x).approvedCount > 0)
+            .sort((a, b) => new Date(b.reviewedAt || b.submittedAt).getTime() - new Date(a.reviewedAt || a.submittedAt).getTime());
+          return (
+            <div className="mt-4 rounded-xl border border-emerald-200 bg-emerald-50/40 p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div><h4 className="font-extrabold text-emerald-900">{translate("Lesson Plans with Approved Sessions")}</h4><p className="mt-1 text-xs text-slate-600">{translate("These plans contain sessions approved individually by the School Head. Approval applies to each listed session, not automatically to the entire week.")}</p></div>
+                <span className="rounded-full bg-emerald-100 px-3 py-1 text-xs font-extrabold text-emerald-800">{plansWithApprovals.length} Approved</span>
               </div>
-            </div>)}</div>}
-        </div>
+              {plansWithApprovals.length === 0
+                ? <p className="mt-3 rounded-lg border border-emerald-100 bg-white p-3 text-sm text-slate-500">{translate("No approved lesson plans are available for your account yet.")}</p>
+                : <div className="mt-3 space-y-2">{plansWithApprovals.map(x => {
+                  const summary = getSubmissionDisplaySummary(x);
+                  return (
+                    <div key={x.id} className="flex flex-col gap-3 rounded-lg border border-emerald-100 bg-white p-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="min-w-0">
+                        <p className="font-bold text-slate-800">{getLessonProperTitle(x.plan) || "Untitled lesson plan"}</p>
+                        <p className="mt-1 text-xs text-slate-500">Term {x.plan.term || "—"} · Week {x.plan.week || "—"} · {x.plan.learningAreas || "Learning area not specified"} · {x.plan.gradeSection || "Section not specified"}</p>
+                        <p className="mt-1 text-xs font-semibold text-emerald-700">
+                          {summary.approvedSessions.length > 0 ? `Approved: Session ${summary.approvedSessions.join(", ")}` : "Approved"}
+                          {x.reviewerName ? ` · ${x.reviewerName}` : ""}
+                          {x.reviewedAt ? ` · ${new Date(x.reviewedAt).toLocaleDateString()}` : ""}
+                        </p>
+                        {x.reviewerNote && <p className="mt-1 text-xs text-slate-600">Remarks: {x.reviewerNote}</p>}
+                      </div>
+                      <div className="no-print flex shrink-0 flex-wrap gap-2">
+                        <button type="button" onClick={() => { const previewWindow = window.open("", "_blank"); if (!previewWindow) { void showMessageWindow({ title: "Pop-up blocked", message: "Please allow pop-ups for this site to view the approved ILAW PDF preview.", mode: "info" }); return; } previewWindow.document.write('<!doctype html><title>Preparing ILAW PDF Preview</title><body style="font:16px Arial,sans-serif;padding:32px">Preparing approved ILAW Lesson Plan…</body>'); pendingApprovedPdfWindowRef.current = previewWindow; openOrLoadPlan(x.plan); setPreviewApprovedPlanOnRender(true); setWorkflowMessage(`Viewing approved ILAW Lesson Plan: ${getLessonProperTitle(x.plan) || "Untitled lesson plan"}. Use Print to save it as PDF.`); }} className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-extrabold text-white hover:bg-emerald-700"><Printer size={14}/> {translate("View PDF / Print")}</button>
+                      </div>
+                    </div>
+                  );
+                })}</div>}
+            </div>
+          );
+        })()}
         {/* <div className="mt-4 rounded-xl border border-slate-100 p-4">
           <h4 className="font-bold text-slate-800">{isFilipino ? "Aking mga isinumite" : "My submissions"}</h4>
           {submissions.filter(x => x.teacherEmail === String(currentUser?.email || "").trim().toLowerCase()).length === 0
@@ -5006,7 +5757,9 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
               const group = (labelFil: string, labelEn: string) => <tr key={`group-${labelEn}`} className="deped-section-heading"><th colSpan={plan.sessions.length + 1}>{isFilipino ? labelFil : labelEn}</th></tr>;
               return <>
                 {group("MGA KARANASAN SA PAGKATUTO", "LEARNING EXPERIENCES")}
-                {!isSchoolHead && <tr key="lesson-subtitle-title"><th>{isFilipino ? "Pamagat ng Sesyon" : "Lesson Title"}</th>{(() => { const sessions = plan.sessions; const links = plan.lessonSubtitleApplyTargetsBySession || {}; const cells: any[] = []; let i = 0; while (i < sessions.length) { const current = sessions[i]; let span = 1; const linkedIds = links[current.id] || []; if (current.lessonSubtitleTitle) { for (let j = i + 1; j < sessions.length && linkedIds.includes(sessions[j].id) && sessions[j].lessonSubtitleTitle === current.lessonSubtitleTitle; j++) span++; } cells.push(<td key={current.id} colSpan={span}>{current.lessonSubtitleTitle || ""}</td>); i += span; } return cells; })()}</tr>}\n                {row("Pokus / Tagal ng Sesyon", "Session Focus / Duration", s => s.title)}\n                {row("Mga Layunin sa Pagkatuto", "Learning Objectives", s => s.objectives)}
+                {!isSchoolHead && <tr key="lesson-subtitle-title"><th>{isFilipino ? "Pamagat ng Sesyon" : "Lesson Title"}</th>{(() => { const sessions = plan.sessions; const links = plan.lessonSubtitleApplyTargetsBySession || {}; const cells: any[] = []; let i = 0; while (i < sessions.length) { const current = sessions[i]; let span = 1; const linkedIds = links[current.id] || []; if (current.lessonSubtitleTitle) { for (let j = i + 1; j < sessions.length && linkedIds.includes(sessions[j].id) && sessions[j].lessonSubtitleTitle === current.lessonSubtitleTitle; j++) span++; } cells.push(<td key={current.id} colSpan={span}>{current.lessonSubtitleTitle || ""}</td>); i += span; } return cells; })()}</tr>}
+                {row("Pokus / Tagal ng Sesyon", "Session Focus / Duration", s => s.title)}
+                {row("Mga Layunin sa Pagkatuto", "Learning Objectives", s => s.objectives)}
                 {row("Mga Kagamitang Pampagkatuto", "Lesson Materials", s => (s.lessonMaterialIds || []).map(id => lessonMaterials.find(material => material.id === id)?.name).filter(Boolean).join("\n"))}
                 {row("Bago ang Aralin / Pre-Lesson", "Pre-Lesson", s => s.preLesson)}
                 {<tr key="flow"><th>{isFilipino ? "Daloy" : "Flow"}</th>{plan.sessions.map(s => <td key={s.id}><div className="ilaw-assessment-content" dangerouslySetInnerHTML={{ __html: /<[a-z][\s\S]*>/i.test(s.flow || "") ? assessmentHtml(s.flow || "") : flowMarkdownToHtml(s.flow || "") }} /></td>)}</tr>}

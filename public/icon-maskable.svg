@@ -1,0 +1,24 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <defs>
+    <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#312e81"/>
+      <stop offset="55%" stop-color="#4338ca"/>
+      <stop offset="100%" stop-color="#1e1b4b"/>
+    </linearGradient>
+    <linearGradient id="gold" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#fbbf24"/>
+      <stop offset="100%" stop-color="#d97706"/>
+    </linearGradient>
+  </defs>
+  <!-- Full-bleed solid background for Android maskable / iOS home screen icons -->
+  <rect width="512" height="512" fill="url(#bg)"/>
+  <!-- Centered inside 80% safe zone (15% padding on all sides) -->
+  <g transform="translate(256,232) scale(0.76)">
+    <polygon points="0,-96 154,-28 0,40 -154,-28" fill="#ffffff"/>
+    <path d="M-88,18 L-88,78 C-88,108 88,108 88,78 L88,18 L0,56 Z" fill="rgba(255,255,255,0.92)"/>
+    <line x1="128" y1="-16" x2="128" y2="76" stroke="url(#gold)" stroke-width="14" stroke-linecap="round"/>
+    <circle cx="128" cy="84" r="15" fill="url(#gold)"/>
+    <circle cx="0" cy="-28" r="13" fill="url(#gold)"/>
+  </g>
+  <text x="256" y="388" text-anchor="middle" font-family="DejaVu Sans, Arial, Helvetica, sans-serif" font-weight="800" font-size="56" letter-spacing="8" fill="#ffffff">CLASS</text>
+</svg>

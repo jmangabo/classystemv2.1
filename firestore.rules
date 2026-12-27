@@ -426,6 +426,43 @@ service cloud.firestore {
       allow delete: if isAdmin() || isSystemAdmin();
     }
 
+    match /ilawLessonPlanShares/{shareId} {
+      allow get: if isValidId(shareId) && isSignedIn() && (
+        resource == null ||
+        isAdmin() ||
+        isSystemAdmin() ||
+        existing().senderUid == request.auth.uid ||
+        existing().recipientUid == request.auth.uid
+      );
+      allow list: if isSignedIn() && (
+        isAdmin() ||
+        isSystemAdmin() ||
+        existing().senderUid == request.auth.uid ||
+        existing().recipientUid == request.auth.uid
+      );
+      allow create: if isValidId(shareId) && isSignedIn() &&
+        incoming().senderUid == request.auth.uid &&
+        incoming().recipientUid is string && incoming().recipientUid.size() >= 1 && incoming().recipientUid.size() <= 128 &&
+        incoming().recipientUid != request.auth.uid &&
+        incoming().schoolId is string && incoming().schoolId.size() <= 128 &&
+        incoming().status == 'pending' &&
+        incoming().plan is map;
+      allow update: if isValidId(shareId) && isSignedIn() && (
+        isAdmin() ||
+        isSystemAdmin() ||
+        existing().recipientUid == request.auth.uid
+      ) &&
+        incoming().senderUid == existing().senderUid &&
+        incoming().recipientUid == existing().recipientUid &&
+        incoming().status in ['pending', 'accepted', 'declined'];
+      allow delete: if isValidId(shareId) && isSignedIn() && (
+        isAdmin() ||
+        isSystemAdmin() ||
+        existing().senderUid == request.auth.uid ||
+        existing().recipientUid == request.auth.uid
+      );
+    }
+
     // 13. DepEd School Finance — MOOE Allotments
     match /mooe_allotments/{allotmentId} {
       function isValidAllotment(data) {
