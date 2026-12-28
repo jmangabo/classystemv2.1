@@ -128,6 +128,121 @@ export const FORM_TYPE_META: Record<DepEdFinancialFormType, { label: string; sho
 const formatPHP = (val: number | undefined | null) =>
   `₱${Number(val || 0).toLocaleString('en-PH', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 
+const PR_CUSTOM_DESCRIPTION_VALUE = '__PR_CUSTOM_OTHER__';
+
+const PR_DESCRIPTION_CATEGORIES: { label: string; items: string[] }[] = [
+  {
+    label: '1. Writing and Office Supplies',
+    items: [
+      'Ballpoint pens (blue, black, and red)',
+      'Pencils and mechanical pencils',
+      'Erasers and sharpeners',
+      'Permanent markers',
+      'Whiteboard markers',
+      'Highlighters',
+      'Correction tape or correction fluid',
+      'Sticky notes',
+      'Paper clips and binder clips',
+      'Stapler and staples',
+      'Scissors and cutter',
+      'Glue and adhesive tape'
+    ]
+  },
+  {
+    label: '2. Paper and Printing Materials',
+    items: [
+      'A4 bond paper',
+      'Short bond paper',
+      'Long bond paper',
+      'Colored paper',
+      'Construction paper',
+      'Manila paper',
+      'Cartolina',
+      'Index cards',
+      'Envelopes',
+      'Folders and expanding envelopes',
+      'Photo paper',
+      'Printer ink or toner'
+    ]
+  },
+  {
+    label: '3. Lesson Planning and Instructional Materials',
+    items: [
+      "Teacher's planner",
+      'Lesson plan notebook',
+      'Class record notebook',
+      'Attendance record notebook or sheets',
+      'Flashcards',
+      'Visual-aid materials',
+      'Charts and posters',
+      'Graphic organizers',
+      'Activity sheets',
+      'Learning Activity Sheets (LAS) materials',
+      'Rubrics and assessment templates'
+    ]
+  },
+  {
+    label: '4. Classroom Management and Organization Supplies',
+    items: [
+      'Bulletin-board materials',
+      'Push pins and thumbtacks',
+      'Staple gun and staples',
+      'Masking tape',
+      'Double-sided tape',
+      'Labels and stickers',
+      'Storage boxes',
+      'Plastic organizers',
+      'Name tags',
+      'Classroom signage',
+      'Reward stickers',
+      'Student portfolio folders'
+    ]
+  },
+  {
+    label: '5. ICT and Technology Supplies',
+    items: [
+      'Laptop or desktop computer (as needed)',
+      'USB flash drive',
+      'External hard drive or solid-state drive (SSD)',
+      'Wireless mouse',
+      'Keyboard',
+      'HDMI cable and adapters',
+      'Extension cord',
+      'AVR or surge protector',
+      'Wireless presentation remote',
+      'Headset or microphone',
+      'Printer',
+      'Projector accessories'
+    ]
+  },
+  {
+    label: '6. Assessment and Student Evaluation Materials',
+    items: [
+      'Test papers',
+      'Answer sheets',
+      'Checking pens',
+      'Assessment notebook',
+      'Rubric sheets',
+      'Performance-task templates',
+      'Portfolio folders',
+      'Student record sheets',
+      'Envelopes for examination papers'
+    ]
+  },
+  {
+    label: '7. Personal, Health, and Classroom Essentials',
+    items: [
+      'First-aid kit',
+      'Hand sanitizer',
+      'Alcohol or disinfectant',
+      'Tissue paper',
+      'Desk organizer'
+    ]
+  }
+];
+
+const PR_DESCRIPTION_ALL_ITEMS = new Set(PR_DESCRIPTION_CATEGORIES.flatMap(category => category.items));
+
 const emptyItem = (): FinancialFormLineItem => ({
   id: `item_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
   date: new Date().toISOString().split('T')[0],
@@ -271,6 +386,7 @@ export function MOOELiquidationView({
   // Financial Form Modal
   const [showFormModal, setShowFormModal] = useState(false);
   const [editingForm, setEditingForm] = useState<SchoolFinancialForm | null>(null);
+  const [customDescItemIds, setCustomDescItemIds] = useState<Record<string, boolean>>({});
   const [formState, setFormState] = useState<{
     formType: DepEdFinancialFormType;
     referenceNo: string;
@@ -1011,6 +1127,7 @@ export function MOOELiquidationView({
     const yr = selectedFiscalYear === 'ALL' ? String(new Date().getFullYear()) : selectedFiscalYear;
     const mo = String(new Date().getMonth() + 1).padStart(2, '0');
     setEditingForm(null);
+    setCustomDescItemIds({});
     setFormState({
       formType: type,
       referenceNo: `${type}-${yr}-${mo}-${String(countForType).padStart(3, '0')}`,
@@ -1052,6 +1169,16 @@ export function MOOELiquidationView({
 
   const openEditForm = (f: SchoolFinancialForm) => {
     setEditingForm(f);
+    const initialCustomIds: Record<string, boolean> = {};
+    if (f.formType === 'PR') {
+      (f.items || []).forEach(it => {
+        const desc = (it.description || '').trim();
+        if (desc && !PR_DESCRIPTION_ALL_ITEMS.has(desc)) {
+          initialCustomIds[it.id] = true;
+        }
+      });
+    }
+    setCustomDescItemIds(initialCustomIds);
     setFormState({
       formType: f.formType,
       referenceNo: f.referenceNo,
@@ -3737,8 +3864,68 @@ export function MOOELiquidationView({
                               <input type="text" value={it.orNo || ''} onChange={e => updateItem(idx, { orNo: e.target.value })} placeholder="OR #" className="w-24 p-1.5 border border-slate-200 rounded-lg font-mono text-[11px]" />
                             )}
                           </td>
-                          <td className="px-2 py-1.5">
-                            <input type="text" value={it.description} onChange={e => updateItem(idx, { description: e.target.value })} placeholder="Item / Expense description" className="w-full min-w-[160px] p-1.5 border border-slate-200 rounded-lg text-[11px]" />
+                          <td className="px-2 py-1.5 min-w-[240px]">
+                            {formState.formType === 'PR' ? (
+                              (() => {
+                                const isCustom = Boolean(customDescItemIds[it.id]) || (Boolean(it.description.trim()) && !PR_DESCRIPTION_ALL_ITEMS.has(it.description));
+                                const selectValue = isCustom
+                                  ? PR_CUSTOM_DESCRIPTION_VALUE
+                                  : PR_DESCRIPTION_ALL_ITEMS.has(it.description)
+                                    ? it.description
+                                    : '';
+                                return (
+                                  <div className="space-y-1.5">
+                                    <select
+                                      value={selectValue}
+                                      onChange={e => {
+                                        const val = e.target.value;
+                                        if (val === PR_CUSTOM_DESCRIPTION_VALUE) {
+                                          setCustomDescItemIds(prev => ({ ...prev, [it.id]: true }));
+                                          if (PR_DESCRIPTION_ALL_ITEMS.has(it.description)) {
+                                            updateItem(idx, { description: '' });
+                                          }
+                                        } else {
+                                          setCustomDescItemIds(prev => {
+                                            if (!prev[it.id]) return prev;
+                                            const next = { ...prev };
+                                            delete next[it.id];
+                                            return next;
+                                          });
+                                          updateItem(idx, { description: val });
+                                        }
+                                      }}
+                                      aria-label="Purchase Request item description"
+                                      className="w-full min-w-[220px] p-1.5 border border-slate-200 rounded-lg text-[11px] bg-white focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                                    >
+                                      <option value="">Select item description...</option>
+                                      {PR_DESCRIPTION_CATEGORIES.map(group => (
+                                        <optgroup key={group.label} label={group.label}>
+                                          {group.items.map(option => (
+                                            <option key={`${group.label}-${option}`} value={option}>
+                                              {option}
+                                            </option>
+                                          ))}
+                                        </optgroup>
+                                      ))}
+                                      <optgroup label="8. Others">
+                                        <option value={PR_CUSTOM_DESCRIPTION_VALUE}>Others (Specify custom item)</option>
+                                      </optgroup>
+                                    </select>
+                                    {isCustom && (
+                                      <input
+                                        type="text"
+                                        value={it.description}
+                                        onChange={e => updateItem(idx, { description: e.target.value })}
+                                        placeholder="Enter custom item description"
+                                        className="w-full min-w-[220px] p-1.5 border border-indigo-200 bg-indigo-50/40 rounded-lg text-[11px] focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100"
+                                      />
+                                    )}
+                                  </div>
+                                );
+                              })()
+                            ) : (
+                              <input type="text" value={it.description} onChange={e => updateItem(idx, { description: e.target.value })} placeholder="Item / Expense description" className="w-full min-w-[160px] p-1.5 border border-slate-200 rounded-lg text-[11px]" />
+                            )}
                           </td>
                           <td className="px-2 py-1.5">
                             <select value={it.category} onChange={e => updateItem(idx, { category: e.target.value })} className="p-1.5 border border-slate-200 rounded-lg text-[11px] bg-slate-50 max-w-[165px]">

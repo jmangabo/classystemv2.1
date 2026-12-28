@@ -637,7 +637,8 @@ const calculateGrade = (
   student: Student,
   subject: Subject,
   term: TermNumber,
-  overrideData?: any
+  overrideData?: any,
+  allowManualForTransferIn?: boolean
 ) => {
   const data =
     overrideData ||
@@ -834,8 +835,11 @@ const calculateGrade = (
   //     Manual Final Grade may override the computed final.
   // ============================================================
 
+  const allowManualForTransfer =
+    Boolean(allowManualForTransferIn) || Boolean(data.manualFinalOutsideTerm);
+
   const finalGrade =
-    student.isTransferredIn
+    student.isTransferredIn && !allowManualForTransfer
       ? (hasData ? computedFinal : 0)
       : (hasManualFinal
           ? manualFinal
@@ -893,6 +897,103 @@ const PHILIPPINE_HOLIDAYS = [
 const MONTH_INDICES: { [key: string]: number } = {
   'January': 0, 'February': 1, 'March': 2, 'April': 3, 'May': 4, 'June': 5,
   'July': 6, 'August': 7, 'September': 8, 'October': 9, 'November': 10, 'December': 11
+};
+
+const getTermDateRange = (
+  term: TermNumber | number,
+  calendarEntries: any[] | undefined,
+  schoolYear?: string
+): { start: string; end: string } | null => {
+  if (!Array.isArray(calendarEntries) || calendarEntries.length === 0) return null;
+  const targetTerm = Number(term);
+  const yearFiltered = schoolYear
+    ? calendarEntries.filter(c => String(c.schoolYear || '') === String(schoolYear))
+    : calendarEntries;
+  const pool = yearFiltered.length > 0 ? yearFiltered : calendarEntries;
+  const termEntries = pool.filter(c => (parseInt(String(c.term || '1'), 10) || 1) === targetTerm);
+  if (termEntries.length === 0) return null;
+
+  let minDate: string | null = null;
+  let maxDate: string | null = null;
+
+  termEntries.forEach(c => {
+    const monthName = String(c.month || '').trim();
+    const monthIdx = MONTH_INDICES[monthName];
+    const yearNum = parseInt(String(c.year || ''), 10);
+    if (monthIdx === undefined || !Number.isFinite(yearNum)) return;
+    const daysInMonth = new Date(yearNum, monthIdx + 1, 0).getDate();
+    const openingDate = Math.max(1, Math.min(daysInMonth, parseInt(String(c.openingDate || '1'), 10) || 1));
+    const rawClosing = parseInt(String(c.closingDate || '31'), 10) || daysInMonth;
+    const closingDate = Math.max(openingDate, Math.min(daysInMonth, rawClosing));
+    const localHolidays: number[] = Array.isArray(c.localHolidays) ? c.localHolidays.map((d: any) => Number(d)) : [];
+
+    const allSchoolDays: number[] = [];
+    for (let d = 1; d <= daysInMonth; d++) {
+      const dt = new Date(yearNum, monthIdx, d);
+      const dow = dt.getDay();
+      const mmdd = `${String(monthIdx + 1).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      if (dow !== 0 && dow !== 6 && !PHILIPPINE_HOLIDAYS.includes(mmdd) && !localHolidays.includes(d)) {
+        allSchoolDays.push(d);
+      }
+    }
+
+    const hasManualCoverage = openingDate !== 1 || (rawClosing !== 31 && rawClosing !== daysInMonth);
+    let validDays: number[] = [];
+    if (hasManualCoverage) {
+      validDays = allSchoolDays.filter(d => d >= openingDate && d <= closingDate);
+    } else {
+      const sameMonthEntries = pool
+        .filter(entry => String(entry.month || '').trim() === monthName && Number(entry.year) === yearNum)
+        .sort((a, b) => (parseInt(String(a.term || '1'), 10) || 1) - (parseInt(String(b.term || '1'), 10) || 1));
+      let startIndex = 0;
+      for (const entry of sameMonthEntries) {
+        if ((parseInt(String(entry.term || '1'), 10) || 1) < targetTerm) {
+          startIndex += parseInt(String(entry.days || '0'), 10) || 0;
+        } else {
+          break;
+        }
+      }
+      const daysToTake = parseInt(String(c.days || '0'), 10) || allSchoolDays.length;
+      validDays = allSchoolDays.slice(startIndex, startIndex + daysToTake);
+    }
+
+    const firstDay = validDays.length > 0 ? validDays[0] : openingDate;
+    const lastDay = validDays.length > 0 ? validDays[validDays.length - 1] : closingDate;
+    const monthStr = String(monthIdx + 1).padStart(2, '0');
+    const startKey = `${yearNum}-${monthStr}-${String(firstDay).padStart(2, '0')}`;
+    const endKey = `${yearNum}-${monthStr}-${String(lastDay).padStart(2, '0')}`;
+    if (!minDate || startKey < minDate) minDate = startKey;
+    if (!maxDate || endKey > maxDate) maxDate = endKey;
+  });
+
+  return minDate && maxDate ? { start: minDate, end: maxDate } : null;
+};
+
+const getTransferInDateKey = (student: Student | null | undefined): string => {
+  if (!student) return '';
+  const raw = String(student.dateOfFirstAttendance || (student as any).transferInDate || '').trim();
+  if (!raw) return '';
+  if (/^\d{4}-\d{2}-\d{2}/.test(raw)) return raw.slice(0, 10);
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return '';
+  const y = parsed.getFullYear();
+  const m = String(parsed.getMonth() + 1).padStart(2, '0');
+  const d = String(parsed.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+};
+
+const isTransferInOutsideTermDays = (
+  student: Student | null | undefined,
+  term: TermNumber | number,
+  calendarEntries: any[] | undefined,
+  schoolYear?: string
+): boolean => {
+  if (!student?.isTransferredIn) return false;
+  const transferDate = getTransferInDateKey(student);
+  if (!transferDate) return false;
+  const range = getTermDateRange(term, calendarEntries, schoolYear);
+  if (!range) return false;
+  return transferDate > range.end;
 };
 
 export async function fetchSubjectsForSection(
@@ -24267,7 +24368,14 @@ function GradebookView({
       performanceTasks: { ...(defaults.performanceTasks || {}), ...(firestoreData.performanceTasks || {}), ...(localData.performanceTasks || {}) },
       summativeTests: { ...(defaults.summativeTests || {}), ...(firestoreData.summativeTests || {}), ...(localData.summativeTests || {}) },
       termExam: { ...(defaults.termExam || {}), ...(firestoreData.termExam || {}), ...(localData.termExam || {}) },
-      manualFinalGrade: firestoreData.manualFinalGrade
+      manualFinalGrade:
+        localData.manualFinalGrade !== undefined
+          ? localData.manualFinalGrade
+          : firestoreData.manualFinalGrade,
+      manualFinalOutsideTerm:
+        localData.manualFinalOutsideTerm !== undefined
+          ? localData.manualFinalOutsideTerm
+          : firestoreData.manualFinalOutsideTerm
     };
   };
 
@@ -24915,7 +25023,8 @@ function GradebookView({
       }
 
       const data = getStudentTermData(student);
-      const g = calculateGrade(student, selectedSubject, activeTerm, data);
+      const isOutsideTermTransfer = isTransferInOutsideTermDays(student, activeTerm, schoolCalendar, selectedSection?.schoolYear);
+      const g = calculateGrade(student, selectedSubject, activeTerm, data, isOutsideTermTransfer);
 
       const row = [
         createCell(formatStudentName(student), { align: "left" }),
@@ -25123,9 +25232,15 @@ function GradebookView({
     setIsSaving(true);
     try {
       const updatedStudentsList: Student[] = [];
+      let invalidManualLearner: string | null = null;
       students.forEach(student => {
         const localTermData = localGrades?.[student.id]?.[selectedSubject.id]?.[activeTerm];
         if (!localTermData) return;
+        const mVal = localTermData.manualFinalGrade;
+        if (mVal !== undefined && mVal !== null && mVal !== '' && (Number(mVal) < 60 || Number(mVal) > 100)) {
+          invalidManualLearner = formatStudentName(student);
+          return;
+        }
         const existingGrades = { ...(student.grades || {}) };
         const existingSubjectGrades = { ...(existingGrades[selectedSubject.id] || {}) };
         const existingTermData = { ...(existingSubjectGrades[activeTerm] || {}) };
@@ -25139,6 +25254,7 @@ function GradebookView({
         existingGrades[selectedSubject.id] = existingSubjectGrades;
         updatedStudentsList.push({ ...student, grades: existingGrades });
       });
+      if (invalidManualLearner) { alert(`Manual final grade for ${invalidManualLearner} must be between 60 and 100.`); return; }
       if (updatedStudentsList.length === 0) { alert('No unsaved changes detected.'); return; }
       await onBulkUpdate(updatedStudentsList, selectedSubject.id, activeTerm);
       setLocalGrades(prev => {
@@ -25189,6 +25305,11 @@ function GradebookView({
       summativeTests: { ...(data.summativeTests || {}), ...(localTermData.summativeTests || {}) },
       termExam: { ...(data.termExam || {}), ...(localTermData.termExam || {}) }
     };
+    const mergedManual = mergedData.manualFinalGrade;
+    if (mergedManual !== undefined && mergedManual !== null && mergedManual !== '' && (Number(mergedManual) < 60 || Number(mergedManual) > 100)) {
+      alert("Manual final grade must be between 60 and 100.");
+      return;
+    }
 
     // Remove undefined values before sending the edited grade record to
     // Firestore. Undefined values are a common cause of the update failure.
@@ -25329,23 +25450,25 @@ function GradebookView({
     setHasUnsavedChanges(true);
   };
 
-  const handleManualFinalGradeChange = (studentId: string, value: string) => {
-    const numValue = value === '' ? null : (parseInt(value) || 0);
-    if (numValue !== null && (numValue < 60 || numValue > 100)) {
-       alert("Error: Grade must be between 60 and 100.");
-       return;
+  const handleManualFinalGradeChange = (studentId: string, value: string, outsideTerm = false) => {
+    if (!selectedSubject) return;
+    const cleaned = String(value ?? '').replace(/[^\d]/g, '').slice(0, 3);
+    const numValue = cleaned === '' ? null : parseInt(cleaned, 10);
+    if (numValue !== null && numValue > 100) {
+      return;
     }
-    
+
     setLocalGrades(prev => {
       const studentIdGrades = prev[studentId] || {};
       const subjectGrades = studentIdGrades[selectedSubject.id] || {};
       const termGrades = subjectGrades[activeTerm] || {};
-      
+
       const newTermGrades = {
         ...termGrades,
-        manualFinalGrade: numValue
+        manualFinalGrade: numValue,
+        manualFinalOutsideTerm: numValue !== null && numValue > 0 ? Boolean(outsideTerm) : false
       };
-      
+
       return {
         ...prev,
         [studentId]: {
@@ -25499,12 +25622,15 @@ function GradebookView({
         const isDroppedOrTransferred = isTransferredOut || isDroppedOut;
         const isInactive = isDroppedOrTransferred || isPromoted || isRetained;
         const data = getStudentTermData(student);
-        const grades = calculateGrade(student, selectedSubject, activeTerm, data);
+        const isOutsideTermTransfer = isTransferInOutsideTermDays(student, activeTerm, schoolCalendar, selectedSection?.schoolYear);
+        const transferInDateKey = getTransferInDateKey(student);
+        const termRangeForTransfer = isOutsideTermTransfer ? getTermDateRange(activeTerm, schoolCalendar, selectedSection?.schoolYear) : null;
+        const grades = calculateGrade(student, selectedSubject, activeTerm, data, isOutsideTermTransfer);
         const hasEnteredRawScores = (data.writtenWorks?.scores || []).some((s: any) => Number(s) > 0) || 
                                     (data.performanceTasks?.scores || []).some((s: any) => Number(s) > 0) || 
                                     (data.summativeTests?.scores || []).some((s: any) => Number(s) > 0) || 
                                     (data.termExam?.score && Number(data.termExam.score) > 0);
-        const showManualDropdown = student.isTransferredIn && (activeTerm < systemCurrentTerm || data.manualFinalGrade > 0);
+        const showManualDropdown = isOutsideTermTransfer || (student.isTransferredIn && (activeTerm < systemCurrentTerm || data.manualFinalGrade > 0));
         return (
           <tr key={student.id} className={`hover:bg-slate-50 dark:hover:bg-slate-800/50 transition-colors group ${isInactive ? 'opacity-60 bg-slate-50 dark:bg-slate-850' : 'border-b border-slate-200 dark:border-slate-800'}`}>
             <td className="sticky left-0 bg-white dark:bg-slate-900 group-hover:bg-slate-50 dark:group-hover:bg-slate-800 z-20 px-4 py-2.5 text-xs font-semibold text-slate-800 dark:text-slate-200 border-r border-slate-200 dark:border-slate-700 min-w-[220px]">
@@ -25535,6 +25661,11 @@ function GradebookView({
                 {isRetained && (
                   <span className="text-[10px] text-amber-600 dark:text-amber-500 mt-0.5">
                     Retained
+                  </span>
+                )}
+                {isOutsideTermTransfer && (
+                  <span className="text-[10px] text-orange-600 dark:text-orange-400 font-semibold mt-0.5" title={termRangeForTransfer ? `Transferred in ${transferInDateKey} (after Term ${activeTerm} ended ${termRangeForTransfer.end})` : `Transferred in ${transferInDateKey}`}>
+                    Transfer In ({transferInDateKey}) · Manual Final
                   </span>
                 )}
               </div>
@@ -25751,10 +25882,54 @@ function GradebookView({
               {grades.initial.toFixed(2)}
             </td>
 
-            <td className={`px-4 py-2.5 text-center font-bold text-xs border border-slate-200 dark:border-slate-700 border-l-0 relative group/manual w-24 min-w-[96px] ${isNotOffered ? '!bg-black !text-black' : 'bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 group-hover:bg-slate-100 dark:group-hover:bg-slate-700'}`}>
-              {
+            <td className={`px-2 py-2 text-center font-bold text-xs border border-slate-200 dark:border-slate-700 border-l-0 relative group/manual w-24 min-w-[96px] ${isNotOffered ? '!bg-black !text-black' : isOutsideTermTransfer ? 'bg-orange-50/60 dark:bg-orange-950/30 text-slate-900 dark:text-slate-100' : 'bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-slate-100 group-hover:bg-slate-100 dark:group-hover:bg-slate-700'}`}>
+              {isOutsideTermTransfer && !isNotOffered ? (() => {
+                const isManualDisabled = isInactive || isSubjectTermFinalized || isTermLocked;
+                const manualRaw = data.manualFinalGrade !== null && data.manualFinalGrade !== undefined && data.manualFinalGrade !== ''
+                  ? String(data.manualFinalGrade)
+                  : '';
+                const manualNum = manualRaw !== '' ? Number(manualRaw) : null;
+                const isOutOfRange = manualNum !== null && (manualNum < 60 || manualNum > 100);
+                return (
+                  <div className="flex flex-col items-center gap-0.5">
+                    <input
+                      type="text"
+                      inputMode={scoreInputMode}
+                      enterKeyHint="next"
+                      autoComplete="off"
+                      autoCorrect="off"
+                      spellCheck={false}
+                      disabled={isManualDisabled}
+                      value={manualRaw}
+                      placeholder={grades.final > 0 ? String(grades.final) : '60-100'}
+                      data-eclass-col="final"
+                      title={termRangeForTransfer ? `Manual final grade (transfer-in date ${transferInDateKey} is after Term ${activeTerm} end ${termRangeForTransfer.end})` : 'Manual final grade (60–100)'}
+                      onFocus={(e) => {
+                        if (isManualDisabled) return;
+                        openKeypadForCell({
+                          id: `${student.id}:final`,
+                          studentName: formatStudentName(student),
+                          columnLabel: 'Final',
+                          currentValue: manualRaw,
+                          maxScore: 100,
+                          inputEl: e.currentTarget,
+                          scope: 'table',
+                          colKey: 'final',
+                          onApply: (val) => handleManualFinalGradeChange(student.id, val, true),
+                        });
+                      }}
+                      onKeyDown={(e) => handleEClassScoreKeyDown(e, 'final')}
+                      onChange={(e) => handleManualFinalGradeChange(student.id, e.target.value, true)}
+                      className={`w-16 text-center text-xs font-bold py-1 px-1 rounded-md border outline-none transition-colors ${isOutOfRange ? 'border-rose-500 bg-rose-50 text-rose-700' : 'border-orange-300 dark:border-orange-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 focus:border-orange-500 focus:ring-2 focus:ring-orange-200 dark:focus:ring-orange-900/50'} ${keypadTarget?.id === `${student.id}:final` ? 'ring-2 ring-indigo-500 border-indigo-500' : ''} disabled:opacity-50 disabled:cursor-not-allowed`}
+                    />
+                    <span className={`text-[9px] font-semibold leading-none ${isOutOfRange ? 'text-rose-600' : 'text-orange-600 dark:text-orange-400'}`}>
+                      {isOutOfRange ? '60–100' : 'Manual'}
+                    </span>
+                  </div>
+                );
+              })() : (
                 grades.final > 0 ? grades.final : '--'
-              }
+              )}
             </td>
             {showReleaseCol && (() => {
               const isPublished = Boolean(student.publishGrades?.[activeTerm]);
@@ -25807,7 +25982,8 @@ function GradebookView({
         s,
         selectedSubject,
         activeTerm,
-        getStudentTermData(s, selectedSubject, activeTerm)
+        getStudentTermData(s, selectedSubject, activeTerm),
+        isTransferInOutsideTermDays(s, activeTerm, schoolCalendar, selectedSection?.schoolYear)
       ))
       .filter(g => g.hasData);
     const takers = grades.length;
@@ -27000,7 +27176,9 @@ function GradebookView({
         {selectedStudentForGradeEdit && (() => {
           const modalStudent = students.find(s => s.id === selectedStudentForGradeEdit.id) || selectedStudentForGradeEdit;
           const data = getStudentTermData(modalStudent, selectedSubject, activeTerm);
-          const grades = calculateGrade(modalStudent, selectedSubject, activeTerm, data);
+          const isModalOutsideTermTransfer = isTransferInOutsideTermDays(modalStudent, activeTerm, schoolCalendar, selectedSection?.schoolYear);
+          const modalTransferDateKey = getTransferInDateKey(modalStudent);
+          const grades = calculateGrade(modalStudent, selectedSubject, activeTerm, data, isModalOutsideTermTransfer);
           const readOnly = isTermLocked || isSubjectTermFinalized || isYearEndFinalized || ['Dropped Out','Transferred Out','Promoted','Retained'].includes(modalStudent.status || '');
           const field = (category: 'written'|'performance'|'summative', i: number, label: string) => {
             const key = category === 'written' ? 'writtenWorks' : category === 'performance' ? 'performanceTasks' : 'summativeTests';
@@ -27097,7 +27275,7 @@ function GradebookView({
                   )}
                 </div>
                 <div><div className="flex justify-between mb-3"><h4 className="text-xs font-black uppercase tracking-widest text-amber-600">All Examinations ({selectedSubject.taWeight}%)</h4><span className="text-xs font-bold text-slate-500">PS {grades.ta.ps.toFixed(2)} • WS {grades.ta.ws.toFixed(2)}</span></div><div className="grid grid-cols-1 sm:grid-cols-3 gap-3">{[0,1].map(i => <React.Fragment key={`ind-st-${i}`}>{field('summative',i,data.summativeTests?.names?.[i] || `ST${i+1}`)}</React.Fragment>)}<div className="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3"><div className="flex justify-between mb-2"><span className="text-[10px] font-black uppercase text-slate-500">Term Examination</span><span className="text-[10px] font-bold text-slate-400">HPS: {Number(data.termExam?.maxScore)||'-'}</span></div><input type="text" inputMode={scoreInputMode}  enterKeyHint="done" autoComplete="off" autoCorrect="off" spellCheck={false} disabled={readOnly || !(Number(data.termExam?.maxScore)>0)} value={data.termExam?.score ?? ''} placeholder={Number(data.termExam?.maxScore)>0 ? '-' : ''} data-ind-score="true" onFocus={(e) => { const teHps = Number(data.termExam?.maxScore) || 0; if (readOnly || !(teHps > 0)) return; openKeypadForCell({ id: `ind:${modalStudent.id}:te`, studentName: formatStudentName(modalStudent), columnLabel: 'TE', currentValue: data.termExam?.score === undefined || data.termExam?.score === '' ? '' : String(data.termExam.score), maxScore: teHps, inputEl: e.currentTarget, scope: 'individual', onApply: (val) => handleExamChange(modalStudent.id, val) }); }} onKeyDown={handleIndividualScoreKeyDown} onChange={e => handleExamChange(modalStudent.id,e.target.value)} className={`w-full text-center text-sm font-semibold px-3 py-2 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 disabled:bg-slate-100 disabled:text-slate-400 ${keypadTarget?.id === `ind:${modalStudent.id}:te` ? 'ring-2 ring-indigo-500 border-indigo-500 bg-indigo-50/70 dark:bg-indigo-950/50' : ''}`}/></div></div></div>
-                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4 text-center border border-slate-200 dark:border-slate-700"><div className="text-[9px] font-black uppercase text-slate-400">Initial Grade</div><div className="text-2xl font-black mt-1 text-slate-900 dark:text-white">{grades.initial.toFixed(2)}</div></div><div className="rounded-xl bg-indigo-50 dark:bg-indigo-900/20 p-4 text-center border border-indigo-200 dark:border-indigo-900"><div className="text-[9px] font-black uppercase text-indigo-500">Term Grade</div><div className="text-2xl font-black mt-1 text-indigo-700 dark:text-indigo-300">{grades.final > 0 ? grades.final : '--'}</div></div><div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-4 text-center border border-amber-200 dark:border-amber-900"><div className="text-[9px] font-black uppercase text-amber-600">EXs PS</div><div className="text-2xl font-black mt-1 text-amber-700 dark:text-amber-300">{grades.ta.ps.toFixed(2)}</div></div></div>
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3"><div className="rounded-xl bg-slate-50 dark:bg-slate-800 p-4 text-center border border-slate-200 dark:border-slate-700"><div className="text-[9px] font-black uppercase text-slate-400">Initial Grade</div><div className="text-2xl font-black mt-1 text-slate-900 dark:text-white">{grades.initial.toFixed(2)}</div></div><div className={`rounded-xl p-4 text-center border ${isModalOutsideTermTransfer ? 'bg-orange-50 dark:bg-orange-950/30 border-orange-200 dark:border-orange-900' : 'bg-indigo-50 dark:bg-indigo-900/20 border-indigo-200 dark:border-indigo-900'}`}><div className={`text-[9px] font-black uppercase ${isModalOutsideTermTransfer ? 'text-orange-600 dark:text-orange-400' : 'text-indigo-500'}`}>{isModalOutsideTermTransfer ? 'Term Grade (Manual Input)' : 'Term Grade'}</div>{isModalOutsideTermTransfer ? (() => { const raw = data.manualFinalGrade !== null && data.manualFinalGrade !== undefined && data.manualFinalGrade !== '' ? String(data.manualFinalGrade) : ''; const num = raw !== '' ? Number(raw) : null; const outOfRange = num !== null && (num < 60 || num > 100); return (<div className="mt-1.5 flex flex-col items-center gap-1"><input type="text" inputMode={scoreInputMode} enterKeyHint="done" autoComplete="off" autoCorrect="off" spellCheck={false} disabled={readOnly} value={raw} placeholder="60-100" data-ind-score="true" onFocus={(e) => { if (readOnly) return; openKeypadForCell({ id: `ind:${modalStudent.id}:final`, studentName: formatStudentName(modalStudent), columnLabel: 'Final Grade', currentValue: raw, maxScore: 100, inputEl: e.currentTarget, scope: 'individual', onApply: (val) => handleManualFinalGradeChange(modalStudent.id, val, true) }); }} onKeyDown={handleIndividualScoreKeyDown} onChange={e => handleManualFinalGradeChange(modalStudent.id, e.target.value, true)} className={`w-24 text-center text-xl font-black px-2 py-1 rounded-lg border outline-none bg-white dark:bg-slate-900 text-slate-900 dark:text-white ${outOfRange ? 'border-rose-500 ring-1 ring-rose-300' : 'border-orange-300 dark:border-orange-700 focus:border-orange-500 focus:ring-2 focus:ring-orange-200'} disabled:opacity-50`} /><span className={`text-[10px] font-semibold ${outOfRange ? 'text-rose-600' : 'text-orange-700 dark:text-orange-300'}`}>{outOfRange ? 'Enter a grade from 60 to 100' : `Transfer-in ${modalTransferDateKey} is outside Term ${activeTerm} days`}</span></div>); })() : <div className="text-2xl font-black mt-1 text-indigo-700 dark:text-indigo-300">{grades.final > 0 ? grades.final : '--'}</div>}</div><div className="rounded-xl bg-amber-50 dark:bg-amber-900/20 p-4 text-center border border-amber-200 dark:border-amber-900"><div className="text-[9px] font-black uppercase text-amber-600">EXs PS</div><div className="text-2xl font-black mt-1 text-amber-700 dark:text-amber-300">{grades.ta.ps.toFixed(2)}</div></div></div>
               </div>
               <div className="px-6 py-4 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between gap-2 bg-slate-50/80 dark:bg-slate-900">
                 <div>
@@ -27152,7 +27330,8 @@ function GradebookView({
             student,
             subject,
             term,
-            getStudentTermData(student, subject, term)
+            getStudentTermData(student, subject, term),
+            isTransferInOutsideTermDays(student, term, schoolCalendar, selectedSection?.schoolYear)
           )
         }
         refData={refData}
