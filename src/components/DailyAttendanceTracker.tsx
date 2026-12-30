@@ -541,76 +541,70 @@ export const DailyAttendanceTracker: React.FC<DailyAttendanceTrackerProps> = ({
 
   if (!hasCalendarMatch && schoolYear) {
     return (
-      <div className="bg-white rounded-2xl border border-black shadow-none p-10 flex flex-col items-center justify-center text-center">
-        <div className="bg-rose-50 text-rose-600 p-4 rounded-full mb-4">
-          <CalendarIcon size={32} />
+      <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200/90 bg-white px-6 py-14 text-center dark:border-slate-800 dark:bg-slate-900">
+        <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-rose-200/80 bg-rose-50 text-rose-600 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-400">
+          <CalendarIcon size={22} />
         </div>
-        <h3 className="text-lg font-black text-black uppercase tracking-tight mb-2">No Matching Calendar</h3>
-        <p className="text-slate-500 text-sm max-w-xs">
-          The Daily Attendance Tracker cannot be displayed because there is no school calendar configured for <span className="font-bold text-black">SY {schoolYear}</span>.
+        <h3 className="text-base font-semibold text-slate-900 dark:text-white">No Matching Calendar</h3>
+        <p className="mt-1.5 max-w-sm text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+          The Daily Attendance Tracker cannot be displayed because there is no school calendar configured for <span className="font-semibold text-slate-800 dark:text-slate-200">SY {schoolYear}</span>.
         </p>
-        <p className="text-slate-400 text-[10px] mt-4 uppercase font-black tracking-widest">Please contact your Administrator</p>
+        <p className="mt-3 text-xs text-slate-400 dark:text-slate-500">Please contact your administrator.</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden flex flex-col gap-0">
-      {/* Standardized Header */}
-      <div className="p-6 md:p-8 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-6 print:hidden">
-        <div className="flex flex-col md:flex-row md:items-center gap-5">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 border border-indigo-500 shrink-0">
-               <CalendarIcon size={24} />
-            </div>
-            <div>
-              <h2 className="text-2xl font-bold text-slate-800 tracking-tight">Daily Attendance Tracker</h2>
-              <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">Record & monitor learner attendance & scan logs</p>
-            </div>
-          </div>
-
+    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+      {/* Toolbar Header */}
+      <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800 md:flex-row md:items-center md:justify-between print:hidden">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
           {/* View Mode Toggle */}
-          <div className="flex items-center gap-1 bg-slate-200/80 p-1.5 rounded-2xl border border-slate-300/80 self-start md:self-auto">
+          <div className="flex w-fit shrink-0 items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
             <button
               type="button"
               onClick={() => setViewMode('grid')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition ${
                 viewMode === 'grid'
-                  ? 'bg-white text-indigo-700 shadow-sm font-black'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-400'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              <CalendarIcon size={14} />
+              <CalendarIcon size={13} />
               <span>Daily Matrix Grid</span>
             </button>
             <button
               type="button"
               onClick={() => setViewMode('scan_report')}
-              className={`px-3.5 py-2 rounded-xl text-xs font-extrabold transition-all flex items-center gap-1.5 cursor-pointer ${
+              className={`flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition ${
                 viewMode === 'scan_report'
-                  ? 'bg-white text-indigo-700 shadow-sm font-black'
-                  : 'text-slate-600 hover:text-slate-900'
+                  ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-400'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
-              <Clock size={14} />
-              <span>ID Scan Logs (In & Out)</span>
+              <Clock size={13} />
+              <span>ID Scan Logs</span>
             </button>
           </div>
+          <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+            {sortedStudents.male.length} male · {sortedStudents.female.length} female
+          </span>
         </div>
 
-        <button 
+        <button
+          type="button"
           onClick={() => {
             if (onScanID) onScanID();
           }}
-          className="flex items-center justify-center gap-2 px-6 py-3 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl text-xs font-black uppercase tracking-widest transition-all shadow-lg shadow-indigo-200 cursor-pointer self-start md:self-auto"
+          className="inline-flex h-9 w-fit shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 text-xs font-medium text-white transition hover:bg-indigo-700"
         >
-          <QrCode size={16} />
+          <QrCode size={14} />
           Scan QR ID
         </button>
       </div>
 
       {viewMode === 'scan_report' ? (
-        <div className="p-6">
+        <div className="p-5">
           <AttendanceScanReport
             logs={scanLogs}
             sections={sections.length > 0 ? sections : section ? [section] : []}
@@ -627,317 +621,366 @@ export const DailyAttendanceTracker: React.FC<DailyAttendanceTrackerProps> = ({
         </div>
       ) : (
         <>
-          {/* Selectors Area */}
-          <div className="p-6 border-b border-slate-100 bg-white flex flex-col md:flex-row items-center justify-between gap-4 print:hidden">
-            <div className="flex flex-wrap items-center gap-3">
-              <div className="relative group">
-                <select 
+          {/* Filter Bar */}
+          <div className="flex flex-col gap-3 border-b border-slate-200 bg-slate-50/60 px-5 py-3 dark:border-slate-800 dark:bg-slate-800/40 sm:flex-row sm:items-center sm:justify-between print:hidden">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <select
                   value={selectedTerm}
                   onChange={(e) => setSelectedTerm(e.target.value)}
-                  className="appearance-none bg-white border border-slate-200 px-4 pr-10 py-1.5 rounded-xl text-xs font-bold text-slate-700 outline-none cursor-pointer hover:border-indigo-300 transition-all shadow-sm"
+                  className="h-9 cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 >
                   <option value="all">All Terms</option>
-                  {availableTerms.map(term => (
-                    <option key={term} value={term}>Term {term}</option>
+                  {availableTerms.map((term, idx) => (
+                    <option key={`${term}-${idx}`} value={term}>Term {term}</option>
                   ))}
                 </select>
-                <Filter size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-indigo-500 pointer-events-none transition-colors" />
+                <Filter size={12} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               </div>
 
-              <div className="relative group">
-                <select 
+              <div className="relative">
+                <select
                   value={selectedMonth}
                   onChange={(e) => setSelectedMonth(e.target.value)}
-                  className="appearance-none bg-white border border-slate-200 px-4 pr-10 py-1.5 rounded-xl text-xs font-bold text-slate-700 outline-none cursor-pointer hover:border-indigo-300 transition-all shadow-sm"
+                  className="h-9 cursor-pointer appearance-none rounded-lg border border-slate-200 bg-white pl-3 pr-8 text-xs font-medium text-slate-700 outline-none transition hover:border-slate-300 focus:border-indigo-500 focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
                 >
                   <option value="all">All Months</option>
-                  {availableMonths.map(month => (
-                    <option key={month} value={month}>{month}</option>
+                  {availableMonths.map((month, idx) => (
+                    <option key={`${month}-${idx}`} value={month}>{month}</option>
                   ))}
                 </select>
-                <CalendarIcon size={12} className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 group-hover:text-indigo-500 pointer-events-none transition-colors" />
+                <CalendarIcon size={12} className="pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2 text-slate-400" />
               </div>
             </div>
 
-            <div className="flex items-center gap-2 bg-indigo-50/50 border border-indigo-100 rounded-xl px-4 py-2 text-indigo-700 text-[10px] font-bold uppercase tracking-wider">
-               <div className="w-1.5 h-1.5 rounded-full bg-indigo-500 animate-pulse" />
-               <span>Quick Instruction: Check the box if the learner is present.</span>
-            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              Check the box to mark a learner present. Weekends and holidays are shaded.
+            </p>
           </div>
 
-      <div className="px-6 pb-6 pt-0 overflow-auto max-h-[650px] relative custom-scrollbar">
-          <table className="w-full border-collapse border border-black text-[10px] text-black">
+          <div className="relative max-h-[650px] overflow-auto custom-scrollbar">
+            <table className="w-full border-collapse text-[11px] text-slate-800 dark:text-slate-100">
               <thead>
-                  <tr className="bg-white border-b-2 border-black">
-                      <th className="p-2 border border-black font-black uppercase text-left sticky left-0 top-0 bg-white z-30 shadow-[inset_0_-2px_0_#000]">Month</th>
-                      {[...Array(31)].map((_, i) => (
-                          <th key={i} className="p-1 border border-black text-center font-black sticky top-0 bg-white z-20 shadow-[inset_0_-2px_0_#000]">{i + 1}</th>
-                      ))}
-                      <th className="p-2 border border-black text-center font-black bg-black text-white sticky top-0 z-20 shadow-[inset_0_-2px_0_#000]">Total</th>
-                  </tr>
+                <tr className="border-b border-slate-200 bg-slate-50 dark:border-slate-700 dark:bg-slate-800">
+                  <th className="sticky left-0 top-0 z-30 min-w-[140px] border-r border-slate-200 bg-slate-50 px-3 py-2.5 text-left text-xs font-medium text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300">
+                    Month
+                  </th>
+                  {[...Array(31)].map((_, i) => (
+                    <th
+                      key={`day-hdr-${i}`}
+                      className="sticky top-0 z-20 min-w-[26px] border-r border-slate-200 bg-slate-50 px-1 py-2 text-center text-[11px] font-medium text-slate-600 tabular-nums dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                    >
+                      {i + 1}
+                    </th>
+                  ))}
+                  <th className="sticky top-0 z-20 min-w-[48px] bg-slate-100 px-2 py-2 text-center text-[11px] font-semibold text-slate-900 dark:bg-slate-700 dark:text-white">
+                    Total
+                  </th>
+                </tr>
               </thead>
-              <tbody>
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                 {/* Males */}
                 {sortedStudents.male.length > 0 && (
-                  <tr className="bg-blue-600 text-white font-black uppercase">
-                    <td colSpan={33} className="p-2 text-center text-xs tracking-widest">Male Students</td>
+                  <tr className="bg-blue-50/90 dark:bg-blue-950/50">
+                    <td colSpan={33} className="border-y border-blue-200/80 px-3 py-2 text-xs font-semibold text-blue-800 dark:border-blue-900 dark:text-blue-300">
+                      Male Learners ({sortedStudents.male.length})
+                    </td>
                   </tr>
                 )}
-                  {sortedStudents.male.map(student => {
-                    // Check if student has any visible months in the currently filtered view
-                    const hasVisibleMonths = Object.keys(monthsByTerm).some(term => {
-                      return monthsByTerm[term].some(month => {
-                        const key = `${month}_${term}`;
-                        const calendarData = calendarMap[key];
-                        const year = calendarData?.year || new Date().getFullYear();
-                        return isStudentVisibleInMonth(student, month, year);
-                      });
+                {sortedStudents.male.map((student, sIdx) => {
+                  const hasVisibleMonths = Object.keys(monthsByTerm).some(term => {
+                    return monthsByTerm[term].some(month => {
+                      const key = `${month}_${term}`;
+                      const calendarData = calendarMap[key];
+                      const year = calendarData?.year || new Date().getFullYear();
+                      return isStudentVisibleInMonth(student, month, year);
                     });
+                  });
 
-                    if (!hasVisibleMonths) return null;
+                  if (!hasVisibleMonths) return null;
 
-                    return (
-                      <React.Fragment key={student.id}>
-                        <tr className="bg-slate-100 font-bold border-b border-black">
-                          <td colSpan={33} className="p-2 sticky left-0 bg-slate-100 z-10 flex items-center gap-2">
-                            {formatStudentName(student)}
-                            {student.status === 'Dropped Out' && (
-                              <span className="text-[9px] bg-orange-100 text-orange-600 px-2 py-0.5 rounded-full font-black uppercase tracking-tight ml-2 border border-orange-200">
-                                Dropped Out: <span className="text-black/80">{student.dropoutDate || 'N/A'}</span>
-                                {student.dropoutReason && <span className="ml-1 text-black/60 italic lowercase font-normal whitespace-nowrap text-xs">({student.dropoutReason})</span>}
-                              </span>
-                            )}
-                            {student.status === 'Transferred Out' && (
-                              <span className="text-[9px] bg-rose-100 text-rose-600 px-2 py-0.5 rounded-full font-black uppercase tracking-tight ml-2 border border-rose-200">
-                                Transferred Out: <span className="text-black/80">{student.dropoutDate || 'N/A'}</span>
-                                {student.dropoutReason && <span className="ml-1 text-black/60 italic lowercase font-normal whitespace-nowrap text-xs">({student.dropoutReason})</span>}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                        {Object.keys(monthsByTerm).sort().map(term => {
-                          const termMonths = monthsByTerm[term].filter(month => {
-                            const key = `${month}_${term}`;
-                            const calendarData = calendarMap[key];
-                            const year = calendarData?.year || new Date().getFullYear();
-                            return isStudentVisibleInMonth(student, month, year);
-                          });
+                  return (
+                    <React.Fragment key={`m-${student.id}-${sIdx}`}>
+                      <tr className="bg-slate-100/90 dark:bg-slate-800/80">
+                        <td colSpan={33} className="sticky left-0 z-10 border-y border-slate-200 bg-slate-100/95 px-3 py-2 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                          <span>{formatStudentName(student)}</span>
+                          {student.status === 'Dropped Out' && (
+                            <span className="ml-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                              · Dropped Out {student.dropoutDate || ''}{student.dropoutReason ? ` (${student.dropoutReason})` : ''}
+                            </span>
+                          )}
+                          {student.status === 'Transferred Out' && (
+                            <span className="ml-2 text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                              · Transferred Out {student.dropoutDate || ''}{student.dropoutReason ? ` (${student.dropoutReason})` : ''}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                      {Object.keys(monthsByTerm).sort().map(term => {
+                        const termMonths = monthsByTerm[term].filter(month => {
+                          const key = `${month}_${term}`;
+                          const calendarData = calendarMap[key];
+                          const year = calendarData?.year || new Date().getFullYear();
+                          return isStudentVisibleInMonth(student, month, year);
+                        });
 
-                          if (termMonths.length === 0) return null;
+                        if (termMonths.length === 0) return null;
 
-                          return (
-                            <React.Fragment key={`${student.id}-${term}`}>
-                              <tr className="bg-slate-50 border-b border-black/10">
-                                <td colSpan={33} className="p-1.5 px-3 text-[9px] font-black text-indigo-600 uppercase tracking-widest italic sticky left-0 bg-slate-50 z-10">T{term}</td>
-                              </tr>
-                              {termMonths.map(month => {
-                                  const key = `${month}_${term}`;
-                                  const calendarData = calendarMap[key];
-                                  const year = calendarData?.year || new Date().getFullYear();
-                                  const daysInMonth = getDaysInMonth(year, month);
-                                  const studentMonthlyAttendance = student.dailyAttendance?.[key] || student.dailyAttendance?.[month] || {};
-                                  
-                                  const isDropoutMonth = student.dropoutDate && (() => {
-                                    const parts = student.dropoutDate.split('-');
-                                    if (parts.length === 3) {
-                                      const dYear = parseInt(parts[0]);
-                                      const dMonth = parseInt(parts[1]) - 1;
-                                      return year === dYear && monthIndices[month] === dMonth;
-                                    }
-                                    return false;
-                                  })();
+                        return (
+                          <React.Fragment key={`m-${student.id}-${sIdx}-${term}`}>
+                            <tr className="bg-slate-50/70 dark:bg-slate-900/60">
+                              <td colSpan={33} className="sticky left-0 z-10 px-3 py-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                Term {term}
+                              </td>
+                            </tr>
+                            {termMonths.map((month, mIdx) => {
+                              const key = `${month}_${term}`;
+                              const calendarData = calendarMap[key];
+                              const year = calendarData?.year || new Date().getFullYear();
+                              const daysInMonth = getDaysInMonth(year, month);
+                              const studentMonthlyAttendance = student.dailyAttendance?.[key] || student.dailyAttendance?.[month] || {};
 
-                                  let presentCount = 0;
-                                  [...Array(daysInMonth)].forEach((_, i) => {
-                                      if (studentMonthlyAttendance[i + 1]) presentCount++;
-                                  });
-                                  
-                                  return (
-                                      <tr key={`${student.id}-${key}`}>
-                                          <td className="p-2 border border-black font-bold flex items-center justify-between sticky left-0 bg-white z-10 min-w-[120px]">
-                                            <div className="flex flex-col">
-                                              <span className="text-indigo-600 text-[7px] uppercase font-black leading-none mb-0.5">Term {term}</span>
-                                              <div className="flex items-center gap-1">
-                                                <span>{month}</span>
-                                                {isDropoutMonth && student.status === 'Dropped Out' && (
-                                                  <span className="text-[6px] bg-orange-100 text-orange-600 px-1 py-0.5 rounded-full font-black uppercase tracking-tighter" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Dropped'}>
-                                                    DRP
-                                                  </span>
-                                                )}
-                                                {isDropoutMonth && student.status === 'Transferred Out' && (
-                                                  <span className="text-[6px] bg-rose-100 text-rose-600 px-1 py-0.5 rounded-full font-black uppercase tracking-tighter" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Transferred'}>
-                                                    T/O
-                                                  </span>
-                                                )}
-                                              </div>
-                                            </div>
-                                            <button onClick={() => onMarkAllPresent(student.id, key)} className="bg-indigo-600 text-white text-[7px] px-1.5 py-0.5 rounded-full uppercase font-black hover:bg-indigo-700 transition-colors ml-2">Fill</button>
-                                          </td>
-                                          {[...Array(31)].map((_, i) => {
-                                              const day = i + 1;
-                                              if (day > daysInMonth) return <td key={day} className="p-1 border border-black bg-slate-50"></td>;
-                                              
-                                              const dateInfo = getDateInfo(year, month, day, key);
-                                              const studentSpecificDisabled = isDayDisabledForStudent(student, year, month, day);
-                                              const finalDisabled = dateInfo.disabled || studentSpecificDisabled;
-                                              
-                                              return (
-                                                  <td key={day} className={`p-1 border border-black text-center ${dateInfo.isWeekend ? 'bg-rose-50' : dateInfo.isHoliday ? 'bg-amber-50' : studentSpecificDisabled ? 'bg-slate-100' : ''}`} title={dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}>
-                                                      <input
-                                                          type="checkbox"
-                                                          checked={!!studentMonthlyAttendance[day]}
-                                                          onChange={finalDisabled ? undefined : () => onUpdateAttendance(student.id, key, day, !studentMonthlyAttendance[day])}
-                                                          disabled={finalDisabled}
-                                                          className={`cursor-pointer ${finalDisabled ? 'opacity-20 cursor-not-allowed' : 'accent-indigo-600'}`}
-                                                          title={dateInfo.isWeekend ? 'Weekend' : dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}
-                                                      />
-                                                  </td>
-                                              );
-                                          })}
-                                          <td className="p-2 border border-black text-center font-black bg-white">{presentCount}</td>
-                                      </tr>
-                                  );
-                              })}
-                            </React.Fragment>
-                          );
-                        })}
-                      </React.Fragment>
-                    );
-                  })}
-  
-                  {/* Females */}
-                  {sortedStudents.female.length > 0 && (
-                    <tr className="bg-rose-600 text-white font-black uppercase">
-                      <td colSpan={33} className="p-2 text-center text-xs tracking-widest">Female Students</td>
-                    </tr>
-                  )}
-                  {sortedStudents.female.map(student => {
-                    // Check if student has any visible months in the currently filtered view
-                    const hasVisibleMonths = Object.keys(monthsByTerm).some(term => {
-                      return monthsByTerm[term].some(month => {
-                        const key = `${month}_${term}`;
-                        const calendarData = calendarMap[key];
-                        const year = calendarData?.year || new Date().getFullYear();
-                        return isStudentVisibleInMonth(student, month, year);
-                      });
+                              const isDropoutMonth = student.dropoutDate && (() => {
+                                const parts = student.dropoutDate.split('-');
+                                if (parts.length === 3) {
+                                  const dYear = parseInt(parts[0]);
+                                  const dMonth = parseInt(parts[1]) - 1;
+                                  return year === dYear && monthIndices[month] === dMonth;
+                                }
+                                return false;
+                              })();
+
+                              let presentCount = 0;
+                              [...Array(daysInMonth)].forEach((_, i) => {
+                                if (studentMonthlyAttendance[i + 1]) presentCount++;
+                              });
+
+                              return (
+                                <tr key={`m-${student.id}-${sIdx}-${key}-${mIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                                  <td className="sticky left-0 z-10 flex min-w-[140px] items-center justify-between border-r border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+                                    <div className="flex flex-col">
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">Term {term}</span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span>{month}</span>
+                                        {isDropoutMonth && student.status === 'Dropped Out' && (
+                                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Dropped'}>
+                                            DRP
+                                          </span>
+                                        )}
+                                        {isDropoutMonth && student.status === 'Transferred Out' && (
+                                          <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Transferred'}>
+                                            T/O
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => onMarkAllPresent(student.id, key)}
+                                      className="ml-2 cursor-pointer rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white"
+                                    >
+                                      Fill
+                                    </button>
+                                  </td>
+                                  {[...Array(31)].map((_, i) => {
+                                    const day = i + 1;
+                                    if (day > daysInMonth) return <td key={`empty-${day}`} className="border-r border-slate-100 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-950/50"></td>;
+
+                                    const dateInfo = getDateInfo(year, month, day, key);
+                                    const studentSpecificDisabled = isDayDisabledForStudent(student, year, month, day);
+                                    const finalDisabled = dateInfo.disabled || studentSpecificDisabled;
+
+                                    return (
+                                      <td
+                                        key={`d-${day}`}
+                                        className={`border-r border-slate-100 p-1 text-center dark:border-slate-800 ${
+                                          dateInfo.isWeekend
+                                            ? 'bg-rose-50/70 dark:bg-rose-950/25'
+                                            : dateInfo.isHoliday
+                                            ? 'bg-amber-50/80 dark:bg-amber-950/25'
+                                            : studentSpecificDisabled
+                                            ? 'bg-slate-100/80 dark:bg-slate-800/50'
+                                            : ''
+                                        }`}
+                                        title={dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={!!studentMonthlyAttendance[day]}
+                                          onChange={finalDisabled ? undefined : () => onUpdateAttendance(student.id, key, day, !studentMonthlyAttendance[day])}
+                                          disabled={finalDisabled}
+                                          className={`cursor-pointer ${finalDisabled ? 'cursor-not-allowed opacity-20' : 'accent-indigo-600'}`}
+                                          title={dateInfo.isWeekend ? 'Weekend' : dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}
+                                        />
+                                      </td>
+                                    );
+                                  })}
+                                  <td className="px-2 py-1.5 text-center font-semibold text-slate-900 tabular-nums dark:text-white">
+                                    {presentCount}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </React.Fragment>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
+
+                {/* Females */}
+                {sortedStudents.female.length > 0 && (
+                  <tr className="bg-rose-50/90 dark:bg-rose-950/40">
+                    <td colSpan={33} className="border-y border-rose-200/80 px-3 py-2 text-xs font-semibold text-rose-800 dark:border-rose-900 dark:text-rose-300">
+                      Female Learners ({sortedStudents.female.length})
+                    </td>
+                  </tr>
+                )}
+                {sortedStudents.female.map((student, sIdx) => {
+                  const hasVisibleMonths = Object.keys(monthsByTerm).some(term => {
+                    return monthsByTerm[term].some(month => {
+                      const key = `${month}_${term}`;
+                      const calendarData = calendarMap[key];
+                      const year = calendarData?.year || new Date().getFullYear();
+                      return isStudentVisibleInMonth(student, month, year);
                     });
+                  });
 
-                    if (!hasVisibleMonths) return null;
+                  if (!hasVisibleMonths) return null;
 
-                    return (
-                      <React.Fragment key={student.id}>
-                        <tr className="bg-slate-100 font-bold border-b border-black">
-                          <td colSpan={33} className="p-2 sticky left-0 bg-slate-100 z-10 flex items-center gap-2">
-                            {formatStudentName(student)}
-                            {student.status === 'Dropped Out' && (
-                              <span className="text-[9px] bg-orange-100 text-orange-600 px-2 py-0.5 rounded-full font-black uppercase tracking-tight ml-2 border border-orange-200">
-                                Dropped Out: <span className="text-black/80">{student.dropoutDate || 'N/A'}</span>
-                                {student.dropoutReason && <span className="ml-1 text-black/60 italic lowercase font-normal whitespace-nowrap text-xs">({student.dropoutReason})</span>}
-                              </span>
-                            )}
-                            {student.status === 'Transferred Out' && (
-                              <span className="text-[9px] bg-rose-100 text-rose-600 px-2 py-0.5 rounded-full font-black uppercase tracking-tight ml-2 border border-rose-200">
-                                Transferred Out: <span className="text-black/80">{student.dropoutDate || 'N/A'}</span>
-                                {student.dropoutReason && <span className="ml-1 text-black/60 italic lowercase font-normal whitespace-nowrap text-xs">({student.dropoutReason})</span>}
-                              </span>
-                            )}
-                          </td>
-                        </tr>
-                        {Object.keys(monthsByTerm).sort().map(term => {
-                          const termMonths = monthsByTerm[term].filter(month => {
-                            const key = `${month}_${term}`;
-                            const calendarData = calendarMap[key];
-                            const year = calendarData?.year || new Date().getFullYear();
-                            return isStudentVisibleInMonth(student, month, year);
-                          });
+                  return (
+                    <React.Fragment key={`f-${student.id}-${sIdx}`}>
+                      <tr className="bg-slate-100/90 dark:bg-slate-800/80">
+                        <td colSpan={33} className="sticky left-0 z-10 border-y border-slate-200 bg-slate-100/95 px-3 py-2 text-xs font-semibold text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white">
+                          <span>{formatStudentName(student)}</span>
+                          {student.status === 'Dropped Out' && (
+                            <span className="ml-2 text-[11px] font-medium text-amber-700 dark:text-amber-400">
+                              · Dropped Out {student.dropoutDate || ''}{student.dropoutReason ? ` (${student.dropoutReason})` : ''}
+                            </span>
+                          )}
+                          {student.status === 'Transferred Out' && (
+                            <span className="ml-2 text-[11px] font-medium text-rose-700 dark:text-rose-400">
+                              · Transferred Out {student.dropoutDate || ''}{student.dropoutReason ? ` (${student.dropoutReason})` : ''}
+                            </span>
+                          )}
+                        </td>
+                      </tr>
+                      {Object.keys(monthsByTerm).sort().map(term => {
+                        const termMonths = monthsByTerm[term].filter(month => {
+                          const key = `${month}_${term}`;
+                          const calendarData = calendarMap[key];
+                          const year = calendarData?.year || new Date().getFullYear();
+                          return isStudentVisibleInMonth(student, month, year);
+                        });
 
-                          if (termMonths.length === 0) return null;
+                        if (termMonths.length === 0) return null;
 
-                          return (
-                            <React.Fragment key={`${student.id}-${term}`}>
-                               <tr className="bg-slate-50 border-b border-black/10">
-                                 <td colSpan={33} className="p-1.5 px-3 text-[9px] font-black text-indigo-600 uppercase tracking-widest italic sticky left-0 bg-slate-50 z-10">T{term}</td>
-                              </tr>
-                              {termMonths.map(month => {
-                                  const key = `${month}_${term}`;
-                                  const calendarData = calendarMap[key];
-                                  const year = calendarData?.year || new Date().getFullYear();
-                                  const daysInMonth = getDaysInMonth(year, month);
-                                  const studentMonthlyAttendance = student.dailyAttendance?.[key] || student.dailyAttendance?.[month] || {};
-                                  
-                                  const isDropoutMonth = student.dropoutDate && (() => {
-                                    const parts = student.dropoutDate.split('-');
-                                    if (parts.length === 3) {
-                                      const dYear = parseInt(parts[0]);
-                                      const dMonth = parseInt(parts[1]) - 1;
-                                      return year === dYear && monthIndices[month] === dMonth;
-                                    }
-                                    return false;
-                                  })();
+                        return (
+                          <React.Fragment key={`f-${student.id}-${sIdx}-${term}`}>
+                            <tr className="bg-slate-50/70 dark:bg-slate-900/60">
+                              <td colSpan={33} className="sticky left-0 z-10 px-3 py-1 text-[10px] font-semibold text-indigo-600 dark:text-indigo-400">
+                                Term {term}
+                              </td>
+                            </tr>
+                            {termMonths.map((month, mIdx) => {
+                              const key = `${month}_${term}`;
+                              const calendarData = calendarMap[key];
+                              const year = calendarData?.year || new Date().getFullYear();
+                              const daysInMonth = getDaysInMonth(year, month);
+                              const studentMonthlyAttendance = student.dailyAttendance?.[key] || student.dailyAttendance?.[month] || {};
 
-                                  let presentCount = 0;
-                                  [...Array(daysInMonth)].forEach((_, i) => {
-                                      if (studentMonthlyAttendance[i + 1]) presentCount++;
-                                  });
-                                  
-                                  return (
-                                      <tr key={`${student.id}-${key}`}>
-                                          <td className="p-2 border border-black font-bold flex items-center justify-between sticky left-0 bg-white z-10 min-w-[120px]">
-                                            <div className="flex flex-col">
-                                              <span className="text-indigo-600 text-[7px] uppercase font-black leading-none mb-0.5">Term {term}</span>
-                                              <div className="flex items-center gap-1">
-                                                <span>{month}</span>
-                                                {isDropoutMonth && student.status === 'Dropped Out' && (
-                                                  <span className="text-[6px] bg-orange-100 text-orange-600 px-1 py-0.5 rounded-full font-black uppercase tracking-tighter" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Dropped'}>
-                                                    DRP
-                                                  </span>
-                                                )}
-                                                {isDropoutMonth && student.status === 'Transferred Out' && (
-                                                  <span className="text-[6px] bg-rose-100 text-rose-600 px-1 py-0.5 rounded-full font-black uppercase tracking-tighter" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Transferred'}>
-                                                    T/O
-                                                  </span>
-                                                )}
-                                              </div>
-                                            </div>
-                                            <button onClick={() => onMarkAllPresent(student.id, key)} className="bg-indigo-600 text-white text-[7px] px-1.5 py-0.5 rounded-full uppercase font-black hover:bg-indigo-700 transition-colors ml-2">Fill</button>
-                                          </td>
-                                          {[...Array(31)].map((_, i) => {
-                                              const day = i + 1;
-                                              if (day > daysInMonth) return <td key={day} className="p-1 border border-black bg-slate-50"></td>;
-                                              
-                                              const dateInfo = getDateInfo(year, month, day, key);
-                                              const studentSpecificDisabled = isDayDisabledForStudent(student, year, month, day);
-                                              const finalDisabled = dateInfo.disabled || studentSpecificDisabled;
-                                              
-                                              return (
-                                                  <td key={day} className={`p-1 border border-black text-center ${dateInfo.isWeekend ? 'bg-rose-50' : dateInfo.isHoliday ? 'bg-amber-50' : studentSpecificDisabled ? 'bg-slate-100' : ''}`} title={dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}>
-                                                      <input
-                                                          type="checkbox"
-                                                          checked={!!studentMonthlyAttendance[day]}
-                                                          onChange={finalDisabled ? undefined : () => onUpdateAttendance(student.id, key, day, !studentMonthlyAttendance[day])}
-                                                          disabled={finalDisabled}
-                                                          className={`cursor-pointer ${finalDisabled ? 'opacity-20 cursor-not-allowed' : 'accent-indigo-600'}`}
-                                                          title={dateInfo.isWeekend ? 'Weekend' : dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}
-                                                      />
-                                                  </td>
-                                              );
-                                          })}
-                                          <td className="p-2 border border-black text-center font-black bg-white">{presentCount}</td>
-                                      </tr>
-                                  );
-                              })}
-                            </React.Fragment>
-                          );
-                        })}
-                      </React.Fragment>
-                    );
-                  })}
-            </tbody>
-        </table>
-        </div>
-      </>
+                              const isDropoutMonth = student.dropoutDate && (() => {
+                                const parts = student.dropoutDate.split('-');
+                                if (parts.length === 3) {
+                                  const dYear = parseInt(parts[0]);
+                                  const dMonth = parseInt(parts[1]) - 1;
+                                  return year === dYear && monthIndices[month] === dMonth;
+                                }
+                                return false;
+                              })();
+
+                              let presentCount = 0;
+                              [...Array(daysInMonth)].forEach((_, i) => {
+                                if (studentMonthlyAttendance[i + 1]) presentCount++;
+                              });
+
+                              return (
+                                <tr key={`f-${student.id}-${sIdx}-${key}-${mIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                                  <td className="sticky left-0 z-10 flex min-w-[140px] items-center justify-between border-r border-slate-200 bg-white px-3 py-1.5 font-medium text-slate-800 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-100">
+                                    <div className="flex flex-col">
+                                      <span className="text-[10px] text-slate-400 dark:text-slate-500">Term {term}</span>
+                                      <div className="flex items-center gap-1.5">
+                                        <span>{month}</span>
+                                        {isDropoutMonth && student.status === 'Dropped Out' && (
+                                          <span className="text-[10px] font-semibold text-amber-600 dark:text-amber-400" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Dropped'}>
+                                            DRP
+                                          </span>
+                                        )}
+                                        {isDropoutMonth && student.status === 'Transferred Out' && (
+                                          <span className="text-[10px] font-semibold text-rose-600 dark:text-rose-400" title={student.dropoutReason ? `Reason: ${student.dropoutReason}` : 'Transferred'}>
+                                            T/O
+                                          </span>
+                                        )}
+                                      </div>
+                                    </div>
+                                    <button
+                                      type="button"
+                                      onClick={() => onMarkAllPresent(student.id, key)}
+                                      className="ml-2 cursor-pointer rounded-md border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-[10px] font-medium text-indigo-700 transition hover:bg-indigo-600 hover:text-white dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-600 dark:hover:text-white"
+                                    >
+                                      Fill
+                                    </button>
+                                  </td>
+                                  {[...Array(31)].map((_, i) => {
+                                    const day = i + 1;
+                                    if (day > daysInMonth) return <td key={`empty-${day}`} className="border-r border-slate-100 bg-slate-50/70 p-1 dark:border-slate-800 dark:bg-slate-950/50"></td>;
+
+                                    const dateInfo = getDateInfo(year, month, day, key);
+                                    const studentSpecificDisabled = isDayDisabledForStudent(student, year, month, day);
+                                    const finalDisabled = dateInfo.disabled || studentSpecificDisabled;
+
+                                    return (
+                                      <td
+                                        key={`d-${day}`}
+                                        className={`border-r border-slate-100 p-1 text-center dark:border-slate-800 ${
+                                          dateInfo.isWeekend
+                                            ? 'bg-rose-50/70 dark:bg-rose-950/25'
+                                            : dateInfo.isHoliday
+                                            ? 'bg-amber-50/80 dark:bg-amber-950/25'
+                                            : studentSpecificDisabled
+                                            ? 'bg-slate-100/80 dark:bg-slate-800/50'
+                                            : ''
+                                        }`}
+                                        title={dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}
+                                      >
+                                        <input
+                                          type="checkbox"
+                                          checked={!!studentMonthlyAttendance[day]}
+                                          onChange={finalDisabled ? undefined : () => onUpdateAttendance(student.id, key, day, !studentMonthlyAttendance[day])}
+                                          disabled={finalDisabled}
+                                          className={`cursor-pointer ${finalDisabled ? 'cursor-not-allowed opacity-20' : 'accent-indigo-600'}`}
+                                          title={dateInfo.isWeekend ? 'Weekend' : dateInfo.isHoliday && dateInfo.holidayName ? `Holiday: ${dateInfo.holidayName}` : studentSpecificDisabled ? 'Student Inactive' : ''}
+                                        />
+                                      </td>
+                                    );
+                                  })}
+                                  <td className="px-2 py-1.5 text-center font-semibold text-slate-900 tabular-nums dark:text-white">
+                                    {presentCount}
+                                  </td>
+                                </tr>
+                              );
+                            })}
+                          </React.Fragment>
+                        );
+                      })}
+                    </React.Fragment>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </>
       )}
-
     </div>
   );
 };

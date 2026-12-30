@@ -470,118 +470,122 @@ export const AralProgram: React.FC<AralProgramProps> = ({
   };
 
   return (
-    <div className="space-y-6 max-w-7xl mx-auto py-2 px-1">
-      
-      {/* 1. TOP UTILITY BAR (ROLE SIMULATOR & DEMO RESET) */}
-      <div className="bg-white p-4 rounded-3xl border border-slate-100 shadow-xs flex flex-col md:flex-row md:items-center justify-between gap-4 print:hidden">
-        {/* School branding header */}
-        <div className="flex items-center gap-3">
-          <div className="p-2.5 bg-blue-50 text-[#002060] rounded-2xl">
-            <Building2 size={20} />
-          </div>
-          <div>
-            <h1 className="text-sm font-black text-slate-800 leading-tight uppercase tracking-wide">
-              {schoolInfo.schoolName}
-            </h1>
-            <span className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-              {schoolInfo.division} • SY {schoolInfo.schoolYear}
-            </span>
-          </div>
-        </div>
-
-        {/* Roles select & Reset */}
-        <div className="flex items-center flex-wrap gap-3">
-          {/* Reset button */}
+    <div className="w-full min-w-0 space-y-5 text-slate-800 dark:text-slate-100">
+      {/* Unified Navigation & Utility Toolbar */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3.5 dark:border-slate-800 dark:bg-slate-900 lg:flex-row lg:items-center lg:justify-between print:hidden">
+        {/* Segmented Primary Navigation */}
+        <nav
+          aria-label="ARAL Program Navigation"
+          className="flex items-center gap-1 overflow-x-auto rounded-lg border border-slate-200/80 bg-slate-100/90 p-1 dark:border-slate-700/80 dark:bg-slate-800/80 shrink-0"
+        >
           <button
-            onClick={handleResetDemoData}
-            className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 hover:bg-slate-50 text-slate-500 hover:text-slate-700 rounded-xl text-xs font-bold transition-all"
-            title="Reset to default demo lists"
+            type="button"
+            onClick={() => setActiveTab('dashboard')}
+            className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'dashboard'
+                ? 'border border-slate-200/80 bg-white text-indigo-700 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400'
+                : 'border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+            }`}
           >
-            <RotateCcw size={14} />
-            Reset Demo Data
+            <LayoutDashboard size={14} />
+            Overview & Analytics
           </button>
 
-          {/* Role selector dropdown */}
-          <div className="flex items-center gap-2 bg-slate-50 border border-slate-100 rounded-2xl px-3.5 py-1.5">
-            <UserSquare size={16} className="text-[#002060]" />
-            <span className="text-[10px] font-black text-slate-400 block uppercase tracking-wide">ARAL ROLES:</span>
+          <button
+            type="button"
+            onClick={() => setActiveTab('forms')}
+            className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+              activeTab === 'forms'
+                ? 'border border-slate-200/80 bg-white text-indigo-700 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400'
+                : 'border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+            }`}
+          >
+            <FileText size={14} />
+            ARAL Forms
+          </button>
+
+          {(baseAralRole === 'Admin' || baseAralRole === 'ARAL Coordinator') && (
+            <button
+              type="button"
+              onClick={() => setActiveTab('master')}
+              className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 rounded-md px-3.5 py-2 text-xs font-semibold transition-colors cursor-pointer ${
+                activeTab === 'master'
+                  ? 'border border-slate-200/80 bg-white text-indigo-700 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400'
+                  : 'border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100'
+              }`}
+            >
+              <Layers size={14} />
+              Master Data
+            </button>
+          )}
+        </nav>
+
+        {/* School Context, Role Switcher & Reset */}
+        <div className="flex flex-wrap items-center gap-2.5 lg:justify-end">
+          <div className="hidden xl:flex items-center gap-2 pr-2 text-xs text-slate-500 dark:text-slate-400 border-r border-slate-200 dark:border-slate-800">
+            <Building2 size={14} className="shrink-0 text-slate-400" />
+            <span className="font-medium text-slate-700 dark:text-slate-200 truncate max-w-[180px]">
+              {finalSchoolInfo.schoolName || schoolInfo.schoolName}
+            </span>
+            <span aria-hidden="true">·</span>
+            <span className="whitespace-nowrap tabular-nums">
+              SY {finalSchoolInfo.schoolYear || schoolInfo.schoolYear}
+            </span>
+          </div>
+
+          <div className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-slate-50/70 px-3 py-1.5 dark:border-slate-700 dark:bg-slate-800/60">
+            <UserSquare size={14} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
+            <span className="text-[11px] font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">
+              Role
+            </span>
             <select
               value={activeRole}
               onChange={e => setActiveRole(e.target.value as AralRole)}
-              className="text-xs font-black text-[#002060] bg-transparent outline-none cursor-pointer"
+              className="bg-transparent text-xs font-semibold text-slate-800 outline-none cursor-pointer dark:text-slate-100"
             >
               <option value="ARAL Coordinator" disabled={baseAralRole === 'Teacher'}>ARAL Coordinator</option>
               <option value="Teacher">Teacher</option>
             </select>
           </div>
+
+          <button
+            type="button"
+            onClick={handleResetDemoData}
+            className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-300 dark:hover:bg-slate-800 cursor-pointer"
+            title="Reset to default demo lists"
+          >
+            <RotateCcw size={13} />
+            Reset Demo Data
+          </button>
         </div>
       </div>
 
-      {/* 2. MAIN HORIZONTAL NAVIGATION CATEGORIES */}
-      <div className="bg-white rounded-3xl border border-slate-100 shadow-xs p-2 flex gap-1 overflow-x-auto print:hidden">
-        <button
-          onClick={() => setActiveTab('dashboard')}
-          className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all ${
-            activeTab === 'dashboard'
-              ? 'bg-[#002060] text-white shadow-sm'
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-          }`}
-        >
-          <LayoutDashboard size={16} />
-          Dashboard & Analytics
-        </button>
-
-        <button
-          onClick={() => setActiveTab('forms')}
-          className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all ${
-            activeTab === 'forms'
-              ? 'bg-[#002060] text-white shadow-sm'
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-          }`}
-        >
-          <FileText size={16} />
-          ARAL Forms Workspace
-        </button>
-
-        {(baseAralRole === 'Admin' || baseAralRole === 'ARAL Coordinator') && (
-          <button
-            onClick={() => setActiveTab('master')}
-            className={`flex items-center gap-2 px-5 py-3 rounded-2xl text-xs font-black uppercase tracking-wider transition-all ${
-              activeTab === 'master'
-                ? 'bg-[#002060] text-white shadow-sm'
-                : 'text-slate-500 hover:text-slate-800 hover:bg-slate-50'
-            }`}
-          >
-            <Layers size={16} />
-            Master Data Registries
-          </button>
-        )}
-      </div>
-
-      {/* Active Filter Banner */}
+      {/* Active Filter Notice */}
       {(selectedAralClassId || userProfile?.email) && (
-        <div className="bg-amber-50 border border-amber-200 text-amber-800 px-5 py-3.5 rounded-3xl flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs font-semibold shadow-xs animate-in fade-in duration-200">
-          <div className="flex items-center gap-2.5">
-            <span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse shrink-0"></span>
-            <span>
-              {selectedAralClassId ? (
-                <>
-                  Showing assigned learners for <strong className="font-extrabold text-amber-900">"{aralClasses.find(c => c.id === selectedAralClassId)?.name || 'Selected Class'}"</strong>
-                </>
-              ) : (
-                <>Showing all active ARAL learners</>
-              )}
-              {userProfile?.email && (
-                <>
-                  {" "}filtered by your tutor account: <strong className="font-extrabold text-amber-900">{userProfile.email}</strong>
-                </>
-              )}
-            </span>
+        <div className="flex flex-col gap-2.5 rounded-xl border border-amber-200/90 bg-amber-50/80 px-4 py-3 text-xs text-amber-900 dark:border-amber-900/60 dark:bg-amber-950/30 dark:text-amber-200 sm:flex-row sm:items-center sm:justify-between print:hidden">
+          <div className="min-w-0 leading-relaxed">
+            {selectedAralClassId ? (
+              <>
+                Showing assigned learners for{' '}
+                <strong className="font-semibold">
+                  {aralClasses.find(c => c.id === selectedAralClassId)?.name || 'Selected Class'}
+                </strong>
+              </>
+            ) : (
+              <>Showing all active ARAL learners</>
+            )}
+            {userProfile?.email && (
+              <>
+                {' '}· Tutor account:{' '}
+                <strong className="font-semibold">{userProfile.email}</strong>
+              </>
+            )}
           </div>
           {selectedAralClassId && onSelectAralClassId && (
             <button
+              type="button"
               onClick={() => onSelectAralClassId(null)}
-              className="self-start sm:self-auto px-3 py-1 bg-white hover:bg-amber-100 text-amber-800 font-black rounded-xl border border-amber-300 transition-all uppercase text-[9px] tracking-wider cursor-pointer"
+              className="self-start sm:self-auto whitespace-nowrap shrink-0 rounded-lg border border-amber-300/90 bg-white px-3 py-1.5 text-xs font-semibold text-amber-900 transition-colors hover:bg-amber-100/70 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200 dark:hover:bg-amber-900/50 cursor-pointer"
             >
               Clear Class Filter
             </button>
@@ -589,8 +593,8 @@ export const AralProgram: React.FC<AralProgramProps> = ({
         </div>
       )}
 
-      {/* 3. DYNAMIC VIEWS */}
-      <div className="space-y-6">
+      {/* Dynamic Workspace Content */}
+      <div className="space-y-5">
         {activeTab === 'dashboard' && (
           <AralDashboard 
             learners={learners}
@@ -647,7 +651,6 @@ export const AralProgram: React.FC<AralProgramProps> = ({
           />
         )}
       </div>
-
     </div>
   );
 };

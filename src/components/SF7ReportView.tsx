@@ -23,7 +23,8 @@ import {
   BookOpen,
   ArrowRight,
   Sparkles,
-  Columns
+  Columns,
+  X
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as XLSX from 'xlsx-js-style';
@@ -652,23 +653,23 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center h-96 gap-4">
-        <Loader2 className="w-10 h-10 text-indigo-600 animate-spin" />
-        <p className="text-sm text-slate-500 font-semibold uppercase tracking-widest">Loading School Form 7...</p>
+      <div className="flex flex-col items-center justify-center h-96 gap-3">
+        <Loader2 className="w-8 h-8 text-indigo-600 animate-spin" />
+        <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">Loading School Form 7...</p>
       </div>
     );
   }
 
   return (
-    <div className={`p-1 md:p-4 bg-[#f8fafc] text-slate-900 font-sans min-h-screen ${isPrintFriendly ? "print-section bg-white p-0" : ""}`} id="sf7-container-root">
+    <div className={`space-y-4 bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 font-sans min-h-screen ${isPrintFriendly ? "print-section bg-white dark:bg-white dark:text-slate-900 p-0" : ""}`} id="sf7-container-root">
       {/* Top Controls: Hidden in Print */}
-      <div className="mb-6 flex flex-col items-stretch justify-between gap-4 border-b border-slate-200/90 pb-4 md:flex-row md:items-center dark:border-slate-800 print:hidden">
+      <div className="rounded-xl border border-slate-200/90 bg-white px-5 py-4 flex flex-col items-stretch justify-between gap-4 xl:flex-row xl:items-center dark:border-slate-800 dark:bg-slate-900 print:hidden">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
             <FileText size={18} />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
               Staff Loads &amp; Program
             </p>
             <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">
@@ -680,37 +681,37 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
           </div>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 shrink-0">
           {/* Print Friendly Toggle */}
           <button
             onClick={() => setIsPrintFriendly(!isPrintFriendly)}
-            className={`px-3 py-1.5 text-xs font-bold rounded-xl border flex items-center gap-1.5 transition-all ${
+            className={`h-9 px-3 text-xs font-semibold rounded-lg border flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
               isPrintFriendly 
-                ? "bg-slate-900 border-slate-900 text-white" 
-                : "bg-white border-slate-200 text-slate-600 hover:border-slate-300"
+                ? "bg-slate-900 border-slate-900 text-white dark:bg-indigo-600 dark:border-indigo-600" 
+                : "bg-white border-slate-200 text-slate-700 hover:bg-slate-50 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
             }`}
           >
-            <Printer size={13} />
+            <Printer size={14} />
             <span>{isPrintFriendly ? "Interactive View" : "Layout View"}</span>
           </button>
 
           {/* Download CSV Template */}
           <button
             onClick={downloadTeacherProgramTemplate}
-            className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all"
+            className="h-9 px-3 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
             title="Download blank Teacher's Program schedule template"
           >
-            <Download size={13} />
-            <span>Download CSV Template</span>
+            <Download size={14} />
+            <span>CSV Template</span>
           </button>
 
           {/* Upload Button */}
           <button
             onClick={() => fileInputRef.current?.click()}
-            className="px-3 py-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-100 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all"
+            className="h-9 px-3 bg-white hover:bg-indigo-50 text-indigo-700 border border-indigo-200 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer dark:bg-slate-800 dark:border-indigo-800 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
           >
-            <Upload size={13} />
-            <span>Upload Teacher's Program</span>
+            <Upload size={14} />
+            <span>Upload Program</span>
           </button>
           <input
             type="file"
@@ -723,18 +724,18 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
           {/* Add Manual Button */}
           <button
             onClick={() => openPersonnelModal()}
-            className="px-3 py-1.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all"
+            className="h-9 px-3 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
           >
-            <Plus size={13} />
+            <Plus size={14} />
             <span>Add Personnel</span>
           </button>
 
           {/* Export Excel */}
           <button
             onClick={handleExportSF7Excel}
-            className="px-3 py-1.5 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all"
+            className="h-9 px-3 bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <FileSpreadsheet size={13} />
+            <FileSpreadsheet size={14} />
             <span>Export SF7</span>
           </button>
 
@@ -742,49 +743,74 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
           <button
             onClick={() => saveSF7Records(personnelList)}
             disabled={saving}
-            className="px-4 py-1.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-md active:scale-95"
+            className="h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 dark:disabled:bg-slate-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
             {saving ? (
-              <Loader2 size={13} className="animate-spin" />
+              <Loader2 size={14} className="animate-spin" />
             ) : (
-              <Save size={13} />
+              <Save size={14} />
             )}
             <span>Save to Cloud</span>
           </button>
         </div>
       </div>
 
-      {/* Sheet Metadata Header Area: Standard DepEd layout */}
-      <div className="bg-white border border-slate-200/80 rounded-2xl p-6 mb-6 shadow-sm">
-        <div className="flex flex-col md:flex-row items-center justify-between border-b border-slate-100 pb-4 mb-4 gap-4">
-          <div className="flex items-center gap-3">
-            <div className="w-12 h-12 bg-slate-50 border border-slate-200 rounded-xl flex items-center justify-center font-bold text-slate-400">
-              LOGO
+      {/* Section/Staff Summary Statistics Strip */}
+      {personnelList.length > 0 && (
+        <div className="rounded-xl border border-slate-200/90 bg-white overflow-hidden grid grid-cols-2 lg:grid-cols-4 divide-y lg:divide-y-0 lg:divide-x divide-slate-200/90 dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800 print:hidden">
+          <div className="p-4">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Staff</div>
+            <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-1 flex items-baseline gap-2 tabular-nums">
+              <span>{statistics.total}</span>
+              <span className="text-xs text-slate-500 dark:text-slate-400 font-normal">({statistics.male}M / {statistics.female}F)</span>
             </div>
-            <div>
-              <h2 className="text-xs font-black text-slate-400 uppercase tracking-widest leading-none">
-                Department of Education
-              </h2>
-              <h3 className="text-sm font-bold text-slate-800 mt-1">
-                {school?.name || "DepEd Public School"}
-              </h3>
-              <p className="text-[10px] text-slate-400 font-mono uppercase tracking-wider mt-0.5">
-                School ID: {school?.schoolId || schoolId} • School Year: {activeSchoolYear}
-              </p>
-            </div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Registered DepEd educators</p>
           </div>
-          <div className="grid grid-cols-3 gap-x-6 gap-y-1 text-[11px] text-slate-500 font-medium border-l border-slate-100 pl-6">
-            <div><span className="text-slate-400 font-bold uppercase text-[9px] tracking-wider">Region:</span> <span className="font-bold text-slate-800">{school?.region || "Region VIII"}</span></div>
-            <div><span className="text-slate-400 font-bold uppercase text-[9px] tracking-wider">Division:</span> <span className="font-bold text-slate-800">{school?.division || "Leyte"}</span></div>
-            <div><span className="text-slate-400 font-bold uppercase text-[9px] tracking-wider">District:</span> <span className="font-bold text-slate-800">{school?.district || "Inopacan"}</span></div>
-            <div><span className="text-slate-400 font-bold uppercase text-[9px] tracking-wider">Head of School:</span> <span className="font-bold text-slate-800">{school?.headOfSchool || "N/A"}</span></div>
-            <div><span className="text-slate-400 font-bold uppercase text-[9px] tracking-wider">Staff Count:</span> <span className="font-bold text-slate-800">{statistics.total}</span></div>
-            <div><span className="text-slate-400 font-bold uppercase text-[9px] tracking-wider">Avg Teach Load:</span> <span className="font-bold text-indigo-600">{statistics.averageMinutes}m / wk</span></div>
+
+          <div className="p-4">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Weekly Teaching Minutes</div>
+            <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">{statistics.totalMinutes}m</div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Active classroom instruction load</p>
+          </div>
+
+          <div className="p-4">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Ancillary Load</div>
+            <div className="text-2xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">{statistics.totalAncillaryMinutes}m</div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Advisership &amp; coordinating roles</p>
+          </div>
+
+          <div className="p-4">
+            <div className="text-xs font-medium text-slate-500 dark:text-slate-400">Average Teacher Load</div>
+            <div className="text-2xl font-semibold text-indigo-600 dark:text-indigo-400 mt-1 tabular-nums">{statistics.averageMinutes}m / wk</div>
+            <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Recommended: 300m–360m</p>
+          </div>
+        </div>
+      )}
+
+      {/* Sheet Metadata Header Area */}
+      <div className="bg-white border border-slate-200/90 rounded-xl p-5 dark:bg-slate-900 dark:border-slate-800">
+        <div className="flex flex-col md:flex-row md:items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-4 mb-4 gap-4">
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Department of Education</p>
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white mt-0.5 truncate">
+              {school?.name || "DepEd Public School"}
+            </h3>
+            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+              School ID: {school?.schoolId || schoolId} · School Year: {activeSchoolYear}
+            </p>
+          </div>
+          <div className="grid grid-cols-2 sm:grid-cols-3 gap-x-6 gap-y-1.5 text-xs text-slate-500 dark:text-slate-400">
+            <div>Region: <span className="font-semibold text-slate-800 dark:text-slate-200">{school?.region || "Region VIII"}</span></div>
+            <div>Division: <span className="font-semibold text-slate-800 dark:text-slate-200">{school?.division || "Leyte"}</span></div>
+            <div>District: <span className="font-semibold text-slate-800 dark:text-slate-200">{school?.district || "Inopacan"}</span></div>
+            <div>Head of School: <span className="font-semibold text-slate-800 dark:text-slate-200">{school?.headOfSchool || "N/A"}</span></div>
+            <div>Staff: <span className="font-semibold text-slate-800 dark:text-slate-200 tabular-nums">{statistics.total}</span></div>
+            <div>Avg Load: <span className="font-semibold text-indigo-600 dark:text-indigo-400 tabular-nums">{statistics.averageMinutes}m / wk</span></div>
           </div>
         </div>
 
         {/* Dynamic Filters and Search: Hidden in Print */}
-        <div className="flex flex-col md:flex-row items-center justify-between gap-3 print:hidden">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-3 print:hidden">
           <div className="relative w-full md:w-80">
             <Search className="absolute left-3 top-2.5 w-4 h-4 text-slate-400" />
             <input
@@ -792,20 +818,19 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
               placeholder="Search personnel, designation, major..."
               value={searchQuery}
               onChange={e => setSearchQuery(e.target.value)}
-              className="w-full bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white text-xs font-medium px-9 py-2 rounded-xl outline-none transition-all placeholder:text-slate-400"
+              className="w-full h-9 bg-slate-50 border border-slate-200 focus:border-indigo-500 focus:bg-white text-xs font-medium pl-9 pr-3 rounded-lg outline-none transition-colors placeholder:text-slate-400 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100 dark:focus:bg-slate-900"
             />
           </div>
 
-          <div className="flex items-center gap-1">
-            <span className="text-xs text-slate-400 font-bold uppercase mr-2">Filter Sex:</span>
+          <div className="inline-flex items-center bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5 self-start md:self-auto">
             {["All", "Male", "Female"].map((sex) => (
               <button
                 key={sex}
                 onClick={() => setSelectedSexFilter(sex as any)}
-                className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wider rounded-lg border transition-all ${
+                className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${
                   selectedSexFilter === sex 
-                    ? "bg-slate-900 border-slate-900 text-white" 
-                    : "bg-white border-slate-200 text-slate-500 hover:border-slate-300"
+                    ? "bg-white text-indigo-700 border border-slate-200 dark:bg-slate-900 dark:text-indigo-300 dark:border-slate-700" 
+                    : "text-slate-600 hover:text-slate-900 border border-transparent dark:text-slate-400 dark:hover:text-slate-200"
                 }`}
               >
                 {sex}
@@ -817,98 +842,98 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
 
       {/* SF7 Content Table */}
       {filteredPersonnel.length === 0 ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center shadow-sm">
-          <div className="w-16 h-16 bg-slate-50 border border-slate-200/50 rounded-2xl flex items-center justify-center text-slate-400 mx-auto mb-4">
-            <FileText size={24} />
+        <div className="bg-white border border-dashed border-slate-300 rounded-xl p-12 text-center dark:bg-slate-900 dark:border-slate-700">
+          <div className="w-12 h-12 bg-slate-100 border border-slate-200 rounded-lg flex items-center justify-center text-slate-400 mx-auto mb-3 dark:bg-slate-800 dark:border-slate-700">
+            <FileText size={20} />
           </div>
-          <h3 className="text-sm font-bold text-slate-800">No Personnel Records</h3>
-          <p className="text-xs text-slate-400 mt-1 max-w-sm mx-auto">
-            Get started by uploading your **Teacher's Program** schedule spreadsheet, downloading our template, or manually clicking "Add Personnel".
+          <h3 className="text-sm font-semibold text-slate-900 dark:text-white">No personnel records</h3>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-sm mx-auto leading-relaxed">
+            Get started by uploading your Teacher&apos;s Program schedule spreadsheet, downloading our template, or manually clicking Add Personnel.
           </p>
-          <div className="flex items-center justify-center gap-3 mt-6">
+          <div className="flex items-center justify-center gap-2 mt-5">
             <button
               onClick={downloadTeacherProgramTemplate}
-              className="px-3 py-1.5 bg-white border border-slate-200 text-slate-600 hover:border-slate-300 text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all"
+              className="h-9 px-3.5 bg-white border border-slate-200 text-slate-700 hover:bg-slate-50 text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              <Download size={13} />
+              <Download size={14} />
               <span>Get CSV Template</span>
             </button>
             <button
               onClick={() => fileInputRef.current?.click()}
-              className="px-3 py-1.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl flex items-center gap-1.5 transition-all shadow-sm"
+              className="h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg flex items-center gap-1.5 transition-colors cursor-pointer"
             >
-              <Upload size={13} />
+              <Upload size={14} />
               <span>Upload Program</span>
             </button>
           </div>
         </div>
       ) : (
-        <div className="bg-white border border-slate-200/80 rounded-2xl overflow-hidden shadow-sm">
+        <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden dark:bg-slate-900 dark:border-slate-800">
           <div className="overflow-x-auto">
             <table className="w-full text-left border-collapse">
               <thead>
-                <tr className="bg-slate-50/70 border-b border-slate-200/50 text-[10px] font-black uppercase text-slate-400 tracking-wider">
-                  <th className="p-4 w-[200px]">Name of School Personnel</th>
-                  <th className="p-4 w-[60px] text-center">Sex</th>
-                  <th className="p-4 w-[90px] text-center">Fund Source</th>
-                  <th className="p-4 w-[140px]">Designation / Position</th>
-                  <th className="p-4 w-[160px]">Educational Qualification</th>
-                  <th className="p-4">Daily Teaching Program / Schedule</th>
-                  <th className="p-4 w-[100px] text-center">Teach Mins/Wk</th>
-                  <th className="p-4 w-[140px]">Ancillary / Other Load</th>
-                  <th className="p-4 w-[90px] text-center">Anc Mins/Wk</th>
-                  <th className="p-4 w-[120px] print:hidden">Actions</th>
+                <tr className="bg-slate-50 border-b border-slate-200/90 text-[11px] font-semibold text-slate-500 dark:bg-slate-950/60 dark:border-slate-800 dark:text-slate-400">
+                  <th className="px-4 py-3 w-[200px]">Name of School Personnel</th>
+                  <th className="px-4 py-3 w-[64px] text-center">Sex</th>
+                  <th className="px-4 py-3 w-[90px] text-center">Fund Source</th>
+                  <th className="px-4 py-3 w-[140px]">Designation / Position</th>
+                  <th className="px-4 py-3 w-[160px]">Educational Qualification</th>
+                  <th className="px-4 py-3">Daily Teaching Program / Schedule</th>
+                  <th className="px-4 py-3 w-[100px] text-center">Teach Mins/Wk</th>
+                  <th className="px-4 py-3 w-[140px]">Ancillary / Other Load</th>
+                  <th className="px-4 py-3 w-[90px] text-center">Anc Mins/Wk</th>
+                  <th className="px-4 py-3 w-[96px] text-right print:hidden">Actions</th>
                 </tr>
               </thead>
-              <tbody className="divide-y divide-slate-100 text-xs font-semibold text-slate-700">
-                {filteredPersonnel.map((p) => {
+              <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs text-slate-700 dark:text-slate-300">
+                {filteredPersonnel.map((p, pIdx) => {
                   const totalTeachingMinutes = p.teachingLoads.reduce((sum, l) => sum + (l.minutesPerWeek || 0), 0);
                   
                   return (
-                    <tr key={p.id} className="hover:bg-slate-50/40 transition-colors group">
-                      <td className="p-4 font-bold text-slate-900">
+                    <tr key={`sf7-person-${p.id}-${pIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
+                      <td className="px-4 py-3.5 font-semibold text-slate-900 dark:text-white align-top">
                         <div>{p.name}</div>
                         {p.remarks && (
-                          <span className="text-[10px] font-medium text-slate-400 block mt-0.5">
-                            Remarks: {p.remarks}
+                          <span className="text-[11px] font-normal text-slate-500 dark:text-slate-400 block mt-0.5">
+                            {p.remarks}
                           </span>
                         )}
                       </td>
-                      <td className="p-4 text-center">
-                        <span className={`px-2 py-0.5 rounded-full text-[9px] font-bold ${
-                          p.sex === 'Male' ? 'bg-blue-50 text-blue-600 border border-blue-100' : 'bg-pink-50 text-pink-600 border border-pink-100'
+                      <td className="px-4 py-3.5 text-center align-top">
+                        <span className={`text-xs font-semibold ${
+                          p.sex === 'Male' ? 'text-blue-600 dark:text-blue-400' : 'text-rose-600 dark:text-rose-400'
                         }`}>
-                          {p.sex}
+                          {p.sex === 'Male' ? 'M' : p.sex === 'Female' ? 'F' : p.sex}
                         </span>
                       </td>
-                      <td className="p-4 text-center text-[11px] font-bold text-slate-500">
+                      <td className="px-4 py-3.5 text-center text-xs text-slate-600 dark:text-slate-400 align-top">
                         {p.fundSource}
                       </td>
-                      <td className="p-4 text-[11px] font-bold text-slate-800">
+                      <td className="px-4 py-3.5 text-xs font-medium text-slate-800 dark:text-slate-200 align-top">
                         {p.position}
                       </td>
-                      <td className="p-4">
-                        <div className="font-bold text-slate-800 leading-tight">{p.educationalQualification || "N/A"}</div>
+                      <td className="px-4 py-3.5 align-top">
+                        <div className="font-medium text-slate-800 dark:text-slate-200 leading-tight">{p.educationalQualification || "N/A"}</div>
                         {p.major && (
-                          <div className="text-[10px] text-slate-400 font-medium mt-0.5">
-                            Maj: {p.major} {p.minor && `• Min: ${p.minor}`}
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
+                            Maj: {p.major} {p.minor && `· Min: ${p.minor}`}
                           </div>
                         )}
                       </td>
-                      <td className="p-4">
+                      <td className="px-4 py-3.5 align-top">
                         {p.teachingLoads.length === 0 ? (
-                          <span className="text-slate-400 italic text-[11px]">No active teaching assignments</span>
+                          <span className="text-slate-400 dark:text-slate-500 italic text-xs">No active teaching assignments</span>
                         ) : (
                           <div className="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto pr-1">
-                            {p.teachingLoads.map((l) => (
-                              <div key={l.id} className="flex items-center justify-between bg-slate-50 border border-slate-100 rounded-lg p-1.5 text-[11px]">
-                                <div className="flex flex-col">
-                                  <span className="font-bold text-slate-800">{l.subject}</span>
-                                  <span className="text-slate-400 text-[10px] font-medium mt-0.5">
-                                    {l.gradeSection} • {l.days} ({l.timeSchedule})
+                            {p.teachingLoads.map((l, lIdx) => (
+                              <div key={`sf7-load-${p.id}-${l.id}-${lIdx}`} className="flex items-center justify-between gap-2 bg-slate-50 dark:bg-slate-800/70 border border-slate-200/70 dark:border-slate-700 rounded-md px-2.5 py-1.5 text-[11px]">
+                                <div className="flex flex-col min-w-0">
+                                  <span className="font-semibold text-slate-800 dark:text-slate-100 truncate">{l.subject}</span>
+                                  <span className="text-slate-500 dark:text-slate-400 text-[10px] mt-0.5 tabular-nums">
+                                    {l.gradeSection} · {l.days} ({l.timeSchedule})
                                   </span>
                                 </div>
-                                <span className="bg-indigo-50/80 text-indigo-700 px-1.5 py-0.5 rounded font-mono font-bold text-[9px]">
+                                <span className="text-indigo-700 dark:text-indigo-300 font-semibold text-[11px] tabular-nums shrink-0">
                                   {l.minutesPerWeek}m
                                 </span>
                               </div>
@@ -916,32 +941,32 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
                           </div>
                         )}
                       </td>
-                      <td className="p-4 text-center font-mono font-bold text-slate-800">
+                      <td className="px-4 py-3.5 text-center font-semibold text-slate-900 dark:text-white tabular-nums align-top">
                         {totalTeachingMinutes}
                       </td>
-                      <td className="p-4 text-slate-650 font-bold text-[11px]">
+                      <td className="px-4 py-3.5 text-slate-600 dark:text-slate-300 text-xs align-top">
                         {p.ancillaryAssignment || (
-                          <span className="text-slate-350 italic">None</span>
+                          <span className="text-slate-400 dark:text-slate-500 italic">None</span>
                         )}
                       </td>
-                      <td className="p-4 text-center font-mono font-bold text-slate-650">
+                      <td className="px-4 py-3.5 text-center font-medium text-slate-700 dark:text-slate-300 tabular-nums align-top">
                         {p.ancillaryMinutesPerWeek || 0}
                       </td>
-                      <td className="p-4 print:hidden">
-                        <div className="flex items-center gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
+                      <td className="px-4 py-3.5 text-right align-top print:hidden">
+                        <div className="inline-flex items-center gap-1">
                           <button
                             onClick={() => openPersonnelModal(p)}
-                            className="p-1.5 bg-slate-100 hover:bg-indigo-50 hover:text-indigo-600 rounded-lg transition-colors"
+                            className="p-1.5 text-slate-500 hover:bg-indigo-50 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-400 rounded-lg transition-colors cursor-pointer"
                             title="Edit staff load assignment"
                           >
-                            <Edit3 size={13} />
+                            <Edit3 size={14} />
                           </button>
                           <button
                             onClick={() => handleDeletePersonnel(p.id, p.name)}
-                            className="p-1.5 bg-slate-100 hover:bg-rose-50 hover:text-rose-600 rounded-lg transition-colors"
+                            className="p-1.5 text-slate-500 hover:bg-rose-50 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/60 dark:hover:text-rose-400 rounded-lg transition-colors cursor-pointer"
                             title="Remove staff record"
                           >
-                            <Trash2 size={13} />
+                            <Trash2 size={14} />
                           </button>
                         </div>
                       </td>
@@ -954,69 +979,37 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
         </div>
       )}
 
-      {/* Section/Staff Summary Statistics Panels */}
-      {personnelList.length > 0 && (
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mt-6">
-          <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-sm">
-            <div className="text-slate-400 uppercase text-[9px] font-black tracking-widest">Total Staff</div>
-            <div className="text-2xl font-black text-slate-800 mt-1 flex items-baseline gap-2">
-              <span>{statistics.total}</span>
-              <span className="text-xs text-slate-400 font-medium">({statistics.male}M / {statistics.female}F)</span>
-            </div>
-            <p className="text-[10px] text-slate-400 mt-1 font-semibold">Registered DepEd educators</p>
-          </div>
-
-          <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-sm">
-            <div className="text-slate-400 uppercase text-[9px] font-black tracking-widest">Total Weekly Teaching Minutes</div>
-            <div className="text-2xl font-black text-slate-800 mt-1">{statistics.totalMinutes}m</div>
-            <p className="text-[10px] text-slate-400 mt-1 font-semibold">Active classroom instruction load</p>
-          </div>
-
-          <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-sm">
-            <div className="text-slate-400 uppercase text-[9px] font-black tracking-widest">Total Ancillary Load</div>
-            <div className="text-2xl font-black text-slate-800 mt-1">{statistics.totalAncillaryMinutes}m</div>
-            <p className="text-[10px] text-slate-400 mt-1 font-semibold">Advisership & coordinating roles</p>
-          </div>
-
-          <div className="bg-white border border-slate-200 p-4 rounded-2xl shadow-sm animate-pulse-slow">
-            <div className="text-slate-400 uppercase text-[9px] font-black tracking-widest">Average Teacher Load</div>
-            <div className="text-2xl font-black text-indigo-600 mt-1">{statistics.averageMinutes}m / wk</div>
-            <p className="text-[10px] text-indigo-400 mt-1 font-semibold">Recommended load: 300m - 360m</p>
-          </div>
-        </div>
-      )}
-
       {/* Column Mapping Modal for uploaded spreadsheet */}
       <AnimatePresence>
         {showMappingModal && (
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
+              initial={{ scale: 0.96, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-2xl overflow-hidden"
+              exit={{ scale: 0.96, opacity: 0 }}
+              className="bg-white rounded-xl border border-slate-200/90 w-full max-w-2xl overflow-hidden dark:bg-slate-900 dark:border-slate-800"
             >
-              <div className="bg-slate-50 border-b border-slate-100 px-6 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <Columns size={18} className="text-indigo-600" />
-                  <h3 className="font-black text-slate-800 text-sm uppercase tracking-wider">
-                    Map Teacher's Program Columns
+              <div className="bg-white border-b border-slate-200/90 px-5 py-4 flex items-center justify-between dark:bg-slate-900 dark:border-slate-800">
+                <div className="flex items-center gap-2.5">
+                  <Columns size={17} className="text-indigo-600 dark:text-indigo-400" />
+                  <h3 className="font-semibold text-slate-900 dark:text-white text-sm">
+                    Map Teacher&apos;s Program Columns
                   </h3>
                 </div>
-                <span className="text-[10px] bg-indigo-100 text-indigo-700 font-bold px-2.5 py-1 rounded-full uppercase">
-                  {parsedRows.length} Rows Imported
+                <span className="text-xs text-slate-500 dark:text-slate-400 font-medium tabular-nums">
+                  {parsedRows.length} rows imported
                 </span>
               </div>
 
-              <div className="p-6 max-h-[480px] overflow-y-auto custom-scrollbar">
-                <div className="bg-amber-50 border border-amber-200/50 rounded-xl p-3.5 mb-5 flex gap-3 text-xs text-amber-800 font-medium">
-                  <Info size={16} className="shrink-0 mt-0.5 text-amber-600" />
+              <div className="p-5 max-h-[480px] overflow-y-auto custom-scrollbar">
+                <div className="bg-amber-50 border border-amber-200/80 rounded-lg p-3 mb-4 flex gap-2.5 text-xs text-amber-800 dark:bg-amber-950/30 dark:border-amber-900 dark:text-amber-300">
+                  <Info size={15} className="shrink-0 mt-0.5 text-amber-600 dark:text-amber-400" />
                   <div>
-                    <span className="font-bold">Column Mapping Required:</span> To successfully compile the official School Form 7, map the variables in your uploaded spreadsheet to the fields recognized by our system.
+                    <span className="font-semibold">Column mapping required:</span> Map the variables in your uploaded spreadsheet to the fields recognized by School Form 7.
                   </div>
                 </div>
 
-                <div className="grid grid-cols-2 gap-4">
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
                   {/* Mapping Fields */}
                   {[
                     { key: 'name', label: 'Teacher Name *', required: true },
@@ -1036,17 +1029,17 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
                     { key: 'remarks', label: 'Remarks / Notes' }
                   ].map((field) => (
                     <div key={field.key} className="flex flex-col gap-1">
-                      <label className="text-[10px] font-black uppercase text-slate-400 tracking-wider">
+                      <label className="text-xs font-medium text-slate-600 dark:text-slate-400">
                         {field.label}
                       </label>
                       <select
                         value={columnMapping[field.key] || ""}
                         onChange={(e) => setColumnMapping({ ...columnMapping, [field.key]: e.target.value })}
-                        className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none focus:bg-white focus:border-indigo-500"
+                        className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none focus:bg-white focus:border-indigo-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       >
                         <option value="">-- Do Not Import / Select Column --</option>
-                        {sheetHeaders.map((header) => (
-                          <option key={header} value={header}>{header}</option>
+                        {sheetHeaders.map((header, hIdx) => (
+                          <option key={`sf7-hdr-${hIdx}-${header}`} value={header}>{header}</option>
                         ))}
                       </select>
                     </div>
@@ -1054,16 +1047,16 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
                 </div>
               </div>
 
-              <div className="bg-slate-50 border-t border-slate-100 px-6 py-4 flex items-center justify-end gap-3">
+              <div className="bg-slate-50 border-t border-slate-200/90 px-5 py-3.5 flex items-center justify-end gap-2 dark:bg-slate-950/50 dark:border-slate-800">
                 <button
                   onClick={() => setShowMappingModal(false)}
-                  className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800 rounded-xl"
+                  className="h-9 px-3.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleImportParsedData}
-                  className="px-5 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold uppercase tracking-widest rounded-xl shadow-md transition-all flex items-center gap-2"
+                  className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <CheckCircle size={14} />
                   <span>Import Records</span>
@@ -1079,46 +1072,45 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
         {isModalOpen && editingPersonnel && (
           <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm flex items-center justify-center z-[200] p-4">
             <motion.div
-              initial={{ scale: 0.95, opacity: 0 }}
+              initial={{ scale: 0.96, opacity: 0 }}
               animate={{ scale: 1, opacity: 1 }}
-              exit={{ scale: 0.95, opacity: 0 }}
-              className="bg-white rounded-2xl border border-slate-200 shadow-2xl w-full max-w-3xl overflow-hidden"
+              exit={{ scale: 0.96, opacity: 0 }}
+              className="bg-white rounded-xl border border-slate-200/90 w-full max-w-3xl overflow-hidden dark:bg-slate-900 dark:border-slate-800"
             >
-              <div className="bg-slate-50 border-b border-slate-100 px-6 py-4 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <User size={18} className="text-indigo-600" />
-                  <h3 className="font-black text-slate-800 text-sm uppercase tracking-wider">
+              <div className="bg-white border-b border-slate-200/90 px-5 py-4 flex items-center justify-between dark:bg-slate-900 dark:border-slate-800">
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <User size={17} className="text-indigo-600 dark:text-indigo-400 shrink-0" />
+                  <h3 className="font-semibold text-slate-900 dark:text-white text-sm truncate">
                     {editingPersonnel.name ? `Edit Staff Assignment: ${editingPersonnel.name}` : "Add New School Staff / Personnel"}
                   </h3>
                 </div>
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-800 text-sm font-black uppercase tracking-wider p-2"
+                  className="text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 p-1.5 rounded-lg transition-colors cursor-pointer"
                 >
-                  ✕
+                  <X size={16} />
                 </button>
               </div>
 
-              <div className="p-6 max-h-[500px] overflow-y-auto custom-scrollbar">
-                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
-                  {/* Metadata Fields */}
+              <div className="p-5 max-h-[520px] overflow-y-auto custom-scrollbar">
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-3.5 mb-5">
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Full Name *</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Full Name *</label>
                     <input
                       type="text"
                       value={editingPersonnel.name}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, name: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none focus:bg-white focus:border-indigo-500"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none focus:bg-white focus:border-indigo-500 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. Maria Clara Santos"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Sex</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Sex</label>
                     <select
                       value={editingPersonnel.sex}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, sex: e.target.value as any })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none focus:bg-white"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none focus:bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                     >
                       <option value="Male">Male</option>
                       <option value="Female">Female</option>
@@ -1126,181 +1118,171 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Fund Source</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Fund Source</label>
                     <input
                       type="text"
                       value={editingPersonnel.fundSource}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, fundSource: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none focus:bg-white"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none focus:bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. National"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Designation / Position</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Designation / Position</label>
                     <input
                       type="text"
                       value={editingPersonnel.position}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, position: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none focus:bg-white"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none focus:bg-white dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. Teacher I / Master Teacher I"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Educational Qualification</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Educational Qualification</label>
                     <input
                       type="text"
                       value={editingPersonnel.educationalQualification}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, educationalQualification: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. BSEd"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Specialization Major</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Specialization Major</label>
                     <input
                       type="text"
                       value={editingPersonnel.major}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, major: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. English"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Specialization Minor</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Specialization Minor</label>
                     <input
                       type="text"
                       value={editingPersonnel.minor}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, minor: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. Biology"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Ancillary Assignment</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Ancillary Assignment</label>
                     <input
                       type="text"
                       value={editingPersonnel.ancillaryAssignment}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, ancillaryAssignment: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. LIS Coordinator"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Ancillary Mins/Wk</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Ancillary Mins / Wk</label>
                     <input
                       type="number"
                       value={editingPersonnel.ancillaryMinutesPerWeek}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, ancillaryMinutesPerWeek: Number(e.target.value) })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none tabular-nums dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                     />
                   </div>
 
                   <div className="flex flex-col gap-1 md:col-span-3">
-                    <label className="text-[9px] font-black uppercase text-slate-400 tracking-wider">Remarks</label>
+                    <label className="text-xs font-medium text-slate-600 dark:text-slate-400">Remarks</label>
                     <input
                       type="text"
                       value={editingPersonnel.remarks}
                       onChange={e => setEditingPersonnel({ ...editingPersonnel, remarks: e.target.value })}
-                      className="bg-slate-50 border border-slate-200 text-xs font-semibold p-2 rounded-lg outline-none"
+                      className="h-9 bg-slate-50 border border-slate-200 text-xs font-medium px-2.5 rounded-lg outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       placeholder="e.g. Active adviser of 7-Einstein"
                     />
                   </div>
                 </div>
 
                 {/* Sub teaching loads list */}
-                <div className="border-t border-slate-100 pt-5">
-                  <h4 className="text-[10px] font-black uppercase text-slate-400 tracking-wider mb-3 flex items-center gap-1">
-                    <BookOpen size={12} />
+                <div className="border-t border-slate-100 dark:border-slate-800 pt-4">
+                  <h4 className="text-xs font-semibold text-slate-700 dark:text-slate-300 mb-3 flex items-center gap-1.5">
+                    <BookOpen size={14} className="text-indigo-600 dark:text-indigo-400" />
                     <span>Teaching Program Loads ({editingPersonnel.teachingLoads.length})</span>
                   </h4>
 
                   {/* Add New Teaching Load Subform */}
-                  <div className="grid grid-cols-2 md:grid-cols-5 gap-2 bg-slate-50/50 border border-slate-200/50 p-3 rounded-xl mb-4">
-                    <div className="flex flex-col gap-1 col-span-2 md:col-span-1">
+                  <div className="grid grid-cols-2 md:grid-cols-5 gap-2 bg-slate-50 dark:bg-slate-950/50 border border-slate-200/80 dark:border-slate-800 p-3 rounded-lg mb-3">
+                    <input
+                      type="text"
+                      placeholder="Subject (e.g. Math 7)"
+                      value={newLoadSubject}
+                      onChange={e => setNewLoadSubject(e.target.value)}
+                      className="h-8 bg-white border border-slate-200 text-xs font-medium px-2 rounded-md outline-none col-span-2 md:col-span-1 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Section (e.g. 7-Einstein)"
+                      value={newLoadSection}
+                      onChange={e => setNewLoadSection(e.target.value)}
+                      className="h-8 bg-white border border-slate-200 text-xs font-medium px-2 rounded-md outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Sched (e.g. 08:00-09:00)"
+                      value={newLoadTime}
+                      onChange={e => setNewLoadTime(e.target.value)}
+                      className="h-8 bg-white border border-slate-200 text-xs font-medium px-2 rounded-md outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+                    />
+                    <input
+                      type="text"
+                      placeholder="Days (e.g. M-F)"
+                      value={newLoadDays}
+                      onChange={e => setNewLoadDays(e.target.value)}
+                      className="h-8 bg-white border border-slate-200 text-xs font-medium px-2 rounded-md outline-none dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
+                    />
+                    <div className="flex items-center gap-1.5">
                       <input
-                        type="text"
-                        placeholder="Subject (e.g. Math 7)"
-                        value={newLoadSubject}
-                        onChange={e => setNewLoadSubject(e.target.value)}
-                        className="bg-white border border-slate-200 text-xs font-semibold p-1.5 rounded-lg outline-none"
+                        type="number"
+                        placeholder="Mins"
+                        value={newLoadMinutes || ""}
+                        onChange={e => setNewLoadMinutes(Number(e.target.value))}
+                        className="h-8 bg-white border border-slate-200 text-xs font-medium px-2 rounded-md outline-none w-full tabular-nums dark:bg-slate-800 dark:border-slate-700 dark:text-slate-100"
                       />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <input
-                        type="text"
-                        placeholder="Section (e.g. 7-Einstein)"
-                        value={newLoadSection}
-                        onChange={e => setNewLoadSection(e.target.value)}
-                        className="bg-white border border-slate-200 text-xs font-semibold p-1.5 rounded-lg outline-none"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <input
-                        type="text"
-                        placeholder="Sched (e.g. 08:00-09:00)"
-                        value={newLoadTime}
-                        onChange={e => setNewLoadTime(e.target.value)}
-                        className="bg-white border border-slate-200 text-xs font-semibold p-1.5 rounded-lg outline-none"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1">
-                      <input
-                        type="text"
-                        placeholder="Days (e.g. M-F)"
-                        value={newLoadDays}
-                        onChange={e => setNewLoadDays(e.target.value)}
-                        className="bg-white border border-slate-200 text-xs font-semibold p-1.5 rounded-lg outline-none"
-                      />
-                    </div>
-                    <div className="flex flex-col gap-1 flex-row flex-wrap">
-                      <div className="flex items-center gap-1.5">
-                        <input
-                          type="number"
-                          placeholder="Mins"
-                          value={newLoadMinutes || ""}
-                          onChange={e => setNewLoadMinutes(Number(e.target.value))}
-                          className="bg-white border border-slate-200 text-xs font-semibold p-1.5 rounded-lg outline-none w-20"
-                        />
-                        <button
-                          type="button"
-                          onClick={handleAddTeachingLoad}
-                          className="bg-slate-900 hover:bg-slate-800 text-white px-3 py-1.5 rounded-lg text-xs font-bold shrink-0 transition-colors"
-                        >
-                          Add
-                        </button>
-                      </div>
+                      <button
+                        type="button"
+                        onClick={handleAddTeachingLoad}
+                        className="h-8 bg-indigo-600 hover:bg-indigo-700 text-white px-3 rounded-md text-xs font-semibold shrink-0 transition-colors cursor-pointer"
+                      >
+                        Add
+                      </button>
                     </div>
                   </div>
 
                   {/* Active Loads list */}
                   {editingPersonnel.teachingLoads.length === 0 ? (
-                    <div className="text-center text-xs text-slate-400 italic py-4">
-                      No teaching program loads mapped to this educator. Use the quick fields above to assign grade-level courses.
+                    <div className="text-center text-xs text-slate-400 dark:text-slate-500 italic py-4">
+                      No teaching program loads mapped to this educator yet.
                     </div>
                   ) : (
-                    <div className="flex flex-col gap-1.5 max-h-[160px] overflow-y-auto pr-1">
-                      {editingPersonnel.teachingLoads.map((load) => (
-                        <div key={load.id} className="flex items-center justify-between bg-white border border-slate-100 rounded-xl p-2.5 shadow-xs">
-                          <div>
-                            <span className="font-bold text-slate-800">{load.subject}</span>
-                            <span className="text-[10px] font-medium text-slate-400 block mt-0.5">
-                              Class: {load.gradeSection} • Days: {load.days} • Time: {load.timeSchedule}
+                    <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/80 dark:border-slate-800 rounded-lg max-h-[160px] overflow-y-auto">
+                      {editingPersonnel.teachingLoads.map((load, lIdx) => (
+                        <div key={`sf7-edit-load-${load.id}-${lIdx}`} className="flex items-center justify-between bg-white dark:bg-slate-900 px-3 py-2">
+                          <div className="min-w-0">
+                            <span className="text-xs font-semibold text-slate-900 dark:text-white">{load.subject}</span>
+                            <span className="text-[11px] text-slate-500 dark:text-slate-400 block mt-0.5 tabular-nums">
+                              Class: {load.gradeSection} · Days: {load.days} · Time: {load.timeSchedule}
                             </span>
                           </div>
-                          <div className="flex items-center gap-3">
-                            <span className="bg-indigo-50 text-indigo-700 px-2 py-0.5 rounded-md font-mono font-bold text-[10px]">
-                              {load.minutesPerWeek} mins / wk
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-indigo-700 dark:text-indigo-300 font-semibold text-xs tabular-nums">
+                              {load.minutesPerWeek} mins/wk
                             </span>
                             <button
                               type="button"
                               onClick={() => handleDeleteTeachingLoad(load.id)}
-                              className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-colors"
+                              className="p-1 hover:bg-rose-50 dark:hover:bg-rose-950/60 text-slate-400 hover:text-rose-600 rounded-md transition-colors cursor-pointer"
                             >
                               <Trash2 size={13} />
                             </button>
@@ -1312,16 +1294,16 @@ export const SF7ReportView: React.FC<SF7ReportViewProps> = ({ schoolId, activeSc
                 </div>
               </div>
 
-              <div className="bg-slate-50 border-t border-slate-100 px-6 py-4 flex items-center justify-end gap-3">
+              <div className="bg-slate-50 border-t border-slate-200/90 px-5 py-3.5 flex items-center justify-end gap-2 dark:bg-slate-950/50 dark:border-slate-800">
                 <button
                   onClick={() => setIsModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold uppercase tracking-wider text-slate-500 hover:text-slate-800 rounded-xl"
+                  className="h-9 px-3.5 text-xs font-semibold text-slate-700 bg-white border border-slate-200 hover:bg-slate-50 rounded-lg cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
                 >
                   Close
                 </button>
                 <button
                   onClick={handleSaveModalPersonnel}
-                  className="px-5 py-2.5 bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold uppercase tracking-widest rounded-xl shadow-md transition-all flex items-center gap-2"
+                  className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg transition-colors flex items-center gap-1.5 cursor-pointer"
                 >
                   <Save size={14} />
                   <span>Save Record</span>

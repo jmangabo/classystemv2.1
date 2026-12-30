@@ -2513,53 +2513,53 @@ function TestAnalysisView({
   return (
     <>
       {showSubjectConfirmation && selectedAnalysisSubject && (
-        <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/60 backdrop-blur-sm p-4">
-          <div className="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-2xl overflow-hidden">
-            <div className="px-6 py-5 border-b border-slate-100 dark:border-slate-800 flex items-start gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                <CheckCircle size={24} />
+        <div className="fixed inset-0 z-[500] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+          <div className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-start gap-3 border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/40 dark:text-emerald-400">
+                <CheckCircle size={20} />
               </div>
               <div className="min-w-0">
-                <h3 className="text-base font-black text-slate-900 dark:text-white">Subject Matched</h3>
-                <p className="text-xs text-slate-500 mt-1">Please confirm before starting the Test Analysis.</p>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Subject Matched</h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Please confirm before starting the Test Analysis.</p>
               </div>
             </div>
 
-            <div className="p-6 space-y-4">
-              <div className="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 p-4 space-y-3">
-                <div>
-                  <p className="text-[9px] uppercase tracking-widest font-black text-slate-400">Selected Assigned Subject</p>
-                  <p className="text-sm font-black text-indigo-600 mt-1">{selectedAnalysisSubject.name}</p>
+            <div className="space-y-4 p-6">
+              <div className="divide-y divide-slate-200/80 rounded-xl border border-slate-200/90 bg-slate-50/70 dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-800/40">
+                <div className="px-4 py-3">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Selected Assigned Subject</p>
+                  <p className="mt-0.5 text-sm font-semibold text-indigo-600 dark:text-indigo-400">{selectedAnalysisSubject.name}</p>
                 </div>
-                <div>
-                  <p className="text-[9px] uppercase tracking-widest font-black text-slate-400">Uploaded File</p>
-                  <p className="text-sm font-bold text-slate-700 dark:text-slate-200 mt-1 break-all">{pendingFileName}</p>
+                <div className="px-4 py-3">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Uploaded File</p>
+                  <p className="mt-0.5 break-all text-xs font-medium text-slate-800 dark:text-slate-200">{pendingFileName}</p>
                 </div>
-                <div>
-                  <p className="text-[9px] uppercase tracking-widest font-black text-slate-400">Detected Subject</p>
-                  <p className="text-sm font-black text-emerald-600 mt-1">{pendingFileSubject || selectedAnalysisSubject.name}</p>
+                <div className="px-4 py-3">
+                  <p className="text-[11px] font-medium text-slate-500 dark:text-slate-400">Detected Subject</p>
+                  <p className="mt-0.5 text-sm font-semibold text-emerald-600 dark:text-emerald-400">{pendingFileSubject || selectedAnalysisSubject.name}</p>
                 </div>
               </div>
 
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
                 The Item Analysis is not stored in the database. The uploaded file matches the selected subject. Do you want to proceed with the Test Analysis?
               </p>
             </div>
 
-            <div className="px-6 py-4 bg-slate-50 dark:bg-slate-800/60 border-t border-slate-100 dark:border-slate-800 flex justify-end gap-2">
+            <div className="flex justify-end gap-2 border-t border-slate-200/80 bg-slate-50/60 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/30">
               <button
                 type="button"
                 onClick={cancelUploadedSubject}
-                className="px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-600 text-xs font-black hover:bg-slate-100"
+                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={confirmUploadedSubject}
-                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black hover:bg-emerald-700 shadow-md"
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
               >
-                <CheckCircle size={15} />
+                <CheckCircle size={14} />
                 Proceed to Analysis
               </button>
             </div>
@@ -2567,477 +2567,519 @@ function TestAnalysisView({
         </div>
       )}
 
-      <div className="min-h-full bg-slate-50 dark:bg-slate-950 p-4 md:p-8">
-      <div className="max-w-[1500px] mx-auto space-y-6">
-        <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <div>
-              <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Table of Specification</h3>
-              <p className="text-[10px] text-slate-500 mt-1">
-                Complete the TOS and assign the actual item numbers under the appropriate Bloom's Taxonomy columns before uploading the test result file. Example: Remembering = 1, 3; Applying = 4-6.
-              </p>
-            </div>
-            <div className="flex items-center gap-2">
-              <span className="px-3 py-1.5 rounded-lg bg-indigo-50 text-indigo-700 text-[10px] font-black">
-                {tosRows.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0)} item(s)
-              </span>
-              <button
-                type="button"
-                onClick={() => setShowTOSEditor(prev => !prev)}
-                className="px-3 py-1.5 rounded-lg border border-slate-200 text-[10px] font-black text-slate-600 hover:bg-slate-50"
-              >
-                {showTOSEditor ? "Collapse" : "Edit TOS"}
-              </button>
-            </div>
-          </div>
-
-          {showTOSEditor && (
-            <div className="p-5">
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[850px] text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase tracking-wider text-slate-500">
-                      <th className="px-3 py-3 text-left">Learning Competency / Topic</th>
-                      <th className="px-3 py-3 text-center w-24">No. of Items</th>
-                      {BLOOM_COLUMNS.map(key => (
-                        <th key={key} className="px-2 py-3 text-center min-w-[28px]">{BLOOM_LABELS[key]}</th>
-                      ))}
-                      <th className="px-3 py-3 text-center w-20">Weight</th>
-                      <th className="px-3 py-3 text-center w-16">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {tosRows.map((row, index) => {
-                      const totalTOSItems = tosRows.reduce((sum, r) => sum + (Number(r.itemCount) || 0), 0);
-                      const weight = totalTOSItems > 0 ? ((Number(row.itemCount) || 0) / totalTOSItems) * 100 : 0;
-                      return (
-                        <tr key={row.id} className="border-t border-slate-100 dark:border-slate-800">
-                          <td className="px-3 py-2">
-                            <input
-                              value={row.competency}
-                              onChange={e => updateTOSRow(row.id, "competency", e.target.value)}
-                              placeholder={`Competency / Topic ${index + 1}`}
-                              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
-                          </td>
-                          <td className="px-3 py-2">
-                            <input
-                              type="number"
-                              min="1"
-                              value={row.itemCount || ""}
-                              onChange={e => updateTOSRow(row.id, "itemCount", e.target.value)}
-                              placeholder="10"
-                              className="w-full px-3 py-2 rounded-lg border border-slate-200 bg-white text-xs font-bold text-center outline-none focus:ring-2 focus:ring-indigo-500"
-                            />
-                          </td>
-                          {BLOOM_COLUMNS.map(key => (
-                            <td key={key} className="px-1.5 py-2">
-                              <input
-                                value={row[key]}
-                                onChange={e => updateTOSRow(row.id, key, e.target.value)}
-                                placeholder="e.g. 1, 3-5"
-                                className="w-full min-w-[72px] px-2 py-2 rounded-lg border border-slate-200 bg-white text-[10px] font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
-                              />
-                            </td>
-                          ))}
-                          <td className="px-3 py-2 text-center font-black text-indigo-600">
-                            {weight.toFixed(1)}%
-                          </td>
-                          <td className="px-3 py-2 text-center">
-                            <button
-                              type="button"
-                              onClick={() => removeTOSRow(row.id)}
-                              disabled={tosRows.length === 1}
-                              className="px-2 py-1.5 rounded-lg text-[10px] font-black text-rose-600 hover:bg-rose-50 disabled:opacity-30"
-                              title="Remove row"
-                            >
-                              Remove
-                            </button>
-                          </td>
-                        </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
-              </div>
-
-              <div className="mt-4 flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                <button
-                  type="button"
-                  onClick={addTOSRow}
-                  className="inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-indigo-200 bg-indigo-50 text-indigo-700 text-xs font-black hover:bg-indigo-100"
-                >
-                  + Add TOS Row
-                </button>
-                <div className="text-[10px] font-bold text-slate-500">
-                  Total items: <span className="font-black text-slate-800">{tosRows.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0)}</span>
-                  {" "}• Placement must cover every uploaded Q-item exactly once.
+      <div className="min-h-full bg-slate-50 px-5 py-6 text-slate-800 dark:bg-slate-950 dark:text-slate-100 sm:px-8 lg:px-10 lg:py-8">
+        <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-5">
+          {/* Unified Header, Actions & Subject Context Bar */}
+          <div className="rounded-xl border border-slate-200/90 bg-white px-5 py-5 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+            <div className="flex flex-col gap-4 xl:flex-row xl:items-center xl:justify-between">
+              <div className="flex min-w-0 items-start gap-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                  <BarChart2 size={20} />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+                    Assessment Analytics · Display Only
+                  </p>
+                  <h2 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white">
+                    Test Analysis
+                  </h2>
+                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    MPS, Mean, Standard Deviation, competency mastery, and item analysis — results are computed live and not stored in the database.
+                  </p>
                 </div>
               </div>
-            </div>
-          )}
-        </div>
 
-        <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-          <div>
-            <div className="flex items-center gap-3">
-              <div className="w-11 h-11 rounded-2xl bg-indigo-600 text-white flex items-center justify-center shadow-lg">
-                <BarChart2 size={22} />
-              </div>
-              <div>
-                <h2 className="text-xl md:text-2xl font-black text-slate-900 dark:text-white tracking-tight">
-                  Test Analysis
-                </h2>
-                <p className="text-xs text-slate-500 font-medium mt-0.5">
-                  "MPS, Mean, Standard Deviation and Item Analysis. Display Only the Result of the Test—Not Stored in the Database"
-                </p>
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                {analysis && (
+                  <>
+                    <button
+                      type="button"
+                      onClick={exportItemAnalysisPDF}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-rose-700 transition-colors hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                      title="Print Item Analysis as landscape PDF"
+                    >
+                      <Printer size={14} />
+                      Print PDF
+                    </button>
+                    <button
+                      type="button"
+                      onClick={exportAnalysis}
+                      className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-50 dark:border-slate-700 dark:bg-slate-900 dark:text-emerald-400 dark:hover:bg-emerald-950/30"
+                    >
+                      <Download size={14} />
+                      Export Analysis
+                    </button>
+                  </>
+                )}
+
+                <button
+                  type="button"
+                  onClick={downloadAnalysisJSON}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  title="Save all Item Analysis data as JSON"
+                >
+                  <Save size={14} />
+                  Save JSON
+                </button>
+
+                <label
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  title="Restore a previously saved Item Analysis JSON dataset"
+                >
+                  <Folder size={14} />
+                  Load JSON
+                  <input type="file" accept=".json,application/json" className="hidden" onChange={handleAnalysisJSONImport} />
+                </label>
+
+                <label
+                  className={`inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 ${isLoading || Boolean(validateTOSBeforeUpload()) ? "pointer-events-none opacity-50" : ""}`}
+                  title={validateTOSBeforeUpload() || "Upload test results CSV"}
+                >
+                  {isLoading ? <Loader2 size={14} className="animate-spin" /> : <Upload size={14} />}
+                  {isLoading ? "Reading CSV..." : "Upload CSV File"}
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="hidden"
+                    onChange={handleFileChange}
+                    disabled={isLoading || Boolean(validateTOSBeforeUpload())}
+                  />
+                </label>
               </div>
             </div>
-            <div className="mt-4 max-w-xl">
-              <label className="block text-[10px] font-black text-slate-500 uppercase tracking-widest mb-1.5">
-                Assigned Subject
-              </label>
-              <select
-                value={selectedAnalysisSubjectId}
-                onChange={(e) => {
-                  setSelectedAnalysisSubjectId(e.target.value);
-                  setRows([]);
-                  setFileName("");
-                  setError("");
-                }}
-                className="w-full md:w-[420px] px-3 py-2.5 rounded-xl border border-slate-200 bg-white text-sm font-bold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
-              >
-                {assignedSubjects.length === 0 ? (
-                  <option value="">No assigned subjects</option>
-                ) : (
-                  assignedSubjects.map((subject: any) => (
-                    <option key={subject.id} value={subject.id}>
-                      {subject.name}
-                    </option>
-                  ))
+
+            {/* Subject Selector & Active Dataset Meta */}
+            <div className="mt-4 flex flex-col gap-3 border-t border-slate-200/80 pt-4 dark:border-slate-800 lg:flex-row lg:items-center lg:justify-between">
+              <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
+                <label className="shrink-0 whitespace-nowrap text-xs font-medium text-slate-500 dark:text-slate-400">
+                  Assigned Subject
+                </label>
+                <select
+                  value={selectedAnalysisSubjectId}
+                  onChange={(e) => {
+                    setSelectedAnalysisSubjectId(e.target.value);
+                    setRows([]);
+                    setFileName("");
+                    setError("");
+                  }}
+                  className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 sm:w-[320px]"
+                >
+                  {assignedSubjects.length === 0 ? (
+                    <option value="">No assigned subjects</option>
+                  ) : (
+                    assignedSubjects.map((subject: any) => (
+                      <option key={subject.id} value={subject.id}>
+                        {subject.name}
+                      </option>
+                    ))
+                  )}
+                </select>
+                {selectedAnalysisSubject && (
+                  <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                    Limited to {selectedAnalysisSubject.name}
+                  </span>
                 )}
-              </select>
-              {selectedAnalysisSubject && (
-                <p className="text-[10px] text-indigo-600 font-bold mt-1.5">
-                  Test Analysis is limited to your assigned subject: {selectedAnalysisSubject.name}
-                </p>
+              </div>
+
+              {analysis && (
+                <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 dark:text-slate-400">
+                  <span className="font-semibold text-slate-800 dark:text-slate-100">{analysis.subject || "Assessment"}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="truncate max-w-[240px]" title={fileName}>{fileName}</span>
+                  {analysis.examSet && (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="tabular-nums">Set {analysis.examSet}</span>
+                    </>
+                  )}
+                  <span aria-hidden="true">·</span>
+                  <span>
+                    Score field: <span className="font-medium text-slate-700 dark:text-slate-200">{analysis.scoreHeader}</span>
+                  </span>
+                </div>
               )}
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
-            {analysis && (
-              <>
-                <button
-                  type="button"
-                  onClick={exportItemAnalysisPDF}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-rose-200 bg-white text-rose-700 text-xs font-black hover:bg-rose-50 shadow-sm"
-                  title="Print Item Analysis as landscape PDF"
-                >
-                  <Printer size={15} />
-                  Print Item Analysis PDF
-                </button>
-                <button
-                  type="button"
-                  onClick={exportAnalysis}
-                  className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-emerald-200 bg-white text-emerald-700 text-xs font-black hover:bg-emerald-50 shadow-sm"
-                >
-                  <Download size={15} />
-                  Export Analysis
-                </button>
-              </>
-            )}
-
-            <button
-              type="button"
-              onClick={downloadAnalysisJSON}
-              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-sky-200 bg-white text-sky-700 text-xs font-black hover:bg-sky-50 shadow-sm"
-              title="Save all Item Analysis data as JSON"
-            >
-              <Save size={15} />
-              Save Data JSON
-            </button>
-
-            <label className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-slate-200 bg-white text-slate-700 text-xs font-black shadow-sm hover:bg-slate-50 cursor-pointer" title="Restore a previously saved Item Analysis JSON dataset">
-              <Folder size={15} />
-              Load Data JSON
-              <input type="file" accept=".json,application/json" className="hidden" onChange={handleAnalysisJSONImport} />
-            </label>
-
-            <label className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black shadow-md hover:bg-indigo-700 cursor-pointer ${isLoading || Boolean(validateTOSBeforeUpload()) ? "opacity-50 pointer-events-none" : ""}`} title={validateTOSBeforeUpload() || "Upload test results CSV"}>
-              {isLoading ? <Loader2 size={15} className="animate-spin" /> : <Upload size={15} />}
-              {isLoading ? "Reading CSV..." : "Upload CSV File"}
-              <input
-                type="file"
-                accept=".csv,text/csv"
-                className="hidden"
-                onChange={handleFileChange}
-                disabled={isLoading || Boolean(validateTOSBeforeUpload())}
-              />
-            </label>
-          </div>
-        </div>
-
-        {error && (
-          <div className="rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700 flex items-start gap-2">
-            <AlertCircle size={16} className="shrink-0 mt-0.5" />
-            <span>{error}</span>
-          </div>
-        )}
-
-        {!analysis ? (
-          <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 p-10 md:p-16 text-center shadow-sm">
-            <div className="w-20 h-20 rounded-3xl bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-5">
-              <FileSpreadsheet size={34} />
-            </div>
-            <h3 className="text-xl font-black text-slate-900 dark:text-white">Upload Test Results</h3>
-            <p className="max-w-xl mx-auto mt-2 text-sm text-slate-500 leading-relaxed">
-              Complete the <strong>Table of Specification</strong> with item placement first, then upload the CSV test results for <strong>{selectedAnalysisSubject?.name || "the selected assigned subject"}</strong>. The module reads the learner
-              <strong> Total Marks</strong> and question-level <strong>Q n Marks</strong> columns to calculate
-              the Mean, MPS, Standard Deviation, and the learner exam score report.
-            </p>
-            <div className="mt-6 inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-slate-50 border border-slate-200 text-[10px] font-bold text-slate-500">
-              <FileUp size={14} />
-              CSV only
-            </div>
-          </div>
-        ) : (
-          <>
-            <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-2 px-1">
-              <div>
-                <p className="text-sm font-black text-slate-800 dark:text-white">
-                  {analysis.subject || "Assessment"}
-                </p>
-                <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                  {fileName} {analysis.examSet ? `• Set ${analysis.examSet}` : ""}
+          {/* Table of Specification (TOS) Panel */}
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex flex-col gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+              <div className="min-w-0">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Table of Specification</h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Complete the TOS and assign item numbers under Bloom&apos;s Taxonomy columns before uploading the CSV (e.g., Remembering = 1, 3; Applying = 4-6).
                 </p>
               </div>
-              <div className="text-[10px] text-slate-400 font-semibold">
-                Score field: <span className="font-black text-slate-600">{analysis.scoreHeader}</span>
+              <div className="flex shrink-0 items-center gap-3">
+                <span className="text-xs font-medium text-slate-600 tabular-nums whitespace-nowrap dark:text-slate-300">
+                  {tosRows.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0)} item(s)
+                </span>
+                <button
+                  type="button"
+                  onClick={() => setShowTOSEditor(prev => !prev)}
+                  className="shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
+                  {showTOSEditor ? "Collapse" : "Edit TOS"}
+                </button>
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4">
-              {[
-                ["MPS", `${format(analysis.mps)}%`, "Mean Percentage Score", "bg-indigo-50 text-indigo-700"],
-                ["Mean", format(analysis.mean), "Average raw score", "bg-emerald-50 text-emerald-700"],
-                ["SD", format(analysis.sd), "Population standard deviation", "bg-amber-50 text-amber-700"],
-                ["Takers", String(analysis.scores.length), "Learners with valid scores", "bg-sky-50 text-sky-700"],
-                ["HPS", format(analysis.highestPossibleScore), `${analysis.numberOfItems} test item(s)`, "bg-violet-50 text-violet-700"],
-              ].map(([label, value, desc, cls]) => (
-                <div key={label} className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-5 shadow-sm">
-                  <div className={`inline-flex px-2.5 py-1 rounded-lg text-[9px] font-black uppercase tracking-wider ${cls}`}>
-                    {label}
-                  </div>
-                  <div className="text-3xl font-black text-slate-900 dark:text-white mt-3">{value}</div>
-                  <div className="text-[10px] text-slate-400 font-bold mt-1">{desc}</div>
+            {showTOSEditor && (
+              <div className="p-5">
+                <div className="overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800">
+                  <table className="w-full min-w-[880px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                        <th className="px-3.5 py-3 text-left">Learning Competency / Topic</th>
+                        <th className="w-24 px-3 py-3 text-center">No. of Items</th>
+                        {BLOOM_COLUMNS.map(key => (
+                          <th key={key} className="min-w-[80px] px-2 py-3 text-center">{BLOOM_LABELS[key]}</th>
+                        ))}
+                        <th className="w-20 px-3 py-3 text-right">Weight</th>
+                        <th className="w-20 px-3 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {tosRows.map((row, index) => {
+                        const totalTOSItems = tosRows.reduce((sum, r) => sum + (Number(r.itemCount) || 0), 0);
+                        const weight = totalTOSItems > 0 ? ((Number(row.itemCount) || 0) / totalTOSItems) * 100 : 0;
+                        return (
+                          <tr key={row.id} className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/20">
+                            <td className="px-3 py-2.5">
+                              <input
+                                value={row.competency}
+                                onChange={e => updateTOSRow(row.id, "competency", e.target.value)}
+                                placeholder={`Competency / Topic ${index + 1}`}
+                                className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                              />
+                            </td>
+                            <td className="px-2.5 py-2.5">
+                              <input
+                                type="number"
+                                min="1"
+                                value={row.itemCount || ""}
+                                onChange={e => updateTOSRow(row.id, "itemCount", e.target.value)}
+                                placeholder="10"
+                                className="w-full rounded-lg border border-slate-200 bg-white px-2.5 py-2 text-center text-xs font-medium text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                              />
+                            </td>
+                            {BLOOM_COLUMNS.map(key => (
+                              <td key={key} className="px-1.5 py-2.5">
+                                <input
+                                  value={row[key]}
+                                  onChange={e => updateTOSRow(row.id, key, e.target.value)}
+                                  placeholder="e.g. 1, 3-5"
+                                  className="w-full min-w-[72px] rounded-lg border border-slate-200 bg-white px-2 py-2 text-[11px] text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                />
+                              </td>
+                            ))}
+                            <td className="px-3 py-2.5 text-right font-semibold text-indigo-600 tabular-nums whitespace-nowrap dark:text-indigo-400">
+                              {weight.toFixed(1)}%
+                            </td>
+                            <td className="px-3 py-2.5 text-right">
+                              <button
+                                type="button"
+                                onClick={() => removeTOSRow(row.id)}
+                                disabled={tosRows.length === 1}
+                                className="cursor-pointer rounded-md px-2 py-1 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-30 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                                title="Remove row"
+                              >
+                                Remove
+                              </button>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
                 </div>
-              ))}
-            </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-3 gap-6">
-              <div className="lg:col-span-2 bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                  <button
+                    type="button"
+                    onClick={addTOSRow}
+                    className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"
+                  >
+                    + Add TOS Row
+                  </button>
+                  <div className="text-xs text-slate-500 dark:text-slate-400">
+                    Total items:{" "}
+                    <span className="font-semibold text-slate-900 tabular-nums dark:text-white">
+                      {tosRows.reduce((sum, row) => sum + (Number(row.itemCount) || 0), 0)}
+                    </span>
+                    <span className="mx-1.5" aria-hidden="true">·</span>
+                    Placement must cover every uploaded Q-item exactly once.
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {error && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs font-medium text-rose-700 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+              <AlertCircle size={15} className="mt-0.5 shrink-0" />
+              <span>{error}</span>
+            </div>
+          )}
+
+          {!analysis ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center dark:border-slate-700 dark:bg-slate-900 sm:py-16">
+              <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                <FileSpreadsheet size={26} />
+              </div>
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">Upload Test Results</h3>
+              <p className="mx-auto mt-2 max-w-xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Complete the <strong className="font-semibold text-slate-700 dark:text-slate-200">Table of Specification</strong> with item placement first, then upload the CSV test results for{" "}
+                <strong className="font-semibold text-slate-700 dark:text-slate-200">{selectedAnalysisSubject?.name || "the selected assigned subject"}</strong>. The module reads{" "}
+                <strong className="font-semibold text-slate-700 dark:text-slate-200">Total Marks</strong> and question-level{" "}
+                <strong className="font-semibold text-slate-700 dark:text-slate-200">Q n Marks</strong> columns to calculate the Mean, MPS, Standard Deviation, competency mastery, and learner score report.
+              </p>
+              <div className="mt-5 inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-[11px] font-medium text-slate-500 dark:border-slate-700 dark:bg-slate-800/60 dark:text-slate-400">
+                <FileUp size={13} />
+                CSV format only
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* KPI Summary Grid */}
+              <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
+                {[
+                  ["MPS", `${format(analysis.mps)}%`, "Mean percentage score", "text-indigo-600 dark:text-indigo-400"],
+                  ["Mean", format(analysis.mean), "Average raw score", "text-emerald-600 dark:text-emerald-400"],
+                  ["SD", format(analysis.sd), "Population std. deviation", "text-amber-600 dark:text-amber-400"],
+                  ["Takers", String(analysis.scores.length), "Learners with valid scores", "text-sky-600 dark:text-sky-400"],
+                  ["HPS", format(analysis.highestPossibleScore), `${analysis.numberOfItems} test item(s)`, "text-violet-600 dark:text-violet-400"],
+                ].map(([label, value, desc, accent]) => (
+                  <div key={label} className="rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                    <div className={`text-[11px] font-semibold uppercase tracking-wider ${accent}`}>
+                      {label}
+                    </div>
+                    <div className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">{value}</div>
+                    <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{desc}</div>
+                  </div>
+                ))}
+              </div>
+
+              {/* Score Distribution & Test Profile */}
+              <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
+                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900 lg:col-span-2">
+                  <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Score Distribution</h3>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Based on the highest possible score</p>
+                    </div>
+                    <span className="text-xs font-semibold text-emerald-600 tabular-nums whitespace-nowrap dark:text-emerald-400">
+                      Passing: {format(analysis.passRate, 1)}%
+                    </span>
+                  </div>
+                  <div className="space-y-3.5 p-5">
+                    {analysis.distribution.map(band => {
+                      const pct = analysis.scores.length ? (band.count / analysis.scores.length) * 100 : 0;
+                      return (
+                        <div key={band.label}>
+                          <div className="mb-1.5 flex items-center justify-between text-xs">
+                            <span className="font-medium text-slate-700 dark:text-slate-300">{band.label}</span>
+                            <span className="text-slate-500 tabular-nums dark:text-slate-400">
+                              {band.count} learner(s) <span className="mx-1" aria-hidden="true">·</span> {format(pct, 1)}%
+                            </span>
+                          </div>
+                          <div className="h-2 overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800">
+                            <div className="h-full rounded-full bg-indigo-600 transition-all dark:bg-indigo-500" style={{ width: `${Math.min(100, pct)}%` }} />
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+                  <div className="border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Test Profile</h3>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Summary statistical parameters</p>
+                  </div>
+                  <div className="divide-y divide-slate-100 px-5 text-xs dark:divide-slate-800">
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <span className="text-slate-500 dark:text-slate-400">Mean</span>
+                      <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{format(analysis.mean)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <span className="text-slate-500 dark:text-slate-400">MPS</span>
+                      <span className="font-semibold text-indigo-600 tabular-nums dark:text-indigo-400">{format(analysis.mps)}%</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <span className="text-slate-500 dark:text-slate-400">SD (Population)</span>
+                      <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{format(analysis.sd)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <span className="text-slate-500 dark:text-slate-400">SD (Sample)</span>
+                      <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{format(analysis.sampleSD)}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <span className="text-slate-500 dark:text-slate-400">Number of Items</span>
+                      <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{analysis.numberOfItems}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <span className="text-slate-500 dark:text-slate-400">Passed</span>
+                      <span className="font-semibold text-emerald-600 tabular-nums dark:text-emerald-400">{analysis.passed} / {analysis.scores.length}</span>
+                    </div>
+                    <div className="flex items-center justify-between gap-4 py-3">
+                      <span className="text-slate-500 dark:text-slate-400">Avg. Item Difficulty</span>
+                      <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{format(analysis.averageItemDifficulty)}%</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              {/* Learner Exam Score Report */}
+              <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-col gap-1 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
                   <div>
-                    <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Score Distribution</h3>
-                    <p className="text-[10px] text-slate-400 mt-1">Based on the highest possible score</p>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Learner Exam Score Report</h3>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Roll number, learner name, and individual examination score from the uploaded test results.</p>
                   </div>
-                  <span className="text-[10px] font-black text-emerald-600">
-                    Passing: {format(analysis.passRate, 1)}%
-                  </span>
+                  <span className="text-xs font-medium text-indigo-600 tabular-nums whitespace-nowrap dark:text-indigo-400">{analysis.learnerReport.length} learner(s)</span>
                 </div>
-                <div className="p-5 space-y-3">
-                  {analysis.distribution.map(band => {
-                    const pct = analysis.scores.length ? (band.count / analysis.scores.length) * 100 : 0;
-                    return (
-                      <div key={band.label}>
-                        <div className="flex items-center justify-between text-[10px] font-bold mb-1.5">
-                          <span className="text-slate-600">{band.label}</span>
-                          <span className="text-slate-400">{band.count} learner(s) • {format(pct, 1)}%</span>
-                        </div>
-                        <div className="h-2 rounded-full bg-slate-100 overflow-hidden">
-                          <div className="h-full rounded-full bg-indigo-500" style={{ width: `${Math.min(100, pct)}%` }} />
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm p-5">
-                <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Test Profile</h3>
-                <div className="mt-4 space-y-3">
-                  <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-slate-400">Mean</span>
-                    <span className="font-black text-slate-800">{format(analysis.mean)}</span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-slate-400">MPS</span>
-                    <span className="font-black text-indigo-600">{format(analysis.mps)}%</span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-slate-400">SD (Population)</span>
-                    <span className="font-black text-slate-800">{format(analysis.sd)}</span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-slate-400">SD (Sample)</span>
-                    <span className="font-black text-slate-800">{format(analysis.sampleSD)}</span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-slate-400">Number of Items</span>
-                    <span className="font-black text-slate-800">{analysis.numberOfItems}</span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-slate-400">Passed</span>
-                    <span className="font-black text-emerald-600">{analysis.passed} / {analysis.scores.length}</span>
-                  </div>
-                  <div className="flex justify-between gap-4 text-xs">
-                    <span className="text-slate-400">Avg. Item Difficulty</span>
-                    <span className="font-black text-slate-800">{format(analysis.averageItemDifficulty)}%</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Learner Exam Score Report</h3>
-                  <p className="text-[10px] text-slate-400 mt-1">Roll number, learner name, and individual examination score from the uploaded test results.</p>
-                </div>
-                <span className="text-[10px] font-black uppercase tracking-wider text-indigo-600">{analysis.learnerReport.length} learner(s)</span>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase tracking-wider text-slate-500">
-                      <th className="px-3 py-3 text-center">#</th>
-                      <th className="px-4 py-3 text-left">Roll No.</th>
-                      <th className="px-4 py-3 text-left">Learner Name</th>
-                      <th className="px-4 py-3 text-center">Exam Score</th>
-                      <th className="px-4 py-3 text-center">Percentage</th>
-                      <th className="px-4 py-3 text-center">Correct</th>
-                      <th className="px-4 py-3 text-center">Incorrect</th>
-                      <th className="px-4 py-3 text-center">Not Attempted</th>
-                      <th className="px-4 py-3 text-center">Grade</th>
-                      <th className="px-4 py-3 text-center">Rank</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {analysis.learnerReport.map((learner: any) => (
-                      <tr key={`${learner.sequence}-${learner.rollNo}`} className="border-t border-slate-100 dark:border-slate-800 hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
-                        <td className="px-3 py-3 text-center text-slate-400 font-bold">{learner.sequence}</td>
-                        <td className="px-4 py-3 font-mono font-black text-slate-700 dark:text-slate-200">{learner.rollNo}</td>
-                        <td className={`px-4 py-3 font-black ${learner.learnerName === "Name not found in class record" ? "text-amber-600" : "text-slate-800 dark:text-white"}`}>
-                          {learner.learnerName}
-                        </td>
-                        <td className="px-4 py-3 text-center font-black text-indigo-700 dark:text-indigo-300">
-                          {learner.score === null ? "—" : `${format(learner.score)} / ${analysis.highestPossibleScore}`}
-                        </td>
-                        <td className="px-4 py-3 text-center font-black">
-                          {learner.percentage === null ? "—" : `${format(learner.percentage, 2)}%`}
-                        </td>
-                        <td className="px-4 py-3 text-center font-bold text-emerald-600">{learner.correct === null ? "—" : learner.correct}</td>
-                        <td className="px-4 py-3 text-center font-bold text-rose-600">{learner.incorrect === null ? "—" : learner.incorrect}</td>
-                        <td className="px-4 py-3 text-center font-bold text-slate-600">{learner.notAttempted === null ? "—" : learner.notAttempted}</td>
-                        <td className="px-4 py-3 text-center font-black">{learner.grade}</td>
-                        <td className="px-4 py-3 text-center font-black text-slate-600">{learner.rank}</td>
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                        <th className="px-3.5 py-3 text-center">#</th>
+                        <th className="px-4 py-3 text-left">Roll No.</th>
+                        <th className="px-4 py-3 text-left">Learner Name</th>
+                        <th className="px-4 py-3 text-right">Exam Score</th>
+                        <th className="px-4 py-3 text-right">Percentage</th>
+                        <th className="px-4 py-3 text-right">Correct</th>
+                        <th className="px-4 py-3 text-right">Incorrect</th>
+                        <th className="px-4 py-3 text-right">Not Attempted</th>
+                        <th className="px-4 py-3 text-center">Grade</th>
+                        <th className="px-4 py-3 text-right">Rank</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-
-            {analysis.learningCompetencyReport?.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                <div>
-                  <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Learning Competency Development Report</h3>
-                  <p className="text-[10px] text-slate-400 mt-1">Identifies which Learning Competencies need a Learning Activity Sheet based on their mapped item results.</p>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                      {analysis.learnerReport.map((learner: any, idx: number) => (
+                        <tr key={`${learner.sequence}-${learner.rollNo}-${idx}`} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                          <td className="px-3.5 py-3 text-center text-slate-400 tabular-nums">{learner.sequence}</td>
+                          <td className="px-4 py-3 font-mono font-medium text-slate-800 tabular-nums whitespace-nowrap dark:text-slate-200">{learner.rollNo}</td>
+                          <td className={`px-4 py-3 font-medium ${learner.learnerName === "Name not found in class record" ? "text-amber-600 dark:text-amber-400" : "text-slate-900 dark:text-white"}`}>
+                            {learner.learnerName}
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold text-indigo-600 tabular-nums whitespace-nowrap dark:text-indigo-400">
+                            {learner.score === null ? "—" : `${format(learner.score)} / ${analysis.highestPossibleScore}`}
+                          </td>
+                          <td className="px-4 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                            {learner.percentage === null ? "—" : `${format(learner.percentage, 2)}%`}
+                          </td>
+                          <td className="px-4 py-3 text-right font-medium text-emerald-600 tabular-nums dark:text-emerald-400">{learner.correct === null ? "—" : learner.correct}</td>
+                          <td className="px-4 py-3 text-right font-medium text-rose-600 tabular-nums dark:text-rose-400">{learner.incorrect === null ? "—" : learner.incorrect}</td>
+                          <td className="px-4 py-3 text-right text-slate-600 tabular-nums dark:text-slate-400">{learner.notAttempted === null ? "—" : learner.notAttempted}</td>
+                          <td className="px-4 py-3 text-center font-semibold text-slate-900 tabular-nums dark:text-white">{learner.grade}</td>
+                          <td className="px-4 py-3 text-right font-medium text-slate-600 tabular-nums dark:text-slate-400">{learner.rank}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
                 </div>
-                <span className="text-[10px] font-black text-rose-600">{analysis.learningCompetencyReport.filter((lc: any) => lc.needsLAS).length} LC(s) flagged for LAS</span>
               </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead><tr className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase tracking-wider text-slate-500">
-                    <th className="px-3 py-3 text-left">Learning Competency / Topic</th>
-                    <th className="px-3 py-3 text-center">Items</th>
-                    <th className="px-3 py-3 text-center">Bloom's Item Placement</th>
-                    <th className="px-3 py-3 text-center">Avg. Difficulty</th>
-                    <th className="px-3 py-3 text-center">Proficiency Level</th>
-                    <th className="px-3 py-3 text-center">LAS Development</th>
-                    <th className="px-3 py-3 text-left">Recommended Action</th>
-                  </tr></thead>
-                  <tbody>{analysis.learningCompetencyReport.map((lc: any) => (
-                    <tr key={`${lc.competency}-${lc.itemPlacement}`} className="border-t border-slate-100 dark:border-slate-800">
-                      <td className="px-3 py-3 font-black text-slate-800 dark:text-white">{lc.competency}</td>
-                      <td className="px-3 py-3 text-center font-bold">{lc.itemCount}</td>
-                      <td className="px-3 py-3 text-center font-mono">{lc.itemPlacement || "—"}</td>
-                      <td className="px-3 py-3 text-center font-black">{lc.averageDifficulty === null ? "N/A" : `${format(lc.averageDifficulty, 1)}%`}</td>
-                      <td className="px-3 py-3 text-center font-black text-indigo-700 dark:text-indigo-300">{lc.proficiencyLevel}</td>
-                      <td className={`px-3 py-3 text-center font-black ${lc.needsLAS ? "text-rose-600" : "text-emerald-600"}`}>{lc.needsLAS ? "DEVELOP LAS" : "No immediate LAS needed"}</td>
-                      <td className="px-3 py-3 text-left font-semibold text-slate-600 dark:text-slate-300">{lc.recommendedAction}</td>
-                    </tr>
-                  ))}</tbody>
-                </table>
-              </div>
-            </div>
-            )}
 
-            {analysis.questionStats.length > 0 && (
-            <div className="bg-white dark:bg-slate-900 rounded-3xl border border-slate-200 dark:border-slate-800 shadow-sm overflow-hidden">
-              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
-                <h3 className="text-sm font-black text-slate-900 dark:text-white uppercase tracking-wider">Item Analysis</h3>
-                <p className="text-[10px] text-slate-400 mt-1">
-                  Correct-response rate is calculated per item. Each detected test item has a maximum score of 1.
-                </p>
-              </div>
-              <div className="overflow-x-auto">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-slate-50 dark:bg-slate-800/60 text-[10px] uppercase tracking-wider text-slate-500">
-                      <th className="px-3 py-3 text-center">Item</th>
-                      <th className="px-3 py-3 text-center">Max</th>
-                      <th className="px-3 py-3 text-center">Correct</th>
-                      <th className="px-3 py-3 text-center">Incorrect</th>
-                      <th className="px-3 py-3 text-center">Attempted</th>
-                      <th className="px-3 py-3 text-center">Difficulty %</th>
-                      <th className="px-3 py-3 text-center">Difficulty</th>
-                      <th className="px-3 py-3 text-center">Discrimination</th>
-                      <th className="px-3 py-3 text-center">DI</th>
-                      <th className="px-3 py-3 text-center">Proficiency Level</th>
-                      <th className="px-3 py-3 text-left">Recommended Remarks</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {analysis.questionStats.map(item => (
-                      <tr key={item.number} className="border-t border-slate-100 dark:border-slate-800">
-                        <td className="px-3 py-3 text-center font-black text-slate-700 dark:text-slate-200">Q {item.number}</td>
-                        <td className="px-3 py-3 text-center">{item.maxScore || "—"}</td>
-                        <td className="px-3 py-3 text-center font-bold text-emerald-600">{item.correct}</td>
-                        <td className="px-3 py-3 text-center font-bold text-rose-600">{item.incorrect}</td>
-                        <td className="px-3 py-3 text-center">{item.attempted}</td>
-                        <td className="px-3 py-3 text-center font-black">
-                          {item.difficulty === null ? "N/A" : `${format(item.difficulty, 1)}%`}
-                        </td>
-                        <td className="px-3 py-3 text-center font-bold">{item.difficultyInterpretation}</td>
-                        <td className="px-3 py-3 text-center font-black">
-                          {item.discrimination === null ? "N/A" : format(item.discrimination, 2)}
-                        </td>
-                        <td className="px-3 py-3 text-center font-bold">{item.discriminationInterpretation}</td>
-                        <td className="px-3 py-3 text-center font-black text-indigo-700 dark:text-indigo-300">{item.proficiencyLevel}</td>
-                        <td className="px-3 py-3 text-left font-semibold text-slate-600 dark:text-slate-300">{item.recommendedRemark}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-            )}
-          </>
-        )}
-      </div>
+              {/* Learning Competency Development Report */}
+              {analysis.learningCompetencyReport?.length > 0 && (
+                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+                  <div className="flex flex-col gap-1 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between">
+                    <div>
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Learning Competency Development Report</h3>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Identifies which Learning Competencies need a Learning Activity Sheet based on mapped item results.</p>
+                    </div>
+                    <span className="text-xs font-semibold text-rose-600 tabular-nums whitespace-nowrap dark:text-rose-400">
+                      {analysis.learningCompetencyReport.filter((lc: any) => lc.needsLAS).length} LC(s) flagged for LAS
+                    </span>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                          <th className="px-4 py-3 text-left">Learning Competency / Topic</th>
+                          <th className="px-3.5 py-3 text-right">Items</th>
+                          <th className="px-3.5 py-3 text-center">Bloom&apos;s Item Placement</th>
+                          <th className="px-3.5 py-3 text-right">Avg. Difficulty</th>
+                          <th className="px-3.5 py-3 text-center">Proficiency Level</th>
+                          <th className="px-3.5 py-3 text-center">LAS Development</th>
+                          <th className="px-4 py-3 text-left">Recommended Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                        {analysis.learningCompetencyReport.map((lc: any, idx: number) => (
+                          <tr key={`${lc.competency}-${lc.itemPlacement}-${idx}`} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <td className="px-4 py-3 font-medium text-slate-900 dark:text-white">{lc.competency}</td>
+                            <td className="px-3.5 py-3 text-right tabular-nums">{lc.itemCount}</td>
+                            <td className="px-3.5 py-3 text-center font-mono text-[11px] text-slate-600 tabular-nums dark:text-slate-300">{lc.itemPlacement || "—"}</td>
+                            <td className="px-3.5 py-3 text-right font-semibold tabular-nums whitespace-nowrap">{lc.averageDifficulty === null ? "N/A" : `${format(lc.averageDifficulty, 1)}%`}</td>
+                            <td className="px-3.5 py-3 text-center font-medium text-indigo-600 whitespace-nowrap dark:text-indigo-400">{lc.proficiencyLevel}</td>
+                            <td className={`px-3.5 py-3 text-center font-semibold whitespace-nowrap ${lc.needsLAS ? "text-rose-600 dark:text-rose-400" : "text-emerald-600 dark:text-emerald-400"}`}>
+                              {lc.needsLAS ? "Develop LAS" : "No immediate LAS"}
+                            </td>
+                            <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{lc.recommendedAction}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              {/* Item Analysis */}
+              {analysis.questionStats.length > 0 && (
+                <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+                  <div className="border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Item Analysis</h3>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Correct-response rate is calculated per item. Each detected test item has a maximum score of 1.
+                    </p>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full border-collapse text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                          <th className="px-3.5 py-3 text-center">Item</th>
+                          <th className="px-3 py-3 text-right">Max</th>
+                          <th className="px-3 py-3 text-right">Correct</th>
+                          <th className="px-3 py-3 text-right">Incorrect</th>
+                          <th className="px-3 py-3 text-right">Attempted</th>
+                          <th className="px-3 py-3 text-right">Difficulty %</th>
+                          <th className="px-3 py-3 text-center">Difficulty</th>
+                          <th className="px-3 py-3 text-right">Discrimination</th>
+                          <th className="px-3 py-3 text-center">DI</th>
+                          <th className="px-3 py-3 text-center">Proficiency Level</th>
+                          <th className="px-4 py-3 text-left">Recommended Remarks</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                        {analysis.questionStats.map((item, idx) => (
+                          <tr key={`${item.number}-${idx}`} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <td className="px-3.5 py-3 text-center font-semibold text-slate-900 tabular-nums whitespace-nowrap dark:text-white">Q {item.number}</td>
+                            <td className="px-3 py-3 text-right tabular-nums">{item.maxScore || "—"}</td>
+                            <td className="px-3 py-3 text-right font-medium text-emerald-600 tabular-nums dark:text-emerald-400">{item.correct}</td>
+                            <td className="px-3 py-3 text-right font-medium text-rose-600 tabular-nums dark:text-rose-400">{item.incorrect}</td>
+                            <td className="px-3 py-3 text-right tabular-nums">{item.attempted}</td>
+                            <td className="px-3 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                              {item.difficulty === null ? "N/A" : `${format(item.difficulty, 1)}%`}
+                            </td>
+                            <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap dark:text-slate-300">{item.difficultyInterpretation}</td>
+                            <td className="px-3 py-3 text-right font-semibold tabular-nums whitespace-nowrap">
+                              {item.discrimination === null ? "N/A" : format(item.discrimination, 2)}
+                            </td>
+                            <td className="px-3 py-3 text-center text-slate-600 whitespace-nowrap dark:text-slate-300">{item.discriminationInterpretation}</td>
+                            <td className="px-3 py-3 text-center font-medium text-indigo-600 whitespace-nowrap dark:text-indigo-400">{item.proficiencyLevel}</td>
+                            <td className="px-4 py-3 text-slate-600 dark:text-slate-300">{item.recommendedRemark}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+            </>
+          )}
+        </div>
       </div>
     </>
   );
@@ -8956,9 +8998,9 @@ export default function App() {
     );
   }
 
-  if (showAdminSF4 && (userProfile?.role === 'system_admin' || userProfile?.role === 'school_head')) {
+  if (showAdminSF4 && (userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier)) {
     return renderWithGlobalSidebar(
-      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
+      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950">
         <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
           <div className="flex min-w-0 items-center gap-3">
             <button
@@ -8986,11 +9028,12 @@ export default function App() {
             </div>
           </div>
         </header>
-        <div className="flex-1 overflow-y-auto">
+        <div className="flex-1 min-h-0 overflow-y-auto p-4 sm:p-6">
           <SF4ReportView 
-             schoolId={userProfile.schoolId || ""}
+             schoolId={String(userProfile?.schoolId || activeSchool?.schoolId || selectedSection?.schoolId || sections[0]?.schoolId || '')}
              calendar={schoolCalendar}
              globalSettings={globalSettings}
+             fallbackSections={allSchoolSections.length > 0 ? allSchoolSections : sections}
           />
         </div>
       </div>
@@ -9370,7 +9413,7 @@ export default function App() {
   // workspace and must not require a selected section to be opened.
   if (activeTab === 'dtr' && !selectedSection) {
     return renderWithGlobalSidebar(
-      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-100">
+      <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950">
         <main className="flex-1 min-h-0 overflow-y-auto p-0">
           <DTR
             scanLogs={[...scanLogs, ...pendingLocalScanLogs]}
@@ -9454,7 +9497,7 @@ export default function App() {
 
     if (activeTab === 'aral') {
       return renderWithGlobalSidebar(
-        <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50">
+        <div className="flex flex-col h-full min-h-0 overflow-hidden bg-slate-50 dark:bg-slate-950">
           <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
             <div className="flex min-w-0 items-center gap-3">
               <button
@@ -9477,13 +9520,13 @@ export default function App() {
                   ARAL Program Module
                 </h2>
                 <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                  Academic Remediation and Achievement Learning
+                  Academic Recovery and Accessible Learning
                 </p>
               </div>
             </div>
           </header>
-          <div className="flex-1 overflow-y-auto p-8 bg-slate-50">
-            <div className="max-w-[1600px] mx-auto">
+          <div className="flex-1 overflow-y-auto px-5 py-6 sm:px-8 lg:px-10 lg:py-8">
+            <div className="w-full min-w-0 max-w-[1600px] mx-auto">
                <AralProgram 
                  enrolledStudents={enrolledStudents}
                  selectedSection={null}
@@ -9981,11 +10024,11 @@ export default function App() {
                         <div className="max-h-64 overflow-y-auto custom-scrollbar space-y-0.5">
                           {sections
                             .filter(s => !globalSettings?.activeSchoolYear || s.schoolYear === globalSettings.activeSchoolYear)
-                            .map(sec => {
+                            .map((sec, sIdx) => {
                               const isCurrent = sec.id === selectedSection.id;
                               return (
                                 <button
-                                  key={sec.id}
+                                  key={`switch-sec-${sec.id}-${sIdx}`}
                                   type="button"
                                   onClick={() => {
                                     setSelectedSection(sec);
@@ -10655,109 +10698,121 @@ export default function App() {
                 exit={{ opacity: 0, y: -10 }}
                 transition={{ duration: 0.2 }}
               >
-                <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-4 print:hidden">
-                  <div>
-                     <h2 className="text-xl font-black text-slate-800 uppercase tracking-tight">
-                       {activeTab === 'sf2'
-                         ? 'School Form 2 Report'
-                         : attendanceSubTab === 'summary-present'
-                         ? 'Monthly Attendance Summary (Present)'
-                         : attendanceSubTab === 'summary-absent'
-                         ? 'Monthly Attendance Summary (Absent)'
-                         : attendanceSubTab === 'daily-dashboard'
-                         ? 'Daily Attendance Dashboard'
-                         : 'Daily Attendance'}
-                     </h2>
-                     <p className="text-sm text-slate-500 font-medium">
-                       {activeTab === 'sf2'
-                         ? 'Summary report of learner attendance.'
-                         : attendanceSubTab === 'summary-present'
-                         ? 'Monthly total number of days present per learner.'
-                         : attendanceSubTab === 'summary-absent'
-                         ? 'Monthly total number of days absent per learner.'
-                         : attendanceSubTab === 'daily-dashboard'
-                         ? 'Daily attendance overview and quick learner status.'
-                         : 'Record and manage learner daily attendance.'}
-                     </p>
+                <div className="mb-4 rounded-xl border border-slate-200/90 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+                  <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
+                    <div className="flex min-w-0 items-center gap-3">
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+                        <Calendar size={18} />
+                      </div>
+                      <div className="min-w-0">
+                        <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                          {activeTab === 'sf2' ? 'DepEd School Forms' : 'Attendance workspace'}
+                        </p>
+                        <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                          {activeTab === 'sf2'
+                            ? 'School Form 2 Report'
+                            : attendanceSubTab === 'summary-present'
+                            ? 'Monthly Attendance Summary (Present)'
+                            : attendanceSubTab === 'summary-absent'
+                            ? 'Monthly Attendance Summary (Absent)'
+                            : attendanceSubTab === 'daily-dashboard'
+                            ? 'Daily Attendance Dashboard'
+                            : 'Daily Attendance'}
+                        </h2>
+                        <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                          {activeTab === 'sf2'
+                            ? 'Official monthly attendance summary report of learners.'
+                            : attendanceSubTab === 'summary-present'
+                            ? 'Monthly total number of days present per learner.'
+                            : attendanceSubTab === 'summary-absent'
+                            ? 'Monthly total number of days absent per learner.'
+                            : attendanceSubTab === 'daily-dashboard'
+                            ? 'Daily attendance overview and quick learner status.'
+                            : 'Record and manage learner daily attendance.'}
+                        </p>
+                      </div>
+                    </div>
+                    {userProfile?.role === 'system_admin' && (
+                      <div className="shrink-0">
+                        <PrintAllSF2Button 
+                          sections={sections} 
+                          schoolYear={globalSettings?.activeSchoolYear || ''} 
+                          currentUser={currentUser}
+                          schoolCalendar={schoolCalendar} 
+                        />
+                      </div>
+                    )}
                   </div>
-                  {userProfile?.role === 'system_admin' && (
-                    <PrintAllSF2Button 
-                      sections={sections} 
-                      schoolYear={globalSettings?.activeSchoolYear || ''} 
-                      currentUser={currentUser}
-                      schoolCalendar={schoolCalendar} 
-                    />
-                  )}
-                </div>
 
-                <div className="flex items-center gap-6 sm:gap-8 border-b border-slate-200 mb-6 overflow-x-auto print:hidden">
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('attendance');
-                      setAttendanceSubTab('tracker');
-                    }}
-                    className={`-mb-px pb-3 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                      activeTab === 'attendance' && attendanceSubTab === 'tracker'
-                        ? 'border-indigo-600 text-indigo-600 font-semibold'
-                        : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                  >
-                    Daily Tracker
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => setActiveTab('sf2')}
-                    className={`-mb-px pb-3 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                      activeTab === 'sf2'
-                        ? 'border-indigo-600 text-indigo-600 font-semibold'
-                        : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                  >
-                    SF2 Report
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('attendance');
-                      setAttendanceSubTab('summary-present');
-                    }}
-                    className={`-mb-px pb-3 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                      activeTab === 'attendance' && attendanceSubTab === 'summary-present'
-                        ? 'border-indigo-600 text-indigo-600 font-semibold'
-                        : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                  >
-                    Summary (Present)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('attendance');
-                      setAttendanceSubTab('summary-absent');
-                    }}
-                    className={`-mb-px pb-3 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                      activeTab === 'attendance' && attendanceSubTab === 'summary-absent'
-                        ? 'border-indigo-600 text-indigo-600 font-semibold'
-                        : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                  >
-                    Summary (Absent)
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setActiveTab('attendance');
-                      setAttendanceSubTab('daily-dashboard');
-                    }}
-                    className={`-mb-px pb-3 text-sm whitespace-nowrap border-b-2 transition-colors cursor-pointer ${
-                      activeTab === 'attendance' && attendanceSubTab === 'daily-dashboard'
-                        ? 'border-indigo-600 text-indigo-600 font-semibold'
-                        : 'border-transparent text-slate-600 hover:text-slate-900 font-medium'
-                    }`}
-                  >
-                    Daily Dashboard
-                  </button>
+                  <div className="mt-4 -mb-4 flex items-center gap-5 overflow-x-auto border-t border-slate-100 pt-1 dark:border-slate-800 sm:gap-7">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('attendance');
+                        setAttendanceSubTab('tracker');
+                      }}
+                      className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 py-2.5 text-xs font-medium transition-colors ${
+                        activeTab === 'attendance' && attendanceSubTab === 'tracker'
+                          ? 'border-indigo-600 text-indigo-600 font-semibold dark:border-indigo-400 dark:text-indigo-400'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Daily Tracker
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('sf2')}
+                      className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 py-2.5 text-xs font-medium transition-colors ${
+                        activeTab === 'sf2'
+                          ? 'border-indigo-600 text-indigo-600 font-semibold dark:border-indigo-400 dark:text-indigo-400'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      SF2 Report
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('attendance');
+                        setAttendanceSubTab('summary-present');
+                      }}
+                      className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 py-2.5 text-xs font-medium transition-colors ${
+                        activeTab === 'attendance' && attendanceSubTab === 'summary-present'
+                          ? 'border-indigo-600 text-indigo-600 font-semibold dark:border-indigo-400 dark:text-indigo-400'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Summary (Present)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('attendance');
+                        setAttendanceSubTab('summary-absent');
+                      }}
+                      className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 py-2.5 text-xs font-medium transition-colors ${
+                        activeTab === 'attendance' && attendanceSubTab === 'summary-absent'
+                          ? 'border-indigo-600 text-indigo-600 font-semibold dark:border-indigo-400 dark:text-indigo-400'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Summary (Absent)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setActiveTab('attendance');
+                        setAttendanceSubTab('daily-dashboard');
+                      }}
+                      className={`-mb-px shrink-0 cursor-pointer whitespace-nowrap border-b-2 py-2.5 text-xs font-medium transition-colors ${
+                        activeTab === 'attendance' && attendanceSubTab === 'daily-dashboard'
+                          ? 'border-indigo-600 text-indigo-600 font-semibold dark:border-indigo-400 dark:text-indigo-400'
+                          : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                      }`}
+                    >
+                      Daily Dashboard
+                    </button>
+                  </div>
                 </div>
 
                 {activeTab === 'sf2' ? (
@@ -10936,7 +10991,7 @@ export default function App() {
                </motion.div>
             )}
 
-            {activeTab === 'sf4' && (userProfile?.role === 'system_admin' || userProfile?.role === 'school_head') && userProfile?.schoolId && (
+            {activeTab === 'sf4' && (userProfile?.role === 'system_admin' || userProfile?.role === 'school_head' || isAuthorizedCashier) && (
                <motion.div 
                  key="sf4"
                  initial={{ opacity: 0, y: 10 }}
@@ -10945,9 +11000,10 @@ export default function App() {
                  transition={{ duration: 0.2 }}
                >
                  <SF4ReportView 
-                    schoolId={userProfile.schoolId}
+                    schoolId={String(userProfile?.schoolId || activeSchool?.schoolId || selectedSection?.schoolId || sections[0]?.schoolId || '')}
                     calendar={schoolCalendar}
                     globalSettings={globalSettings}
+                    fallbackSections={allSchoolSections.length > 0 ? allSchoolSections : sections}
                  />
                </motion.div>
             )}
@@ -11709,8 +11765,8 @@ function SectionForm({
               onChange={e => setForm({...form, schoolYear: e.target.value})}
               className="w-full h-11 px-4 bg-slate-50/50 border border-slate-200 rounded-lg outline-none focus:border-indigo-500 font-semibold text-sm transition-all"
             >
-              {schoolYearsToDisplay.map(sy => (
-                <option key={sy} value={sy}>{sy}</option>
+              {schoolYearsToDisplay.map((sy, idx) => (
+                <option key={`sy-opt-${sy}-${idx}`} value={sy}>{sy}</option>
               ))}
             </select>
           ) : (
@@ -13911,7 +13967,7 @@ function SectionsView({
   const regions = useMemo(() => Array.from(new Set(sections.map(s => s.region).filter(Boolean))), [sections]);
   const divisions = useMemo(() => Array.from(new Set(sections.map(s => s.division).filter(Boolean))), [sections]);
   const districts = useMemo(() => Array.from(new Set(sections.map(s => s.district).filter(Boolean))), [sections]);
-  const gradeLevels = useMemo(() => Array.from(new Set(sections.map(s => s.gradeLevel).filter(g => g !== null && g !== undefined))).sort((a,b) => Number(a)-Number(b)), [sections]);
+  const gradeLevels = useMemo(() => Array.from(new Set(sections.map(s => Number(s.gradeLevel)).filter(g => Number.isFinite(g)))).sort((a,b) => a - b), [sections]);
 
   const [showRequestsModal, setShowRequestsModal] = useState(false);
 
@@ -14025,8 +14081,8 @@ function SectionsView({
           onClick={() => setIsOpen(!isOpen)}
           className={`flex items-center justify-between sm:justify-center gap-2 font-medium text-xs px-3 py-2 rounded-lg transition-colors whitespace-nowrap shrink-0 w-full sm:w-auto cursor-pointer ${
             isOpen
-              ? 'bg-indigo-50 text-indigo-700'
-              : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900'
+              ? 'bg-indigo-50 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300'
+              : 'text-slate-700 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-white'
           }`}
         >
           <div className="flex items-center gap-2">
@@ -14040,7 +14096,7 @@ function SectionsView({
             <div className="fixed inset-0 z-40" onClick={() => setIsOpen(false)} />
             <div
               role="menu"
-              className="absolute left-0 top-full mt-1.5 w-full sm:w-64 bg-white border border-slate-200 rounded-xl shadow-lg p-1.5 flex flex-col gap-0.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
+              className="absolute left-0 top-full mt-1.5 w-full sm:w-64 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl shadow-lg p-1.5 flex flex-col gap-0.5 z-50 animate-in fade-in slide-in-from-top-1 duration-150"
             >
               {visibleItems.map((item, index) => {
                 if (item.customRender) {
@@ -14059,7 +14115,7 @@ function SectionsView({
                       if (item.onClick) item.onClick();
                       setIsOpen(false);
                     }}
-                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${item.textClass || 'text-slate-700 hover:bg-slate-50'}`}
+                    className={`w-full flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer ${item.textClass || 'text-slate-700 hover:bg-slate-50 dark:text-slate-200 dark:hover:bg-slate-800'}`}
                   >
                     {item.icon}
                     <span>{item.label}</span>
@@ -14074,7 +14130,7 @@ function SectionsView({
   };
 
   return (
-    <div className="h-screen print:h-auto bg-slate-50 flex flex-col font-sans overflow-hidden print:overflow-hidden">
+    <div className="h-screen print:h-auto bg-slate-50 dark:bg-slate-950 text-slate-800 dark:text-slate-100 flex flex-col font-sans overflow-hidden print:overflow-hidden">
       
       <AnimatePresence>
         {showRequestsModal && (
@@ -14908,12 +14964,12 @@ function SectionsView({
         {/* Right Main Content Column */}
         <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
           {/* Mobile/Tablet Compact Trigger Bar (< lg only) */}
-          <div className="lg:hidden h-12 bg-white text-slate-900 border-b border-slate-200 px-3 flex items-center justify-between gap-2 shrink-0 print:hidden">
+          <div className="lg:hidden h-12 bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 border-b border-slate-200 dark:border-slate-800 px-3 flex items-center justify-between gap-2 shrink-0 print:hidden">
             <div className="flex items-center gap-2 min-w-0">
               <button
                 type="button"
                 onClick={() => setIsSettingsOpen(true)}
-                className="p-2 -ml-1 rounded-lg text-slate-600 hover:text-slate-900 hover:bg-slate-100 transition-colors cursor-pointer shrink-0"
+                className="p-2 -ml-1 rounded-lg text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
                 aria-label="Open menu"
               >
                 <Menu size={18} />
@@ -14929,7 +14985,7 @@ function SectionsView({
                 <button
                   type="button"
                   onClick={onScanID}
-                  className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0"
+                  className="inline-flex items-center gap-1.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-2.5 py-1.5 rounded-lg transition-colors cursor-pointer shrink-0 whitespace-nowrap"
                 >
                   <QrCode size={14} />
                   <span>Scan ID</span>
@@ -14938,8 +14994,8 @@ function SectionsView({
             </div>
           </div>
 
-      <main className={`flex-1 overflow-y-auto print:overflow-hidden print:h-auto print:block print:p-0 ${showILAWLessonPlan ? 'p-0 pt-0' : 'px-5 sm:px-8 lg:px-10 py-6 lg:py-8'} custom-scrollbar`}>
-        <div className={showILAWLessonPlan ? 'w-full min-w-0' : 'max-w-full 2xl:max-w-[1600px] w-full mx-auto space-y-6'}>
+      <main className={`flex-1 overflow-y-auto print:overflow-hidden print:h-auto print:block print:p-0 bg-slate-50 dark:bg-slate-950 ${showILAWLessonPlan ? 'p-0 pt-0' : 'px-5 sm:px-8 lg:px-10 py-6 lg:py-8'} custom-scrollbar`}>
+        <div className={showILAWLessonPlan ? 'w-full min-w-0' : 'max-w-[1600px] w-full min-w-0 mx-auto space-y-5'}>
           {showILAWLessonPlan ? (
             <div className="w-full min-w-0">
               <style>{`@media print { body * { visibility: hidden !important; } .ilaw-print-page, .ilaw-print-page * { visibility: visible !important; } .ilaw-print-page { position: fixed !important; left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; z-index: 2147483647 !important; break-before: page !important; page-break-before: always !important; } .ilaw-print-page button, .ilaw-print-page .no-print { display: none !important; } @page { size: 13in 8.5in; margin: 0.35in; } }`}</style>
@@ -14972,67 +15028,186 @@ function SectionsView({
             />
           ) : (
             <>
-              {/* Calm Editorial Header */}
-              <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-5 pb-6 border-b border-slate-200/80">
-                <div className="space-y-2 max-w-2xl">
-                  <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600">
-                    Institutional Dashboard
-                  </p>
-                  <h1 className="text-2xl md:text-3xl font-semibold tracking-tight text-slate-900">
-                    Welcome back, <span className="font-bold">{(user?.displayName || 'Educator').split(' ')[0]}</span>
-                  </h1>
-                  <p className="text-slate-500 text-sm leading-relaxed flex flex-wrap items-center gap-x-2.5 gap-y-1">
-                    <span className="tabular-nums"><strong className="text-slate-800 font-semibold">{sections.length}</strong> active class records</span>
-                    <span className="text-slate-300" aria-hidden="true">·</span>
-                    <span className="capitalize">{(user?.role || '').replace('_', ' ')}</span>
-                    <span className="hidden sm:inline text-slate-300" aria-hidden="true">·</span>
-                    <span className="hidden sm:inline text-slate-400">One System. Everything Connected.</span>
-                  </p>
-                </div>
+              {/* Unified Institutional Dashboard Header Card */}
+              <header className="rounded-xl border border-slate-200/90 bg-white px-5 py-5 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+                <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+                  <div className="flex min-w-0 items-start gap-3.5">
+                    <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                      <Building2 size={20} />
+                    </div>
+                    <div className="min-w-0 space-y-0.5">
+                      <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                        Institutional Dashboard{globalSettings?.activeSchoolYear ? ` · SY ${globalSettings.activeSchoolYear}` : ''}
+                      </p>
+                      <h1 className="truncate text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                        Welcome back, <span className="font-bold">{(user?.displayName || 'Educator').split(' ')[0]}</span>
+                      </h1>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums">
+                        <span className="font-medium text-slate-700 dark:text-slate-200">{sections.length}</span> active class record{sections.length === 1 ? '' : 's'}
+                        <span aria-hidden="true">·</span>
+                        <span className="capitalize">{(user?.role || '').replace('_', ' ')}</span>
+                        {activeSchool?.name && (
+                          <>
+                            <span aria-hidden="true">·</span>
+                            <span className="truncate">{activeSchool.name}</span>
+                          </>
+                        )}
+                      </p>
+                    </div>
+                  </div>
 
-                <div className="flex items-center gap-2.5 shrink-0">
-                  <button
-                    onClick={onShowFeedback}
-                    className="inline-flex items-center gap-2 px-3.5 py-2 bg-white rounded-lg text-xs font-medium text-slate-600 hover:text-indigo-600 hover:bg-indigo-50/60 border border-slate-200 hover:border-indigo-200 transition-colors cursor-pointer"
-                    title="Submit Feedback"
-                    id="admin_header_feedback_button"
-                  >
-                    <MessageSquare size={14} />
-                    <span>Feedback</span>
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    <button
+                      type="button"
+                      onClick={onShowFeedback}
+                      className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                      title="Submit Feedback"
+                      id="admin_header_feedback_button"
+                    >
+                      <MessageSquare size={14} className="text-slate-500 dark:text-slate-400" />
+                      <span>Feedback</span>
+                    </button>
+
+                    {['teacher', 'admin', 'system_admin'].includes(user?.role) && (
+                      <button
+                        type="button"
+                        onClick={() => onSetActiveTab('dtr')}
+                        className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                        title="Open Daily Time Record"
+                      >
+                        <Clock size={14} className="text-slate-500 dark:text-slate-400" />
+                        <span>Daily Time Record</span>
+                      </button>
+                    )}
+
+                    <button
+                      type="button"
+                      onClick={() => setShowILAWLessonPlan(true)}
+                      className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                      title="Open ILAW Lesson Plan"
+                    >
+                      <BookOpen size={14} />
+                      <span>ILAW Lesson Plan</span>
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </header>
+
+              {/* 4-Column Flat Hairline KPI Summary Strip */}
+              {(() => {
+                const fullyFinalizedCount = subjects.filter(sub => {
+                  const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : [1, 2, 3, 4];
+                  return offered.every(t => sub.finalizedTerms?.includes(t as any));
+                }).length;
+                const pendingDeletionCount = sections.filter(s => s.deletionStatus === 'pending').length;
+
+                return (
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                    <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                        <p className="text-xs font-medium">Total Sections</p>
+                        <Users size={15} className="text-slate-400 dark:text-slate-500" />
+                      </div>
+                      <div className="mt-3 flex items-baseline justify-between gap-2">
+                        <h3 className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-3xl">
+                          {sections.length}
+                        </h3>
+                        <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                          {renderItems.length} shown
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                        <p className="text-xs font-medium">Grade Levels</p>
+                        <Layers size={15} className="text-slate-400 dark:text-slate-500" />
+                      </div>
+                      <div className="mt-3 flex items-baseline justify-between gap-2">
+                        <h3 className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-3xl">
+                          {gradeLevels.length}
+                        </h3>
+                        <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                          {schoolYears.length} school year{schoolYears.length === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                        <p className="text-xs font-medium">Subjects</p>
+                        <BookOpen size={15} className="text-slate-400 dark:text-slate-500" />
+                      </div>
+                      <div className="mt-3 flex items-baseline justify-between gap-2">
+                        <h3 className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-3xl">
+                          {subjects.length}
+                        </h3>
+                        <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                          {fullyFinalizedCount} finalized
+                        </span>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                      <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+                        <p className="text-xs font-medium">
+                          {pendingDeletionCount > 0 ? 'Deletion Requests' : 'Teachers'}
+                        </p>
+                        {pendingDeletionCount > 0 ? (
+                          <ShieldCheck size={15} className="text-amber-500 dark:text-amber-400" />
+                        ) : (
+                          <GraduationCap size={15} className="text-slate-400 dark:text-slate-500" />
+                        )}
+                      </div>
+                      <div className="mt-3 flex items-baseline justify-between gap-2">
+                        <h3 className={`text-2xl font-semibold tracking-tight tabular-nums sm:text-3xl ${
+                          pendingDeletionCount > 0
+                            ? 'text-amber-700 dark:text-amber-400'
+                            : 'text-slate-900 dark:text-white'
+                        }`}>
+                          {pendingDeletionCount > 0 ? pendingDeletionCount : teacherCount}
+                        </h3>
+                        <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                          {pendingDeletionCount > 0
+                            ? 'awaiting review'
+                            : (activeSchool ? `${subDetails.category} tier` : 'registered')}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })()}
 
               {(sections.some(s => s.deletionStatus === 'pending') || sections.some(s => s.deletionStatus === 'approved') || sections.some(s => s.deletionStatus === 'rejected')) && (
                 <div className={`p-4 sm:p-5 rounded-xl border flex flex-col md:flex-row items-start md:items-center justify-between gap-4 transition-colors ${
                   sections.some(s => s.deletionStatus === 'pending') 
-                    ? 'bg-amber-50/70 border-amber-200' 
+                    ? 'bg-amber-50/70 border-amber-200 dark:bg-amber-950/30 dark:border-amber-900/60' 
                     : sections.some(s => s.deletionStatus === 'rejected')
-                      ? 'bg-rose-50/70 border-rose-200'
-                      : 'bg-emerald-50/70 border-emerald-200'
+                      ? 'bg-rose-50/70 border-rose-200 dark:bg-rose-950/30 dark:border-rose-900/60'
+                      : 'bg-emerald-50/70 border-emerald-200 dark:bg-emerald-950/30 dark:border-emerald-900/60'
                 }`}>
                   <div className="flex items-start gap-3.5">
                     <div className={`w-10 h-10 shrink-0 rounded-lg flex items-center justify-center ${
                       sections.some(s => s.deletionStatus === 'pending')
-                        ? 'bg-amber-100 text-amber-700'
+                        ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/60 dark:text-amber-300'
                         : sections.some(s => s.deletionStatus === 'rejected')
-                          ? 'bg-rose-100 text-rose-700'
-                          : 'bg-emerald-100 text-emerald-700'
+                          ? 'bg-rose-100 text-rose-700 dark:bg-rose-900/60 dark:text-rose-300'
+                          : 'bg-emerald-100 text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300'
                     }`}>
                       <ShieldCheck size={20} />
                     </div>
                     <div>
                       <h4 className={`text-sm font-semibold tracking-tight ${
-                        sections.some(s => s.deletionStatus === 'pending') ? 'text-amber-900' : 
-                        sections.some(s => s.deletionStatus === 'rejected') ? 'text-rose-900' : 'text-emerald-900'
+                        sections.some(s => s.deletionStatus === 'pending') ? 'text-amber-900 dark:text-amber-200' : 
+                        sections.some(s => s.deletionStatus === 'rejected') ? 'text-rose-900 dark:text-rose-200' : 'text-emerald-900 dark:text-emerald-200'
                       }`}>
                         {(user?.role === 'system_admin' || user?.role === 'admin') 
                           ? (sections.some(s => s.deletionStatus === 'pending') ? 'Waiting for Approval' : sections.some(s => s.deletionStatus === 'rejected') ? 'Deletion Disapproved' : 'Ready for Deletion')
                           : (sections.some(s => s.deletionStatus === 'pending') ? 'Deletion Pending' : sections.some(s => s.deletionStatus === 'rejected') ? 'Request Disapproved' : 'Ready for Deletion')}
                       </h4>
                       <p className={`text-xs max-w-2xl leading-relaxed mt-0.5 ${
-                        sections.some(s => s.deletionStatus === 'pending') ? 'text-amber-800/80' : 
-                        sections.some(s => s.deletionStatus === 'rejected') ? 'text-rose-800/80' : 'text-emerald-800/80'
+                        sections.some(s => s.deletionStatus === 'pending') ? 'text-amber-800/80 dark:text-amber-300/80' : 
+                        sections.some(s => s.deletionStatus === 'rejected') ? 'text-rose-800/80 dark:text-rose-300/80' : 'text-emerald-800/80 dark:text-emerald-300/80'
                       }`}>
                         {(user?.role === 'system_admin' || user?.role === 'admin')
                           ? (sections.some(s => s.deletionStatus === 'pending') 
@@ -15050,17 +15225,17 @@ function SectionsView({
                   </div>
                   <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 shrink-0 text-xs font-semibold tabular-nums">
                     {sections.filter(s => s.deletionStatus === 'pending').length > 0 && (
-                      <span className="text-amber-700 inline-flex items-center gap-1.5">
+                      <span className="text-amber-700 dark:text-amber-400 inline-flex items-center gap-1.5">
                         <Clock size={13} /> {sections.filter(s => s.deletionStatus === 'pending').length} Waiting
                       </span>
                     )}
                     {sections.filter(s => s.deletionStatus === 'approved').length > 0 && (
-                      <span className="text-emerald-700 inline-flex items-center gap-1.5">
+                      <span className="text-emerald-700 dark:text-emerald-400 inline-flex items-center gap-1.5">
                         <CheckCircle size={13} /> {sections.filter(s => s.deletionStatus === 'approved').length} Ready
                       </span>
                     )}
                     {sections.filter(s => s.deletionStatus === 'rejected').length > 0 && (
-                      <span className="text-rose-700 inline-flex items-center gap-1.5">
+                      <span className="text-rose-700 dark:text-rose-400 inline-flex items-center gap-1.5">
                         <XCircle size={13} /> {sections.filter(s => s.deletionStatus === 'rejected').length} Disapproved
                       </span>
                     )}
@@ -15069,39 +15244,39 @@ function SectionsView({
               )}
 
               {(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAuthorizedCashier || isAssignedPtaTeacher || isAssignedFinanceEditor || isAssignedFinanceViewer || isAdminTaskManager) && (
-                <div className="bg-white border border-slate-200/90 rounded-xl p-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1.5 w-full">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-1 w-full">
                   {renderAdminDropdown(
                     'financials', 
                     'Financials', 
-                    <BarChart2 size={15} className="text-slate-500" />,
+                    <BarChart2 size={15} className="text-slate-500 dark:text-slate-400" />,
                     [
                       {
                         label: 'MOOE & Liquidation',
-                        icon: <Landmark size={15} className="text-emerald-700" />,
+                        icon: <Landmark size={15} className="text-emerald-700 dark:text-emerald-400" />,
                         onClick: onShowMOOE,
                         visible: !!(onShowMOOE && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer)),
-                        textClass: 'text-emerald-800 hover:bg-emerald-50'
+                        textClass: 'text-emerald-800 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                       },
                       {
                         label: 'MOOE Approvals',
-                        icon: <ClipboardCheck size={15} className="text-amber-600" />,
+                        icon: <ClipboardCheck size={15} className="text-amber-600 dark:text-amber-400" />,
                         onClick: onShowMOOEApprovals || onShowMOOE,
                         visible: !!((onShowMOOEApprovals || onShowMOOE) && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAssignedFinanceEditor || isAssignedFinanceViewer)),
-                        textClass: 'text-amber-800 hover:bg-amber-50'
+                        textClass: 'text-amber-800 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                       },
                       {
                         label: 'PTA Financial Statement',
-                        icon: <BarChart2 size={15} className="text-emerald-600" />,
+                        icon: <BarChart2 size={15} className="text-emerald-600 dark:text-emerald-400" />,
                         onClick: onShowFinancialStatement,
                         visible: !!(onShowFinancialStatement && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)),
-                        textClass: 'text-emerald-700 hover:bg-emerald-50'
+                        textClass: 'text-emerald-700 dark:text-emerald-300 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                       },
                       {
                         label: 'Sibling Coverage',
-                        icon: <Users size={15} className="text-purple-600" />,
+                        icon: <Users size={15} className="text-purple-600 dark:text-purple-400" />,
                         onClick: onShowSiblingCoverage,
                         visible: !!(onShowSiblingCoverage && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher)),
-                        textClass: 'text-purple-700 hover:bg-purple-50'
+                        textClass: 'text-purple-700 dark:text-purple-300 hover:bg-purple-50 dark:hover:bg-purple-950/40'
                       }
                     ]
                   )}
@@ -15110,9 +15285,9 @@ function SectionsView({
                     <button
                       type="button"
                       onClick={onShowMOOEApprovals || onShowMOOE}
-                      className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-slate-700 hover:bg-slate-100 hover:text-indigo-700 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap"
+                      className="inline-flex items-center justify-center gap-2 px-3 py-2 rounded-lg text-slate-700 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-indigo-700 dark:hover:text-indigo-400 text-xs font-medium transition-colors cursor-pointer whitespace-nowrap shrink-0"
                     >
-                      <ClipboardCheck size={15} className="text-slate-500" />
+                      <ClipboardCheck size={15} className="text-slate-500 dark:text-slate-400" />
                       MOOE &amp; PR Approvals
                     </button>
                   )}
@@ -15120,21 +15295,21 @@ function SectionsView({
                   {renderAdminDropdown(
                     'administrative',
                     'Administrative',
-                    <ClipboardList size={16} className="text-sky-600" />,
+                    <ClipboardList size={15} className="text-sky-600 dark:text-sky-400" />,
                     [
                       {
                         label: 'Admin Tasks (ADAS / AO / PDO)',
-                        icon: <ClipboardList size={15} className="text-sky-600" />,
+                        icon: <ClipboardList size={15} className="text-sky-600 dark:text-sky-400" />,
                         onClick: onShowAdminTasks,
                         visible: !!(onShowAdminTasks && (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff' || isAdminTaskManager || isAssignedFinanceEditor)),
-                        textClass: 'text-sky-700 hover:bg-sky-50'
+                        textClass: 'text-sky-700 dark:text-sky-300 hover:bg-sky-50 dark:hover:bg-sky-950/40'
                       },
                       {
                         label: 'Daily Time Record (DTR)',
-                        icon: <Clock size={15} className="text-indigo-600" />,
+                        icon: <Clock size={15} className="text-indigo-600 dark:text-indigo-400" />,
                         onClick: () => onSetActiveTab('dtr'),
                         visible: !!(user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin_staff'),
-                        textClass: 'text-indigo-700 hover:bg-indigo-50'
+                        textClass: 'text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
                       }
                     ]
                   )}
@@ -15142,21 +15317,21 @@ function SectionsView({
                   {renderAdminDropdown(
                     'school-forms', 
                     'School Forms', 
-                    <FileText size={16} className="text-amber-600" />,
+                    <FileText size={15} className="text-amber-600 dark:text-amber-400" />,
                     [
                       {
                         label: 'School Form 4 (SF4)',
-                        icon: <FileText size={15} className="text-amber-600" />,
+                        icon: <FileText size={15} className="text-amber-600 dark:text-amber-400" />,
                         onClick: onShowSF4,
                         visible: !!(onShowSF4 && (user?.role === 'system_admin' || user?.role === 'school_head')),
-                        textClass: 'text-amber-700 hover:bg-amber-50'
+                        textClass: 'text-amber-700 dark:text-amber-300 hover:bg-amber-50 dark:hover:bg-amber-950/40'
                       },
                       {
                         label: 'School Form 7 (SF7)',
-                        icon: <FileText size={15} className="text-indigo-600" />,
+                        icon: <FileText size={15} className="text-indigo-600 dark:text-indigo-400" />,
                         onClick: onShowSF7,
                         visible: !!(onShowSF7 && (user?.role === 'system_admin' || user?.role === 'admin')),
-                        textClass: 'text-indigo-700 hover:bg-indigo-50'
+                        textClass: 'text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
                       }
                     ]
                   )}
@@ -15164,28 +15339,28 @@ function SectionsView({
                   {renderAdminDropdown(
                     'academic-programs', 
                     'Academic Programs', 
-                    <BookOpen size={16} className="text-sky-600" />,
+                    <BookOpen size={15} className="text-sky-600 dark:text-sky-400" />,
                     [
                       {
                         label: 'Subject Menu',
-                        icon: <BookOpen size={15} className="text-sky-600" />,
+                        icon: <BookOpen size={15} className="text-sky-600 dark:text-sky-400" />,
                         onClick: () => onSetActiveTab('subjects'),
                         visible: user?.role === 'system_admin',
-                        textClass: 'text-slate-700 hover:bg-sky-50'
+                        textClass: 'text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-950/40'
                       },
                       {
                         label: 'G9/G10 TLE Allocation',
-                        icon: <GraduationCap size={15} className="text-sky-600" />,
+                        icon: <GraduationCap size={15} className="text-sky-600 dark:text-sky-400" />,
                         onClick: () => onSetActiveTab('tle-dashboard'),
                         visible: !!(user?.role === 'admin' || user?.role === 'system_admin' || (user?.role === 'teacher' && hasAssignedSubjects)),
-                        textClass: 'text-slate-700 hover:bg-sky-50'
+                        textClass: 'text-slate-700 dark:text-slate-200 hover:bg-sky-50 dark:hover:bg-sky-950/40'
                       },
                       {
                         label: 'ARAL Program',
-                        icon: <GraduationCap size={15} className="text-indigo-600" />,
+                        icon: <GraduationCap size={15} className="text-indigo-600 dark:text-indigo-400" />,
                         onClick: () => onSetActiveTab('aral'),
                         visible: !!(onSetActiveTab && (user?.role === 'system_admin' || user?.role === 'school_head' || user?.role === 'admin' || (mapUserRoleToAralRole && mapUserRoleToAralRole(user?.role, user?.email) === 'ARAL Coordinator'))),
-                        textClass: 'text-indigo-700 hover:bg-indigo-50'
+                        textClass: 'text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40'
                       }
                     ]
                   )}
@@ -15193,33 +15368,33 @@ function SectionsView({
                   {renderAdminDropdown(
                     'learner-mgmt', 
                     'Learner Management', 
-                    <Users size={16} className="text-indigo-600" />,
+                    <Users size={15} className="text-indigo-600 dark:text-indigo-400" />,
                     [
                       {
                         label: 'Student List',
-                        icon: <TableIcon size={15} className="text-indigo-600" />,
+                        icon: <TableIcon size={15} className="text-indigo-600 dark:text-indigo-400" />,
                         onClick: onManageStudentList,
                         visible: !!((user?.role === 'admin' || user?.role === 'system_admin') && onManageStudentList),
-                        textClass: 'text-slate-700 hover:bg-slate-50'
+                        textClass: 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                       },
                       {
                         label: 'Download CSV Template',
-                        icon: <Download size={15} className="text-indigo-600" />,
+                        icon: <Download size={15} className="text-indigo-600 dark:text-indigo-400" />,
                         onClick: downloadDashboardCSVTemplate,
                         visible: user?.role === 'system_admin',
-                        textClass: 'text-slate-700 hover:bg-slate-50'
+                        textClass: 'text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-800'
                       },
                       {
                         label: 'Bulk Upload (for Learner Upload)',
-                        icon: <FileUp size={15} className="text-indigo-600" />,
+                        icon: <FileUp size={15} className="text-indigo-600 dark:text-indigo-400" />,
                         visible: user?.role === 'system_admin',
                         customRender: (close) => (
                           <label 
-                            className={`flex items-center gap-2.5 px-3 py-2.5 rounded-[8px] text-xs font-bold transition-colors text-left cursor-pointer w-full text-indigo-600 hover:bg-indigo-50 ${
+                            className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-colors text-left cursor-pointer w-full text-indigo-700 dark:text-indigo-300 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 ${
                               isUploadingDashboard ? 'opacity-50 cursor-not-allowed' : ''
                             }`}
                           >
-                            <FileUp size={15} className="text-indigo-600" />
+                            <FileUp size={15} className="text-indigo-600 dark:text-indigo-400" />
                             <span>Bulk Upload (for Learner Upload)</span>
                             <input 
                               type="file" 
@@ -15241,18 +15416,18 @@ function SectionsView({
 
               {user?.role === 'admin_staff' && (
                 <div className="space-y-3.5">
-                  <div className="flex flex-wrap items-baseline justify-between gap-2">
+                  <div className="flex flex-wrap items-baseline justify-between gap-2 px-0.5">
                     <div>
-                      <h3 className="text-base font-semibold text-slate-900 flex items-center gap-2">
-                        <Briefcase className="w-4 h-4 text-indigo-600" />
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                        <Briefcase className="w-4 h-4 text-indigo-600 dark:text-indigo-400" />
                         Administrative &amp; School Finance Workspace
                         {user.adminDesignation && (
-                          <span className="text-xs font-medium text-indigo-600">
+                          <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
                             · {user.adminDesignation}
                           </span>
                         )}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                         Manage ADAS, AO &amp; PDO tasks, daily time records, and assigned DepEd financial forms.
                       </p>
                     </div>
@@ -15261,13 +15436,13 @@ function SectionsView({
                     <button
                       type="button"
                       onClick={onShowAdminTasks}
-                      className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
+                      className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                     >
-                      <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                      <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                         <ClipboardList size={18} />
                       </div>
-                      <h4 className="text-sm font-semibold text-slate-900">Admin Tasks</h4>
-                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">ADAS, AO &amp; PDO task tracker and accomplishment reports.</p>
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Admin Tasks</h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">ADAS, AO &amp; PDO task tracker and accomplishment reports.</p>
                     </button>
 
                     {(isAssignedFinanceEditor || isAssignedFinanceViewer) ? (
@@ -15275,113 +15450,114 @@ function SectionsView({
                         <button
                           type="button"
                           onClick={onShowMOOE}
-                          className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
+                          className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                         >
-                          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                          <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                             <Landmark size={18} />
                           </div>
-                          <h4 className="text-sm font-semibold text-slate-900">MOOE &amp; Liquidation</h4>
-                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white">MOOE &amp; Liquidation</h4>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                             {isAssignedFinanceEditor ? 'Auto-Assigned: LR, DV, PR, AOQ, PO, IAR, RIS, RER, CDR & MRD.' : 'Assigned Viewer: Inspect school MOOE & financial forms.'}
                           </p>
                         </button>
                         <button
                           type="button"
                           onClick={onShowMOOEApprovals || onShowMOOE}
-                          className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
+                          className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                         >
-                          <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                          <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                             <ClipboardCheck size={18} />
                           </div>
-                          <h4 className="text-sm font-semibold text-slate-900">MOOE &amp; PR Approvals</h4>
-                          <p className="text-xs text-slate-500 mt-1 leading-relaxed">
+                          <h4 className="text-sm font-semibold text-slate-900 dark:text-white">MOOE &amp; PR Approvals</h4>
+                          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">
                             Review &amp; approve teacher Purchase Requests (PR) and track MOOE &amp; procurement forms.
                           </p>
                         </button>
                       </>
                     ) : (
-                      <div className="bg-slate-50/70 border border-dashed border-slate-300 rounded-xl p-5 text-left">
-                        <div className="w-9 h-9 rounded-lg bg-slate-200/70 text-slate-400 flex items-center justify-center mb-3.5">
+                      <div className="bg-slate-50/70 dark:bg-slate-900/50 border border-dashed border-slate-300 dark:border-slate-700 rounded-xl p-5 text-left">
+                        <div className="w-9 h-9 rounded-lg bg-slate-200/70 dark:bg-slate-800 text-slate-400 dark:text-slate-500 flex items-center justify-center mb-3.5">
                           <Lock size={16} />
                         </div>
-                        <h4 className="text-sm font-semibold text-slate-600">MOOE &amp; Liquidation</h4>
-                        <p className="text-xs text-slate-400 mt-1 leading-relaxed">Ask your System Admin to assign you Finance access.</p>
+                        <h4 className="text-sm font-semibold text-slate-600 dark:text-slate-300">MOOE &amp; Liquidation</h4>
+                        <p className="text-xs text-slate-400 dark:text-slate-500 mt-1 leading-relaxed">Ask your System Admin to assign you Finance access.</p>
                       </div>
                     )}
 
                     <button
                       type="button"
                       onClick={() => onSetActiveTab('dtr')}
-                      className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
+                      className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                     >
-                      <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                      <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                         <Clock size={18} />
                       </div>
-                      <h4 className="text-sm font-semibold text-slate-900">Daily Time Record</h4>
-                      <p className="text-xs text-slate-500 mt-1 leading-relaxed">View and print your CS Form 48 attendance logs.</p>
+                      <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Daily Time Record</h4>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">View and print your CS Form 48 attendance logs.</p>
                     </button>
 
                     {(isAuthorizedCashier || isAssignedPtaTeacher) && (
                       <button
                         type="button"
                         onClick={onShowFinancialStatement}
-                        className="bg-white border border-slate-200/90 hover:border-indigo-300 rounded-xl p-5 text-left transition-colors cursor-pointer group"
+                        className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-700 rounded-xl p-5 text-left transition-colors cursor-pointer group"
                       >
-                        <div className="w-9 h-9 rounded-lg bg-slate-100 text-slate-600 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
+                        <div className="w-9 h-9 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 flex items-center justify-center mb-3.5 group-hover:bg-indigo-600 group-hover:text-white transition-colors">
                           <CreditCard size={18} />
                         </div>
-                        <h4 className="text-sm font-semibold text-slate-900">PTA Fees</h4>
-                        <p className="text-xs text-slate-500 mt-1 leading-relaxed">School-wide PTA fees and collections.</p>
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">PTA Fees</h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 leading-relaxed">School-wide PTA fees and collections.</p>
                       </button>
                     )}
                   </div>
                 </div>
               )}
+
               {activeSchool && (user?.role === 'system_admin' || user?.role === 'admin' || user?.role === 'school_head') && (
-                <div className="bg-white border border-slate-200/90 rounded-xl px-5 py-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
+                <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-5 py-4 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
                   <div className="flex items-start sm:items-center gap-3.5 min-w-0">
                     <div className={`w-10 h-10 rounded-lg flex items-center justify-center shrink-0 ${
                       subDetails.isFreeAccess 
-                        ? 'bg-emerald-50 text-emerald-600' 
-                        : 'bg-indigo-50 text-indigo-600'
+                        ? 'bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400' 
+                        : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400'
                     }`}>
                       <CreditCard size={18} />
                     </div>
                     <div className="space-y-0.5 min-w-0">
                       <div className="flex items-center gap-x-2 gap-y-0.5 flex-wrap">
-                        <h4 className="text-sm font-semibold text-slate-900">
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
                           {activeSchool.name}
                         </h4>
-                        <span className="text-slate-300" aria-hidden="true">·</span>
-                        <span className="text-xs font-medium text-slate-500 tabular-nums">
+                        <span className="text-slate-300 dark:text-slate-600" aria-hidden="true">·</span>
+                        <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                           {subDetails.category} Tier ({teacherCount} {teacherCount === 1 ? 'teacher' : 'teachers'})
                         </span>
                       </div>
-                      <p className="text-xs text-slate-500 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                      <p className="text-xs text-slate-500 dark:text-slate-400 flex flex-wrap items-center gap-x-2 gap-y-0.5">
                         {subDetails.isFreeAccess ? (
-                          <span className="text-emerald-700 font-medium">Free access active until {subDetails.expirationDateStr}</span>
+                          <span className="text-emerald-700 dark:text-emerald-400 font-medium">Free access active until {subDetails.expirationDateStr}</span>
                         ) : subDetails.isPaidYear2 ? (
-                          <span className="text-emerald-700 font-medium">Year 2 paid · valid until {subDetails.expirationDateStr}</span>
+                          <span className="text-emerald-700 dark:text-emerald-400 font-medium">Year 2 paid · valid until {subDetails.expirationDateStr}</span>
                         ) : (
-                          <span className="text-rose-700 font-medium">Year 2 renewal pending</span>
+                          <span className="text-rose-700 dark:text-rose-400 font-medium">Year 2 renewal pending</span>
                         )}
                       </p>
                     </div>
                   </div>
                   
-                  <div className="flex flex-wrap items-center gap-4 self-stretch lg:self-auto justify-between lg:justify-end border-t border-slate-100 pt-3 lg:border-0 lg:pt-0">
+                  <div className="flex flex-wrap items-center gap-4 self-stretch lg:self-auto justify-between lg:justify-end border-t border-slate-100 dark:border-slate-800 pt-3 lg:border-0 lg:pt-0">
                     <div className="text-left lg:text-right">
-                      <span className="text-[11px] text-slate-400 font-medium block">Annual Plan</span>
+                      <span className="text-[11px] text-slate-400 dark:text-slate-500 font-medium block">Annual Plan</span>
                       <div className="flex items-baseline gap-1.5 tabular-nums">
                         {subDetails.isFreeAccess ? (
                           <>
-                            <span className="text-base font-semibold text-emerald-700">Free</span>
-                            <span className="text-xs text-slate-400 line-through">{subDetails.priceLabel}</span>
+                            <span className="text-base font-semibold text-emerald-700 dark:text-emerald-400">Free</span>
+                            <span className="text-xs text-slate-400 dark:text-slate-500 line-through">{subDetails.priceLabel}</span>
                           </>
                         ) : (
-                          <span className="text-base font-semibold text-slate-900">{subDetails.priceLabel}</span>
+                          <span className="text-base font-semibold text-slate-900 dark:text-white">{subDetails.priceLabel}</span>
                         )}
-                        <span className="text-[11px] text-slate-400">/ yr</span>
+                        <span className="text-[11px] text-slate-400 dark:text-slate-500">/ yr</span>
                       </div>
                     </div>
 
@@ -15402,7 +15578,7 @@ function SectionsView({
                               setIsBannerPaying(false);
                             }
                           }}
-                          className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs px-3.5 py-2 rounded-lg cursor-pointer transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5"
+                          className="bg-indigo-600 hover:bg-indigo-700 disabled:bg-slate-300 text-white font-semibold text-xs px-3.5 py-2 rounded-lg cursor-pointer transition-colors whitespace-nowrap inline-flex items-center justify-center gap-1.5 shrink-0"
                         >
                           {isBannerPaying && (
                             <svg className="animate-spin h-3.5 w-3.5 text-white" fill="none" viewBox="0 0 24 24">
@@ -15415,8 +15591,9 @@ function SectionsView({
                       )}
 
                       <button
+                        type="button"
                         onClick={() => setShowSOA(true)}
-                        className="px-3.5 py-2 bg-white hover:bg-slate-50 text-slate-700 border border-slate-200 hover:border-indigo-200 hover:text-indigo-700 rounded-lg text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        className="px-3.5 py-2 bg-white dark:bg-slate-900 hover:bg-slate-50 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 border border-slate-200 dark:border-slate-700 hover:border-indigo-200 dark:hover:border-indigo-700 hover:text-indigo-700 dark:hover:text-indigo-400 rounded-lg text-xs font-medium transition-colors inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer shrink-0"
                       >
                         <Receipt size={14} /> Statement of Account
                       </button>
@@ -15425,245 +15602,274 @@ function SectionsView({
                 </div>
               )}
 
-          <div className="flex flex-col lg:flex-row justify-between items-start lg:items-center gap-3 pb-2">
-            <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
-              <div className="relative group shrink-0">
-                <div className={`flex items-center bg-white border ${!globalSettings?.activeSchoolYear ? 'border-rose-300 ring-2 ring-rose-100' : 'border-slate-200 hover:border-indigo-300'} rounded-lg px-3 py-1.5 transition-colors`}>
-                  <Calendar size={14} className={!globalSettings?.activeSchoolYear ? 'text-rose-500 mr-2' : 'text-slate-400 mr-2'} />
-                  <select 
-                    value={filters.schoolYear}
-                    onChange={e => setFilters({...filters, schoolYear: e.target.value})}
-                    className={`bg-transparent border-none text-xs font-medium outline-none ${!globalSettings?.activeSchoolYear ? 'text-rose-600' : 'text-slate-700'} cursor-pointer min-w-[128px]`}
-                  >
-                    <option value="all">All School Years</option>
-                    {schoolYears.map(sy => <option key={sy} value={sy}>{sy}</option>)}
-                    {hasNoSchoolYear && <option value="No School Year">No School Year</option>}
-                  </select>
-                </div>
-                {!globalSettings?.activeSchoolYear && (
-                  <div className="absolute top-full left-0 mt-2 w-64 p-3 bg-white border border-rose-200 rounded-xl shadow-lg z-50 pointer-events-none transform origin-top transition-all scale-95 opacity-0 group-hover:scale-100 group-hover:opacity-100">
-                    <div className="flex items-start gap-2">
-                      <AlertCircle size={16} className="text-rose-500 shrink-0" />
-                      <p className="text-xs font-medium text-slate-700 leading-snug">
-                        No active school year. Please set one in <span className="text-rose-600 font-semibold">Settings &gt; School Years</span>.
-                      </p>
+              {/* Unified Filter Bar */}
+              <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900">
+                <div className="flex flex-wrap items-center gap-2 flex-1 min-w-0">
+                  <div className="relative group shrink-0">
+                    <div className={`flex items-center bg-slate-50 dark:bg-slate-800/70 border ${!globalSettings?.activeSchoolYear ? 'border-rose-300 dark:border-rose-800 ring-2 ring-rose-100 dark:ring-rose-950' : 'border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600'} rounded-lg px-3 py-1.5 transition-colors`}>
+                      <Calendar size={14} className={!globalSettings?.activeSchoolYear ? 'text-rose-500 mr-2' : 'text-slate-400 dark:text-slate-500 mr-2'} />
+                      <select 
+                        value={filters.schoolYear}
+                        onChange={e => setFilters({...filters, schoolYear: e.target.value})}
+                        className={`bg-transparent border-none text-xs font-medium outline-none ${!globalSettings?.activeSchoolYear ? 'text-rose-600 dark:text-rose-400' : 'text-slate-700 dark:text-slate-200'} cursor-pointer min-w-[128px]`}
+                      >
+                        <option value="all">All School Years</option>
+                        {schoolYears.map((sy, idx) => <option key={`filter-sy-${sy}-${idx}`} value={sy}>{sy}</option>)}
+                        {hasNoSchoolYear && <option value="No School Year">No School Year</option>}
+                      </select>
                     </div>
+                    {!globalSettings?.activeSchoolYear && (
+                      <div className="absolute top-full left-0 mt-2 w-64 p-3 bg-white dark:bg-slate-900 border border-rose-200 dark:border-rose-900 rounded-xl shadow-lg z-50 pointer-events-none transform origin-top transition-all scale-95 opacity-0 group-hover:scale-100 group-hover:opacity-100">
+                        <div className="flex items-start gap-2">
+                          <AlertCircle size={16} className="text-rose-500 shrink-0" />
+                          <p className="text-xs font-medium text-slate-700 dark:text-slate-200 leading-snug">
+                            No active school year. Please set one in <span className="text-rose-600 dark:text-rose-400 font-semibold">Settings &gt; School Years</span>.
+                          </p>
+                        </div>
+                      </div>
+                    )}
                   </div>
-                )}
-              </div>
 
-              <div className="flex items-center gap-0.5 bg-slate-100 p-0.5 rounded-lg overflow-x-auto max-w-full" style={{ scrollbarWidth: 'none' }}>
-                <button 
-                  onClick={() => setFilters({...filters, gradeLevel: ''})}
-                  className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${!filters.gradeLevel ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
-                >
-                  All
-                </button>
-                {gradeLevels.map(g => (
-                  <button
-                    key={g}
-                    onClick={() => setFilters({...filters, gradeLevel: String(g)})}
-                    className={`shrink-0 px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${String(filters.gradeLevel) === String(g) ? 'bg-white text-slate-900 shadow-xs' : 'text-slate-500 hover:text-slate-800'}`}
-                  >
-                    {Number(g) === 0 ? "Kinder" : `G${g}`}
-                  </button>
-                ))}
-              </div>
+                  <div className="flex items-center gap-0.5 bg-slate-100/90 dark:bg-slate-800/80 border border-slate-200/70 dark:border-slate-700/70 p-0.5 rounded-lg overflow-x-auto max-w-full" style={{ scrollbarWidth: 'none' }}>
+                    <button 
+                      type="button"
+                      onClick={() => setFilters({...filters, gradeLevel: ''})}
+                      className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer ${!filters.gradeLevel ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'}`}
+                    >
+                      All
+                    </button>
+                    {gradeLevels.map(g => (
+                      <button
+                        type="button"
+                        key={g}
+                        onClick={() => setFilters({...filters, gradeLevel: String(g)})}
+                        className={`shrink-0 whitespace-nowrap px-2.5 py-1 rounded-md text-xs font-medium transition-colors cursor-pointer tabular-nums ${String(filters.gradeLevel) === String(g) ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 shadow-xs' : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100'}`}
+                      >
+                        {Number(g) === 0 ? "Kinder" : `G${g}`}
+                      </button>
+                    ))}
+                  </div>
 
-              {user?.role === 'admin' && (
-                <div className="flex flex-wrap gap-2 shrink-0">
-                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
-                    <Building size={13} className="text-slate-400 mr-1.5" />
-                    <select 
-                      value={filters.region}
-                      onChange={e => setFilters({...filters, region: e.target.value})}
-                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[70px]"
-                    >
-                      <option value="">Region</option>
-                      {regions.map(r => <option key={r} value={r}>{r}</option>)}
-                    </select>
-                  </div>
-                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
-                    <Building size={13} className="text-slate-400 mr-1.5" />
-                    <select 
-                      value={filters.division}
-                      onChange={e => setFilters({...filters, division: e.target.value})}
-                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[70px]"
-                    >
-                      <option value="">Division</option>
-                      {divisions.map(d => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                  </div>
-                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
-                    <Building size={13} className="text-slate-400 mr-1.5" />
-                    <select 
-                      value={filters.district}
-                      onChange={e => setFilters({...filters, district: e.target.value})}
-                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[70px]"
-                    >
-                      <option value="">District</option>
-                      {districts.map(d => <option key={d} value={d}>{d}</option>)}
-                    </select>
-                  </div>
-                  <div className="flex items-center bg-white border border-slate-200 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
-                    <select 
-                      value={filters.visibility ?? 'all'}
-                      onChange={e => setFilters({...filters, visibility: e.target.value})}
-                      className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 cursor-pointer min-w-[100px]"
-                    >
-                      <option value="all">Status: All</option>
-                      <option value="active">Status: Active</option>
-                      <option value="expired">Status: Expired</option>
-                    </select>
-                  </div>
+                  {user?.role === 'admin' && (
+                    <div className="flex flex-wrap gap-2 shrink-0">
+                      <div className="flex items-center bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                        <Building size={13} className="text-slate-400 mr-1.5" />
+                        <select 
+                          value={filters.region}
+                          onChange={e => setFilters({...filters, region: e.target.value})}
+                          className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 dark:text-slate-200 cursor-pointer min-w-[70px]"
+                        >
+                          <option value="">Region</option>
+                          {regions.map(r => <option key={r} value={r}>{r}</option>)}
+                        </select>
+                      </div>
+                      <div className="flex items-center bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                        <Building size={13} className="text-slate-400 mr-1.5" />
+                        <select 
+                          value={filters.division}
+                          onChange={e => setFilters({...filters, division: e.target.value})}
+                          className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 dark:text-slate-200 cursor-pointer min-w-[70px]"
+                        >
+                          <option value="">Division</option>
+                          {divisions.map(d => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                      </div>
+                      <div className="flex items-center bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                        <Building size={13} className="text-slate-400 mr-1.5" />
+                        <select 
+                          value={filters.district}
+                          onChange={e => setFilters({...filters, district: e.target.value})}
+                          className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 dark:text-slate-200 cursor-pointer min-w-[70px]"
+                        >
+                          <option value="">District</option>
+                          {districts.map(d => <option key={d} value={d}>{d}</option>)}
+                        </select>
+                      </div>
+                      <div className="flex items-center bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 hover:border-indigo-300 rounded-lg px-2.5 py-1.5 transition-colors">
+                        <select 
+                          value={filters.visibility ?? 'all'}
+                          onChange={e => setFilters({...filters, visibility: e.target.value})}
+                          className="bg-transparent border-none text-xs font-medium outline-none text-slate-600 dark:text-slate-200 cursor-pointer min-w-[100px]"
+                        >
+                          <option value="all">Status: All</option>
+                          <option value="active">Status: Active</option>
+                          <option value="expired">Status: Expired</option>
+                        </select>
+                      </div>
+                    </div>
+                  )}
                 </div>
-              )}
-            </div>
 
-            <div className="flex items-center gap-2 shrink-0">
-              <button
-                type="button"
-                onClick={() => setShowILAWLessonPlan(true)}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer whitespace-nowrap"
-                title="Open ILAW Lesson Plan"
-              >
-                <BookOpen size={14} /> ILAW Lesson Plan
-              </button>
-
-              {['teacher', 'admin', 'system_admin'].includes(user?.role) && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    onSetActiveTab('dtr');
-                  }}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:border-indigo-200 hover:text-indigo-700 cursor-pointer whitespace-nowrap"
-                  title="Open Daily Time Record"
-                >
-                  <Clock size={14} className="text-slate-500" /> Daily Time Record
-                </button>
-              )}
-            </div>
-          </div>
+                <span className="hidden xl:inline text-xs text-slate-500 tabular-nums dark:text-slate-400 shrink-0 whitespace-nowrap">
+                  Showing {renderItems.length} result{renderItems.length === 1 ? '' : 's'}
+                </span>
+              </div>
 
           {user?.role === 'system_admin' && subjects.length > 0 && (
-            <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden">
-              <button 
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
+              <button
                 type="button"
                 onClick={() => setIsOverviewOpen(!isOverviewOpen)}
-                className="w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors text-left cursor-pointer"
+                className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 sm:px-6"
               >
-                <div className="flex items-center gap-3">
-                  <BookOpen size={17} className="text-indigo-600 shrink-0" />
-                  <div>
-                    <h4 className="font-semibold text-slate-900 text-sm">Section Subject Finalization Overview</h4>
-                    <p className="text-xs text-slate-500 mt-0.5">Monitor finalization status across academic classes</p>
+                <div className="flex min-w-0 items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                    <BookOpen size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <h4 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                      Section Subject Finalization Overview
+                    </h4>
+                    <p className="mt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                      {adminSortedGradeLevels.length} grade level{adminSortedGradeLevels.length === 1 ? '' : 's'}
+                      <span aria-hidden="true" className="mx-1.5">·</span>
+                      {subjects.length} subject{subjects.length === 1 ? '' : 's'}
+                      <span aria-hidden="true" className="mx-1.5">·</span>
+                      {subjects.filter(sub => {
+                        const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as any[]);
+                        return offered.every(t => sub.finalizedTerms?.includes(t));
+                      }).length} fully finalized
+                    </p>
                   </div>
                 </div>
-                <span className="text-slate-400 p-1 rounded-md hover:bg-slate-100 transition-colors">
-                  {isOverviewOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                  {isOverviewOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </span>
               </button>
-              
+
               <AnimatePresence initial={false}>
                 {isOverviewOpen && (
-                  <motion.div 
+                  <motion.div
                     initial={{ height: 0, opacity: 0 }}
                     animate={{ height: "auto", opacity: 1 }}
                     exit={{ height: 0, opacity: 0 }}
                     transition={{ duration: 0.2 }}
-                    className="overflow-hidden"
+                    className="overflow-hidden border-t border-slate-200/80 dark:border-slate-800"
                   >
-                    <div className="p-6">
-                      <div className="space-y-4">
-                        {adminSortedGradeLevels.map(gradeLevel => {
-                          const gradeLabel = Number(gradeLevel) === 0 ? "Kindergarten" : `Grade ${gradeLevel}`;
-                          const sectionsInGrade = adminGroupedOverview[gradeLevel];
-                          const sectionIds = Object.keys(sectionsInGrade).sort((a, b) => {
-                            const nameA = sectionsInGrade[a].sectionName.toLowerCase();
-                            const nameB = sectionsInGrade[b].sectionName.toLowerCase();
-                            return nameA.localeCompare(nameB);
-                          });
-                          const isCollapsed = collapsedAdminGrades.has(Number(gradeLevel));
+                    <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                      {adminSortedGradeLevels.map(gradeLevel => {
+                        const gradeLabel = Number(gradeLevel) === 0 ? "Kindergarten" : `Grade ${gradeLevel}`;
+                        const sectionsInGrade = adminGroupedOverview[gradeLevel];
+                        const sectionIds = Object.keys(sectionsInGrade).sort((a, b) => {
+                          const nameA = sectionsInGrade[a].sectionName.toLowerCase();
+                          const nameB = sectionsInGrade[b].sectionName.toLowerCase();
+                          return nameA.localeCompare(nameB);
+                        });
+                        const isCollapsed = collapsedAdminGrades.has(Number(gradeLevel));
 
-                          return (
-                            <div key={gradeLevel} className="bg-slate-50/40 rounded-2xl p-4 border border-slate-200/65 space-y-3 transition-colors hover:bg-slate-50/70">
-                              <button
-                                type="button"
-                                onClick={() => {
-                                  setCollapsedAdminGrades(prev => {
-                                    const next = new Set(prev);
-                                    if (next.has(Number(gradeLevel))) next.delete(Number(gradeLevel));
-                                    else next.add(Number(gradeLevel));
-                                    return next;
-                                  });
-                                }}
-                                className="w-full flex items-center justify-between gap-3 cursor-pointer text-left focus:outline-none select-none"
-                              >
-                                <div className="flex items-center gap-2.5">
-                                  <span className="bg-indigo-600 text-white font-extrabold text-[10px] uppercase tracking-widest px-2.5 py-1 rounded shadow-xs">
-                                    {gradeLabel}
-                                  </span>
-                                  <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-widest bg-slate-100/80 px-2 py-0.5 rounded border border-slate-200/50">
-                                    {sectionIds.length} {sectionIds.length === 1 ? 'Section' : 'Sections'}
-                                  </span>
-                                </div>
-                                <div className="text-slate-400 p-1 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 transition-all flex items-center justify-center shadow-xs">
-                                  {isCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-                                </div>
-                              </button>
-                              
-                              <AnimatePresence initial={false}>
-                                {!isCollapsed && (
-                                  <motion.div
-                                    initial={{ height: 0, opacity: 0 }}
-                                    animate={{ height: "auto", opacity: 1 }}
-                                    exit={{ height: 0, opacity: 0 }}
-                                    transition={{ duration: 0.2 }}
-                                    className="overflow-hidden space-y-4 pt-1"
-                                  >
-                                    {sectionIds.map(sectionId => {
-                                      const secData = sectionsInGrade[sectionId];
-                                      return (
-                                        <div key={sectionId} className="space-y-2.5 bg-white/70 p-3.5 rounded-xl border border-slate-100">
-                                          <div className="flex items-center gap-2">
-                                            <span className="font-extrabold text-[11px] text-slate-500 uppercase tracking-widest bg-slate-50 px-2.5 py-1 rounded border border-slate-100">
-                                              Section: <span className="text-slate-800 font-extrabold">{secData.sectionName}</span>
-                                            </span>
-                                            <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
-                                              ({secData.subjects.length} subjects)
-                                            </span>
-                                          </div>
-                                          
-                                          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                                            {secData.subjects.map(sub => {
-                                              const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as any[]);
-                                              const teacherName = sub.teacherEmail || 'No Teacher Assigned';
-                                              
-                                              return (
-                                                <div key={`${sub.id}-${sub.sectionId || ''}`} className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between gap-2.5 transition-all shadow-xs group hover:border-indigo-200">
-                                                  <div className="flex items-start justify-between gap-2">
-                                                    <div className="min-w-0 flex-1">
-                                                      <h6 className="font-extrabold text-slate-800 text-xs truncate" title={sub.name}>{sub.name}</h6>
-                                                      <p className="text-[9px] text-slate-500 truncate mt-0.5 font-semibold" title={teacherName}>{teacherName}</p>
-                                                    </div>
-                                                  </div>
-                                                  
-                                                  <div className="flex flex-col gap-1.5 pt-1.5 border-t border-slate-100/80">
-                                                    {offered.map(term => {
-                                                      const isFinalized = sub.finalizedTerms?.includes(term);
+                        return (
+                          <div key={gradeLevel}>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                setCollapsedAdminGrades(prev => {
+                                  const next = new Set(prev);
+                                  if (next.has(Number(gradeLevel))) next.delete(Number(gradeLevel));
+                                  else next.add(Number(gradeLevel));
+                                  return next;
+                                });
+                              }}
+                              className="flex w-full cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-5 py-3 text-left transition-colors hover:bg-slate-100/70 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 sm:px-6"
+                            >
+                              <div className="flex items-center gap-2 text-xs">
+                                <span className="font-semibold text-slate-900 dark:text-white">{gradeLabel}</span>
+                                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                                <span className="text-slate-500 tabular-nums dark:text-slate-400">
+                                  {sectionIds.length} {sectionIds.length === 1 ? 'section' : 'sections'}
+                                </span>
+                              </div>
+                              <span className="text-slate-400 dark:text-slate-500">
+                                {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                              </span>
+                            </button>
+
+                            <AnimatePresence initial={false}>
+                              {!isCollapsed && (
+                                <motion.div
+                                  initial={{ height: 0, opacity: 0 }}
+                                  animate={{ height: "auto", opacity: 1 }}
+                                  exit={{ height: 0, opacity: 0 }}
+                                  transition={{ duration: 0.2 }}
+                                  className="overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80"
+                                >
+                                  {sectionIds.map(sectionId => {
+                                    const secData = sectionsInGrade[sectionId];
+                                    const termColumns = Array.from(
+                                      new Set([
+                                        1, 2, 3, 4,
+                                        ...secData.subjects.flatMap(sub =>
+                                          (sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : [1, 2, 3, 4]).map(Number).filter(Number.isFinite)
+                                        ),
+                                      ])
+                                    ).sort((a, b) => a - b);
+
+                                    return (
+                                      <div key={sectionId} className="px-5 py-4 sm:px-6">
+                                        <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+                                          <span className="font-semibold text-slate-800 dark:text-slate-100">
+                                            {secData.sectionName}
+                                          </span>
+                                          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                                          <span className="text-slate-500 tabular-nums dark:text-slate-400">
+                                            {secData.subjects.length} subject{secData.subjects.length === 1 ? '' : 's'}
+                                          </span>
+                                        </div>
+
+                                        <div className="overflow-x-auto rounded-lg border border-slate-200/80 dark:border-slate-800">
+                                          <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                                            <thead>
+                                              <tr className="border-b border-slate-200/80 bg-slate-50/70 text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                                                <th className="px-3.5 py-2.5 font-medium">Subject</th>
+                                                <th className="px-3.5 py-2.5 font-medium">Teacher</th>
+                                                {termColumns.map(term => (
+                                                  <th key={term} className="px-3.5 py-2.5 font-medium whitespace-nowrap tabular-nums">
+                                                    Term {term}
+                                                  </th>
+                                                ))}
+                                              </tr>
+                                            </thead>
+                                            <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-slate-900">
+                                              {secData.subjects.map((sub, subIdx) => {
+                                                const offered = (sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as any[])).map(Number);
+                                                const teacherName = sub.teacherEmail || 'No teacher assigned';
+
+                                                return (
+                                                  <tr
+                                                    key={`${sub.id}-${sub.sectionId || ''}-${subIdx}`}
+                                                    className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
+                                                  >
+                                                    <td className="px-3.5 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                                                      {sub.name}
+                                                    </td>
+                                                    <td className="max-w-[200px] truncate px-3.5 py-2.5 text-slate-500 dark:text-slate-400" title={teacherName}>
+                                                      {teacherName}
+                                                    </td>
+                                                    {termColumns.map(term => {
+                                                      const isOffered = offered.includes(term);
+                                                      if (!isOffered) {
+                                                        return (
+                                                          <td key={term} className="px-3.5 py-2.5 text-slate-300 dark:text-slate-600">
+                                                            —
+                                                          </td>
+                                                        );
+                                                      }
+                                                      const isFinalized = sub.finalizedTerms?.map(Number).includes(term);
                                                       return (
-                                                        <div key={term} className="flex flex-row items-center justify-between text-xs p-1.5 rounded-lg bg-slate-50 border border-slate-100">
-                                                          <span className="font-semibold text-slate-600 text-[10px] uppercase tracking-wider">Term {term}</span>
+                                                        <td key={term} className="px-3.5 py-2.5 whitespace-nowrap">
                                                           {isFinalized ? (
-                                                            <div className="flex items-center gap-1.5">
-                                                              <span className="text-[9px] font-bold text-emerald-600 uppercase flex items-center gap-1"><Check size={10} /> Finalized</span>
+                                                            <div className="flex items-center gap-2">
+                                                              <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                                                                <Check size={12} />
+                                                                Finalized
+                                                              </span>
                                                               {onToggleFinalizeSubjectTerm && (
-                                                                <button 
-                                                                  onClick={(e) => { 
-                                                                    e.stopPropagation(); 
+                                                                <button
+                                                                  type="button"
+                                                                  onClick={(e) => {
+                                                                    e.stopPropagation();
                                                                     setConfirmFinalizeConfig({ subjectId: sub.id, term, finalize: false });
                                                                   }}
-                                                                  className="text-[9px] px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-700 font-bold uppercase hover:bg-amber-100 cursor-pointer transition-colors"
+                                                                  className="cursor-pointer rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-700 transition-colors hover:border-amber-300 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-amber-950/40"
                                                                   title={`Unfinalize Term ${term}`}
                                                                 >
                                                                   Unfinalize
@@ -15671,26 +15877,26 @@ function SectionsView({
                                                               )}
                                                             </div>
                                                           ) : (
-                                                            <span className="text-[9px] font-bold text-slate-400 uppercase">Pending</span>
+                                                            <span className="text-slate-400 dark:text-slate-500">Pending</span>
                                                           )}
-                                                        </div>
+                                                        </td>
                                                       );
                                                     })}
-                                                  </div>
-                                                </div>
-                                              );
-                                            })}
-                                          </div>
+                                                  </tr>
+                                                );
+                                              })}
+                                            </tbody>
+                                          </table>
                                         </div>
-                                      );
-                                    })}
-                                  </motion.div>
-                                )}
-                              </AnimatePresence>
-                            </div>
-                          );
-                        })}
-                      </div>
+                                      </div>
+                                    );
+                                  })}
+                                </motion.div>
+                              )}
+                            </AnimatePresence>
+                          </div>
+                        );
+                      })}
                     </div>
                   </motion.div>
                 )}
@@ -15702,56 +15908,60 @@ function SectionsView({
           <AnimatePresence>
             {confirmFinalizeConfig && (
               <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-                <motion.div 
+                <motion.div
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
                   exit={{ opacity: 0 }}
-                  className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
+                  className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]"
                   onClick={() => setConfirmFinalizeConfig(null)}
                 />
-                <motion.div 
-                  initial={{ opacity: 0, scale: 0.95, y: 10 }}
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 8 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
-                  exit={{ opacity: 0, scale: 0.95, y: 10 }}
-                  className="bg-white rounded-3xl p-6 w-full max-w-md relative z-[130] shadow-2xl flex flex-col items-center text-center"
+                  exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                  className="relative z-[130] w-full max-w-md rounded-xl border border-slate-200/90 bg-white p-6 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-4 ${
-                    confirmFinalizeConfig.finalize ? 'bg-indigo-100 text-indigo-600' : 'bg-amber-100 text-amber-600'
+                  <div className={`mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-lg ${
+                    confirmFinalizeConfig.finalize
+                      ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400'
+                      : 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400'
                   }`}>
-                    {confirmFinalizeConfig.finalize ? <CheckCircle size={32} /> : <AlertTriangle size={32} />}
+                    {confirmFinalizeConfig.finalize ? <CheckCircle size={22} /> : <AlertTriangle size={22} />}
                   </div>
-                  
-                  <h3 className="text-xl font-black text-slate-900 mb-2">
-                    {confirmFinalizeConfig.finalize ? 'Finalize & Release Term Grades?' : 'Unfinalize Term Grades?'}
+
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    {confirmFinalizeConfig.finalize ? 'Finalize and release term grades?' : 'Unfinalize term grades?'}
                   </h3>
-                  
-                  <p className="text-slate-500 text-sm font-medium mb-6 leading-relaxed">
-                    {confirmFinalizeConfig.finalize 
+
+                  <p className="mt-2 mb-6 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                    {confirmFinalizeConfig.finalize
                       ? `Are you sure you want to finalize Term ${confirmFinalizeConfig.term} for this subject? Finalizing will release and display these grades in the Learner's Class Card (SF9), Permanent Academic Records (SF10), and Section Grading Sheet.`
                       : `Are you sure you want to unfinalize Term ${confirmFinalizeConfig.term} for this subject?`}
                   </p>
-                  
-                  <div className="flex gap-3 w-full">
-                    <button 
+
+                  <div className="flex w-full gap-2.5">
+                    <button
+                      type="button"
                       onClick={() => setConfirmFinalizeConfig(null)}
-                      className="flex-1 py-3 bg-slate-100 text-slate-600 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-200 transition-colors"
+                      className="flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700/70"
                     >
                       Cancel
                     </button>
-                    <button 
+                    <button
+                      type="button"
                       onClick={() => {
                         if (onToggleFinalizeSubjectTerm) {
                           onToggleFinalizeSubjectTerm(confirmFinalizeConfig.subjectId, confirmFinalizeConfig.term as any, confirmFinalizeConfig.finalize);
                         }
                         setConfirmFinalizeConfig(null);
                       }}
-                      className={`flex-1 py-3 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md hover:-translate-y-0.5 active:translate-y-0 ${
-                        confirmFinalizeConfig.finalize 
-                          ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20' 
-                          : 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
+                      className={`flex-1 cursor-pointer rounded-lg py-2.5 text-sm font-medium text-white transition-colors ${
+                        confirmFinalizeConfig.finalize
+                          ? 'bg-indigo-600 hover:bg-indigo-700'
+                          : 'bg-amber-600 hover:bg-amber-700'
                       }`}
                     >
-                      {confirmFinalizeConfig.finalize ? 'Yes, Finalize & Release' : 'Yes, Unfinalize'}
+                      {confirmFinalizeConfig.finalize ? 'Finalize & Release' : 'Unfinalize'}
                     </button>
                   </div>
                 </motion.div>
@@ -15761,31 +15971,36 @@ function SectionsView({
 
           <AnimatePresence>
             {showAdd && (
-              <motion.div 
+              <motion.div
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/40 backdrop-blur-sm py-12"
+                className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 p-4 py-12 backdrop-blur-[2px]"
                 onClick={() => setShowAdd(false)}
               >
-                <motion.div 
-                  initial={{ scale: 0.95, opacity: 0, y: 20 }}
+                <motion.div
+                  initial={{ scale: 0.96, opacity: 0, y: 12 }}
                   animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ scale: 0.95, opacity: 0, y: 20 }}
+                  exit={{ scale: 0.96, opacity: 0, y: 12 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="bg-white w-full max-w-3xl rounded-xl shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+                  className="flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-lg dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <div className="px-8 py-6 border-b border-slate-100 flex justify-between items-center bg-white">
+                  <div className="flex items-center justify-between border-b border-slate-200/80 bg-white px-6 py-4 dark:border-slate-800 dark:bg-slate-900">
                     <div>
-                      <h2 className="text-xl font-bold text-slate-900 tracking-tight leading-none">Add New Section</h2>
-                      <p className="text-xs font-medium text-slate-500 mt-1.5">Register a new academic group to the system</p>
+                      <h2 className="text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white">Add New Section</h2>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Register a new academic group to the system</p>
                     </div>
-                    <button onClick={() => setShowAdd(false)} className="w-9 h-9 rounded-lg bg-slate-50 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all hover:bg-slate-100">
-                      <X size={18} />
+                    <button
+                      type="button"
+                      onClick={() => setShowAdd(false)}
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
+                      aria-label="Close modal"
+                    >
+                      <X size={16} />
                     </button>
                   </div>
-                  <div className="p-8 overflow-y-auto custom-scrollbar">
-                    <SectionForm 
+                  <div className="p-6 overflow-y-auto custom-scrollbar">
+                    <SectionForm
                       onSubmit={(sectionData) => {
                         onCreate(sectionData);
                         setShowAdd(false);
@@ -15800,24 +16015,26 @@ function SectionsView({
             )}
           </AnimatePresence>
 
-          <div className="bg-white border border-slate-200/90 rounded-xl overflow-hidden">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
             <div
               role="button"
               tabIndex={0}
               onClick={() => setIsListOpen(!isListOpen)}
               onKeyDown={(e) => { if (e.key === 'Enter') setIsListOpen(!isListOpen); }}
-              className={`w-full px-5 py-4 flex items-center justify-between hover:bg-slate-50/70 transition-colors text-left cursor-pointer ${isListOpen ? 'border-b border-slate-100' : ''}`}
+              className={`w-full px-5 sm:px-6 py-4 flex items-center justify-between gap-4 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors text-left cursor-pointer ${isListOpen ? 'border-b border-slate-200/80 dark:border-slate-800' : ''}`}
             >
-              <div className="flex items-center gap-3">
-                <Users size={17} className="text-indigo-600 shrink-0" />
-                <div>
-                  <h4 className="font-semibold text-slate-900 text-sm">Academic Sections</h4>
-                  <p className="text-xs text-slate-500 mt-0.5 tabular-nums">{renderItems.length} {renderItems.length === 1 ? 'group' : 'groups'} available</p>
+              <div className="flex items-center gap-3 min-w-0">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                  <Users size={16} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="font-semibold text-slate-900 dark:text-white text-sm truncate">Academic Sections</h4>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">{renderItems.length} {renderItems.length === 1 ? 'group' : 'groups'} available</p>
                 </div>
               </div>
-              <div className="flex items-center gap-2.5">
+              <div className="flex items-center gap-2.5 shrink-0">
                 {(user?.role === 'admin' || user?.role === 'system_admin') && !isEntireSchoolFinalized && (
-                  <button 
+                  <button
                     type="button"
                     onClick={(e) => {
                       e.stopPropagation();
@@ -15825,14 +16042,14 @@ function SectionsView({
                       setShowAdd(true);
                     }}
                     disabled={user?.email !== 'jessiemangabo@gmail.com' && (!globalSettings?.activeSchoolYear || isGlobalFinalized)}
-                    className="inline-flex items-center justify-center gap-1.5 bg-indigo-600 text-white disabled:bg-slate-300 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg font-semibold text-xs hover:bg-indigo-700 transition-colors cursor-pointer"
+                    className="inline-flex items-center justify-center gap-1.5 bg-indigo-600 text-white disabled:bg-slate-300 dark:disabled:bg-slate-700 disabled:cursor-not-allowed px-3 py-1.5 rounded-lg font-medium text-xs hover:bg-indigo-700 transition-colors cursor-pointer whitespace-nowrap shrink-0"
                   >
                     <Plus size={14} />
                     <span>Add Section</span>
                   </button>
                 )}
-                <span className="text-slate-400 p-1 rounded-md hover:bg-slate-100 transition-colors">
-                  {isListOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
+                <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                  {isListOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                 </span>
               </div>
             </div>
@@ -15849,29 +16066,29 @@ function SectionsView({
                   <div className="p-5 sm:p-6">
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 sm:gap-5">
             {!isFiltered ? (
-               <div className="col-span-full flex flex-col items-center justify-center py-14 px-6 rounded-xl border border-dashed border-slate-200 text-center">
-                 <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center mx-auto mb-4 text-slate-400">
-                   <Search size={22} />
+               <div className="col-span-full flex flex-col items-center justify-center py-14 px-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center">
+                 <div className="w-11 h-11 bg-slate-100 dark:bg-slate-800 rounded-lg flex items-center justify-center mx-auto mb-3.5 text-slate-400 dark:text-slate-500">
+                   <Search size={20} />
                  </div>
-                 <h2 className="text-base font-semibold text-slate-800">Selection Required</h2>
-                 <p className="text-slate-500 max-w-sm mx-auto mt-1 text-sm">Use the filters above to browse and select academic sections.</p>
+                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Selection Required</h2>
+                 <p className="text-slate-500 dark:text-slate-400 max-w-sm mx-auto mt-1 text-xs">Use the filters above to browse and select academic sections.</p>
                </div>
             ) : renderItems.length === 0 ? (
-              <div className="col-span-full flex flex-col items-center justify-center py-14 px-6 rounded-xl border border-dashed border-slate-200 text-center">
-                <div className="w-12 h-12 bg-slate-100 rounded-xl flex items-center justify-center mx-auto mb-4 text-slate-400">
-                  <Users size={22} />
+              <div className="col-span-full flex flex-col items-center justify-center py-14 px-6 rounded-xl border border-dashed border-slate-200 dark:border-slate-700 text-center">
+                <div className="w-11 h-11 bg-slate-100 dark:bg-slate-800 rounded-lg flex items-center justify-center mx-auto mb-3.5 text-slate-400 dark:text-slate-500">
+                  <Users size={20} />
                 </div>
-                <h2 className="text-base font-semibold text-slate-800">No Sections Found</h2>
-                <p className="text-slate-500 max-w-sm mx-auto mt-1 text-sm">Try adjusting your filters to see more results.</p>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">No Sections Found</h2>
+                <p className="text-slate-500 dark:text-slate-400 max-w-sm mx-auto mt-1 text-xs">Try adjusting your filters to see more results.</p>
               </div>
             ) : (
-              renderItems.map((item) => {
+              renderItems.map((item, itemIdx) => {
                 if (item.type === 'aral-class') {
                   const { aralClass } = item;
                   const isExpired = aralClass.schoolId ? expiredSchoolIds.includes(aralClass.schoolId) : false;
                   return (
-                    <motion.div 
-                      key={aralClass.id}
+                    <motion.div
+                      key={`aral-${aralClass.id}-${itemIdx}`}
                       whileHover={isExpired ? {} : { y: -2 }}
                       transition={{ duration: 0.18 }}
                       onClick={() => {
@@ -15882,48 +16099,48 @@ function SectionsView({
                           onSetActiveTab('aral');
                         }
                       }}
-                      className="flex flex-col bg-white p-5 rounded-xl border border-slate-200/90 hover:border-amber-300 cursor-pointer transition-colors group"
+                      className="flex flex-col bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200/90 dark:border-slate-800 hover:border-amber-300 dark:hover:border-amber-600/60 cursor-pointer transition-colors group"
                     >
                       <div className="flex items-start justify-between gap-3 mb-3.5">
                         <div className="flex items-center gap-3 min-w-0">
-                          <div className="w-9 h-9 bg-amber-50 rounded-lg flex items-center justify-center text-amber-700 group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0">
+                          <div className="w-9 h-9 bg-amber-50 dark:bg-amber-950/40 rounded-lg flex items-center justify-center text-amber-700 dark:text-amber-400 group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0">
                             <GraduationCap size={18} />
                           </div>
-                          <p className="text-xs font-medium text-amber-700 truncate">
+                          <p className="text-xs font-medium text-amber-700 dark:text-amber-400 truncate">
                             ARAL Program · Grade {aralClass.gradeLevel}
-                            {isExpired && <span className="text-rose-600 ml-1.5">· Expired</span>}
+                            {isExpired && <span className="text-rose-600 dark:text-rose-400 ml-1.5">· Expired</span>}
                           </p>
                         </div>
                       </div>
-                      
-                      <h3 className="text-lg font-semibold text-slate-900 tracking-tight leading-snug mb-2 group-hover:text-amber-700 transition-colors">{aralClass.name}</h3>
-                      
-                      <div className="flex-1 space-y-1.5 mb-4 text-xs text-slate-500">
+
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight leading-snug mb-2 group-hover:text-amber-700 dark:group-hover:text-amber-400 transition-colors">{aralClass.name}</h3>
+
+                      <div className="flex-1 space-y-1.5 mb-4 text-xs text-slate-500 dark:text-slate-400">
                         {aralClass.schoolYear && (
                           <p className="flex items-center gap-1.5 tabular-nums">
-                            <Calendar size={12} className="text-slate-400 shrink-0" />
+                            <Calendar size={12} className="text-slate-400 dark:text-slate-500 shrink-0" />
                             SY {aralClass.schoolYear}
                           </p>
                         )}
                         {aralClass.targetSubject && (
                           <p className="flex items-center gap-1.5">
-                            <BookOpen size={12} className="text-slate-400 shrink-0" />
-                            <span className="text-slate-700 font-medium">{aralClass.targetSubject}</span>
+                            <BookOpen size={12} className="text-slate-400 dark:text-slate-500 shrink-0" />
+                            <span className="text-slate-700 dark:text-slate-300 font-medium">{aralClass.targetSubject}</span>
                           </p>
                         )}
                         {(aralClass.adviserName || aralClass.adviserEmail) && (
                           <p className="flex items-center gap-1.5 truncate">
-                            <User size={12} className="text-slate-400 shrink-0" />
+                            <User size={12} className="text-slate-400 dark:text-slate-500 shrink-0" />
                             {aralClass.adviserName || aralClass.adviserEmail}
                           </p>
                         )}
                       </div>
 
-                      <div className="mt-auto pt-3.5 border-t border-slate-100 flex items-center justify-between text-xs">
-                        <span className="text-slate-600 font-medium tabular-nums">
+                      <div className="mt-auto pt-3.5 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
+                        <span className="text-slate-600 dark:text-slate-400 font-medium tabular-nums">
                           {aralClass.studentIds?.length || 0} Learners
                         </span>
-                        <span className="font-medium text-amber-700 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1">
+                        <span className="font-medium text-amber-700 dark:text-amber-400 group-hover:translate-x-0.5 transition-transform inline-flex items-center gap-1">
                           Manage <ArrowRight size={13} />
                         </span>
                       </div>
@@ -15934,68 +16151,69 @@ function SectionsView({
                 if (item.type === 'tle-group') {
                   const { key, tleName, gradeLevels, sections, isExpired } = item;
                   return (
-                    <motion.div 
-                      key={key}
+                    <motion.div
+                      key={`tle-${key}-${itemIdx}`}
                       whileHover={isExpired ? {} : { y: -2 }}
                       transition={{ duration: 0.18 }}
-                      className="flex flex-col bg-white p-5 rounded-xl border border-slate-200/90 hover:border-indigo-300 transition-colors group"
+                      className="flex flex-col bg-white dark:bg-slate-900 p-5 rounded-xl border border-slate-200/90 dark:border-slate-800 hover:border-indigo-300 dark:hover:border-indigo-600/60 transition-colors group"
                     >
                       <div className="flex items-center gap-3 mb-3.5">
-                        <div className="w-9 h-9 bg-indigo-50 rounded-lg flex items-center justify-center text-indigo-600 shrink-0">
+                        <div className="w-9 h-9 bg-indigo-50 dark:bg-indigo-950/50 rounded-lg flex items-center justify-center text-indigo-600 dark:text-indigo-400 shrink-0">
                           <Users size={18} />
                         </div>
-                        <p className="text-xs font-medium text-indigo-600 truncate">
+                        <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400 truncate">
                           Combined TLE · {gradeLevels.length === 1 ? `Grade ${gradeLevels[0]}` : `Grades ${gradeLevels.join(' & ')}`}
-                          {isExpired && <span className="text-rose-600 ml-1.5">· Expired</span>}
+                          {isExpired && <span className="text-rose-600 dark:text-rose-400 ml-1.5">· Expired</span>}
                         </p>
                       </div>
-                      
-                      <h3 className="text-lg font-semibold text-slate-900 tracking-tight leading-snug mb-3">{tleName}</h3>
+
+                      <h3 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight leading-snug mb-3">{tleName}</h3>
                       <div className="flex-1 mb-4">
-                        <p className="text-[11px] font-medium text-slate-400 mb-2 tabular-nums">{sections.length} Enrolled {sections.length === 1 ? 'Section' : 'Sections'}</p>
+                        <p className="text-xs font-medium text-slate-500 dark:text-slate-400 mb-2 tabular-nums">{sections.length} Enrolled {sections.length === 1 ? 'Section' : 'Sections'}</p>
                         <div className="flex flex-wrap gap-1.5">
-                          {sections.map(section => (
+                          {sections.map((section, secIdx) => (
                             <button
-                              key={section.id}
+                              key={`tle-sec-${key}-${section.id}-${secIdx}`}
+                              type="button"
                               onClick={() => {
                                 onNavigateToSubject(section, tleName);
                               }}
-                              className="text-xs inline-flex items-center gap-1 font-medium bg-slate-50 hover:bg-indigo-600 hover:text-white text-slate-700 px-2.5 py-1.5 rounded-lg border border-slate-200 hover:border-indigo-600 transition-colors cursor-pointer"
+                              className="text-xs inline-flex items-center gap-1 font-medium bg-slate-50 dark:bg-slate-800 hover:bg-indigo-600 dark:hover:bg-indigo-600 hover:text-white text-slate-700 dark:text-slate-200 px-2.5 py-1.5 rounded-lg border border-slate-200 dark:border-slate-700 hover:border-indigo-600 dark:hover:border-indigo-600 transition-colors cursor-pointer"
                             >
                               {section.name} <ArrowRight size={11} />
                             </button>
                           ))}
                         </div>
                       </div>
-                      
-                      <div className="flex items-center gap-2 border-t border-slate-100 pt-3.5 mt-auto text-xs text-slate-500">
-                        <User size={12} className="text-slate-400 shrink-0" />
+
+                      <div className="flex items-center gap-2 border-t border-slate-100 dark:border-slate-800 pt-3.5 mt-auto text-xs text-slate-500 dark:text-slate-400">
+                        <User size={12} className="text-slate-400 dark:text-slate-500 shrink-0" />
                         <span className="truncate">Grouped by specialization</span>
                       </div>
                     </motion.div>
                   );
                 }
-                
+
                 const { section } = item;
                 const isExpired = section.schoolId ? expiredSchoolIds.includes(section.schoolId) : false;
                 const currentUserEmail = (user?.email || "").trim().toLowerCase();
                 const isAdviserOfSection = currentUserEmail.length > 0 && (section.adviserEmail || "").trim().toLowerCase() === currentUserEmail;
                 const isSubjectTeacherOfSection = currentUserEmail.length > 0 && (
-                  subjects.some(s => s.sectionId === section.id && (s.teacherEmail || "").trim().toLowerCase() === currentUserEmail) || 
+                  subjects.some(s => s.sectionId === section.id && (s.teacherEmail || "").trim().toLowerCase() === currentUserEmail) ||
                   (section.subjectTeachers && Object.values(section.subjectTeachers).some(tEmail => typeof tEmail === 'string' && tEmail.trim().toLowerCase() === currentUserEmail))
                 );
 
                 const iconBgClasses = isAdviserOfSection
-                  ? 'bg-emerald-50 text-emerald-700 group-hover:bg-emerald-600 group-hover:text-white'
-                  : 'bg-indigo-50 text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white';
+                  ? 'bg-emerald-50 text-emerald-700 dark:bg-emerald-950/40 dark:text-emerald-400 group-hover:bg-emerald-600 group-hover:text-white'
+                  : 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400 group-hover:bg-indigo-600 group-hover:text-white';
 
                 return (
-                <motion.div 
-                  key={section.id}
+                <motion.div
+                  key={`sec-${section.id}-${itemIdx}`}
                   whileHover={isExpired ? {} : { y: -2 }}
                   transition={{ duration: 0.18 }}
                   onClick={(isExpired && user?.role !== 'admin') ? undefined : () => onSelect(section)}
-                  className={`flex flex-col p-5 rounded-xl border border-slate-200/90 bg-white transition-colors group cursor-pointer hover:border-indigo-300 ${(isExpired && user?.role !== 'admin') ? 'opacity-50 cursor-not-allowed' : ''}`}
+                  className={`flex flex-col p-5 rounded-xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 transition-colors group cursor-pointer hover:border-indigo-300 dark:hover:border-indigo-600/60 ${(isExpired && user?.role !== 'admin') ? 'opacity-50 cursor-not-allowed' : ''}`}
                 >
                   <div className="flex justify-between items-start gap-2 mb-3.5">
                     <div className="flex items-center gap-3 min-w-0">
@@ -16004,59 +16222,61 @@ function SectionsView({
                       </div>
                       <div className="min-w-0">
                         {section.schoolName && (
-                          <p className="text-[11px] font-medium text-indigo-600 truncate">{section.schoolName}</p>
+                          <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 truncate">{section.schoolName}</p>
                         )}
-                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs text-slate-500">
-                          <span className="font-medium text-slate-600">
+                        <div className="flex items-center flex-wrap gap-x-1.5 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                          <span className="font-medium text-slate-600 dark:text-slate-300">
                             {(Number(section.gradeLevel) === 0) ? "Kindergarten" : `Grade ${section.gradeLevel}`}
                           </span>
                           {isAdviserOfSection && (
-                            <span className="text-emerald-700 font-medium">· Adviser</span>
+                            <span className="text-emerald-700 dark:text-emerald-400 font-medium">· Adviser</span>
                           )}
                           {!isAdviserOfSection && isSubjectTeacherOfSection && (
-                            <span className="text-indigo-600 font-medium">· Subject Teacher</span>
+                            <span className="text-indigo-600 dark:text-indigo-400 font-medium">· Subject Teacher</span>
                           )}
                           <SectionYearEndBadge sectionId={section.id} schoolYear={section.schoolYear} globalSettings={globalSettings} isSectionFinalized={section.isFinalized} />
                           {isExpired && (
-                            <span className="text-rose-600 font-medium">· Expired</span>
+                            <span className="text-rose-600 dark:text-rose-400 font-medium">· Expired</span>
                           )}
                           {section.deletionStatus === 'pending' && (
-                            <span className="text-amber-600 font-medium inline-flex items-center gap-1">· <Clock size={10} /> Pending</span>
+                            <span className="text-amber-600 dark:text-amber-400 font-medium inline-flex items-center gap-1">· <Clock size={10} /> Pending</span>
                           )}
                           {section.deletionStatus === 'approved' && (
-                            <span className="text-emerald-600 font-medium inline-flex items-center gap-1">· <CheckCircle size={10} /> Approved</span>
+                            <span className="text-emerald-600 dark:text-emerald-400 font-medium inline-flex items-center gap-1">· <CheckCircle size={10} /> Approved</span>
                           )}
                           {section.deletionStatus === 'rejected' && (
-                            <span className="text-rose-600 font-medium inline-flex items-center gap-1">· <XCircle size={10} /> Rejected</span>
+                            <span className="text-rose-600 dark:text-rose-400 font-medium inline-flex items-center gap-1">· <XCircle size={10} /> Rejected</span>
                           )}
                         </div>
                       </div>
                     </div>
-                    
+
                     <div className="flex gap-1 shrink-0">
                        {user?.role === 'system_admin' && !isEntireSchoolFinalized && !section.isFinalized && (
-                         <button 
-                           onClick={(e) => { 
+                         <button
+                           type="button"
+                           onClick={(e) => {
                              if (user?.email !== 'jessiemangabo@gmail.com' && (!globalSettings?.activeSchoolYear || isGlobalFinalized || section.isFinalized)) return;
-                             e.stopPropagation(); 
-                             setSectionToEdit(section); 
+                             e.stopPropagation();
+                             setSectionToEdit(section);
                            }}
                            disabled={user?.email !== 'jessiemangabo@gmail.com' && (!globalSettings?.activeSchoolYear || isGlobalFinalized || section.isFinalized)}
-                           className="p-1.5 text-slate-400 hover:text-indigo-600 rounded-md transition-colors hover:bg-indigo-50 disabled:opacity-30 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
+                           className="p-1.5 text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 rounded-md transition-colors hover:bg-indigo-50 dark:hover:bg-indigo-950/50 disabled:opacity-30 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 focus:opacity-100 cursor-pointer"
                          >
                            <Edit2 size={14} />
                          </button>
                        )}
                        {((user?.role === 'teacher') || (user?.role === 'system_admin') || (user?.role === 'admin')) && !isEntireSchoolFinalized && !section.isFinalized && (
-                         <button 
-                           onClick={(e) => { 
+                         <button
+                           type="button"
+                           onClick={(e) => {
                              if (isGlobalFinalized || section.isFinalized) return;
                              if (user?.email !== 'jessiemangabo@gmail.com' && !globalSettings?.activeSchoolYear) return;
-                             e.stopPropagation(); 
-                             setSectionToDelete(section); 
+                             e.stopPropagation();
+                             setSectionToDelete(section);
                            }}
                            disabled={(isGlobalFinalized || section.isFinalized) || (user?.email !== 'jessiemangabo@gmail.com' && !globalSettings?.activeSchoolYear)}
-                           className="p-1.5 rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 focus:opacity-100 text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                           className="p-1.5 rounded-md transition-colors disabled:opacity-30 disabled:cursor-not-allowed opacity-0 group-hover:opacity-100 focus:opacity-100 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                            title={
                              (isGlobalFinalized || section.isFinalized) ? "Cannot delete when finalized. Please request unfinalization first." : user?.email === 'jessiemangabo@gmail.com' ? "Delete Section" : (
                                section.deletionStatus === 'pending'
@@ -16070,27 +16290,27 @@ function SectionsView({
                        )}
                     </div>
                   </div>
-                  
-                  <h3 className="text-lg font-semibold text-slate-900 tracking-tight leading-snug mb-1 group-hover:text-indigo-700 transition-colors">{section.name}</h3>
+
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white tracking-tight leading-snug mb-1 group-hover:text-indigo-700 dark:group-hover:text-indigo-400 transition-colors">{section.name}</h3>
                   <div className="flex-1 mb-3.5">
                     {section.schoolYear && section.division && (
-                      <p className="text-xs text-slate-500 flex items-center gap-1.5 tabular-nums">
-                        <Calendar size={12} className="text-slate-400 shrink-0" />
+                      <p className="text-xs text-slate-500 dark:text-slate-400 flex items-center gap-1.5 tabular-nums">
+                        <Calendar size={12} className="text-slate-400 dark:text-slate-500 shrink-0" />
                         SY {section.schoolYear} · {section.division} Division
                       </p>
                     )}
                   </div>
-                  
-                  <SectionStatsDisplay 
-                    sectionId={section.id} 
-                    schoolYear={section.schoolYear} 
-                    schoolCalendar={schoolCalendar} 
+
+                  <SectionStatsDisplay
+                    sectionId={section.id}
+                    schoolYear={section.schoolYear}
+                    schoolCalendar={schoolCalendar}
                   />
-                  
+
                   {(() => {
                     const sectionSubjects = subjects.filter(s => s.sectionId === section.id);
                     const userEmail = (user?.email || "").trim().toLowerCase();
-                    
+
                     const localItems = sectionSubjects.filter(sub => (sub.teacherEmail || "").trim().toLowerCase() === userEmail).map(s => s.name);
                     const globalItems: string[] = [];
                     if (section.subjectTeachers) {
@@ -16102,7 +16322,7 @@ function SectionsView({
                       }
                     }
 
-                    let subjectsToDisplayNames = (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'teacher') 
+                    let subjectsToDisplayNames = (user?.role === 'admin' || user?.role === 'system_admin' || user?.role === 'teacher')
                       ? [...new Set([...localItems, ...globalItems])]
                       : (section.teacherSubjects || []);
 
@@ -16112,12 +16332,12 @@ function SectionsView({
 
                     const isSHS = section.gradeLevel === 11 || section.gradeLevel === 12;
                     let displayItems: { label: string, targetName: string | null }[] = [];
-                    
+
                     const tleNames = subjectsToDisplayNames.filter(n => isTleSubject(n));
                     const nonTleNames = subjectsToDisplayNames.filter(n => !isTleSubject(n));
-                    
+
                     nonTleNames.forEach(n => displayItems.push({ label: n, targetName: n }));
-                    
+
                     if (tleNames.length > 0) {
                       if (tleNames.length === 1) {
                         displayItems.push({ label: tleNames[0], targetName: tleNames[0] });
@@ -16152,15 +16372,16 @@ function SectionsView({
                     }
 
                     const isExpanded = expandedSections.has(section.id);
-                    
+
                     if (!isExpanded) {
                       const subjectsToShow = displayItems.slice(0, 4);
                       return (
                         <div className="mb-4 mt-4">
-                          <div className="flex flex-wrap gap-2.5">
+                          <div className="flex flex-wrap gap-1.5">
                             {subjectsToShow.map((item, idx) => (
-                              <button 
-                                key={idx} 
+                              <button
+                                key={idx}
+                                type="button"
                                 onClick={(e) => {
                                   e.stopPropagation();
                                   if (item.targetName) {
@@ -16169,20 +16390,21 @@ function SectionsView({
                                     onSelect(section);
                                   }
                                 }}
-                                className="text-[11px] items-center flex gap-1 font-medium bg-indigo-50/50 text-indigo-700 px-3 py-1.5 rounded-md border border-indigo-100/50 truncate max-w-full hover:bg-indigo-100 hover:border-indigo-200 transition-colors"
+                                className="text-[11px] items-center inline-flex gap-1 font-medium bg-indigo-50/60 dark:bg-indigo-950/40 text-indigo-700 dark:text-indigo-300 px-2.5 py-1 rounded-md border border-indigo-100 dark:border-indigo-900/50 truncate max-w-full hover:bg-indigo-100 dark:hover:bg-indigo-900/60 hover:border-indigo-200 dark:hover:border-indigo-700 transition-colors cursor-pointer"
                               >
-                                 {item.label}
+                                {item.label}
                               </button>
                             ))}
                             {displayItems.length > 4 && (
-                               <button 
+                               <button
+                                 type="button"
                                  onClick={(e) => {
                                    e.stopPropagation();
                                    const next = new Set(expandedSections);
                                    next.add(section.id);
                                    setExpandedSections(next);
                                  }}
-                                 className="text-[11px] font-bold text-indigo-600 hover:text-indigo-800 transition-colors py-1 pl-1 cursor-pointer"
+                                 className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400 hover:text-indigo-800 dark:hover:text-indigo-300 transition-colors py-1 pl-1 cursor-pointer"
                                >
                                  + {displayItems.length - 4} more
                                </button>
@@ -16206,18 +16428,19 @@ function SectionsView({
                     const otherItems = displayItems.filter(item => !coreItems.includes(item) && !appliedItems.includes(item));
 
                     return (
-                      <div className="mb-6 mt-4 space-y-5 animate-in fade-in zoom-in-95 duration-200">
+                      <div className="mb-5 mt-4 space-y-4">
                         {coreItems.length > 0 && (
                           <div>
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="h-px flex-1 bg-slate-100" />
-                              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Core Subjects</span>
-                              <div className="h-px flex-1 bg-slate-100" />
+                            <div className="flex items-center gap-2 mb-2.5">
+                              <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
+                              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">Core Subjects</span>
+                              <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
                             </div>
-                            <div className="flex flex-wrap gap-2.5">
+                            <div className="flex flex-wrap gap-1.5">
                               {coreItems.map((item, idx) => (
-                                <button 
-                                  key={idx} 
+                                <button
+                                  key={idx}
+                                  type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     if (item.targetName) {
@@ -16226,9 +16449,9 @@ function SectionsView({
                                       onSelect(section);
                                     }
                                   }}
-                                  className="text-[10px] items-center flex gap-1 font-bold bg-white text-indigo-700 px-3 py-2 rounded-lg border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/50 transition-all shadow-sm"
+                                  className="text-[11px] items-center inline-flex gap-1 font-medium bg-white dark:bg-slate-800 text-indigo-700 dark:text-indigo-300 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 hover:border-indigo-300 dark:hover:border-indigo-600 hover:bg-indigo-50/50 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer"
                                 >
-                                   {item.label}
+                                  {item.label}
                                 </button>
                               ))}
                             </div>
@@ -16237,15 +16460,16 @@ function SectionsView({
 
                         {(appliedItems.length > 0 || otherItems.length > 0) && (
                           <div>
-                            <div className="flex items-center gap-2 mb-3">
-                              <div className="h-px flex-1 bg-slate-100" />
-                              <span className="text-[9px] font-black text-slate-400 uppercase tracking-widest whitespace-nowrap">Applied & Specialized</span>
-                              <div className="h-px flex-1 bg-slate-100" />
+                            <div className="flex items-center gap-2 mb-2.5">
+                              <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
+                              <span className="text-xs font-medium text-slate-500 dark:text-slate-400 whitespace-nowrap">Applied & Specialized</span>
+                              <div className="h-px flex-1 bg-slate-100 dark:bg-slate-800" />
                             </div>
-                            <div className="flex flex-wrap gap-2.5">
+                            <div className="flex flex-wrap gap-1.5">
                               {[...appliedItems, ...otherItems].map((item, idx) => (
-                                <button 
-                                  key={idx} 
+                                <button
+                                  key={idx}
+                                  type="button"
                                   onClick={(e) => {
                                     e.stopPropagation();
                                     if (item.targetName) {
@@ -16254,63 +16478,64 @@ function SectionsView({
                                       onSelect(section);
                                     }
                                   }}
-                                  className="text-[10px] items-center flex gap-1 font-bold bg-white text-emerald-700 px-3 py-2 rounded-lg border border-slate-200 hover:border-emerald-300 hover:bg-emerald-50/50 transition-all shadow-sm"
+                                  className="text-[11px] items-center inline-flex gap-1 font-medium bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-300 px-2.5 py-1.5 rounded-md border border-slate-200 dark:border-slate-700 hover:border-emerald-300 dark:hover:border-emerald-600 hover:bg-emerald-50/50 dark:hover:bg-emerald-950/40 transition-colors cursor-pointer"
                                 >
-                                   {item.label}
+                                  {item.label}
                                 </button>
                               ))}
                             </div>
                           </div>
                         )}
 
-                        <button 
+                        <button
+                          type="button"
                           onClick={(e) => {
                             e.stopPropagation();
                             const next = new Set(expandedSections);
                             next.delete(section.id);
                             setExpandedSections(next);
                           }}
-                          className="w-full py-2 flex items-center justify-center gap-2 text-[10px] font-black text-slate-400 hover:text-slate-600 transition-colors uppercase tracking-[0.2em] bg-slate-50/50 rounded-xl"
+                          className="w-full py-1.5 flex items-center justify-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200 transition-colors bg-slate-50 dark:bg-slate-800/60 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg cursor-pointer"
                         >
                           <Minus size={12} /> Hide Details
                         </button>
                       </div>
                     );
                   })()}
-                  
+
                   {(() => {
                     const sectionBehavioralRecords = behavioralRecords.filter(r => r.sectionId === section.id);
                     const pendingInterventionCount = sectionBehavioralRecords.filter(r => !r.actionTaken || r.actionTaken.trim() === '').length;
-                    
+
                     const isAdviserOfThisSection = (section.adviserEmail || "").trim().toLowerCase() === (user?.email || "").trim().toLowerCase();
 
                     if (sectionBehavioralRecords.length > 0 && isAdviserOfThisSection) {
                       return (
-                        <div 
+                        <div
                           onClick={(e) => {
                             e.stopPropagation();
                             setActiveBehavioralRecordSection(section);
                             setShowBehavioralRecordsPopup(true);
                           }}
                           className={`mb-3.5 px-3 py-2.5 rounded-lg border flex items-center justify-between select-none cursor-pointer transition-colors ${
-                            pendingInterventionCount > 0 
-                              ? 'bg-rose-50/70 border-rose-200 text-rose-800 hover:bg-rose-100/60' 
-                              : 'bg-emerald-50/70 border-emerald-200 text-emerald-800 hover:bg-emerald-100/60'
+                            pendingInterventionCount > 0
+                              ? 'bg-rose-50/70 dark:bg-rose-950/30 border-rose-200 dark:border-rose-900/60 text-rose-800 dark:text-rose-300 hover:bg-rose-100/60 dark:hover:bg-rose-950/50'
+                              : 'bg-emerald-50/70 dark:bg-emerald-950/30 border-emerald-200 dark:border-emerald-900/60 text-emerald-800 dark:text-emerald-300 hover:bg-emerald-100/60 dark:hover:bg-emerald-950/50'
                           }`}
                         >
                           <div className="flex items-center gap-2 min-w-0">
-                            <AlertTriangle size={14} className={pendingInterventionCount > 0 ? "text-rose-600 shrink-0" : "text-emerald-600 shrink-0"} />
+                            <AlertTriangle size={14} className={pendingInterventionCount > 0 ? "text-rose-600 dark:text-rose-400 shrink-0" : "text-emerald-600 dark:text-emerald-400 shrink-0"} />
                             <div className="min-w-0">
                               <p className="text-xs font-semibold leading-tight truncate">Behavioral Incidents</p>
                               <p className="text-[11px] opacity-80 truncate">
-                                {pendingInterventionCount > 0 
-                                  ? `${pendingInterventionCount} pending intervention` 
+                                {pendingInterventionCount > 0
+                                  ? `${pendingInterventionCount} pending intervention`
                                   : 'All interventions settled'}
                               </p>
                             </div>
                           </div>
                           <span className={`text-[11px] font-semibold whitespace-nowrap shrink-0 ml-2 ${
-                            pendingInterventionCount > 0 ? 'text-rose-700' : 'text-emerald-700'
+                            pendingInterventionCount > 0 ? 'text-rose-700 dark:text-rose-300' : 'text-emerald-700 dark:text-emerald-300'
                           }`}>
                             Open
                           </span>
@@ -16319,18 +16544,18 @@ function SectionsView({
                     }
                     return null;
                   })()}
-                  
-                  <div className="flex items-center justify-between border-t border-slate-100 pt-3.5 mt-auto">
+
+                  <div className="flex items-center justify-between border-t border-slate-100 dark:border-slate-800 pt-3.5 mt-auto">
                     <div className="flex items-center gap-2 min-w-0">
-                      <div className="w-6 h-6 rounded-full bg-slate-100 flex items-center justify-center text-slate-500 shrink-0">
+                      <div className="w-6 h-6 rounded-full bg-slate-100 dark:bg-slate-800 flex items-center justify-center text-slate-500 dark:text-slate-400 shrink-0">
                         <User size={12} />
                       </div>
-                      <p className="text-xs font-medium text-slate-600 truncate">
+                      <p className="text-xs font-medium text-slate-600 dark:text-slate-300 truncate">
                         {section.adviserName || 'No Adviser Assigned'}
                       </p>
                     </div>
-                    
-                    <ArrowRight size={15} className="text-slate-400 group-hover:text-indigo-600 group-hover:translate-x-0.5 transition-all shrink-0" />
+
+                    <ArrowRight size={15} className="text-slate-400 dark:text-slate-500 group-hover:text-indigo-600 dark:group-hover:text-indigo-400 group-hover:translate-x-0.5 transition-all shrink-0" />
                   </div>
                 </motion.div>
                 );
@@ -18351,6 +18576,10 @@ function AddLearnerView({
 
   const maleCount = studentsMale.length;
   const femaleCount = studentsFemale.length;
+  const totalRosterCount = students.length;
+  const activeLearnersCount = students.filter(s => s.status !== 'Dropped Out' && s.status !== 'Transferred Out').length;
+  const malePct = totalRosterCount > 0 ? Math.round((maleCount / totalRosterCount) * 100) : 0;
+  const femalePct = totalRosterCount > 0 ? Math.round((femaleCount / totalRosterCount) * 100) : 0;
   const [isUploading, setIsUploading] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const [uploadSuccess, setUploadSuccess] = useState(false);
@@ -18375,222 +18604,250 @@ function AddLearnerView({
     !section?.isFinalized
   );
 
-  const StudentRow: React.FC<{ s: Student, variant: 'blue' | 'fuchsia' | 'emerald' }> = ({ s, variant }) => {
+  const StudentRow: React.FC<{ s: Student; variant: 'blue' | 'fuchsia' | 'emerald'; rowIndex: number }> = ({ s, variant, rowIndex }) => {
     const totalSchoolDays = Number(schoolCalendar.reduce((sum: number, c: any) => sum + (Number(c.days) || 0), 0)) || 0;
     const totalPresent = Number(Object.values(s.attendance || {}).reduce((sum: number, m: any) => sum + (Number(m.present) || 0), 0)) || 0;
     const totalAbsent = Math.max(0, totalSchoolDays - totalPresent);
-    
+    const isInactive = s.status === 'Dropped Out' || s.status === 'Transferred Out';
+    const bmiData = s.weight && s.height ? computeBMI(s.weight, s.height) : null;
+    const hasSubjects = (
+      (globalSubjects || []).some(sub => Number(sub.gradeLevel) === Number(section?.gradeLevel)) ||
+      (subjects || []).some(sub => Number(sub.gradeLevel) === Number(section?.gradeLevel) && sub.sectionId === section?.id)
+    );
+    const avatarTint = variant === 'blue'
+      ? 'bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400'
+      : variant === 'fuchsia'
+        ? 'bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400'
+        : 'bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400';
+
     return (
-            
-      <div className={`flex flex-col md:flex-row items-center justify-between p-3 bg-${variant}-50/50 rounded-xl border border-${variant}-100/50 group/item transition-all hover:bg-white hover:border-${variant}-200 gap-4`}>
-        <div className="text-left w-full md:w-auto flex items-center gap-3">
-          <div className={`w-8 h-8 rounded-full border border-${variant}-100 flex items-center justify-center overflow-hidden bg-white shrink-0`}>
-            {s.photo ? (
-              <img src={s.photo} alt={s.name} className="w-full h-full object-cover" />
-            ) : (
-              <User size={14} className={`text-${variant}-450`} />
-            )}
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className={`text-sm font-medium text-${variant}-900 ${s.status === 'Dropped Out' || s.status === 'Transferred Out' ? 'line-through text-slate-400' : ''}`}>{s.name}</span>
-              {s.status === 'Dropped Out' && (
-                <span className="text-[9px] font-black text-orange-600 bg-orange-100 px-1.5 py-0.5 rounded uppercase">Dropped Out</span>
-              )}
-              {s.status === 'Transferred Out' && (
-                <span className="text-[9px] font-black text-rose-600 bg-rose-100 px-1.5 py-0.5 rounded uppercase">Transferred Out</span>
-              )}
-              {s.isTransferredIn && (
-                <span className="text-[9px] font-black text-emerald-600 bg-emerald-100 px-1.5 py-0.5 rounded uppercase">Transferred In</span>
+      <tr className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/35 ${isInactive ? 'opacity-65' : ''}`}>
+        <td className="w-10 px-4 py-3 text-center align-top text-xs text-slate-400 tabular-nums dark:text-slate-500">
+          {rowIndex + 1}
+        </td>
+        <td className="min-w-[260px] px-4 py-3 align-top">
+          <div className="flex items-start gap-3">
+            <div className={`mt-0.5 flex h-8 w-8 shrink-0 items-center justify-center overflow-hidden rounded-full border border-slate-200/80 dark:border-slate-700 ${avatarTint}`}>
+              {s.photo ? (
+                <img src={s.photo} alt={s.name} referrerPolicy="no-referrer" className="h-full w-full object-cover" />
+              ) : (
+                <User size={14} />
               )}
             </div>
-            <div className="flex flex-wrap items-center gap-2 mt-1">
-              <span className={`text-[10px] font-mono text-${variant}-400 uppercase tracking-tighter`}>{s.lrn}</span>
-              {s.dateOfFirstAttendance && (
-                <span className={`text-[10px] text-${variant}-500 font-bold flex items-center gap-1 border-l border-${variant}-100 pl-2`}>
-                  <Calendar size={10} />
-                  {s.dateOfFirstAttendance}
+            <div className="min-w-0 flex-1">
+              <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5">
+                <span className={`text-sm font-medium text-slate-900 dark:text-slate-100 ${isInactive ? 'line-through text-slate-400 dark:text-slate-500' : ''}`}>
+                  {s.name}
                 </span>
-              )}
-              {s.email && <span className={`text-[10px] text-${variant}-300 font-medium lowercase`}>({s.email})</span>}
-              {(s.status === 'Dropped Out' || s.status === 'Transferred Out') && s.dropoutDate && (
-                <span className={`text-[10px] text-rose-600 font-bold flex items-center gap-1 border-l border-${variant}-100 pl-2 italic uppercase tracking-tighter`}>
-                  <Calendar size={10} />
-                  {s.status === 'Dropped Out' ? 'Dropped' : 'Transferred'}: {s.dropoutDate}{s.dropoutReason ? ` - ${s.dropoutReason}` : ''}
-                </span>
-              )}
-              <div className={`flex items-center gap-2 ml-2 border-l border-${variant}-100 pl-2`}>
-                <span className="text-[9px] font-black text-emerald-600 uppercase">P: {totalPresent}</span>
-                <span className="text-[9px] font-black text-rose-600 uppercase">A: {totalAbsent}</span>
+                {s.status === 'Dropped Out' && (
+                  <span className="text-[11px] font-medium text-amber-700 dark:text-amber-400">· Dropped Out</span>
+                )}
+                {s.status === 'Transferred Out' && (
+                  <span className="text-[11px] font-medium text-rose-700 dark:text-rose-400">· Transferred Out</span>
+                )}
+                {s.isTransferredIn && (
+                  <span className="text-[11px] font-medium text-emerald-700 dark:text-emerald-400">· Transferred In</span>
+                )}
               </div>
-              {s.weight && s.height ? (
-                <div className={`flex items-center gap-2 ml-2 border-l border-${variant}-100 pl-2`}>
-                  <Activity size={10} className={`text-${variant}-400`} />
-                  <span className={`text-[9px] font-black text-indigo-600 uppercase italic`}>
-                    BMI: {computeBMI(s.weight, s.height).bmi} ({computeBMI(s.weight, s.height).category})
-                  </span>
-                </div>
-              ) : null}
+              <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                {s.lrn && <span className="font-mono tabular-nums">{s.lrn}</span>}
+                {s.dateOfFirstAttendance && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                    <span className="tabular-nums">First att. {s.dateOfFirstAttendance}</span>
+                  </>
+                )}
+                {s.email && (
+                  <>
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                    <span className="truncate lowercase">{s.email}</span>
+                  </>
+                )}
+              </div>
+              {isInactive && s.dropoutDate && (
+                <p className="mt-0.5 text-[11px] text-rose-600 dark:text-rose-400 tabular-nums">
+                  {s.status === 'Dropped Out' ? 'Dropped' : 'Transferred'}: {s.dropoutDate}{s.dropoutReason ? ` — ${s.dropoutReason}` : ''}
+                </p>
+              )}
             </div>
-
           </div>
-        </div>
-        
-        <div className="flex flex-wrap items-center justify-end gap-3 w-full md:w-auto">
-           {/* Toggles */}
-           <div className={`flex items-center gap-4 bg-white/60 px-3 py-1.5 rounded-lg border border-${variant}-100`}>
-             <div className="flex items-center gap-2">
-                <span className={`text-[9px] font-bold uppercase tracking-widest text-slate-400 mr-2`}>Show Grade</span>
-                {Array.from({ length: 4 }, (_, i) => (i + 1) as TermNumber).map(q => {
-                   const isPublished = s.publishGrades?.[q];
-                   return (
-                     <button
-                       key={q}
-                       onClick={() => onTogglePublishGrades && onTogglePublishGrades(s.id, q, !isPublished)}
-                       title={`Publish Term ${q} Grade`}
-                       className={`w-7 h-4 rounded-full p-0.5 transition-colors duration-200 ease-in-out flex items-center ${isPublished ? 'bg-emerald-500' : 'bg-slate-300'}`}
-                     >
-                       <div className={`bg-white w-3 h-3 rounded-full shadow-sm transform transition-transform duration-200 ease-in-out ${isPublished ? 'translate-x-3' : 'translate-x-0'}`} />
-                     </button>
-                   );
-                })}
-             </div>
-             <div className="w-px h-4 bg-slate-200" />
-             <div className="flex items-center gap-2">
-                <span className={`text-[9px] font-bold uppercase tracking-widest text-slate-400 mr-2`}>Signature</span>
-                {Array.from({ length: 4 }, (_, i) => (i + 1) as TermNumber).map(q => {
-                   const isEnabled = s.parentSignatureEnabled?.[q];
-                   const isPublished = s.publishGrades?.[q];
-                   return (
-                     <button
-                       key={q}
-                       onClick={() => {
-                         if (!isPublished) return;
-                         onToggleParentSignature && onToggleParentSignature(s.id, q, !isEnabled);
-                       }}
-                       title={isPublished ? `Enable Term ${q} Signature` : `Publish Term ${q} Grades first to enable signature`}
-                       className={`h-6 min-w-[38px] rounded-full px-2 transition-all duration-200 ease-in-out flex items-center justify-center border-2 ${isEnabled ? 'bg-indigo-600 border-indigo-200 text-white shadow-sm scale-110' : 'bg-slate-100 border-slate-200 text-slate-500 opacity-60 hover:opacity-100 hover:bg-slate-200'} ${!isPublished ? 'cursor-not-allowed opacity-20 grayscale' : ''}`}
-                     >
-                       <span className="text-[9px] font-bold tracking-tight uppercase whitespace-nowrap">T{q}</span>
-                     </button>
-                   );
-                })}
-             </div>
-           </div>
-
-          <div className="flex items-center gap-1.5 transition-all">
+        </td>
+        <td className="whitespace-nowrap px-4 py-3 align-top text-xs">
+          <div className="flex items-center gap-2.5 tabular-nums">
+            <span className="font-medium text-emerald-700 dark:text-emerald-400">P {totalPresent}</span>
+            <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+            <span className="font-medium text-rose-600 dark:text-rose-400">A {totalAbsent}</span>
+          </div>
+          {bmiData ? (
+            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              BMI {bmiData.bmi} · {bmiData.category}
+            </p>
+          ) : (
+            <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">No BMI</p>
+          )}
+        </td>
+        <td className="whitespace-nowrap px-4 py-3 align-top">
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: 4 }, (_, i) => (i + 1) as TermNumber).map(q => {
+              const isPublished = Boolean(s.publishGrades?.[q]);
+              return (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => onTogglePublishGrades && onTogglePublishGrades(s.id, q, !isPublished)}
+                  title={isPublished ? `Hide Term ${q} Grade` : `Publish Term ${q} Grade`}
+                  className={`inline-flex h-6 min-w-[30px] cursor-pointer items-center justify-center rounded-md border px-1.5 text-[11px] font-medium tabular-nums transition-colors ${
+                    isPublished
+                      ? 'border-emerald-300 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-300'
+                      : 'border-slate-200 bg-white text-slate-400 hover:border-slate-300 hover:text-slate-600 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-500 dark:hover:text-slate-300'
+                  }`}
+                >
+                  T{q}
+                </button>
+              );
+            })}
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-4 py-3 align-top">
+          <div className="flex items-center gap-1.5">
+            {Array.from({ length: 4 }, (_, i) => (i + 1) as TermNumber).map(q => {
+              const isEnabled = Boolean(s.parentSignatureEnabled?.[q]);
+              const isPublished = Boolean(s.publishGrades?.[q]);
+              return (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => {
+                    if (!isPublished) return;
+                    onToggleParentSignature && onToggleParentSignature(s.id, q, !isEnabled);
+                  }}
+                  disabled={!isPublished}
+                  title={isPublished ? `Toggle Term ${q} Parent Signature` : `Publish Term ${q} Grades first to enable signature`}
+                  className={`inline-flex h-6 min-w-[30px] items-center justify-center rounded-md border px-1.5 text-[11px] font-medium tabular-nums transition-colors ${
+                    !isPublished
+                      ? 'cursor-not-allowed border-slate-100 bg-slate-50 text-slate-300 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-700'
+                      : isEnabled
+                        ? 'cursor-pointer border-indigo-300 bg-indigo-50 text-indigo-700 hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300'
+                        : 'cursor-pointer border-slate-200 bg-white text-slate-500 hover:border-slate-300 hover:text-slate-700 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  T{q}
+                </button>
+              );
+            })}
+          </div>
+        </td>
+        <td className="whitespace-nowrap px-4 py-3 text-right align-top sm:px-5">
+          <div className="inline-flex flex-wrap items-center justify-end gap-1">
             {onToggleStatus && (
               <>
-                <button 
-                  onClick={(e) => { 
+                <button
+                  type="button"
+                  onClick={(e) => {
                     if (!isActiveSY) return;
-                    e.stopPropagation(); 
+                    e.stopPropagation();
                     const newStatus = s.status === 'Transferred Out' ? 'Active' : 'Transferred Out';
                     onToggleStatus(s.id, newStatus);
                   }}
                   disabled={!isActiveSY}
-                  className={`p-2 rounded-xl transition-all border disabled:opacity-30 ${s.status === 'Transferred Out' ? 'bg-rose-600 border-rose-600 text-white shadow-lg shadow-rose-600/20' : `bg-white border-slate-200 text-slate-500 hover:bg-rose-50 hover:border-rose-200 hover:text-rose-600`}`}
+                  className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                    s.status === 'Transferred Out'
+                      ? 'border-rose-600 bg-rose-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-500 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400'
+                  }`}
                   title={s.status === 'Transferred Out' ? "Restore to Active" : "Transfer Out"}
                 >
-                  <Share2 size={14} />
+                  <Share2 size={13} />
                 </button>
-                <button 
-                  onClick={(e) => { 
+                <button
+                  type="button"
+                  onClick={(e) => {
                     if (!isActiveSY) return;
-                    e.stopPropagation(); 
+                    e.stopPropagation();
                     const newStatus = s.status === 'Dropped Out' ? 'Active' : 'Dropped Out';
                     onToggleStatus(s.id, newStatus);
                   }}
                   disabled={!isActiveSY}
-                  className={`p-2 rounded-xl transition-all border disabled:opacity-30 ${s.status === 'Dropped Out' ? 'bg-orange-600 border-orange-600 text-white shadow-lg shadow-orange-600/20' : `bg-white border-slate-200 text-slate-500 hover:bg-orange-50 hover:border-orange-200 hover:text-orange-600`}`}
+                  className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border transition-colors disabled:cursor-not-allowed disabled:opacity-35 ${
+                    s.status === 'Dropped Out'
+                      ? 'border-amber-600 bg-amber-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-500 hover:border-amber-300 hover:bg-amber-50 hover:text-amber-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-amber-950/40 dark:hover:text-amber-400'
+                  }`}
                   title={s.status === 'Dropped Out' ? "Restore to Active" : "Dropped Out"}
                 >
-                  <UserMinus size={14} />
+                  <UserMinus size={13} />
                 </button>
               </>
             )}
             {onViewReport && (
-              <button 
-                onClick={(e) => { 
-                  e.stopPropagation(); 
-                  onViewReport(s); 
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewReport(s);
                 }}
-                className="p-2 bg-blue-50 border border-blue-200 text-blue-600 hover:bg-blue-600 hover:text-white rounded-xl transition-all shadow-sm active:scale-95"
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white text-sky-600 transition-colors hover:border-sky-300 hover:bg-sky-50 dark:border-slate-700 dark:bg-slate-800 dark:text-sky-400 dark:hover:bg-sky-950/40"
                 title="View SF 9"
               >
-                <FileText size={14} />
+                <FileText size={13} />
               </button>
             )}
-            {/* {onViewBlankReport && (
-              <button 
-                onClick={(e) => { 
-                  e.stopPropagation(); 
-                  onViewBlankReport(s); 
-                }}
-                className="p-2 bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-600 hover:text-white rounded-xl transition-all shadow-sm active:scale-95"
-                title="View Blank SF 9"
-              >
-                <Download size={14} />
-              </button>
-            )} */}
             {onViewAnecdotals && (
-              <button 
-                onClick={(e) => { 
-                  e.stopPropagation(); 
-                  onViewAnecdotals(s); 
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onViewAnecdotals(s);
                 }}
-                className="p-2 bg-amber-50 border border-amber-200 text-amber-700 hover:bg-amber-600 hover:text-white rounded-xl transition-all shadow-sm active:scale-95"
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white text-amber-600 transition-colors hover:border-amber-300 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-amber-950/40"
                 title="View/Add Anecdotal Records"
               >
-                <MessageSquare size={14} />
+                <MessageSquare size={13} />
               </button>
             )}
-            <button 
-              onClick={(e) => { 
-                e.stopPropagation(); 
-                setAcademicHistoryModalStudent(s); 
+            <button
+              type="button"
+              onClick={(e) => {
+                e.stopPropagation();
+                setAcademicHistoryModalStudent(s);
               }}
-              className="p-2 bg-indigo-50 border border-indigo-200 text-indigo-600 hover:bg-indigo-600 hover:text-white rounded-xl transition-all shadow-sm active:scale-95"
+              className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white text-indigo-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-400 dark:hover:bg-indigo-950/40"
               title="View Academic History"
             >
-              <HistoryIcon size={14} />
+              <HistoryIcon size={13} />
             </button>
             {(isSectionAdviser || isSystemAdmin) && (
-              <button 
-                onClick={(e) => { 
-                  e.stopPropagation(); 
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
                   setIdPrintPreselectedStudent(s);
                   setShowIDPrintModal(true);
                 }}
-                className="p-2 bg-slate-50 border border-slate-200 text-slate-600 hover:bg-slate-800 hover:text-white hover:border-slate-800 rounded-xl transition-all shadow-sm active:scale-95"
+                className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-slate-300 hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                 title="Print Student ID"
               >
-                <IdCard size={14} />
+                <IdCard size={13} />
               </button>
             )}
             {isActiveSY && (
               <>
-                {(() => {
-                  const hasSubjects = (
-                    globalSubjects.some(sub => Number(sub.gradeLevel) === Number(section?.gradeLevel)) ||
-                    (subjects || []).some(sub => Number(sub.gradeLevel) === Number(section?.gradeLevel) && sub.sectionId === section?.id)
-                  );
-                  if (!hasSubjects) return null;
-                  return (
-                    <button 
-                      onClick={(e) => { 
-                        e.stopPropagation(); 
-                        setSubjectEnrollTarget(s);
-                      }}
-                      className="px-2.5 py-2 bg-indigo-50 border border-indigo-200 text-indigo-700 hover:bg-indigo-600 hover:text-white hover:border-indigo-650 rounded-xl transition-all shadow-sm active:scale-95 flex items-center gap-1.5"
-                      title="Enroll Subjects"
-                    >
-                      <BookOpen size={13} className="shrink-0" />
-                      <span className="text-[10px] font-black uppercase tracking-wider">Enroll</span>
-                    </button>
-                  );
-                })()}
+                {hasSubjects && (
+                  <button
+                    type="button"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setSubjectEnrollTarget(s);
+                    }}
+                    className="inline-flex h-7 cursor-pointer items-center gap-1 rounded-md border border-indigo-200 bg-indigo-50/80 px-2 text-[11px] font-medium text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300 dark:hover:bg-indigo-950"
+                    title="Enroll Subjects"
+                  >
+                    <BookOpen size={12} className="shrink-0" />
+                    <span>Enroll</span>
+                  </button>
+                )}
                 <button
+                  type="button"
                   onClick={(e) => {
                     e.stopPropagation();
                     const sameLevelSections = (sections || []).filter(sec =>
@@ -18607,36 +18864,38 @@ function AddLearnerView({
                     setMoveSectionId("");
                   }}
                   disabled={!isActiveSY}
-                  className="p-2 bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-600 hover:text-white hover:border-emerald-600 rounded-xl transition-all shadow-sm active:scale-95 disabled:opacity-30 disabled:cursor-not-allowed"
+                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white text-emerald-600 transition-colors hover:border-emerald-300 hover:bg-emerald-50 disabled:cursor-not-allowed disabled:opacity-35 dark:border-slate-700 dark:bg-slate-800 dark:text-emerald-400 dark:hover:bg-emerald-950/40"
                   title="Change Section"
                 >
-                  <ArrowRight size={14} />
+                  <ArrowRight size={13} />
                 </button>
-                <button 
-                  onClick={(e) => { 
-                    e.stopPropagation(); 
-                    onEdit(s); 
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onEdit(s);
                   }}
-                  className="p-2 bg-white border border-slate-200 text-indigo-600 hover:bg-indigo-50 hover:border-indigo-200 rounded-xl transition-all shadow-sm active:scale-95"
+                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-indigo-950/40 dark:hover:text-indigo-300"
                   title="Edit"
                 >
-                  <Edit2 size={14} />
+                  <Edit2 size={13} />
                 </button>
-                <button 
-                  onClick={(e) => { 
-                    e.stopPropagation(); 
-                    setDeleteTarget(s); 
+                <button
+                  type="button"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setDeleteTarget(s);
                   }}
-                  className="p-2 bg-white border border-slate-200 text-rose-600 hover:bg-rose-50 hover:border-rose-200 rounded-xl transition-all shadow-sm active:scale-95"
+                  className="inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md border border-slate-200 bg-white text-rose-600 transition-colors hover:border-rose-300 hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
                   title="Delete"
                 >
-                  <Trash2 size={14} />
+                  <Trash2 size={13} />
                 </button>
               </>
             )}
           </div>
-        </div>
-      </div>
+        </td>
+      </tr>
     );
   };
 
@@ -18981,296 +19240,331 @@ function AddLearnerView({
   };
 
   return (
-    <div className="w-full space-y-0 pb-12">
-      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
-        <div className="flex min-w-0 items-center gap-3">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
-            <UserPlus size={18} />
-          </div>
-          <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
-              Learner Directory
-            </p>
-            <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
-              Learner Information Center
-            </h1>
-            <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-              Manage learners for {sectionName || 'Active Section'}
-            </p>
-          </div>
-        </div>
-      </header>
-
-      <div className="px-10 py-10 space-y-8">
+    <div className="min-h-full w-full min-w-0 bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
+      <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
         <AnimatePresence mode="wait">
-        {showAddModal && (
-          <AddLearnerModal 
-            form={form}
-            setForm={setForm}
-            onSave={(e) => {
-              if (!isActiveSY) return;
-              onSave(e);
-              setShowAddModal(false);
-            }}
-            onCancel={() => setShowAddModal(false)}
-            isActiveSY={isActiveSY}
-            students={students}
-            globalSubjects={globalSubjects}
-            subjects={subjects}
-            section={section}
-            sections={sections}
-            selectorSections={selectorSections}
-            canManageSiblingLinks={canManageSiblingLinks}
-            knownStudents={students}
-            readOnly={!canManageSiblingLinks}
-            onTriggerBulkUpload={() => {
-              setShowAddModal(false);
-              setTimeout(() => {
-                fileInputRef.current?.click();
-              }, 150);
-            }}
-          />
-        )}
-        {editingId && (
-          <EditLearnerModal 
-            form={form}
-            setForm={setForm}
-            onSave={(e) => {
-              if (!isActiveSY) return;
-              onSave(e);
-            }}
-            onCancel={onCancelEdit}
-            attendanceData={form.attendance}
-            onUpdateAttendance={onUpdateAttendance}
-            calendar={schoolCalendar}
-            schoolYear={schoolYear}
-            isActiveSY={isActiveSY}
-            globalSubjects={globalSubjects}
-            subjects={subjects}
-            section={section}
-            sections={sections}
-            selectorSections={selectorSections}
-            canManageSiblingLinks={canManageSiblingLinks}
-            knownStudents={students}
-            siblingDirectory={siblingDirectory}
-            unlinkSiblingKey={unlinkSiblingKey}
-            onUnlinkSiblingTag={onUnlinkSiblingTag ? async (ownerId: string, siblingId: string) => {
-              const ok = await onUnlinkSiblingTag(ownerId, siblingId);
-              if (ok) setForm((prev: any) => ({ ...prev, siblingIds: (prev.siblingIds || []).filter((id: string) => id !== siblingId) }));
-              return ok;
-            } : undefined}
-            readOnly={!canManageSiblingLinks}
-          />
-        )}
-        {deleteTarget && (
-          <DeleteConfirmationModal 
-            studentName={deleteTarget.name}
-            onConfirm={() => {
-              onDelete(deleteTarget.id);
-              setDeleteTarget(null);
-            }}
-            onCancel={() => setDeleteTarget(null)}
-          />
-        )}
-        {deleteAllType && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-            onClick={() => setDeleteAllType(null)}
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              onClick={(e) => e.stopPropagation()}
-              className="bg-white w-full max-w-sm rounded-[2rem] shadow-2xl overflow-hidden flex flex-col items-center text-center p-8"
+          {showAddModal && (
+            <AddLearnerModal
+              form={form}
+              setForm={setForm}
+              onSave={(e) => {
+                if (!isActiveSY) return;
+                onSave(e);
+                setShowAddModal(false);
+              }}
+              onCancel={() => setShowAddModal(false)}
+              isActiveSY={isActiveSY}
+              students={students}
+              globalSubjects={globalSubjects}
+              subjects={subjects}
+              section={section}
+              sections={sections}
+              selectorSections={selectorSections}
+              canManageSiblingLinks={canManageSiblingLinks}
+              knownStudents={students}
+              readOnly={!canManageSiblingLinks}
+              onTriggerBulkUpload={() => {
+                setShowAddModal(false);
+                setTimeout(() => {
+                  fileInputRef.current?.click();
+                }, 150);
+              }}
+            />
+          )}
+          {editingId && (
+            <EditLearnerModal
+              form={form}
+              setForm={setForm}
+              onSave={(e) => {
+                if (!isActiveSY) return;
+                onSave(e);
+              }}
+              onCancel={onCancelEdit}
+              attendanceData={form.attendance}
+              onUpdateAttendance={onUpdateAttendance}
+              calendar={schoolCalendar}
+              schoolYear={schoolYear}
+              isActiveSY={isActiveSY}
+              globalSubjects={globalSubjects}
+              subjects={subjects}
+              section={section}
+              sections={sections}
+              selectorSections={selectorSections}
+              canManageSiblingLinks={canManageSiblingLinks}
+              knownStudents={students}
+              siblingDirectory={siblingDirectory}
+              unlinkSiblingKey={unlinkSiblingKey}
+              onUnlinkSiblingTag={onUnlinkSiblingTag ? async (ownerId: string, siblingId: string) => {
+                const ok = await onUnlinkSiblingTag(ownerId, siblingId);
+                if (ok) setForm((prev: any) => ({ ...prev, siblingIds: (prev.siblingIds || []).filter((id: string) => id !== siblingId) }));
+                return ok;
+              } : undefined}
+              readOnly={!canManageSiblingLinks}
+            />
+          )}
+          {deleteTarget && (
+            <DeleteConfirmationModal
+              studentName={deleteTarget.name}
+              onConfirm={() => {
+                onDelete(deleteTarget.id);
+                setDeleteTarget(null);
+              }}
+              onCancel={() => setDeleteTarget(null)}
+            />
+          )}
+          {deleteAllType && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+              onClick={() => setDeleteAllType(null)}
             >
-              <div className="w-20 h-20 bg-rose-50 text-rose-500 rounded-3xl flex items-center justify-center mb-6 shadow-xl shadow-rose-500/10">
-                <Trash2 size={40} />
-              </div>
-              <h2 className="text-2xl font-black text-slate-900 uppercase tracking-tighter leading-none mb-4">Delete {deleteAllType === 'all' ? 'All' : 'Unassigned'}?</h2>
-              <p className="text-slate-500 text-sm font-medium leading-relaxed mb-8">
-                Are you sure you want to delete <span className="text-rose-600 font-bold">{deleteAllType === 'all' ? students.length : studentsOther.length} learners</span> {deleteAllType === 'all' ? 'currently enrolled in this section' : 'missing gender labels'}? This action cannot be undone.
-              </p>
-              <div className="w-full grid grid-cols-2 gap-4">
-                <button 
-                  onClick={() => setDeleteAllType(null)}
-                  className="py-4 bg-slate-100 text-slate-500 rounded-2xl font-black uppercase text-[10px] tracking-widest hover:bg-slate-200 transition-colors"
-                >
-                  Keep
-                </button>
-                <button 
-                  onClick={() => {
-                    const targets = deleteAllType === 'all' ? students : studentsOther;
-                    onDeleteMany(targets.map(s => s.id));
-                    setDeleteAllType(null);
-                  }}
-                  className="py-4 bg-rose-600 text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-xl shadow-rose-600/20 hover:scale-105 active:scale-95 transition-all"
-                >
-                  Delete All
-                </button>
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-        {showSelectionModal && (
-          <motion.div 
-            initial={{ opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={{ opacity: 0 }}
-            className="fixed inset-0 z-[110] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm"
-          >
-            <motion.div 
-              initial={{ scale: 0.95, opacity: 0, y: 20 }}
-              animate={{ scale: 1, opacity: 1, y: 0 }}
-              exit={{ scale: 0.95, opacity: 0, y: 20 }}
-              className="bg-white w-full max-w-4xl max-h-[85vh] rounded-[2rem] shadow-2xl overflow-hidden flex flex-col"
-            >
-              <div className="p-8 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200">
-                    <UserCheck size={24} />
-                  </div>
-                  <div>
-                    <h2 className="text-xl font-black text-slate-900 uppercase tracking-tighter">Review Learners</h2>
-                    <p className="text-slate-500 text-xs font-bold uppercase tracking-widest">{pendingLearners.length} found in file • {selectedIndices.size} selected</p>
-                  </div>
+              <motion.div
+                initial={{ scale: 0.97, opacity: 0, y: 12 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.97, opacity: 0, y: 12 }}
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 text-center dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+                  <Trash2 size={22} />
                 </div>
-                <div className="flex items-center gap-3">
-                  <button 
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Delete {deleteAllType === 'all' ? 'all learners' : 'unassigned learners'}?
+                </h2>
+                <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  Are you sure you want to remove{' '}
+                  <span className="font-semibold text-rose-600 tabular-nums dark:text-rose-400">
+                    {deleteAllType === 'all' ? students.length : studentsOther.length} learners
+                  </span>{' '}
+                  {deleteAllType === 'all' ? 'currently enrolled in this section' : 'missing gender labels'}? This action cannot be undone.
+                </p>
+                <div className="mt-5 grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    onClick={() => setDeleteAllType(null)}
+                    className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    Keep
+                  </button>
+                  <button
+                    type="button"
                     onClick={() => {
-                      if (selectedIndices.size === pendingLearners.length) {
-                        setSelectedIndices(new Set());
-                      } else {
-                        setSelectedIndices(new Set(pendingLearners.map((_, i) => i)));
-                      }
+                      const targets = deleteAllType === 'all' ? students : studentsOther;
+                      onDeleteMany(targets.map(s => s.id));
+                      setDeleteAllType(null);
                     }}
-                    className="text-[10px] font-black uppercase tracking-widest text-indigo-600 hover:bg-white px-4 py-2 rounded-xl transition-all border border-transparent hover:border-indigo-100"
+                    className="cursor-pointer rounded-lg bg-rose-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-rose-700"
                   >
-                    {selectedIndices.size === pendingLearners.length ? 'Deselect All' : 'Select All'}
-                  </button>
-                  <button 
-                    onClick={() => setShowSelectionModal(false)}
-                    className="p-2 hover:bg-slate-200 rounded-xl text-slate-400 transition-colors"
-                  >
-                    <X size={20} />
+                    Delete All
                   </button>
                 </div>
-              </div>
-
-              <div className="px-8 py-4 bg-white border-b border-slate-100 flex items-center gap-4 z-10">
-                <div className="flex-1 space-y-1">
-                  <label className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Date of First Attendance (Apply to Selected)</label>
-                  <input
-                    type="date"
-                    className="w-full text-sm block rounded-xl border-slate-200 shadow-sm focus:border-indigo-500 focus:ring-indigo-500 bg-white px-3 py-2 border"
-                    value={bulkFirstAttendanceDate}
-                    onChange={e => setBulkFirstAttendanceDate(e.target.value)}
-                  />
-                </div>
-                <div className="flex-1 pt-4">
-                  <p className="text-[10px] text-slate-400 font-medium leading-relaxed">This date will be applied to all selected learners upon enrollment, overwriting any value provided in the CSV for this specific field. Leave empty to use the CSV value.</p>
-                </div>
-              </div>
-
-              <div className="flex-1 overflow-y-auto p-8 custom-scrollbar">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                  {pendingLearners.map((l, idx) => (
-                    <div 
-                      key={idx}
+              </motion.div>
+            </motion.div>
+          )}
+          {showSelectionModal && (
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              className="fixed inset-0 z-[110] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
+            >
+              <motion.div
+                initial={{ scale: 0.97, opacity: 0, y: 12 }}
+                animate={{ scale: 1, opacity: 1, y: 0 }}
+                exit={{ scale: 0.97, opacity: 0, y: 12 }}
+                className="flex max-h-[85vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="flex items-center justify-between gap-4 border-b border-slate-200/80 bg-slate-50/70 px-5 py-4 sm:px-6 dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                      <UserCheck size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <h2 className="text-base font-semibold text-slate-900 dark:text-white">Review Learners</h2>
+                      <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                        {pendingLearners.length} found in file · {selectedIndices.size} selected
+                      </p>
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-2">
+                    <button
+                      type="button"
                       onClick={() => {
-                        const next = new Set(selectedIndices);
-                        if (next.has(idx)) next.delete(idx);
-                        else next.add(idx);
-                        setSelectedIndices(next);
+                        if (selectedIndices.size === pendingLearners.length) {
+                          setSelectedIndices(new Set());
+                        } else {
+                          setSelectedIndices(new Set(pendingLearners.map((_, i) => i)));
+                        }
                       }}
-                      className={`flex items-center gap-4 p-4 rounded-[1.25rem] border transition-all cursor-pointer select-none ${
-                        selectedIndices.has(idx) 
-                          ? 'bg-indigo-50 border-indigo-200' 
-                          : 'bg-white border-slate-100 hover:border-slate-200 opacity-60'
-                      }`}
+                      className="cursor-pointer whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300"
                     >
-                      <div className={`w-6 h-6 rounded-lg flex items-center justify-center transition-colors ${
-                        selectedIndices.has(idx) ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-300'
-                      }`}>
-                        {selectedIndices.has(idx) ? <Check size={14} strokeWidth={4} /> : <div className="w-2 h-2 bg-slate-300 rounded-full" />}
-                      </div>
-                        <div className="flex-1">
-                          <div className="flex items-center gap-2">
-                             <span className={`text-[13px] font-bold ${selectedIndices.has(idx) ? 'text-indigo-900' : 'text-slate-600'}`}>{l.name}</span>
-                          </div>
-                          <div className="flex items-center gap-3 mt-0.5 flex-wrap">
-                            <span className="text-[10px] font-mono text-slate-400 font-medium uppercase tracking-tighter">{l.lrn}</span>
-                            <div className="w-1 h-1 bg-slate-200 rounded-full" />
-                            <span className={`text-[10px] font-black uppercase tracking-widest ${l.sex === 'Male' ? 'text-blue-500' : 'text-rose-500'}`}>{l.sex}</span>
+                      {selectedIndices.size === pendingLearners.length ? 'Deselect All' : 'Select All'}
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setShowSelectionModal(false)}
+                      className="cursor-pointer rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-200/70 hover:text-slate-700 dark:hover:bg-slate-700 dark:hover:text-slate-200"
+                      aria-label="Close review modal"
+                    >
+                      <X size={18} />
+                    </button>
+                  </div>
+                </div>
+
+                <div className="grid grid-cols-1 gap-3 border-b border-slate-200/80 px-5 py-4 sm:grid-cols-2 sm:items-end sm:px-6 dark:border-slate-800">
+                  <div>
+                    <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">
+                      Date of first attendance (apply to selected)
+                    </label>
+                    <input
+                      type="date"
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-xs text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-indigo-900/50"
+                      value={bulkFirstAttendanceDate}
+                      onChange={e => setBulkFirstAttendanceDate(e.target.value)}
+                    />
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-slate-500 dark:text-slate-400">
+                    Overwrites CSV dates for selected learners when set. Leave blank to keep each row&apos;s CSV value.
+                  </p>
+                </div>
+
+                <div className="custom-scrollbar flex-1 overflow-y-auto p-5 sm:p-6">
+                  <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+                    {pendingLearners.map((l, idx) => (
+                      <div
+                        key={`pending-${l.lrn || 'nolrn'}-${idx}`}
+                        onClick={() => {
+                          const next = new Set(selectedIndices);
+                          if (next.has(idx)) next.delete(idx);
+                          else next.add(idx);
+                          setSelectedIndices(next);
+                        }}
+                        className={`flex cursor-pointer select-none items-center gap-3 rounded-lg border px-3.5 py-3 transition-colors ${
+                          selectedIndices.has(idx)
+                            ? 'border-indigo-300 bg-indigo-50/70 dark:border-indigo-800 dark:bg-indigo-950/35'
+                            : 'border-slate-200 bg-white opacity-75 hover:border-slate-300 dark:border-slate-800 dark:bg-slate-900'
+                        }`}
+                      >
+                        <div className={`flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors ${
+                          selectedIndices.has(idx)
+                            ? 'border-indigo-600 bg-indigo-600 text-white'
+                            : 'border-slate-300 bg-white dark:border-slate-600 dark:bg-slate-800'
+                        }`}>
+                          {selectedIndices.has(idx) && <Check size={12} strokeWidth={3} />}
+                        </div>
+                        <div className="min-w-0 flex-1">
+                          <p className={`truncate text-sm font-medium ${selectedIndices.has(idx) ? 'text-slate-900 dark:text-white' : 'text-slate-600 dark:text-slate-400'}`}>
+                            {l.name}
+                          </p>
+                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            <span className="font-mono tabular-nums">{l.lrn || 'No LRN'}</span>
+                            <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                            <span className={l.sex === 'Male' ? 'font-medium text-sky-700 dark:text-sky-400' : 'font-medium text-rose-700 dark:text-rose-400'}>
+                              {l.sex}
+                            </span>
                             {l.gradeLevel && l.section && (
                               <>
-                                <div className="w-1 h-1 bg-slate-200 rounded-full" />
-                                <span className="text-[10px] text-indigo-600 font-extrabold bg-indigo-50/80 border border-indigo-150 px-1.5 py-0.5 rounded-full uppercase scale-90 origin-left">
-                                  Grade {l.gradeLevel} - {l.section}
-                                </span>
+                                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                                <span>Grade {l.gradeLevel} - {l.section}</span>
                               </>
                             )}
                           </div>
                         </div>
-                    </div>
-                  ))}
+                      </div>
+                    ))}
+                  </div>
                 </div>
-              </div>
 
-              <div className="p-8 bg-slate-50 border-t border-slate-100 flex items-center justify-between">
-                <p className="text-[11px] font-medium text-slate-500">
-                  Carefully review the list before enrolling. Existing LRNs will be updated.
-                </p>
-                <div className="flex items-center gap-3">
-                   <button 
-                    onClick={() => setShowSelectionModal(false)}
-                    className="px-6 py-4 text-slate-400 font-black uppercase text-[10px] tracking-widest hover:text-slate-600 transition-colors"
-                  >
-                    Cancel
-                  </button>
-                  <button 
-                    disabled={selectedIndices.size === 0 || isUploading}
-                    onClick={async () => {
-                      let selection = pendingLearners.filter((_, i) => selectedIndices.has(i));
-                      if (bulkFirstAttendanceDate) {
-                        selection = selection.map(l => ({ ...l, dateOfFirstAttendance: bulkFirstAttendanceDate }));
-                      }
-                      if (selection.length > 0) {
-                        setIsUploading(true);
-                        try {
-                          await onBulkEnroll(selection);
-                          setUploadSuccess(true);
-                          setTimeout(() => setUploadSuccess(false), 5000);
-                          setShowSelectionModal(false);
-                          setPendingLearners([]);
-                          setBulkFirstAttendanceDate("");
-                        } catch (err) {
-                          console.error(err);
-                        } finally {
-                          setIsUploading(false);
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 bg-slate-50/70 px-5 py-4 sm:px-6 dark:border-slate-800 dark:bg-slate-800/40">
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Existing LRNs will be updated rather than duplicated.
+                  </p>
+                  <div className="flex items-center gap-2.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowSelectionModal(false)}
+                      className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                    >
+                      Cancel
+                    </button>
+                    <button
+                      type="button"
+                      disabled={selectedIndices.size === 0 || isUploading}
+                      onClick={async () => {
+                        let selection = pendingLearners.filter((_, i) => selectedIndices.has(i));
+                        if (bulkFirstAttendanceDate) {
+                          selection = selection.map(l => ({ ...l, dateOfFirstAttendance: bulkFirstAttendanceDate }));
                         }
-                      }
-                    }}
-                    className="px-8 py-4 bg-indigo-600 text-white rounded-2xl font-black uppercase text-[10px] tracking-widest shadow-xl shadow-indigo-600/20 hover:scale-[1.02] active:scale-95 transition-all disabled:opacity-50 disabled:grayscale disabled:scale-100 flex items-center gap-2"
-                  >
-                    {isUploading ? 'Enrolling...' : `Enroll ${selectedIndices.size} Learners`}
-                  </button>
+                        if (selection.length > 0) {
+                          setIsUploading(true);
+                          try {
+                            await onBulkEnroll(selection);
+                            setUploadSuccess(true);
+                            setTimeout(() => setUploadSuccess(false), 5000);
+                            setShowSelectionModal(false);
+                            setPendingLearners([]);
+                            setBulkFirstAttendanceDate("");
+                          } catch (err) {
+                            console.error(err);
+                          } finally {
+                            setIsUploading(false);
+                          }
+                        }
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    >
+                      {isUploading ? 'Enrolling...' : `Enroll ${selectedIndices.size} Learners`}
+                    </button>
+                  </div>
                 </div>
-              </div>
+              </motion.div>
             </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
 
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden">
-        <div className="p-8 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div>
-            <div className="flex flex-wrap items-center gap-3 mt-2">
+        {/* Unified Workspace Header Card */}
+        <section className="rounded-xl border border-slate-200/90 bg-white px-5 py-5 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                <UserPlus size={20} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                  Learner directory · {sectionName || 'Active Section'}
+                </p>
+                <h1 className="mt-0.5 text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                  Learner Information Center
+                </h1>
+                <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                  <span>SY {schoolYear || 'Current'}</span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                  <span>{totalRosterCount} enrolled</span>
+                  <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                  <span>{activeLearnersCount} active</span>
+                </p>
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {(isSectionAdviser || isSystemAdmin) && students.length > 0 && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setIdPrintPreselectedStudent(null);
+                    setShowIDPrintModal(true);
+                  }}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                >
+                  <IdCard size={14} />
+                  Print Section IDs
+                </button>
+              )}
               {isActiveSY && (
-                <button 
+                <button
+                  type="button"
                   onClick={() => {
                     setForm({
                       lastName: "",
@@ -19289,7 +19583,7 @@ function AddLearnerView({
                       attendance: {},
                       track: "",
                       trackOtherSpecify: "",
-                      enrolledSubjectIds: subjects.filter(s => {
+                      enrolledSubjectIds: (subjects || []).filter(s => {
                         const isTle = isTleSubject(s.name);
                         const isJHS = Number(section?.gradeLevel) === 9 || Number(section?.gradeLevel) === 10;
                         if (isJHS && isTle) return false;
@@ -19298,255 +19592,329 @@ function AddLearnerView({
                     });
                     setShowAddModal(true);
                   }}
-                  className="flex items-center gap-2 px-4 py-2 bg-rose-500 border border-rose-600 text-white rounded-xl hover:bg-rose-600 transition-all text-xs font-bold shadow-lg shadow-rose-200 active:scale-95"
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700"
                 >
-                  <UserPlus size={16} />
+                  <UserPlus size={14} />
                   Add New Learner
                 </button>
               )}
+            </div>
+          </div>
+        </section>
 
-              {isActiveSY && (
-                <label className="flex items-center gap-2 px-4 py-2 bg-indigo-600 border border-indigo-700 text-white rounded-xl transition-all text-xs font-bold shadow-lg shadow-indigo-600/20 active:scale-95 cursor-pointer hover:bg-indigo-700">
-                  <FileUp size={16} />
-                  <span>Bulk Upload (CSV)</span>
-                  <input 
-                    ref={fileInputRef}
-                    type="file" 
-                    accept=".csv" 
-                    className="hidden" 
-                    onChange={handleFileUpload}
-                    disabled={isUploading}
-                  />
-                </label>
-              )}
+        {/* 4-Column Flat Hairline KPI Strip */}
+        <section className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200/90 bg-slate-200/80 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Learners</p>
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">
+              {totalRosterCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {activeLearnersCount} active · {totalRosterCount - activeLearnersCount} inactive
+            </p>
+          </div>
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Male Learners</p>
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-sky-700 tabular-nums dark:text-sky-400">
+              {maleCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {malePct}% of section roster
+            </p>
+          </div>
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Female Learners</p>
+            <p className="mt-1.5 text-2xl font-semibold tracking-tight text-rose-700 tabular-nums dark:text-rose-400">
+              {femaleCount}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {femalePct}% of section roster
+            </p>
+          </div>
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pending Subjects</p>
+            <p className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${
+              (unenrolledStudents?.length || 0) > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-emerald-700 dark:text-emerald-400'
+            }`}>
+              {unenrolledStudents?.length || 0}
+            </p>
+            <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+              {studentsOther.length > 0 ? `${studentsOther.length} missing gender label` : 'All gender labels complete'}
+            </p>
+          </div>
+        </section>
 
+        {/* Unified Search & Bulk Actions Toolbar */}
+        <section className="rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col gap-3 px-4 py-3.5 sm:px-5 lg:flex-row lg:items-center lg:justify-between">
+            <div className="relative flex-1 lg:max-w-md">
+              <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={15} />
+              <input
+                type="text"
+                placeholder="Search learners by name, LRN, or email..."
+                value={searchTerm}
+                onChange={(e) => onSearchChange(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50/70 pl-9 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:bg-white focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-100 dark:focus:bg-slate-900 dark:focus:ring-indigo-900/50"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {isActiveSY && (
-                <button 
-                  onClick={downloadCSVTemplate}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-100 border border-slate-200 text-slate-650 rounded-xl hover:bg-slate-250 transition-all text-xs font-bold active:scale-95 cursor-pointer"
-                >
-                  <Download size={16} className="text-indigo-600" />
-                  Download CSV Template
-                </button>
-              )}
-              {(isSectionAdviser || isSystemAdmin) && students.length > 0 && (
-                <button
-                  type="button"
-                  onClick={() => {
-                    setIdPrintPreselectedStudent(null);
-                    setShowIDPrintModal(true);
-                  }}
-                  className="flex items-center gap-2 px-4 py-2 bg-slate-900 border border-slate-800 text-white rounded-xl hover:bg-slate-800 transition-all text-xs font-bold shadow-lg shadow-slate-900/10 active:scale-95"
-                >
-                  <IdCard size={16} />
-                  Print Section IDs
-                </button>
+                <>
+                  <label className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700">
+                    <FileUp size={14} className="text-indigo-600 dark:text-indigo-400" />
+                    <span>Bulk Upload (CSV)</span>
+                    <input
+                      ref={fileInputRef}
+                      type="file"
+                      accept=".csv"
+                      className="hidden"
+                      onChange={handleFileUpload}
+                      disabled={isUploading}
+                    />
+                  </label>
+                  <button
+                    type="button"
+                    onClick={downloadCSVTemplate}
+                    className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                  >
+                    <Download size={14} className="text-slate-500 dark:text-slate-400" />
+                    CSV Template
+                  </button>
+                </>
               )}
               {isActiveSY && students.length > 0 && (
                 <button
-                  onClick={() => {
-                    setDeleteAllType('all');
-                  }}
-                  className="flex items-center gap-2 px-4 py-2 bg-white border border-rose-200 text-rose-600 rounded-xl hover:bg-rose-50 transition-all text-xs font-bold shadow-sm active:scale-95"
+                  type="button"
+                  onClick={() => setDeleteAllType('all')}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/70 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
                 >
-                  <Trash2 size={16} />
-                  Delete All Learners
+                  <Trash2 size={14} />
+                  Delete All
                 </button>
               )}
-              <p className="text-[10px] text-slate-400 font-medium">Format: LastName, FirstName, MiddleName, Ext, LRN, Email, Birthdate, Age...</p>
             </div>
           </div>
-          <AnimatePresence>
-            {uploadSuccess && (
-              <motion.div 
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                className="bg-emerald-50 text-emerald-600 px-4 py-2 rounded-xl text-[10px] font-bold border border-emerald-100 flex items-center gap-2"
-              >
-                <Check size={14} />
-                Bulk enrollment complete!
-              </motion.div>
-            )}
-            {isUploading && (
-              <motion.div 
-                initial={{ opacity: 0, x: 20 }}
-                animate={{ opacity: 1, x: 0 }}
-                exit={{ opacity: 0, x: 20 }}
-                className="bg-indigo-50 text-indigo-600 px-4 py-2 rounded-xl text-[10px] font-bold border border-indigo-100 flex items-center gap-2"
-              >
-                <div className="w-3 h-3 border-2 border-indigo-600 border-t-transparent rounded-full animate-spin"></div>
-                Processing learners...
-              </motion.div>
-            )}
-          </AnimatePresence>
-          <div className="relative w-full md:w-64">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-            <input 
-              type="text"
-              placeholder="Search learners..."
-              value={searchTerm}
-              onChange={(e) => onSearchChange(e.target.value)}
-              className="w-full bg-white border border-slate-200 rounded-xl pl-10 pr-4 py-2 text-xs font-bold focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 outline-none transition-all shadow-sm"
-            />
-          </div>
-        </div>
-        
-      </div>
 
-      <div className="flex flex-col gap-8">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-slate-100 px-4 py-2.5 text-[11px] text-slate-500 sm:px-5 dark:border-slate-800 dark:text-slate-400">
+            <span>CSV format: LastName, FirstName, MiddleName, Ext, LRN, Email, Birthdate, Age, Sex...</span>
+            <div className="flex items-center gap-3">
+              {isUploading && (
+                <span className="inline-flex items-center gap-1.5 font-medium text-indigo-600 dark:text-indigo-400">
+                  <span className="h-3 w-3 animate-spin rounded-full border-2 border-indigo-600 border-t-transparent dark:border-indigo-400" />
+                  Processing learners...
+                </span>
+              )}
+              {uploadSuccess && (
+                <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                  <Check size={13} />
+                  Bulk enrollment complete
+                </span>
+              )}
+            </div>
+          </div>
+        </section>
+
+        {/* Pending Subject Assignment Banner */}
         {unenrolledStudents && unenrolledStudents.length > 0 && (
-          <div className="bg-amber-50 border border-amber-200 rounded-2xl p-6 shadow-xs">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3 border-b border-amber-200/50 pb-3">
-              <div className="flex items-center gap-3 text-amber-800 font-extrabold text-sm uppercase tracking-wider">
-                <AlertTriangle size={18} className="text-amber-600 animate-pulse" />
-                <span>{unenrolledStudents.length} {unenrolledStudents.length === 1 ? 'Learner' : 'Learners'} Pending Subject Assignment</span>
+          <section className="overflow-hidden rounded-xl border border-amber-200/90 bg-amber-50/50 dark:border-amber-900/70 dark:bg-amber-950/20">
+            <div className="flex flex-col gap-3 border-b border-amber-200/70 px-5 py-4 sm:flex-row sm:items-center sm:justify-between dark:border-amber-900/60">
+              <div className="flex min-w-0 items-start gap-3">
+                <AlertTriangle size={17} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <div className="min-w-0">
+                  <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                    {unenrolledStudents.length} {unenrolledStudents.length === 1 ? 'learner' : 'learners'} pending subject assignment
+                  </h2>
+                  <p className="mt-0.5 text-xs text-amber-800/80 dark:text-amber-300/80">
+                    Assign subjects so these learners appear in active gradebooks, assessments, and report cards.
+                  </p>
+                </div>
               </div>
               <button
+                type="button"
                 onClick={onEnrollAllLearners}
                 disabled={!isActiveSY}
-                className="flex items-center justify-center gap-2 px-4 py-2 bg-amber-600 hover:bg-amber-700 disabled:opacity-50 disabled:cursor-not-allowed text-white font-extrabold rounded-xl text-xs uppercase tracking-wider transition-all shadow-md active:scale-95"
+                className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-medium text-white transition-colors hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-50"
               >
-                <Sparkles size={14} />
-                <span>Enroll All Learners</span>
+                <Sparkles size={13} />
+                Enroll All Learners
               </button>
             </div>
-            <p className="text-amber-700/95 text-xs font-semibold leading-relaxed mb-4">
-              The following learners have been added to the system but are currently not enrolled in any curriculum subjects. 
-              Please click <strong className="font-bold">"Enroll Subjects"</strong> to choose their courses so they appear in performance lists, assessments, active gradebooks, and report cards.
-            </p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {unenrolledStudents.map(s => (
-                <div key={s.id} className="bg-white border border-amber-200/50 rounded-xl p-4 flex justify-between items-center shadow-xs hover:border-amber-300 transition-all">
-                  <div className="space-y-0.5">
-                    <p className="font-extrabold text-slate-800 text-xs sm:text-sm">{s.name}</p>
-                    <p className="text-[10px] text-slate-500 font-mono">LRN: {s.lrn || 'N/A'}</p>
+            <div className="grid grid-cols-1 divide-y divide-amber-200/60 sm:grid-cols-2 sm:divide-y-0 lg:grid-cols-3 dark:divide-amber-900/50">
+              {unenrolledStudents.map((s, idx) => (
+                <div
+                  key={`unenrolled-${s.id}-${idx}`}
+                  className="flex items-center justify-between gap-3 border-b border-amber-200/50 px-5 py-3 last:border-b-0 sm:border-r dark:border-amber-900/40"
+                >
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-slate-100">{s.name}</p>
+                    <p className="font-mono text-[11px] text-slate-500 tabular-nums dark:text-slate-400">LRN: {s.lrn || 'N/A'}</p>
                   </div>
-                  <button 
+                  <button
+                    type="button"
                     onClick={() => {
                       if (!isActiveSY) return;
                       onEdit(s);
                     }}
                     disabled={!isActiveSY}
-                    className="px-3 py-1.5 bg-amber-600 hover:bg-amber-700 disabled:bg-slate-300 disabled:cursor-not-allowed text-white font-extrabold rounded-lg text-[10px] uppercase tracking-wider transition-all"
+                    className="shrink-0 cursor-pointer whitespace-nowrap rounded-md border border-amber-300 bg-white px-2.5 py-1 text-[11px] font-medium text-amber-800 transition-colors hover:bg-amber-100 disabled:cursor-not-allowed disabled:opacity-40 dark:border-amber-800 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/60"
                   >
                     Enroll Subjects
                   </button>
                 </div>
               ))}
             </div>
-          </div>
+          </section>
         )}
-        {/* Male Panel */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
-          <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-blue-50/20">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-blue-100 text-blue-600 rounded-lg shadow-sm">
-                <Mars size={18} />
+
+        {/* Male Learners Table */}
+        <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-sky-50 text-sky-600 dark:bg-sky-950/50 dark:text-sky-400">
+                <Mars size={16} />
               </div>
               <div>
-                <h3 className="font-extrabold text-slate-800 uppercase tracking-tight text-sm">Male Learners</h3>
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Official Enrollment Category</p>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Male Learners
+                  <span className="ml-2 text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400">
+                    · {maleCount} {maleCount === 1 ? 'learner' : 'learners'}
+                  </span>
+                </h2>
               </div>
             </div>
-            <div className="flex items-center gap-2 bg-blue-600 text-white text-[10px] font-black px-3 py-1.5 rounded-xl shadow-lg shadow-blue-600/20 uppercase tracking-widest">
-              Count: {maleCount}
+          </div>
+          {maleCount === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-sky-50 text-sky-500 dark:bg-sky-950/40 dark:text-sky-400">
+                <Mars size={20} />
+              </div>
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">No male learners</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Add male learners or upload a CSV roster to populate this table.</p>
             </div>
-          </div>
-          <div className="flex-1 p-6 flex flex-col">
-            {maleCount === 0 ? (
-              <div className="flex flex-col items-center justify-center p-8 bg-blue-50/50 rounded-2xl border border-blue-100 text-center w-full">
-                <div className="size-16 bg-blue-100/50 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Mars size={28} className="text-blue-500" />
-                </div>
-                <div>
-                  <h2 className="text-xl font-bold text-blue-900">No Male Learners</h2>
-                  <p className="text-blue-600 max-w-sm mx-auto mt-1">Add male learners to populate this list.</p>
-                </div>
-              </div>
-            ) : (
-              <div className="w-full space-y-2">
-                {studentsMale.map(s => (
-                  <StudentRow key={s.id} s={s} variant="blue" />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200/80 bg-slate-50/50 text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
+                    <th className="w-10 px-4 py-2.5 text-center font-medium">#</th>
+                    <th className="px-4 py-2.5 font-medium">Learner</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Attendance &amp; BMI</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Show Grade</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Parent Signature</th>
+                    <th className="px-4 py-2.5 text-right font-medium whitespace-nowrap sm:px-5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-slate-900">
+                  {studentsMale.map((s, idx) => (
+                    <StudentRow key={`male-${s.id}-${idx}`} s={s} variant="blue" rowIndex={idx} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
 
-        {/* Female Panel */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col">
-          <div className="p-4 border-b border-slate-100 flex justify-between items-center bg-rose-50/20">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-rose-100 text-rose-600 rounded-lg shadow-sm">
-                <Venus size={18} />
+        {/* Female Learners Table */}
+        <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex items-center justify-between gap-3 border-b border-slate-200/80 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-800/40">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+                <Venus size={16} />
               </div>
               <div>
-                <h3 className="font-extrabold text-slate-800 uppercase tracking-tight text-sm">Female Learners</h3>
-                <p className="text-[10px] text-slate-500 font-bold uppercase tracking-wider">Official Enrollment Category</p>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                  Female Learners
+                  <span className="ml-2 text-xs font-normal text-slate-500 tabular-nums dark:text-slate-400">
+                    · {femaleCount} {femaleCount === 1 ? 'learner' : 'learners'}
+                  </span>
+                </h2>
               </div>
             </div>
-            <div className="flex items-center gap-2 bg-rose-600 text-white text-[10px] font-black px-3 py-1.5 rounded-xl shadow-lg shadow-rose-600/20 uppercase tracking-widest">
-              Count: {femaleCount}
-            </div>
           </div>
-          <div className="flex-1 p-6 flex flex-col">
-            {femaleCount === 0 ? (
-              <div className="flex flex-col items-center justify-center p-8 bg-rose-50/50 rounded-2xl border border-rose-100 text-center w-full">
-                <div className="size-16 bg-rose-100/50 rounded-full flex items-center justify-center mx-auto mb-4">
-                  <Venus size={28} className="text-rose-500" />
+          {femaleCount === 0 ? (
+            <div className="px-6 py-12 text-center">
+              <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg bg-rose-50 text-rose-500 dark:bg-rose-950/40 dark:text-rose-400">
+                <Venus size={20} />
+              </div>
+              <p className="text-sm font-medium text-slate-800 dark:text-slate-200">No female learners</p>
+              <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Add female learners or upload a CSV roster to populate this table.</p>
+            </div>
+          ) : (
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200/80 bg-slate-50/50 text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
+                    <th className="w-10 px-4 py-2.5 text-center font-medium">#</th>
+                    <th className="px-4 py-2.5 font-medium">Learner</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Attendance &amp; BMI</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Show Grade</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Parent Signature</th>
+                    <th className="px-4 py-2.5 text-right font-medium whitespace-nowrap sm:px-5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-slate-900">
+                  {studentsFemale.map((s, idx) => (
+                    <StudentRow key={`female-${s.id}-${idx}`} s={s} variant="fuchsia" rowIndex={idx} />
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </section>
+
+        {/* Gender Data Review Table */}
+        {studentsOther.length > 0 && (
+          <section className="overflow-hidden rounded-xl border border-amber-200/90 bg-white dark:border-amber-900/70 dark:bg-slate-900">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-amber-200/80 bg-amber-50/60 px-5 py-3.5 sm:px-6 dark:border-amber-900/60 dark:bg-amber-950/25">
+              <div className="flex items-center gap-2.5">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-amber-100/80 text-amber-700 dark:bg-amber-900/40 dark:text-amber-400">
+                  <HelpCircle size={16} />
                 </div>
                 <div>
-                  <h2 className="text-xl font-bold text-rose-900">No Female Learners</h2>
-                  <p className="text-rose-600 max-w-sm mx-auto mt-1">Add female learners to populate this list.</p>
+                  <h2 className="text-sm font-semibold text-amber-900 dark:text-amber-200">
+                    Gender Data Review
+                    <span className="ml-2 text-xs font-normal text-amber-700 tabular-nums dark:text-amber-400">
+                      · {studentsOther.length} missing label
+                    </span>
+                  </h2>
                 </div>
               </div>
-            ) : (
-              <div className="w-full space-y-2">
-                {studentsFemale.map(s => (
-                  <StudentRow key={s.id} s={s} variant="fuchsia" />
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {studentsOther.length > 0 && (
-        <div className="bg-amber-50/30 rounded-2xl border border-amber-200/50 shadow-sm flex flex-col mt-8">
-          <div className="p-4 border-b border-amber-100 flex justify-between items-center bg-amber-50">
-            <div className="flex items-center gap-3">
-              <div className="p-2 bg-amber-100 text-amber-600 rounded-lg">
-                <HelpCircle size={18} />
-              </div>
-              <h3 className="font-bold text-amber-800 text-sm italic">Gender Data Review ({studentsOther.length})</h3>
-            </div>
-            <div className="flex items-center gap-4">
-              <p className="text-[10px] font-bold text-amber-600 uppercase tracking-widest hidden lg:block">Students listed below are missing 'Male' or 'Female' labels</p>
               <button
+                type="button"
                 onClick={() => {
                   if (!isActiveSY) return;
                   setDeleteAllType('unassigned');
                 }}
                 disabled={!isActiveSY}
-                className="flex items-center gap-2 px-3 py-1.5 bg-rose-500 hover:bg-rose-600 disabled:bg-slate-300 disabled:cursor-not-allowed text-white text-[10px] font-bold uppercase tracking-wider rounded-lg transition-all shadow-sm"
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 disabled:cursor-not-allowed disabled:opacity-40 dark:border-rose-900/70 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/40"
               >
-                <Trash2 size={14} />
+                <Trash2 size={13} />
                 Delete All
               </button>
             </div>
-          </div>
-          <div className="p-8">
-            <div className="w-full space-y-2">
-              {studentsOther.map(s => (
-                 <StudentRow key={s.id} s={s} variant="emerald" />
-              ))}
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[960px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200/80 bg-slate-50/50 text-slate-500 dark:border-slate-800 dark:bg-slate-800/20 dark:text-slate-400">
+                    <th className="w-10 px-4 py-2.5 text-center font-medium">#</th>
+                    <th className="px-4 py-2.5 font-medium">Learner</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Attendance &amp; BMI</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Show Grade</th>
+                    <th className="px-4 py-2.5 font-medium whitespace-nowrap">Parent Signature</th>
+                    <th className="px-4 py-2.5 text-right font-medium whitespace-nowrap sm:px-5">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-slate-900">
+                  {studentsOther.map((s, idx) => (
+                    <StudentRow key={`other-${s.id}-${idx}`} s={s} variant="emerald" rowIndex={idx} />
+                  ))}
+                </tbody>
+              </table>
             </div>
-          </div>
-        </div>
-      )}
-    </div>
-    
+          </section>
+        )}
+      </div>
 
       {/* Change Section Modal */}
       {moveSectionTarget && (
@@ -19554,45 +19922,42 @@ function AddLearnerView({
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
-          className="fixed inset-0 z-[130] flex items-center justify-center p-4 bg-slate-950/60 backdrop-blur-sm"
+          className="fixed inset-0 z-[130] flex items-center justify-center bg-slate-950/60 p-4 backdrop-blur-xs"
           onClick={() => { setMoveSectionTarget(null); setMoveSectionId(""); }}
         >
           <motion.div
-            initial={{ opacity: 0, scale: 0.96, y: 15 }}
+            initial={{ opacity: 0, scale: 0.97, y: 12 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: 15 }}
+            exit={{ opacity: 0, scale: 0.97, y: 12 }}
             onClick={(e) => e.stopPropagation()}
-            className="w-full max-w-lg overflow-hidden rounded-[2rem] bg-white shadow-2xl border border-slate-200"
+            className="w-full max-w-lg overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
           >
-            <div className="px-7 py-6 border-b border-slate-100 bg-emerald-50/50">
-              <div className="flex items-start gap-4">
-                <div className="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center shadow-lg shadow-emerald-200 shrink-0">
-                  <ArrowRight size={22} />
-                </div>
-                <div>
-                  <h2 className="text-lg font-black text-slate-900 uppercase tracking-tight">Change Section</h2>
-                  <p className="text-xs text-slate-500 font-medium mt-1">
-                    Move <span className="font-black text-slate-800">{moveSectionTarget.name}</span> to another section with the same grade level.
-                  </p>
-                </div>
+            <div className="flex items-start gap-3 border-b border-slate-200/80 bg-slate-50/70 px-5 py-4 sm:px-6 dark:border-slate-800 dark:bg-slate-800/40">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/50 dark:text-emerald-400">
+                <ArrowRight size={18} />
+              </div>
+              <div className="min-w-0">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Change Section</h2>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Move <span className="font-semibold text-slate-800 dark:text-slate-200">{moveSectionTarget.name}</span> to another section at the same grade level.
+                </p>
               </div>
             </div>
 
-            <div className="p-7 space-y-5">
-              <div className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4">
-                <p className="text-[10px] font-black uppercase tracking-widest text-indigo-500 mb-2">Data to be retained</p>
-                <p className="text-xs font-semibold text-indigo-900 leading-relaxed">
-                  The complete learner record will be moved without resetting it. Grades, monthly and daily attendance,
-                  learner information, health information, published grades, signatures, and other stored fields remain intact.
+            <div className="space-y-4 px-5 py-5 sm:px-6">
+              <div className="rounded-lg border border-indigo-200/80 bg-indigo-50/60 px-4 py-3 dark:border-indigo-900/70 dark:bg-indigo-950/25">
+                <p className="text-xs font-medium text-indigo-800 dark:text-indigo-300">Data retained on move</p>
+                <p className="mt-1 text-xs leading-relaxed text-indigo-900/80 dark:text-indigo-200/80">
+                  The complete learner record moves without resetting. Grades, monthly and daily attendance, learner profile, health data, published grades, and signatures remain intact.
                 </p>
               </div>
 
               <div>
-                <label className="block text-[10px] font-black uppercase tracking-widest text-slate-500 mb-2">New Section</label>
+                <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">New Section</label>
                 <select
                   value={moveSectionId}
                   onChange={(e) => setMoveSectionId(e.target.value)}
-                  className="w-full rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-800 outline-none focus:border-emerald-500 focus:ring-4 focus:ring-emerald-500/10"
+                  className="h-10 w-full cursor-pointer rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-indigo-900/50"
                 >
                   <option value="">Select a section...</option>
                   {(sections || [])
@@ -19603,23 +19968,23 @@ function AddLearnerView({
                       (!sec.schoolId || !section?.schoolId || sec.schoolId === section.schoolId)
                     )
                     .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
-                    .map(sec => (
-                      <option key={sec.id} value={sec.id}>
+                    .map((sec, idx) => (
+                      <option key={`move-sec-${sec.id}-${idx}`} value={sec.id}>
                         {sec.name} - Grade {sec.gradeLevel}
                       </option>
                     ))}
                 </select>
-                <p className="text-[10px] text-slate-400 font-medium mt-2">
+                <p className="mt-1.5 text-[11px] text-slate-500 dark:text-slate-400">
                   Only sections from the same grade level and school year are listed.
                 </p>
               </div>
             </div>
 
-            <div className="px-7 py-5 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3">
+            <div className="flex items-center justify-end gap-2.5 border-t border-slate-200/80 bg-slate-50/70 px-5 py-3.5 sm:px-6 dark:border-slate-800 dark:bg-slate-800/40">
               <button
                 type="button"
                 onClick={() => { setMoveSectionTarget(null); setMoveSectionId(""); }}
-                className="px-5 py-3 rounded-xl border border-slate-200 bg-white text-slate-500 text-[10px] font-black uppercase tracking-widest hover:bg-slate-100 transition-all"
+                className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
               >
                 Cancel
               </button>
@@ -19639,7 +20004,7 @@ function AddLearnerView({
                   setMoveSectionTarget(null);
                   setMoveSectionId("");
                 }}
-                className="px-5 py-3 rounded-xl bg-emerald-600 text-white text-[10px] font-black uppercase tracking-widest shadow-lg shadow-emerald-600/20 hover:bg-emerald-700 disabled:opacity-40 disabled:cursor-not-allowed transition-all flex items-center gap-2"
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-45"
               >
                 <ArrowRight size={14} />
                 Move Learner
@@ -27867,41 +28232,120 @@ function DashboardView({
   const femaleCount = students.filter(s => s.sex?.toLowerCase() === 'female').length;
   const otherCount = totalStudents - maleCount - femaleCount;
 
+  const malePct = totalStudents > 0 ? Math.round((maleCount / totalStudents) * 100) : 0;
+  const femalePct = totalStudents > 0 ? Math.round((femaleCount / totalStudents) * 100) : 0;
+  const otherPct = totalStudents > 0 ? Math.max(0, 100 - malePct - femalePct) : 0;
+
+  const sectionGradeLabel = section?.gradeLevel !== undefined && section?.gradeLevel !== null
+    ? (Number(section.gradeLevel) === 0 ? 'Kindergarten' : `Grade ${section.gradeLevel}`)
+    : null;
+  const sectionMetaParts = [
+    sectionGradeLabel,
+    section?.name || null,
+    section?.schoolYear ? `SY ${section.schoolYear}` : null,
+  ].filter(Boolean) as string[];
+
+  const finalizedSubjectsCount = useMemo(() => {
+    return subjects.filter(sub => {
+      const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as TermNumber[]);
+      return offered.every(t => sub.finalizedTerms?.includes(t));
+    }).length;
+  }, [subjects]);
+
+  const myCompletedSubjectsCount = useMemo(() => {
+    return myAssignedSubjects.filter(sub => {
+      const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as TermNumber[]);
+      return offered.every(t => sub.finalizedTerms?.includes(t));
+    }).length;
+  }, [myAssignedSubjects]);
+
+  const myAssignedByTerm = useMemo(() => {
+    const map = new Map<TermNumber, { subject: Subject; isFinalized: boolean }[]>();
+    myAssignedSubjects.forEach(sub => {
+      const rawOffered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as TermNumber[]);
+      const offered = Array.from(new Set(rawOffered.map(Number).filter(Number.isFinite))) as TermNumber[];
+      offered.forEach(t => {
+        if (!map.has(t)) map.set(t, []);
+        const bucket = map.get(t)!;
+        if (!bucket.some(existing => existing.subject.id === sub.id && (existing.subject.sectionId || '') === (sub.sectionId || ''))) {
+          bucket.push({
+            subject: sub,
+            isFinalized: Boolean(sub.finalizedTerms?.map(Number).includes(t)),
+          });
+        }
+      });
+    });
+    return Array.from(map.entries())
+      .sort((a, b) => Number(a[0]) - Number(b[0]))
+      .map(([term, items]) => ({
+        term,
+        items: items.sort((a, b) => a.subject.name.localeCompare(b.subject.name)),
+      }));
+  }, [myAssignedSubjects]);
+
   if (students.length === 0) {
     return (
-      <div className="w-full space-y-0 pb-12 font-sans">
-        <div className="relative bg-white p-8 md:p-12 border-b border-slate-200 overflow-hidden flex flex-col md:flex-row justify-between items-end gap-8">
-          <div className="absolute top-0 right-0 w-64 h-64 bg-indigo-50 rounded-full blur-3xl opacity-50 -mr-20 -mt-20 pointer-events-none"></div>
-          <div className="absolute bottom-0 left-0 w-40 h-40 bg-blue-50 rounded-full blur-3xl opacity-50 -ml-10 -mb-10 pointer-events-none"></div>
-          
-          <div className="relative z-10 space-y-3 max-w-2xl">
-            <h1 className="text-3xl md:text-4xl font-bold tracking-tight text-slate-900">
-              Welcome to CLASS
-            </h1>
-            <p className="text-slate-500 text-sm md:text-base max-w-xl leading-relaxed">
-              Your centralized learner assessment and school system hub is ready. Start by enrolling your first batch of learners to this section.
+      <div className="min-h-full w-full bg-slate-50 px-5 py-6 text-slate-800 dark:bg-slate-950 dark:text-slate-100 sm:px-8 lg:px-10 lg:py-8 font-sans">
+        <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-5">
+          <div className="rounded-xl border border-slate-200/90 bg-white px-5 py-5 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+            <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex min-w-0 items-start gap-3.5">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                  <LayoutDashboard size={20} />
+                </div>
+                <div className="min-w-0 space-y-0.5">
+                  <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                    Section Overview{sectionMetaParts.length > 0 ? ` · ${sectionMetaParts.join(' · ')}` : ''}
+                  </p>
+                  <h1 className="text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                    Welcome back, <span className="font-bold">{(currentUser?.displayName || 'Educator').split(' ')[0]}</span>
+                  </h1>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    Start by enrolling your first batch of learners to activate analytics and records for this section.
+                  </p>
+                </div>
+              </div>
+              {onNavigate && (
+                <button
+                  type="button"
+                  onClick={() => onNavigate('enroll')}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <UserPlus size={14} />
+                  <span>Go to Learner Roster</span>
+                </button>
+              )}
+            </div>
+          </div>
+
+          <div className="flex min-h-[420px] flex-col items-center justify-center rounded-xl border border-slate-200/90 bg-white px-6 py-16 text-center dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-xl bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+              <Users size={28} />
+            </div>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white">No Learners Enrolled Yet</h2>
+            <p className="mt-1.5 max-w-md text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+              Add student records in the Learner Roster to unlock attendance tracking, grades, nutritional status, and performance summaries.
             </p>
-          </div>
-        </div>
-        <div className="max-w-6xl mx-auto flex flex-col items-center justify-center min-h-[60vh] text-center space-y-6">
-          <div className="w-24 h-24 bg-slate-50 rounded-full flex items-center justify-center text-slate-400 border border-slate-100">
-            <Users size={48} />
-          </div>
-          <div>
-            <h2 className="text-2xl font-bold text-slate-800">No Learners Enrolled Yet</h2>
-            <p className="text-slate-500 max-w-md mx-auto mt-2 text-sm leading-relaxed">Go to the "Learners" tab to begin adding student records to this section.</p>
+            {onNavigate && (
+              <button
+                type="button"
+                onClick={() => onNavigate('enroll')}
+                className="mt-6 inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+              >
+                <span>Open Learner Roster</span>
+                <ArrowRight size={14} />
+              </button>
+            )}
           </div>
         </div>
       </div>
     );
   }
 
-  const isMainAdmin = currentUser?.email === 'jessiemangabo@gmail.com';
-
   // Render the ILAW lesson plan as its own page, outside the dashboard layout.
   if (showILAWLessonPlan) {
     return (
-      <div className="ilaw-standalone-page min-h-screen bg-slate-50 p-0">
+      <div className="ilaw-standalone-page min-h-screen bg-slate-50 p-0 dark:bg-slate-950">
         <style>{`
           @page { size: 13in 8.5in; margin: 0.35in; }
           @media print {
@@ -27928,7 +28372,7 @@ function DashboardView({
               <BookOpen size={18} />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
                 Lesson Planning
               </p>
               <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
@@ -27954,572 +28398,728 @@ function DashboardView({
   }
 
   return (
-    <div className="w-full space-y-0 pb-12 font-sans">
-      <div className="bg-white px-5 sm:px-8 lg:px-10 py-7 border-b border-slate-200/90">
-        <div className="max-w-full 2xl:max-w-[1600px] mx-auto flex flex-col sm:flex-row justify-between items-start sm:items-end gap-4">
-          <div className="space-y-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600">
-              Section Overview
-            </p>
-            <h1 className="text-2xl md:text-3xl font-semibold text-slate-900 tracking-tight">
-              Welcome back, <span className="font-bold">{(currentUser?.displayName || 'Educator').split(' ')[0]}</span>
-            </h1>
-            <p className="text-slate-500 text-sm tabular-nums">
-              <span className="text-slate-800 font-semibold">{totalStudents}</span> active learners enrolled in this section.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2.5 w-full sm:w-auto">
-            {(onUpdateAttendance || onScanID) && (
-              <button 
-                onClick={() => {
-                  if (onScanID) onScanID();
-                }}
-                className="inline-flex items-center justify-center gap-2 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold text-xs px-4 py-2.5 rounded-lg transition-colors w-full sm:w-auto cursor-pointer"
-              >
-                <QrCode size={15} />
-                <span>Scan QR ID</span>
-              </button>
-            )}
-            {(currentUser?.role === 'admin' || currentUser?.role === 'system_admin' || currentUser?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher) && onShowFinancialStatement && (
-              <button 
-                onClick={onShowFinancialStatement}
-                className="inline-flex items-center justify-center gap-2 bg-white hover:bg-slate-50 border border-slate-200 hover:border-indigo-200 text-slate-700 hover:text-indigo-700 font-medium text-xs px-4 py-2.5 rounded-lg transition-colors w-full sm:w-auto cursor-pointer"
-              >
-                <BarChart2 size={15} className="text-slate-500" />
-                <span>Financial Statement</span>
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="px-5 sm:px-8 lg:px-10 py-6 lg:py-8 space-y-6 max-w-full 2xl:max-w-[1600px] w-full mx-auto">
-
-      {isYearEndFinalized && (
-        <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-           <div className="px-5 py-4 bg-white border border-indigo-200/80 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-             <div className="flex items-center gap-3.5">
-               <div className="w-9 h-9 bg-indigo-50 rounded-lg flex items-center justify-center shrink-0 text-indigo-600">
-                 <Lock size={18} />
-               </div>
-               <div>
-                 <h4 className="font-semibold text-sm text-slate-900">Section Locked (Finalized)</h4>
-                 <p className="text-xs text-slate-500 mt-0.5">This section has been finalized. All data entry, student records, and grades are read-only.</p>
-               </div>
-             </div>
-             {(currentUser?.role === 'system_admin' || currentUser?.role === 'admin' || isSectionAdviser) && onUnfinalizeYearEnd && !isEntireSchoolFinalized && (
-                <button 
-                  onClick={onUnfinalizeYearEnd}
-                  className="self-start sm:self-auto shrink-0 px-3.5 py-2 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 font-semibold rounded-lg text-xs transition-colors cursor-pointer"
-                >
-                  {currentUser?.role === 'system_admin' || currentUser?.email === 'jessiemangabo@gmail.com' ? 'Unfinalize Section' : 'Request Unfinalize'}
-                </button>
-             )}
-           </div>
-        </div>
-      )}
-
-      {!isYearEndFinalized && subjects.length > 0 && !!onCalculateYearEnd && isSectionAdviser && !isEntireSchoolFinalized && !!globalSettings?.finalizationDeadline && (
-        <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-            <div className="px-5 py-4 bg-white border border-emerald-200/90 rounded-xl flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <div className="flex items-center gap-3.5">
-                <div className="w-9 h-9 bg-emerald-50 rounded-lg flex items-center justify-center shrink-0 text-emerald-600">
-                  <CheckCircle size={18} />
-                </div>
-                <div>
-                  <h4 className="font-semibold text-sm text-slate-900">Ready to Finalize Section</h4>
-                  <p className="text-xs text-slate-500 mt-0.5">Compute final averages, lock student records, and update promotion statuses.</p>
-                </div>
+    <div className="min-h-full w-full bg-slate-50 px-5 py-6 text-slate-800 dark:bg-slate-950 dark:text-slate-100 sm:px-8 lg:px-10 lg:py-8 font-sans">
+      <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-5">
+        {/* Unified Section Overview Header */}
+        <header className="rounded-xl border border-slate-200/90 bg-white px-5 py-5 dark:border-slate-800 dark:bg-slate-900 sm:px-6">
+          <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
+            <div className="flex min-w-0 items-start gap-3.5">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                <LayoutDashboard size={20} />
               </div>
-              <button 
-                onClick={onCalculateYearEnd}
-                className="self-start sm:self-auto shrink-0 px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg text-xs transition-colors cursor-pointer inline-flex items-center gap-1.5"
-              >
-                <Check size={14} />
-                Finalize Section
-              </button>
+              <div className="min-w-0 space-y-0.5">
+                <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                  Section Overview{sectionMetaParts.length > 0 ? ` · ${sectionMetaParts.join(' · ')}` : ''}
+                </p>
+                <h1 className="truncate text-xl font-semibold tracking-tight text-slate-900 dark:text-white sm:text-2xl">
+                  Welcome back, <span className="font-bold">{(currentUser?.displayName || 'Educator').split(' ')[0]}</span>
+                </h1>
+                <p className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                  <span className="font-medium text-slate-700 dark:text-slate-200">{totalStudents}</span> active learners
+                  <span aria-hidden="true" className="mx-1.5">·</span>
+                  <span className="font-medium text-slate-700 dark:text-slate-200">{totalSubjects}</span> subjects
+                  {isSectionAdviser && section?.adviserName ? (
+                    <>
+                      <span aria-hidden="true" className="mx-1.5">·</span>
+                      <span>Adviser: {section.adviserName}</span>
+                    </>
+                  ) : null}
+                </p>
+              </div>
             </div>
-        </div>
-      )}
 
-        {/* Subject Load Status List */}
-        {!isYearEndFinalized && myAssignedSubjects.length > 0 && (
-          <div className="animate-in fade-in slide-in-from-top-2 duration-300">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-3.5">
-              <h4 className="text-sm font-semibold text-slate-900">My Assigned Subjects</h4>
-              {showILAWLessonPlan && (
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
+              {(currentUser?.role === 'admin' || currentUser?.role === 'system_admin' || currentUser?.role === 'school_head' || isAuthorizedCashier || isAssignedPtaTeacher) && onShowFinancialStatement && (
                 <button
                   type="button"
-                  onClick={() => setShowILAWLessonPlan(false)}
-                  className="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 cursor-pointer"
-                  title="Back to assigned subjects"
+                  onClick={onShowFinancialStatement}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
                 >
-                  Back to Assigned Subjects
+                  <BarChart2 size={14} className="text-slate-500 dark:text-slate-400" />
+                  <span>Financial Statement</span>
+                </button>
+              )}
+              {(onUpdateAttendance || onScanID) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (onScanID) onScanID();
+                  }}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <QrCode size={14} />
+                  <span>Scan QR ID</span>
                 </button>
               )}
             </div>
-            {showILAWLessonPlan && (
-              <>
-                <style>{`@media print { @page { size: 13in 8.5in landscape; margin: 0.35in; } body * { visibility: hidden !important; } .ilaw-print-page, .ilaw-print-page * { visibility: visible !important; } .ilaw-print-page { position: absolute !important; left: 0 !important; top: 0 !important; width: 100% !important; margin: 0 !important; padding: 0 !important; background: #fff !important; z-index: 2147483647 !important; } .ilaw-print-page button, .ilaw-print-page .no-print { display: none !important; } }`}</style>
-                <div className="ilaw-print-page">
-                  <ILAWLessonPlan
-                    currentUser={currentUser}
-                    assignedSubjects={subjects.filter(sub => (sub.teacherEmail || "").trim().toLowerCase() === (currentUser?.email || "").trim().toLowerCase())}
-                    globalSubjects={globalSubjects}
-                    sections={sections}
-                    isSchoolHead={["school_head", "admin", "system_admin"].includes(String(currentUser?.role || ""))}
-                  />
-                </div>
-              </>
-            )}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-              {myAssignedSubjects.map(sub => {
-                const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as TermNumber[]);
-                const isSubjectFullyComplete = offered.every(t => sub.finalizedTerms?.includes(t));
-                
-                return (
-                  <div key={`${sub.id}-${sub.sectionId || ''}`} className="bg-white p-4 rounded-xl border border-slate-200/90 flex flex-col justify-between gap-3 hover:border-indigo-300 transition-colors">
-                    <div className="flex items-start justify-between gap-2">
-                       <div className="min-w-0">
-                         <h6 className="font-semibold text-slate-900 text-sm truncate" title={sub.name}>{sub.name}</h6>
-                         <p className="text-xs text-slate-500 mt-0.5">
-                           {isSubjectFullyComplete ? (
-                             <span className="text-emerald-700 font-medium">Completed</span>
-                           ) : (
-                             <span className="text-amber-700 font-medium">Pending Finalize</span>
-                           )}
-                         </p>
-                       </div>
-                    </div>
-                    <div className="flex flex-col gap-1.5 pt-2.5 border-t border-slate-100">
-                      {([1, 2, 3, 4] as TermNumber[]).map(term => {
-                        const isOffered = offered.includes(term);
-                        if (!isOffered) return null;
-                        const isFinalized = sub.finalizedTerms?.includes(term);
-                        
-                        return (
-                          <div key={term} className="flex items-center justify-between px-2.5 py-1.5 rounded-lg bg-slate-50/80 border border-slate-100">
-                            <button
-                              onClick={() => {
-                                onSelectSubject?.(sub.id);
-                                onTermChange?.(term);
-                              }}
-                              className={`inline-flex items-center gap-1.5 text-xs font-medium transition-colors cursor-pointer ${
-                                isFinalized
-                                  ? 'text-emerald-700 hover:text-emerald-800'
-                                  : 'text-slate-700 hover:text-indigo-600'
-                              }`}
-                              title={isFinalized ? `Term ${term} Finalized - Click to view` : `Term ${term} Pending Finalize - Click to view`}
-                            >
-                              {isFinalized ? (
-                                <Check size={13} className="text-emerald-600" />
-                              ) : (
-                                <Lock size={12} className="text-amber-600" />
-                              )}
-                              <span>Term {term}</span>
-                            </button>
-                            
-                            {isFinalized && onToggleFinalizeSubjectTerm ? (
-                               <button 
-                                  onClick={(e) => { 
-                                    e.stopPropagation(); 
-                                    setConfirmFinalizeConfig({ subjectId: sub.id, term, finalize: false });
-                                  }}
-                                  className="text-[11px] px-2 py-0.5 rounded bg-white text-amber-700 font-medium border border-amber-200 hover:bg-amber-50 cursor-pointer transition-colors"
-                                  title={`Unfinalize Term ${term}`}
-                               >
-                                  Unfinalize
-                               </button>
-                            ) : (
-                              <span className="text-[11px] text-slate-400">Open</span>
-                            )}
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
           </div>
-        )}
+        </header>
 
-        {/* Section Advisory: All Finalized Subjects Overview */}
-        {!isYearEndFinalized && currentUser?.role === 'system_admin' && subjects.length > 0 && (
-          <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm mb-6 mt-8 transition-all">
-            <button 
-              type="button"
-              onClick={() => setIsAdvisoryOverviewOpen(!isAdvisoryOverviewOpen)}
-              className="w-full px-6 py-4 flex items-center justify-between bg-slate-50 hover:bg-slate-100/70 border-b border-slate-100 transition-colors text-left font-sans cursor-pointer"
-            >
-              <div className="flex items-center gap-2.5">
-                <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-                  <BookOpen size={16} />
-                </div>
-                <div>
-                  <h4 className="font-bold text-slate-800 text-sm uppercase tracking-wider leading-none font-sans uppercase tracking-tight">Section Subject Finalization Overview</h4>
-                  <p className="text-[10px] text-slate-500 font-medium uppercase tracking-widest mt-1">Monitor finalization status across academic classes</p>
-                </div>
+        {/* Finalization Status Banners */}
+        {isYearEndFinalized && (
+          <div className="animate-in fade-in slide-in-from-top-2 duration-300 flex flex-col justify-between gap-4 rounded-xl border border-indigo-200/80 bg-white px-5 py-4 dark:border-indigo-900/70 dark:bg-slate-900 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
+                <Lock size={17} />
               </div>
-              <div className="text-slate-400 p-1 bg-white hover:bg-slate-200 rounded-lg border border-slate-200 transition-all">
-                {isAdvisoryOverviewOpen ? <ChevronUp size={16} /> : <ChevronDown size={16} />}
-              </div>
-            </button>
-
-            <AnimatePresence initial={false}>
-              {isAdvisoryOverviewOpen && (
-                <motion.div 
-                  initial={{ height: 0, opacity: 0 }}
-                  animate={{ height: "auto", opacity: 1 }}
-                  exit={{ height: 0, opacity: 0 }}
-                  transition={{ duration: 0.2 }}
-                  className="overflow-hidden"
-                >
-                  <div className="p-6">
-                    <div className="space-y-4">
-                      {sortedGradeLevels.map(gradeLevel => {
-                const gradeLabel = Number(gradeLevel) === 0 ? "Kindergarten" : `Grade ${gradeLevel}`;
-                const sectionsInGrade = groupedOverview[gradeLevel];
-                const sectionIds = Object.keys(sectionsInGrade).sort((a, b) => {
-                  const nameA = sectionsInGrade[a].sectionName.toLowerCase();
-                  const nameB = sectionsInGrade[b].sectionName.toLowerCase();
-                  return nameA.localeCompare(nameB);
-                });
-                const isCollapsed = collapsedGrades.has(Number(gradeLevel));
-
-                return (
-                  <div key={gradeLevel} className="bg-slate-50/40 rounded-2xl p-4 border border-slate-200/65 space-y-3 transition-colors hover:bg-slate-50/70">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        setCollapsedGrades(prev => {
-                          const next = new Set(prev);
-                          if (next.has(Number(gradeLevel))) next.delete(Number(gradeLevel));
-                          else next.add(Number(gradeLevel));
-                          return next;
-                        });
-                      }}
-                      className="w-full flex items-center justify-between gap-3 cursor-pointer text-left focus:outline-none select-none"
-                    >
-                      <div className="flex items-center gap-2.5">
-                        <span className="bg-indigo-600 text-white font-extrabold text-[10px] uppercase tracking-widest px-2.5 py-1 rounded shadow-xs">
-                          {gradeLabel}
-                        </span>
-                        <span className="text-[10px] text-slate-500 font-extrabold uppercase tracking-widest bg-slate-100/80 px-2 py-0.5 rounded border border-slate-200/50">
-                          {sectionIds.length} {sectionIds.length === 1 ? 'Section' : 'Sections'}
-                        </span>
-                      </div>
-                      <div className="text-slate-400 p-1 bg-white hover:bg-slate-100 rounded-lg border border-slate-200 transition-all flex items-center justify-center shadow-xs">
-                        {isCollapsed ? <ChevronDown size={14} /> : <ChevronUp size={14} />}
-                      </div>
-                    </button>
-                    
-                    <AnimatePresence initial={false}>
-                      {!isCollapsed && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          transition={{ duration: 0.2 }}
-                          className="overflow-hidden space-y-4 pt-1"
-                        >
-                          {sectionIds.map(sectionId => {
-                            const secData = sectionsInGrade[sectionId];
-                            return (
-                              <div key={sectionId} className="space-y-2.5 bg-white/70 p-3.5 rounded-xl border border-slate-100">
-                                <div className="flex items-center gap-2">
-                                  <span className="font-extrabold text-[11px] text-slate-500 uppercase tracking-widest bg-slate-50 px-2.5 py-1 rounded border border-slate-100">
-                                    Section: <span className="text-slate-800 font-extrabold">{secData.sectionName}</span>
-                                  </span>
-                                  <span className="text-[9px] text-slate-400 font-bold uppercase tracking-wider">
-                                    ({secData.subjects.length} subjects)
-                                  </span>
-                                </div>
-                                
-                                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3">
-                                  {secData.subjects.map(sub => {
-                                    const offered = sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as any[]);
-                                    const teacherName = sub.teacherEmail || 'No Teacher Assigned';
-                                    
-                                    return (
-                                      <div key={`${sub.id}-${sub.sectionId || ''}`} className="bg-white p-3 rounded-xl border border-slate-200 flex flex-col justify-between gap-2.5 transition-all shadow-xs group hover:border-indigo-200">
-                                        <div className="flex items-start justify-between gap-2">
-                                          <div className="min-w-0 flex-1">
-                                            <h6 className="font-extrabold text-slate-800 text-xs truncate" title={sub.name}>{sub.name}</h6>
-                                            <p className="text-[9px] text-slate-500 truncate mt-0.5 font-semibold" title={teacherName}>{teacherName}</p>
-                                          </div>
-                                        </div>
-                                        
-                                        <div className="flex flex-col gap-1.5 pt-1.5 border-t border-slate-100/80">
-                                          {offered.map(term => {
-                                            const isFinalized = sub.finalizedTerms?.includes(term);
-                                            return (
-                                              <div key={term} className="flex flex-row items-center justify-between text-xs p-1.5 rounded-lg bg-slate-50 border border-slate-100">
-                                                <span className="font-semibold text-slate-600 text-[10px] uppercase tracking-wider">Term {term}</span>
-                                                {isFinalized ? (
-                                                  <div className="flex items-center gap-1.5">
-                                                    <span className="text-[9px] font-bold text-emerald-600 uppercase flex items-center gap-1"><Check size={10} /> Finalized</span>
-                                                    {onToggleFinalizeSubjectTerm && (
-                                                      <button 
-                                                        onClick={(e) => { 
-                                                          e.stopPropagation(); 
-                                                          setConfirmFinalizeConfig({ subjectId: sub.id, term, finalize: false });
-                                                        }}
-                                                        className="text-[9px] px-1.5 py-0.5 rounded border border-amber-200 bg-amber-50 text-amber-700 font-bold uppercase hover:bg-amber-100 cursor-pointer transition-colors"
-                                                        title={`Unfinalize Term ${term}`}
-                                                      >
-                                                        Unfinalize
-                                                      </button>
-                                                    )}
-                                                  </div>
-                                                ) : (
-                                                  <span className="text-[9px] font-bold text-slate-400 uppercase">Pending</span>
-                                                )}
-                                              </div>
-                                            );
-                                          })}
-                                        </div>
-                                      </div>
-                                    );
-                                  })}
-                                </div>
-                              </div>
-                            );
-                          })}
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </div>
-                );
-              })}
-            </div>
-            </div>
-            </motion.div>
-            )}
-            </AnimatePresence>
-          </div>
-        )}
-
-      {/* Stats Grid */}
-
-      <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 sm:gap-5">
-        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
-          <div className="flex justify-between items-center text-slate-500">
-            <p className="text-xs font-medium">Total Learners</p>
-            <Users size={16} className="text-slate-400" />
-          </div>
-          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">{totalStudents}</h3>
-        </div>
-        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
-          <div className="flex justify-between items-center text-slate-500">
-            <p className="text-xs font-medium">Total Subjects</p>
-            <BookOpen size={16} className="text-slate-400" />
-          </div>
-          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">{totalSubjects}</h3>
-        </div>
-        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
-          <div className="flex justify-between items-center text-slate-500">
-            <p className="text-xs font-medium">Average Grade</p>
-            <GraduationCap size={16} className="text-slate-400" />
-          </div>
-          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">{hasData ? avgGrade.toFixed(2) : '—'}</h3>
-        </div>
-        <div className="bg-white p-5 rounded-xl border border-slate-200/90 flex flex-col justify-between min-h-[112px]">
-          <div className="flex justify-between items-center text-slate-500">
-            <p className="text-xs font-medium">Passing Rate</p>
-            <Check size={16} className="text-slate-400" />
-          </div>
-          <h3 className="text-3xl font-semibold text-slate-900 tabular-nums tracking-tight">
-            {hasData ? `${passingRate.toFixed(1)}%` : '0%'}
-          </h3>
-        </div>
-      </div>
-
-      <div className="grid grid-cols-1 lg:grid-cols-4 gap-5">
-        {/* Gender Distribution */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200/90 flex flex-col justify-between">
-           <h4 className="text-sm font-semibold text-slate-900 mb-5 pb-3 border-b border-slate-100">Demographics</h4>
-           <div className="flex items-center justify-between gap-4 my-auto">
-              <div className="text-center flex-1">
-                <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-500 mb-2.5 mx-auto">
-                  <Mars size={18} />
-                </div>
-                <p className="text-2xl font-semibold text-slate-900 tabular-nums leading-none mb-1">{maleCount}</p>
-                <p className="text-xs text-slate-500">Male</p>
-              </div>
-              <div className="text-center flex-1">
-                <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-500 mb-2.5 mx-auto">
-                  <Venus size={18} />
-                </div>
-                <p className="text-2xl font-semibold text-slate-900 tabular-nums leading-none mb-1">{femaleCount}</p>
-                <p className="text-xs text-slate-500">Female</p>
-              </div>
-              {otherCount > 0 && (
-                <div className="text-center flex-1">
-                  <div className="w-10 h-10 bg-slate-50 rounded-lg flex items-center justify-center text-slate-500 mb-2.5 mx-auto">
-                    <HelpCircle size={18} />
-                  </div>
-                  <p className="text-2xl font-semibold text-slate-900 tabular-nums leading-none mb-1">{otherCount}</p>
-                  <p className="text-xs text-slate-500">Other</p>
-                </div>
-              )}
-           </div>
-        </div>
-
-        {/* Nutritional Status (SF8) Summary */}
-        <div className="bg-white p-6 rounded-xl border border-slate-200/90 flex flex-col">
-           <div className="flex justify-between items-start gap-2 mb-5 pb-3 border-b border-slate-100">
               <div>
-                <h4 className="text-sm font-semibold text-slate-900">Nutritional Status</h4>
-                <p className="text-xs text-slate-500 mt-0.5">
-                  {isConsolidatedLabel ? 'School-Wide Report (SF8)' : 'Section Report (SF8)'}
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Section Locked (Finalized)</h4>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  This section has been finalized. All data entry, student records, and grades are read-only.
                 </p>
               </div>
-              <button 
-                onClick={() => onNavigate?.('sf8')}
-                className="text-xs font-medium text-indigo-600 hover:text-indigo-700 transition-colors inline-flex items-center gap-1 shrink-0 cursor-pointer"
+            </div>
+            {(currentUser?.role === 'system_admin' || currentUser?.role === 'admin' || isSectionAdviser) && onUnfinalizeYearEnd && !isEntireSchoolFinalized && (
+              <button
+                type="button"
+                onClick={onUnfinalizeYearEnd}
+                className="self-start shrink-0 cursor-pointer whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 dark:hover:bg-indigo-900/60 sm:self-auto"
               >
-                Summary <ArrowRight size={13} />
+                {currentUser?.role === 'system_admin' || currentUser?.email === 'jessiemangabo@gmail.com' ? 'Unfinalize Section' : 'Request Unfinalize'}
               </button>
-           </div>
+            )}
+          </div>
+        )}
 
-           {!statsToDisplay ? (
-             <div className="flex flex-col items-center justify-center py-6 text-center my-auto">
-                <Activity size={26} className="text-slate-300 mb-2" />
-                <p className="text-xs font-medium text-slate-500">No BMI data captured</p>
-             </div>
-           ) : (
-             <div className="space-y-3 my-auto">
-                <div className="grid grid-cols-2 gap-2.5">
-                   <div className="bg-slate-50/80 px-3.5 py-2.5 rounded-lg flex justify-between items-center">
-                      <p className="text-xs text-slate-500">Normal</p>
-                      <p className="text-lg font-semibold text-slate-900 tabular-nums">{statsToDisplay.Normal}</p>
-                   </div>
-                   <div className={`${statsToDisplay.Wasted > 0 ? 'bg-rose-50/80' : 'bg-slate-50/80'} px-3.5 py-2.5 rounded-lg flex justify-between items-center`}>
-                      <p className={`text-xs ${statsToDisplay.Wasted > 0 ? 'text-rose-700' : 'text-slate-500'}`}>Wasted</p>
-                      <p className={`text-lg font-semibold tabular-nums ${statsToDisplay.Wasted > 0 ? 'text-rose-700' : 'text-slate-900'}`}>{statsToDisplay.Wasted}</p>
-                   </div>
-                   <div className={`${statsToDisplay.Overweight > 0 ? 'bg-amber-50/80' : 'bg-slate-50/80'} px-3.5 py-2.5 rounded-lg flex justify-between items-center`}>
-                      <p className={`text-xs ${statsToDisplay.Overweight > 0 ? 'text-amber-700' : 'text-slate-500'}`}>Overweight</p>
-                      <p className={`text-lg font-semibold tabular-nums ${statsToDisplay.Overweight > 0 ? 'text-amber-700' : 'text-slate-900'}`}>{statsToDisplay.Overweight}</p>
-                   </div>
-                   <div className={`${statsToDisplay.Obese > 0 ? 'bg-orange-50/80' : 'bg-slate-50/80'} px-3.5 py-2.5 rounded-lg flex justify-between items-center`}>
-                      <p className={`text-xs ${statsToDisplay.Obese > 0 ? 'text-orange-700' : 'text-slate-500'}`}>Obese</p>
-                      <p className={`text-lg font-semibold tabular-nums ${statsToDisplay.Obese > 0 ? 'text-orange-700' : 'text-slate-900'}`}>{statsToDisplay.Obese}</p>
-                   </div>
-                </div>
-                <p className="text-xs text-slate-400 tabular-nums">
-                  {isConsolidatedLabel ? 'School-Wide Total' : `Section Total: ${statsToDisplay.total} / ${totalStudents}`}
+        {!isYearEndFinalized && subjects.length > 0 && !!onCalculateYearEnd && isSectionAdviser && !isEntireSchoolFinalized && !!globalSettings?.finalizationDeadline && (
+          <div className="animate-in fade-in slide-in-from-top-2 duration-300 flex flex-col justify-between gap-4 rounded-xl border border-emerald-200/90 bg-white px-5 py-4 dark:border-emerald-900/70 dark:bg-slate-900 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-600 dark:bg-emerald-950/60 dark:text-emerald-400">
+                <CheckCircle size={17} />
+              </div>
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Ready to Finalize Section</h4>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Compute final averages, lock student records, and update promotion statuses.
                 </p>
-             </div>
-           )}
+              </div>
+            </div>
+            <button
+              type="button"
+              onClick={onCalculateYearEnd}
+              className="inline-flex self-start shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-emerald-700 sm:self-auto"
+            >
+              <Check size={14} />
+              <span>Finalize Section</span>
+            </button>
+          </div>
+        )}
+
+        {/* My Assigned Subjects (Term Cards) */}
+        {!isYearEndFinalized && myAssignedByTerm.length > 0 && (
+          <section className="space-y-3.5">
+            <div className="flex flex-wrap items-end justify-between gap-2 px-0.5">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">My Assigned Subjects</h4>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Arranged by term — select any subject to open its eClass Record directly
+                </p>
+              </div>
+              <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                {myCompletedSubjectsCount} of {myAssignedSubjects.length} subject{myAssignedSubjects.length === 1 ? '' : 's'} completed
+              </span>
+            </div>
+
+            <div className="grid grid-cols-1 items-stretch gap-4 sm:grid-cols-2 xl:grid-cols-4">
+              {myAssignedByTerm.map(({ term, items }) => {
+                const finalizedInTerm = items.filter(i => i.isFinalized).length;
+                const pct = items.length > 0 ? Math.round((finalizedInTerm / items.length) * 100) : 0;
+
+                return (
+                  <div
+                    key={term}
+                    className="flex flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900"
+                  >
+                    <div className="flex items-center justify-between gap-2 px-4 py-3.5">
+                      <div className="flex items-baseline gap-2">
+                        <h5 className="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">
+                          Term {term}
+                        </h5>
+                        <span className="text-xs text-slate-400 tabular-nums dark:text-slate-500">
+                          {items.length} subject{items.length === 1 ? '' : 's'}
+                        </span>
+                      </div>
+                      <span className={`text-xs font-medium tabular-nums ${
+                        finalizedInTerm === items.length && items.length > 0
+                          ? 'text-emerald-700 dark:text-emerald-400'
+                          : 'text-slate-500 dark:text-slate-400'
+                      }`}>
+                        {finalizedInTerm}/{items.length} finalized
+                      </span>
+                    </div>
+
+                    <div className="h-0.5 w-full bg-slate-100 dark:bg-slate-800">
+                      <div
+                        className={`h-full transition-all duration-300 ${
+                          pct === 100 ? 'bg-emerald-500' : 'bg-indigo-500'
+                        }`}
+                        style={{ width: `${pct}%` }}
+                      />
+                    </div>
+
+                    <div className="flex-1 divide-y divide-slate-100 dark:divide-slate-800/80">
+                      {items.map(({ subject: sub, isFinalized }, subIdx) => (
+                        <div
+                          key={`${term}-${sub.id}-${sub.sectionId || ''}-${subIdx}`}
+                          className="flex items-center justify-between gap-2.5 px-4 py-3 transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
+                        >
+                          <button
+                            type="button"
+                            onClick={() => {
+                              onSelectSubject?.(sub.id);
+                              onTermChange?.(term);
+                            }}
+                            className="flex min-w-0 flex-1 cursor-pointer items-center gap-2 text-left"
+                            title={isFinalized ? `${sub.name} (Term ${term} Finalized) - Click to view` : `${sub.name} (Term ${term} Open) - Click to view`}
+                          >
+                            {isFinalized ? (
+                              <Check size={14} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+                            ) : (
+                              <Lock size={13} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                            )}
+                            <span className="min-w-0 truncate text-xs font-medium text-slate-800 hover:text-indigo-600 dark:text-slate-100 dark:hover:text-indigo-400">
+                              {sub.name}
+                            </span>
+                          </button>
+
+                          {isFinalized && onToggleFinalizeSubjectTerm ? (
+                            <button
+                              type="button"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                setConfirmFinalizeConfig({ subjectId: sub.id, term, finalize: false });
+                              }}
+                              className="shrink-0 cursor-pointer rounded-md border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-700 transition-colors hover:border-amber-300 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-amber-950/40"
+                              title={`Unfinalize Term ${term}`}
+                            >
+                              Unfinalize
+                            </button>
+                          ) : (
+                            <span className="shrink-0 text-[11px] text-slate-400 dark:text-slate-500">
+                              {isFinalized ? 'Finalized' : 'Open'}
+                            </span>
+                          )}
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                );
+              })}
+            </div>
+          </section>
+        )}
+
+        {/* 4-Column Flat Hairline KPI Summary Strip */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-medium">Total Learners</p>
+              <Users size={15} className="text-slate-400 dark:text-slate-500" />
+            </div>
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <h3 className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-3xl">
+                {totalStudents}
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                {maleCount} M · {femaleCount} F
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-medium">Total Subjects</p>
+              <BookOpen size={15} className="text-slate-400 dark:text-slate-500" />
+            </div>
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <h3 className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-3xl">
+                {totalSubjects}
+              </h3>
+              <span className="text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                {finalizedSubjectsCount} finalized
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-medium">Average Grade</p>
+              <GraduationCap size={15} className="text-slate-400 dark:text-slate-500" />
+            </div>
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <h3 className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-3xl">
+                {hasData ? avgGrade.toFixed(2) : '—'}
+              </h3>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {hasData ? 'Mean across terms' : 'No grades yet'}
+              </span>
+            </div>
+          </div>
+
+          <div className="flex flex-col justify-between rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+            <div className="flex items-center justify-between text-slate-500 dark:text-slate-400">
+              <p className="text-xs font-medium">Passing Rate</p>
+              <Check size={15} className="text-slate-400 dark:text-slate-500" />
+            </div>
+            <div className="mt-3 flex items-baseline justify-between gap-2">
+              <h3 className="text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white sm:text-3xl">
+                {hasData ? `${passingRate.toFixed(1)}%` : '0%'}
+              </h3>
+              <span className="text-xs text-slate-500 dark:text-slate-400">
+                {hasData ? '≥ 75 threshold' : 'Pending grades'}
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* Grade Performance Summary */}
-        <div className="lg:col-span-2 bg-white p-6 rounded-xl border border-slate-200/90 flex flex-col">
-           <div className="flex items-baseline justify-between mb-5 pb-3 border-b border-slate-100">
-             <h4 className="text-sm font-semibold text-slate-900">Grade Performance Summary</h4>
-             <span className="text-xs text-slate-400">Mean MPS Trend</span>
-           </div>
+        {/* Primary Analytics Row */}
+        <div className="grid grid-cols-1 items-stretch gap-5 lg:grid-cols-4">
+          {/* Grade Performance Summary */}
+          <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6 lg:col-span-2">
+            <div className="mb-4 flex items-baseline justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Grade Performance Summary</h4>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Mean score trend across recorded terms</p>
+              </div>
+              <span className="shrink-0 text-xs text-slate-400 tabular-nums dark:text-slate-500">
+                {chartData.length > 0 ? `${chartData.length} term${chartData.length === 1 ? '' : 's'}` : 'MPS Trend'}
+              </span>
+            </div>
             {!hasData ? (
-              <div className="h-48 w-full flex flex-col items-center justify-center p-6 rounded-xl border border-dashed border-slate-200 text-center space-y-2 my-auto">
-                <BarChart2 size={26} className="text-slate-300" />
-                <p className="text-sm font-semibold text-slate-700">No Grade Data Yet</p>
-                <p className="text-xs text-slate-500 max-w-xs">Grades will appear here once recorded.</p>
+              <div className="my-auto flex h-52 w-full flex-col items-center justify-center rounded-lg border border-dashed border-slate-200 p-6 text-center dark:border-slate-700/80">
+                <BarChart2 size={26} className="mb-2 text-slate-300 dark:text-slate-600" />
+                <p className="text-sm font-semibold text-slate-700 dark:text-slate-200">No Grade Data Yet</p>
+                <p className="mt-1 max-w-xs text-xs text-slate-500 dark:text-slate-400">
+                  Term averages will appear here automatically once grades are recorded.
+                </p>
               </div>
             ) : (
-              <div className="h-48 w-full my-auto">
+              <div className="my-auto h-52 w-full min-w-0">
                 <ResponsiveContainer width="100%" height="100%">
-                  <LineChart
-                    data={chartData}
-                  >
-                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#e2e8f0" strokeOpacity={0.6} />
-                    <XAxis 
-                      dataKey="name" 
-                      axisLine={false} 
-                      tickLine={false} 
-                      tick={{ fontSize: 11, fontWeight: 500, fill: '#94a3b8' }} 
+                  <LineChart data={chartData} margin={{ top: 10, right: 16, left: -16, bottom: 0 }}>
+                    <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#94a3b8" strokeOpacity={0.2} />
+                    <XAxis
+                      dataKey="name"
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fontWeight: 500, fill: '#94a3b8' }}
                     />
-                    <YAxis domain={[0, 100]} hide />
-                    <Tooltip 
-                      contentStyle={{ borderRadius: '10px', border: '1px solid #e2e8f0', boxShadow: '0 8px 20px -4px rgb(0 0 0 / 0.08)', fontSize: '12px' }}
+                    <YAxis
+                      domain={[0, 100]}
+                      ticks={[0, 25, 50, 75, 100]}
+                      axisLine={false}
+                      tickLine={false}
+                      tick={{ fontSize: 11, fill: '#94a3b8' }}
                     />
-                    <Line 
-                      type="monotone" 
-                      dataKey="score" 
-                      stroke="var(--accent)" 
-                      strokeWidth={2.5} 
-                      dot={{ r: 3.5, fill: 'var(--accent)', strokeWidth: 0 }}
-                      activeDot={{ r: 5.5, fill: 'var(--accent)', strokeWidth: 0 }}
+                    <Tooltip
+                      formatter={(value: any) => [`${Number(value).toFixed(2)}`, 'Mean Score']}
+                      contentStyle={{
+                        borderRadius: '8px',
+                        border: '1px solid #cbd5e1',
+                        backgroundColor: '#ffffff',
+                        color: '#0f172a',
+                        fontSize: '12px',
+                        boxShadow: '0 4px 12px -2px rgb(0 0 0 / 0.08)',
+                      }}
+                    />
+                    <Line
+                      type="monotone"
+                      dataKey="score"
+                      stroke="var(--accent, #4f46e5)"
+                      strokeWidth={2.5}
+                      dot={{ r: 4, fill: 'var(--accent, #4f46e5)', strokeWidth: 0 }}
+                      activeDot={{ r: 6, fill: 'var(--accent, #4f46e5)', strokeWidth: 0 }}
                     />
                   </LineChart>
                 </ResponsiveContainer>
               </div>
             )}
-        </div>
-      </div>
-
-      {/* Confirmation Modal */}
-      <AnimatePresence>
-        {confirmFinalizeConfig && (
-          <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
-            <motion.div 
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="absolute inset-0 bg-slate-900/40 backdrop-blur-sm"
-              onClick={() => setConfirmFinalizeConfig(null)}
-            />
-            <motion.div 
-              initial={{ opacity: 0, scale: 0.95, y: 10 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 10 }}
-              className="bg-white rounded-3xl p-6 w-full max-w-md relative z-[130] shadow-2xl flex flex-col items-center text-center"
-            >
-              <div className={`w-16 h-16 rounded-2xl flex items-center justify-center mb-4 ${
-                confirmFinalizeConfig.finalize ? 'bg-indigo-100 text-indigo-600' : 'bg-amber-100 text-amber-600'
-              }`}>
-                {confirmFinalizeConfig.finalize ? <CheckCircle size={32} /> : <AlertTriangle size={32} />}
-              </div>
-              
-              <h3 className="text-xl font-black text-slate-900 mb-2">
-                {confirmFinalizeConfig.finalize ? 'Finalize & Release Term Grades?' : 'Unfinalize Term Grades?'}
-              </h3>
-              
-              <p className="text-slate-500 text-sm font-medium mb-6 leading-relaxed">
-                {confirmFinalizeConfig.finalize 
-                  ? `Are you sure you want to finalize Term ${confirmFinalizeConfig.term} for this subject? Finalizing will release and display these grades in the Learner's Class Card (SF9), Permanent Academic Records (SF10), and Section Grading Sheet.`
-                  : `Are you sure you want to unfinalize Term ${confirmFinalizeConfig.term} for this subject?`}
-              </p>
-              
-              <div className="flex gap-3 w-full">
-                <button 
-                  onClick={() => setConfirmFinalizeConfig(null)}
-                  className="flex-1 py-3 bg-slate-100 text-slate-600 font-bold text-xs uppercase tracking-wider rounded-xl hover:bg-slate-200 transition-colors"
-                >
-                  Cancel
-                </button>
-                <button 
-                  onClick={() => {
-                    if (onToggleFinalizeSubjectTerm) {
-                      onToggleFinalizeSubjectTerm(confirmFinalizeConfig.subjectId, confirmFinalizeConfig.term as TermNumber, confirmFinalizeConfig.finalize);
-                    }
-                    setConfirmFinalizeConfig(null);
-                  }}
-                  className={`flex-1 py-3 text-white font-bold text-xs uppercase tracking-wider rounded-xl transition-all shadow-md hover:-translate-y-0.5 active:translate-y-0 ${
-                    confirmFinalizeConfig.finalize 
-                      ? 'bg-indigo-600 hover:bg-indigo-700 shadow-indigo-600/20' 
-                      : 'bg-amber-600 hover:bg-amber-700 shadow-amber-600/20'
-                  }`}
-                >
-                  {confirmFinalizeConfig.finalize ? 'Yes, Finalize & Release' : 'Yes, Unfinalize'}
-                </button>
-              </div>
-            </motion.div>
           </div>
-        )}
-      </AnimatePresence>
 
+          {/* Demographics */}
+          <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+            <div className="mb-4 flex items-baseline justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Demographics</h4>
+              <span className="text-xs text-slate-400 tabular-nums dark:text-slate-500">{totalStudents} total</span>
+            </div>
+
+            <div className="my-auto space-y-5">
+              {/* Proportional Bar */}
+              <div className="flex h-2.5 w-full overflow-hidden rounded-full bg-slate-100 dark:bg-slate-800" aria-label="Learner gender distribution">
+                {maleCount > 0 && (
+                  <div
+                    className="h-full bg-indigo-500 transition-all duration-300"
+                    style={{ width: `${(maleCount / totalStudents) * 100}%` }}
+                  />
+                )}
+                {femaleCount > 0 && (
+                  <div
+                    className="h-full bg-emerald-500 transition-all duration-300"
+                    style={{ width: `${(femaleCount / totalStudents) * 100}%` }}
+                  />
+                )}
+                {otherCount > 0 && (
+                  <div
+                    className="h-full bg-slate-400 transition-all duration-300 dark:bg-slate-500"
+                    style={{ width: `${(otherCount / totalStudents) * 100}%` }}
+                  />
+                )}
+              </div>
+
+              <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                <div className="flex items-center justify-between py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <Mars size={15} className="text-indigo-500 dark:text-indigo-400" />
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Male</span>
+                  </div>
+                  <div className="flex items-baseline gap-2 tabular-nums">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">{maleCount}</span>
+                    <span className="w-9 text-right text-xs text-slate-400 dark:text-slate-500">{malePct}%</span>
+                  </div>
+                </div>
+
+                <div className="flex items-center justify-between py-2.5">
+                  <div className="flex items-center gap-2.5">
+                    <Venus size={15} className="text-emerald-500 dark:text-emerald-400" />
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Female</span>
+                  </div>
+                  <div className="flex items-baseline gap-2 tabular-nums">
+                    <span className="text-sm font-semibold text-slate-900 dark:text-white">{femaleCount}</span>
+                    <span className="w-9 text-right text-xs text-slate-400 dark:text-slate-500">{femalePct}%</span>
+                  </div>
+                </div>
+
+                {otherCount > 0 && (
+                  <div className="flex items-center justify-between py-2.5">
+                    <div className="flex items-center gap-2.5">
+                      <HelpCircle size={15} className="text-slate-400 dark:text-slate-500" />
+                      <span className="text-xs font-medium text-slate-700 dark:text-slate-300">Other</span>
+                    </div>
+                    <div className="flex items-baseline gap-2 tabular-nums">
+                      <span className="text-sm font-semibold text-slate-900 dark:text-white">{otherCount}</span>
+                      <span className="w-9 text-right text-xs text-slate-400 dark:text-slate-500">{otherPct}%</span>
+                    </div>
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Nutritional Status (SF8) Summary */}
+          <div className="flex flex-col rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+            <div className="mb-4 flex items-start justify-between gap-2 border-b border-slate-100 pb-3 dark:border-slate-800">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Nutritional Status</h4>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {isConsolidatedLabel ? 'School-Wide (SF8)' : 'Section Report (SF8)'}
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => onNavigate?.('sf8')}
+                className="inline-flex shrink-0 cursor-pointer items-center gap-1 whitespace-nowrap text-xs font-medium text-indigo-600 transition-colors hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300"
+              >
+                <span>Open SF8</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+
+            {!statsToDisplay ? (
+              <div className="my-auto flex flex-col items-center justify-center py-6 text-center">
+                <Activity size={24} className="mb-2 text-slate-300 dark:text-slate-600" />
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">No BMI data captured</p>
+              </div>
+            ) : (
+              <div className="my-auto space-y-3">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
+                  <div className="flex items-center justify-between py-2">
+                    <span className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Normal</span>
+                    <span className="text-sm font-semibold text-slate-900 tabular-nums dark:text-white">{statsToDisplay.Normal}</span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className={`text-xs font-medium ${statsToDisplay.Wasted > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-500 dark:text-slate-400'}`}>Wasted</span>
+                    <span className={`text-sm font-semibold tabular-nums ${statsToDisplay.Wasted > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>{statsToDisplay.Wasted}</span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className={`text-xs font-medium ${statsToDisplay.Overweight > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>Overweight</span>
+                    <span className={`text-sm font-semibold tabular-nums ${statsToDisplay.Overweight > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-900 dark:text-white'}`}>{statsToDisplay.Overweight}</span>
+                  </div>
+                  <div className="flex items-center justify-between py-2">
+                    <span className={`text-xs font-medium ${statsToDisplay.Obese > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-slate-500 dark:text-slate-400'}`}>Obese</span>
+                    <span className={`text-sm font-semibold tabular-nums ${statsToDisplay.Obese > 0 ? 'text-orange-700 dark:text-orange-400' : 'text-slate-900 dark:text-white'}`}>{statsToDisplay.Obese}</span>
+                  </div>
+                </div>
+                <p className="border-t border-slate-100 pt-2.5 text-xs text-slate-400 tabular-nums dark:border-slate-800 dark:text-slate-500">
+                  {isConsolidatedLabel ? 'School-Wide Total' : `${statsToDisplay.total} of ${totalStudents} learners assessed`}
+                </p>
+              </div>
+            )}
+          </div>
+        </div>
+
+        {/* Section Advisory: All Finalized Subjects Overview (System Admin) */}
+        {!isYearEndFinalized && currentUser?.role === 'system_admin' && subjects.length > 0 && (
+          <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <button
+              type="button"
+              onClick={() => setIsAdvisoryOverviewOpen(!isAdvisoryOverviewOpen)}
+              className="flex w-full cursor-pointer items-center justify-between gap-4 px-5 py-4 text-left transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40 sm:px-6"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                  <BookOpen size={16} />
+                </div>
+                <div className="min-w-0">
+                  <h4 className="truncate text-sm font-semibold text-slate-900 dark:text-white">
+                    Subject Finalization Overview
+                  </h4>
+                  <p className="mt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                    {sortedGradeLevels.length} grade level{sortedGradeLevels.length === 1 ? '' : 's'}
+                    <span aria-hidden="true" className="mx-1.5">·</span>
+                    {subjects.length} subject{subjects.length === 1 ? '' : 's'}
+                    <span aria-hidden="true" className="mx-1.5">·</span>
+                    {finalizedSubjectsCount} fully finalized
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400">
+                {isAdvisoryOverviewOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
+              </span>
+            </button>
+
+            <AnimatePresence initial={false}>
+              {isAdvisoryOverviewOpen && (
+                <motion.div
+                  initial={{ height: 0, opacity: 0 }}
+                  animate={{ height: 'auto', opacity: 1 }}
+                  exit={{ height: 0, opacity: 0 }}
+                  transition={{ duration: 0.2 }}
+                  className="overflow-hidden border-t border-slate-200/80 dark:border-slate-800"
+                >
+                  <div className="divide-y divide-slate-200/80 dark:divide-slate-800">
+                    {sortedGradeLevels.map(gradeLevel => {
+                      const gradeLabel = Number(gradeLevel) === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`;
+                      const sectionsInGrade = groupedOverview[gradeLevel];
+                      const sectionIds = Object.keys(sectionsInGrade).sort((a, b) => {
+                        const nameA = sectionsInGrade[a].sectionName.toLowerCase();
+                        const nameB = sectionsInGrade[b].sectionName.toLowerCase();
+                        return nameA.localeCompare(nameB);
+                      });
+                      const isCollapsed = collapsedGrades.has(Number(gradeLevel));
+
+                      return (
+                        <div key={gradeLevel}>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              setCollapsedGrades(prev => {
+                                const next = new Set(prev);
+                                if (next.has(Number(gradeLevel))) next.delete(Number(gradeLevel));
+                                else next.add(Number(gradeLevel));
+                                return next;
+                              });
+                            }}
+                            className="flex w-full cursor-pointer items-center justify-between gap-3 bg-slate-50/70 px-5 py-3 text-left transition-colors hover:bg-slate-100/70 dark:bg-slate-800/40 dark:hover:bg-slate-800/70 sm:px-6"
+                          >
+                            <div className="flex items-center gap-2 text-xs">
+                              <span className="font-semibold text-slate-900 dark:text-white">{gradeLabel}</span>
+                              <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                              <span className="text-slate-500 tabular-nums dark:text-slate-400">
+                                {sectionIds.length} {sectionIds.length === 1 ? 'section' : 'sections'}
+                              </span>
+                            </div>
+                            <span className="text-slate-400 dark:text-slate-500">
+                              {isCollapsed ? <ChevronDown size={15} /> : <ChevronUp size={15} />}
+                            </span>
+                          </button>
+
+                          <AnimatePresence initial={false}>
+                            {!isCollapsed && (
+                              <motion.div
+                                initial={{ height: 0, opacity: 0 }}
+                                animate={{ height: 'auto', opacity: 1 }}
+                                exit={{ height: 0, opacity: 0 }}
+                                transition={{ duration: 0.2 }}
+                                className="overflow-hidden divide-y divide-slate-100 dark:divide-slate-800/80"
+                              >
+                                {sectionIds.map(sectionId => {
+                                  const secData = sectionsInGrade[sectionId];
+                                  const termColumns = Array.from(
+                                    new Set([
+                                      1, 2, 3, 4,
+                                      ...secData.subjects.flatMap(sub =>
+                                        (sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : [1, 2, 3, 4]).map(Number).filter(Number.isFinite)
+                                      ),
+                                    ])
+                                  ).sort((a, b) => a - b);
+
+                                  return (
+                                    <div key={sectionId} className="px-5 py-4 sm:px-6">
+                                      <div className="mb-3 flex flex-wrap items-center gap-2 text-xs">
+                                        <span className="font-semibold text-slate-800 dark:text-slate-100">
+                                          {secData.sectionName}
+                                        </span>
+                                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                                        <span className="text-slate-500 tabular-nums dark:text-slate-400">
+                                          {secData.subjects.length} subject{secData.subjects.length === 1 ? '' : 's'}
+                                        </span>
+                                      </div>
+
+                                      <div className="overflow-x-auto rounded-lg border border-slate-200/80 dark:border-slate-800">
+                                        <table className="w-full min-w-[680px] border-collapse text-left text-xs">
+                                          <thead>
+                                            <tr className="border-b border-slate-200/80 bg-slate-50/70 text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                                              <th className="px-3.5 py-2.5 font-medium">Subject</th>
+                                              <th className="px-3.5 py-2.5 font-medium">Teacher</th>
+                                              {termColumns.map(term => (
+                                                <th key={term} className="px-3.5 py-2.5 font-medium whitespace-nowrap tabular-nums">
+                                                  Term {term}
+                                                </th>
+                                              ))}
+                                            </tr>
+                                          </thead>
+                                          <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-slate-900">
+                                            {secData.subjects.map((sub, subIdx) => {
+                                              const offered = (sub.offeredTerms && sub.offeredTerms.length > 0 ? sub.offeredTerms : ([1, 2, 3, 4] as any[])).map(Number);
+                                              const teacherName = sub.teacherEmail || 'No teacher assigned';
+
+                                              return (
+                                                <tr
+                                                  key={`${sub.id}-${sub.sectionId || ''}-${subIdx}`}
+                                                  className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30"
+                                                >
+                                                  <td className="px-3.5 py-2.5 font-medium text-slate-900 dark:text-slate-100">
+                                                    {sub.name}
+                                                  </td>
+                                                  <td className="max-w-[200px] truncate px-3.5 py-2.5 text-slate-500 dark:text-slate-400" title={teacherName}>
+                                                    {teacherName}
+                                                  </td>
+                                                  {termColumns.map(term => {
+                                                    const isOffered = offered.includes(term);
+                                                    if (!isOffered) {
+                                                      return (
+                                                        <td key={term} className="px-3.5 py-2.5 text-slate-300 dark:text-slate-600">
+                                                          —
+                                                        </td>
+                                                      );
+                                                    }
+                                                    const isFinalized = sub.finalizedTerms?.map(Number).includes(term);
+                                                    return (
+                                                      <td key={term} className="px-3.5 py-2.5 whitespace-nowrap">
+                                                        {isFinalized ? (
+                                                          <div className="flex items-center gap-2">
+                                                            <span className="inline-flex items-center gap-1 font-medium text-emerald-700 dark:text-emerald-400">
+                                                              <Check size={12} />
+                                                              Finalized
+                                                            </span>
+                                                            {onToggleFinalizeSubjectTerm && (
+                                                              <button
+                                                                type="button"
+                                                                onClick={(e) => {
+                                                                  e.stopPropagation();
+                                                                  setConfirmFinalizeConfig({ subjectId: sub.id, term, finalize: false });
+                                                                }}
+                                                                className="cursor-pointer rounded border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-medium text-amber-700 transition-colors hover:border-amber-300 hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-amber-950/40"
+                                                                title={`Unfinalize Term ${term}`}
+                                                              >
+                                                                Unfinalize
+                                                              </button>
+                                                            )}
+                                                          </div>
+                                                        ) : (
+                                                          <span className="text-slate-400 dark:text-slate-500">Pending</span>
+                                                        )}
+                                                      </td>
+                                                    );
+                                                  })}
+                                                </tr>
+                                              );
+                                            })}
+                                          </tbody>
+                                        </table>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </motion.div>
+                            )}
+                          </AnimatePresence>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </section>
+        )}
+
+        {/* Confirmation Modal */}
+        <AnimatePresence>
+          {confirmFinalizeConfig && (
+            <div className="fixed inset-0 z-[120] flex items-center justify-center p-4">
+              <motion.div
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                className="absolute inset-0 bg-slate-950/60 backdrop-blur-[2px]"
+                onClick={() => setConfirmFinalizeConfig(null)}
+              />
+              <motion.div
+                initial={{ opacity: 0, scale: 0.96, y: 8 }}
+                animate={{ opacity: 1, scale: 1, y: 0 }}
+                exit={{ opacity: 0, scale: 0.96, y: 8 }}
+                className="relative z-[130] w-full max-w-md overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
+              >
+                <div className="p-6">
+                  <div className={`mb-4 flex h-11 w-11 items-center justify-center rounded-lg ${
+                    confirmFinalizeConfig.finalize
+                      ? 'bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400'
+                      : 'bg-amber-50 text-amber-600 dark:bg-amber-950/60 dark:text-amber-400'
+                  }`}>
+                    {confirmFinalizeConfig.finalize ? <CheckCircle size={22} /> : <AlertTriangle size={22} />}
+                  </div>
+
+                  <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                    {confirmFinalizeConfig.finalize ? 'Finalize & Release Term Grades?' : 'Unfinalize Term Grades?'}
+                  </h3>
+
+                  <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    {confirmFinalizeConfig.finalize
+                      ? `Are you sure you want to finalize Term ${confirmFinalizeConfig.term} for this subject? Finalizing will release and display these grades in the Learner's Class Card (SF9), Permanent Academic Records (SF10), and Section Grading Sheet.`
+                      : `Are you sure you want to unfinalize Term ${confirmFinalizeConfig.term} for this subject?`}
+                  </p>
+                </div>
+
+                <div className="flex items-center justify-end gap-2 border-t border-slate-200/80 bg-slate-50/70 px-6 py-4 dark:border-slate-800 dark:bg-slate-800/40">
+                  <button
+                    type="button"
+                    onClick={() => setConfirmFinalizeConfig(null)}
+                    className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      if (onToggleFinalizeSubjectTerm) {
+                        onToggleFinalizeSubjectTerm(confirmFinalizeConfig.subjectId, confirmFinalizeConfig.term as TermNumber, confirmFinalizeConfig.finalize);
+                      }
+                      setConfirmFinalizeConfig(null);
+                    }}
+                    className={`cursor-pointer rounded-lg px-4 py-2 text-xs font-semibold text-white transition-colors ${
+                      confirmFinalizeConfig.finalize
+                        ? 'bg-indigo-600 hover:bg-indigo-700'
+                        : 'bg-amber-600 hover:bg-amber-700'
+                    }`}
+                  >
+                    {confirmFinalizeConfig.finalize ? 'Yes, Finalize & Release' : 'Yes, Unfinalize'}
+                  </button>
+                </div>
+              </motion.div>
+            </div>
+          )}
+        </AnimatePresence>
       </div>
     </div>
   );
@@ -28746,12 +29346,8 @@ function SubjectsView({
   };
 
   return (
-  <div className="w-full space-y-0 pb-12 bg-slate-50 min-h-screen">
-    <header
-      className={`w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 ${
-        selectedSection ? 'sticky top-0 z-30' : 'relative z-10'
-      }`}
-    >
+  <div className="w-full space-y-0 pb-12 bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 min-h-screen">
+    <header className="w-full shrink-0 border-b border-slate-200/90 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 sm:px-8 lg:px-10">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 items-center gap-3">
           {onBack && (
@@ -28769,7 +29365,7 @@ function SubjectsView({
             <BookOpen size={18} />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
               Curriculum Settings
             </p>
             <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
@@ -28790,7 +29386,7 @@ function SubjectsView({
                   setIsAddingPreset(false);
                   setIsModalOpen(true);
                 }}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white transition hover:bg-indigo-700 whitespace-nowrap shrink-0"
               >
                 <Plus size={15} /> Add Subject
               </button>
@@ -28801,7 +29397,7 @@ function SubjectsView({
                   setIsAddingPreset(true);
                   setIsModalOpen(true);
                 }}
-                className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-indigo-700"
+                className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 px-3.5 text-xs font-semibold text-white transition hover:bg-indigo-700 whitespace-nowrap shrink-0"
               >
                 <BookOpen size={15} /> Select from Curriculum
               </button>
@@ -28811,14 +29407,14 @@ function SubjectsView({
       </div>
     </header>
 
-    <div className="max-w-7xl mx-auto px-8 md:px-12 py-10 space-y-8">
+    <div className="max-w-7xl mx-auto px-5 sm:px-8 lg:px-10 py-6 space-y-6">
 
       {/* CURRICULUM PRESETS */}
       {subjects.length === 0 &&
         (!selectedSection || Number(selectedSection.gradeLevel) < 11) && (
-          <div className="space-y-6">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-              <h2 className="text-xs font-bold text-slate-400 uppercase tracking-widest">
+          <div className="space-y-4">
+            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
                 Curriculum Presets
               </h2>
 
@@ -28829,7 +29425,7 @@ function SubjectsView({
                     onChange={(e) =>
                       setGlobalPresetGradeLevel(e.target.value)
                     }
-                    className="w-full sm:w-64 bg-white border border-slate-200 rounded-xl px-3 py-2 text-sm font-medium focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 outline-none"
+                    className="w-full sm:w-64 h-9 bg-white border border-slate-200 rounded-lg px-3 text-xs font-medium text-slate-700 focus:border-indigo-500 outline-none dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
                   >
                     <option value="" disabled>
                       Select target grade level...
@@ -28847,7 +29443,7 @@ function SubjectsView({
               )}
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
 
               {Number(effectiveGradeLevel) >= 7 &&
                 Number(effectiveGradeLevel) <= 10 && (
@@ -28878,27 +29474,23 @@ function SubjectsView({
                         setPresetSelectedSubjects([...filtered]);
                         setPresetQueue('matatag');
                       }}
-                      className="flex items-center justify-between p-6 bg-white border border-slate-200 rounded-2xl hover:border-indigo-300 hover:shadow-md transition-all group disabled:opacity-50 text-left relative overflow-hidden"
+                      className="flex items-center gap-3.5 p-4 bg-white border border-slate-200/90 rounded-xl hover:border-indigo-300 transition-colors group disabled:opacity-50 text-left cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:hover:border-indigo-700"
                     >
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50/50 rounded-bl-full -z-10 group-hover:bg-indigo-100/50 transition-colors"></div>
+                      <div className="w-10 h-10 bg-indigo-50 border border-indigo-200/80 rounded-lg flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors shrink-0 dark:bg-indigo-950/60 dark:border-indigo-900 dark:text-indigo-400">
+                        {isAddingPreset ? (
+                          <Loader2 className="animate-spin" size={18} />
+                        ) : (
+                          <Zap size={18} />
+                        )}
+                      </div>
 
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-indigo-50 border border-indigo-100/50 rounded-xl flex items-center justify-center text-indigo-600 group-hover:bg-indigo-600 group-hover:text-white transition-colors shrink-0">
-                          {isAddingPreset ? (
-                            <Loader2 className="animate-spin" size={24} />
-                          ) : (
-                            <Zap size={24} />
-                          )}
-                        </div>
-
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900 tracking-tight">
-                            MATATAG
-                          </h4>
-                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                            Pre-set subject list with 10 core areas
-                          </p>
-                        </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                          MATATAG
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                          Pre-set subject list with 10 core areas
+                        </p>
                       </div>
                     </button>
 
@@ -28930,27 +29522,23 @@ function SubjectsView({
                         setPresetSelectedSubjects([...filtered]);
                         setPresetQueue('non-matatag');
                       }}
-                      className="flex items-center justify-between p-6 bg-white border border-slate-200 rounded-2xl hover:border-emerald-300 hover:shadow-md transition-all group disabled:opacity-50 text-left relative overflow-hidden"
+                      className="flex items-center gap-3.5 p-4 bg-white border border-slate-200/90 rounded-xl hover:border-emerald-300 transition-colors group disabled:opacity-50 text-left cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:hover:border-emerald-700"
                     >
-                      <div className="absolute top-0 right-0 w-32 h-32 bg-emerald-50/50 rounded-bl-full -z-10 group-hover:bg-emerald-100/50 transition-colors"></div>
+                      <div className="w-10 h-10 bg-emerald-50 border border-emerald-200/80 rounded-lg flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0 dark:bg-emerald-950/60 dark:border-emerald-900 dark:text-emerald-400">
+                        {isAddingPreset ? (
+                          <Loader2 className="animate-spin" size={18} />
+                        ) : (
+                          <Layout size={18} />
+                        )}
+                      </div>
 
-                      <div className="flex items-center gap-4">
-                        <div className="w-12 h-12 bg-emerald-50 border border-emerald-100/50 rounded-xl flex items-center justify-center text-emerald-600 group-hover:bg-emerald-600 group-hover:text-white transition-colors shrink-0">
-                          {isAddingPreset ? (
-                            <Loader2 className="animate-spin" size={24} />
-                          ) : (
-                            <Layout size={24} />
-                          )}
-                        </div>
-
-                        <div>
-                          <h4 className="text-sm font-bold text-slate-900 tracking-tight">
-                            Non-MATATAG
-                          </h4>
-                          <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                            Traditional K-12 subject split
-                          </p>
-                        </div>
+                      <div className="min-w-0">
+                        <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                          Non-MATATAG
+                        </h4>
+                        <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                          Traditional K-12 subject split
+                        </p>
                       </div>
                     </button>
                   </>
@@ -28976,27 +29564,23 @@ function SubjectsView({
                     setPresetSelectedSubjects([...SHS_CORE_SUBJECTS]);
                     setPresetQueue('shs-core');
                   }}
-                  className="flex items-center justify-between p-6 bg-white border border-slate-200 rounded-2xl hover:border-blue-300 hover:shadow-md transition-all group disabled:opacity-50 text-left relative overflow-hidden"
+                  className="flex items-center gap-3.5 p-4 bg-white border border-slate-200/90 rounded-xl hover:border-blue-300 transition-colors group disabled:opacity-50 text-left cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:hover:border-blue-700"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-blue-50/50 rounded-bl-full -z-10 group-hover:bg-blue-100/50 transition-colors"></div>
+                  <div className="w-10 h-10 bg-blue-50 border border-blue-200/80 rounded-lg flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors shrink-0 dark:bg-blue-950/60 dark:border-blue-900 dark:text-blue-400">
+                    {isAddingPreset ? (
+                      <Loader2 className="animate-spin" size={18} />
+                    ) : (
+                      <BookOpen size={18} />
+                    )}
+                  </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-blue-50 border border-blue-100/50 rounded-xl flex items-center justify-center text-blue-600 group-hover:bg-blue-600 group-hover:text-white transition-colors shrink-0">
-                      {isAddingPreset ? (
-                        <Loader2 className="animate-spin" size={24} />
-                      ) : (
-                        <BookOpen size={24} />
-                      )}
-                    </div>
-
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900 tracking-tight">
-                        SHS Core
-                      </h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                        Standard SHS curriculum (15 subjects)
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      SHS Core
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                      Standard SHS curriculum (15 subjects)
+                    </p>
                   </div>
                 </button>
               )}
@@ -29024,27 +29608,23 @@ function SubjectsView({
 
                     setPresetQueue('ssh-shs');
                   }}
-                  className="flex items-center justify-between p-6 bg-white border border-slate-200 rounded-2xl hover:border-orange-300 hover:shadow-md transition-all group disabled:opacity-50 text-left relative overflow-hidden"
+                  className="flex items-center gap-3.5 p-4 bg-white border border-slate-200/90 rounded-xl hover:border-amber-300 transition-colors group disabled:opacity-50 text-left cursor-pointer dark:bg-slate-900 dark:border-slate-800 dark:hover:border-amber-700"
                 >
-                  <div className="absolute top-0 right-0 w-32 h-32 bg-orange-50/50 rounded-bl-full -z-10 group-hover:bg-orange-100/50 transition-colors"></div>
+                  <div className="w-10 h-10 bg-amber-50 border border-amber-200/80 rounded-lg flex items-center justify-center text-amber-600 group-hover:bg-amber-600 group-hover:text-white transition-colors shrink-0 dark:bg-amber-950/60 dark:border-amber-900 dark:text-amber-400">
+                    {isAddingPreset ? (
+                      <Loader2 className="animate-spin" size={18} />
+                    ) : (
+                      <GraduationCap size={18} />
+                    )}
+                  </div>
 
-                  <div className="flex items-center gap-4">
-                    <div className="w-12 h-12 bg-orange-50 border border-orange-100/50 rounded-xl flex items-center justify-center text-orange-600 group-hover:bg-orange-600 group-hover:text-white transition-colors shrink-0">
-                      {isAddingPreset ? (
-                        <Loader2 className="animate-spin" size={24} />
-                      ) : (
-                        <GraduationCap size={24} />
-                      )}
-                    </div>
-
-                    <div>
-                      <h4 className="text-sm font-bold text-slate-900 tracking-tight">
-                        Strengthened SHS
-                      </h4>
-                      <p className="text-[11px] text-slate-500 mt-0.5 leading-snug">
-                        Grade 11 Strengthening Program
-                      </p>
-                    </div>
+                  <div className="min-w-0">
+                    <h4 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Strengthened SHS
+                    </h4>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-snug">
+                      Grade 11 Strengthening Program
+                    </p>
                   </div>
                 </button>
               )}
@@ -29065,18 +29645,18 @@ function SubjectsView({
             />
 
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-lg bg-white rounded-3xl shadow-[0_10px_40px_rgb(0,0,0,0.1)] overflow-hidden flex flex-col"
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="relative w-full max-w-lg bg-white border border-slate-200/90 rounded-xl overflow-hidden flex flex-col dark:bg-slate-900 dark:border-slate-800"
             >
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-white relative z-10">
+              <div className="px-5 py-4 border-b border-slate-200/90 flex justify-between items-center bg-white dark:bg-slate-900 dark:border-slate-800 relative z-10">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight leading-none">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white leading-tight">
                     Select Subject Group
                   </h2>
 
-                  <p className="text-sm font-medium text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Configure{' '}
                     {presetQueue === 'matatag'
                       ? 'MATATAG Curriculum'
@@ -29091,9 +29671,9 @@ function SubjectsView({
 
                 <button
                   onClick={() => setPresetQueue(null)}
-                  className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all hover:bg-slate-100 shrink-0"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors shrink-0 cursor-pointer"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
 
@@ -29343,33 +29923,33 @@ function SubjectsView({
             />
 
             <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
+              initial={{ opacity: 0, scale: 0.96, y: 12 }}
               animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              className="relative w-full max-w-4xl bg-white rounded-3xl shadow-[0_10px_40px_rgb(0,0,0,0.1)] overflow-hidden flex flex-col"
+              exit={{ opacity: 0, scale: 0.96, y: 12 }}
+              className="relative w-full max-w-4xl bg-white border border-slate-200/90 rounded-xl overflow-hidden flex flex-col dark:bg-slate-900 dark:border-slate-800"
             >
-              <div className="p-6 border-b border-slate-100 flex justify-between items-center bg-white relative z-10">
+              <div className="px-5 py-4 border-b border-slate-200/90 flex justify-between items-center bg-white dark:bg-slate-900 dark:border-slate-800 relative z-10">
                 <div>
-                  <h2 className="text-xl font-bold text-slate-900 tracking-tight flex items-center gap-2 leading-none">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white flex items-center gap-2 leading-tight">
                     {editingId ? (
-                      <Edit2 size={20} className="text-indigo-600" />
+                      <Edit2 size={17} className="text-indigo-600 dark:text-indigo-400" />
                     ) : (
-                      <BookOpen size={20} className="text-indigo-600" />
+                      <BookOpen size={17} className="text-indigo-600 dark:text-indigo-400" />
                     )}
 
                     {editingId ? 'Edit Subject' : 'Add New Subject'}
                   </h2>
 
-                  <p className="text-sm font-medium text-slate-500 mt-1">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Configure subject details and grading weights.
                   </p>
                 </div>
 
                 <button
                   onClick={resetForm}
-                  className="w-10 h-10 rounded-full bg-slate-50 flex items-center justify-center text-slate-400 hover:text-slate-900 transition-all hover:bg-slate-100 shrink-0"
+                  className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 transition-colors shrink-0 cursor-pointer"
                 >
-                  <X size={20} />
+                  <X size={18} />
                 </button>
               </div>
 
@@ -30124,148 +30704,93 @@ function SubjectsView({
       </AnimatePresence>
 
       {/* CONFIGURED SUBJECTS */}
-      <section className="bg-white rounded-2xl border border-slate-200 shadow-sm">
-        <div className="p-5 md:p-6 border-b border-slate-200 bg-white flex flex-col md:flex-row md:items-center justify-between gap-4 px-6">
-          <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-100 flex items-center justify-center text-indigo-600">
-              <TableIcon size={16} />
+      <section className="bg-white rounded-xl border border-slate-200/90 overflow-hidden dark:bg-slate-900 dark:border-slate-800">
+        <div className="px-5 py-4 border-b border-slate-200/90 bg-white dark:bg-slate-900 dark:border-slate-800 flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-8 h-8 rounded-lg bg-indigo-50 border border-indigo-200/80 flex items-center justify-center text-indigo-600 shrink-0 dark:bg-indigo-950/60 dark:border-indigo-900 dark:text-indigo-400">
+              <TableIcon size={15} />
             </div>
 
-            <div>
-              <h3 className="font-bold text-slate-900 tracking-tight">
+            <div className="min-w-0">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white leading-tight">
                 Configured Subjects
               </h3>
 
-              <p className="text-[10px] text-slate-400 font-bold uppercase tracking-wider">
-                Curriculum Inventory
+              <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                Curriculum inventory ·{' '}
+                {filteredSubjectsList.length === subjects.length
+                  ? `${subjects.length} total`
+                  : `${filteredSubjectsList.length} of ${subjects.length} shown`}
               </p>
             </div>
           </div>
 
-          <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+          <div className="flex flex-wrap items-center gap-2 shrink-0">
+            <select
+              value={selectedGradeFilter}
+              onChange={(e) =>
+                setSelectedGradeFilter(e.target.value)
+              }
+              aria-label="Filter by grade level"
+              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+            >
+              <option value="all">All Grades</option>
+              <option value="0">Kindergarten (K)</option>
+              <option value="1">Grade 1</option>
+              <option value="2">Grade 2</option>
+              <option value="3">Grade 3</option>
+              <option value="4">Grade 4</option>
+              <option value="5">Grade 5</option>
+              <option value="6">Grade 6</option>
+              <option value="7">Grade 7</option>
+              <option value="8">Grade 8</option>
+              <option value="9">Grade 9</option>
+              <option value="10">Grade 10</option>
+              <option value="11">Grade 11 ★</option>
+              <option value="12">Grade 12 ★</option>
+            </select>
 
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500 whitespace-nowrap">
-                Grade:
-              </span>
-
-              <select
-                value={selectedGradeFilter}
-                onChange={(e) =>
-                  setSelectedGradeFilter(e.target.value)
-                }
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer"
-              >
-                <option value="all">All Grades</option>
-                <option value="0">Kindergarten (K)</option>
-                <option value="1">Grade 1</option>
-                <option value="2">Grade 2</option>
-                <option value="3">Grade 3</option>
-                <option value="4">Grade 4</option>
-                <option value="5">Grade 5</option>
-                <option value="6">Grade 6</option>
-                <option value="7">Grade 7</option>
-                <option value="8">Grade 8</option>
-                <option value="9">Grade 9</option>
-                <option value="10">Grade 10</option>
-                <option value="11">Grade 11 ★</option>
-                <option value="12">Grade 12 ★</option>
-              </select>
-            </div>
-
-            <div className="flex items-center gap-2">
-              <span className="text-xs font-bold text-slate-500 whitespace-nowrap">
-                Term:
-              </span>
-
-              <select
-                value={selectedTermFilter}
-                onChange={(e) =>
-                  setSelectedTermFilter(e.target.value)
-                }
-                className="bg-slate-50 border border-slate-200 rounded-xl px-3 py-1.5 text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 transition-all cursor-pointer"
-              >
-                <option value="all">All Terms</option>
-                <option value="1">Term 1</option>
-                <option value="2">Term 2</option>
-                <option value="3">Term 3</option>
-                <option value="4">Term 4</option>
-              </select>
-            </div>
-
-            <span className="text-xs font-black text-slate-600 bg-slate-50 px-3 py-1.5 rounded-xl border border-slate-200 whitespace-nowrap text-center">
-              {filteredSubjectsList.length === subjects.length
-                ? `${subjects.length} Total`
-                : `${filteredSubjectsList.length} of ${subjects.length} Shown`}
-            </span>
+            <select
+              value={selectedTermFilter}
+              onChange={(e) =>
+                setSelectedTermFilter(e.target.value)
+              }
+              aria-label="Filter by term"
+              className="h-9 bg-slate-50 border border-slate-200 rounded-lg px-3 text-xs font-medium text-slate-700 outline-none focus:border-indigo-500 transition-colors cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200"
+            >
+              <option value="all">All Terms</option>
+              <option value="1">Term 1</option>
+              <option value="2">Term 2</option>
+              <option value="3">Term 3</option>
+              <option value="4">Term 4</option>
+            </select>
           </div>
         </div>
 
         <div className="overflow-x-auto max-h-[70vh] custom-scrollbar">
           <table className="w-full text-left border-collapse min-w-[800px]">
 
-            <thead className="sticky top-0 z-30 bg-slate-50 shadow-sm shadow-slate-200/50">
-              <tr className="border-b border-slate-200 text-slate-600">
-                <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold">
-                  Subject
-                </th>
-
-                <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold">
-                  Type
-                </th>
-
-                <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold">
-                  Group
-                </th>
-
-                <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-center">
-                  Grade
-                </th>
-
-                <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-center">
-                  Units
-                </th>
-
-                <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-center" title="Subject display position">
-                  Arrange No.
-                </th>
-
+            <thead className="sticky top-0 z-20 bg-slate-50 dark:bg-slate-950/90 border-b border-slate-200/90 dark:border-slate-800">
+              <tr className="text-slate-500 dark:text-slate-400 text-[11px] font-semibold">
+                <th className="px-4 py-3">Subject</th>
+                <th className="px-4 py-3">Type</th>
+                <th className="px-4 py-3">Group</th>
+                <th className="px-4 py-3 text-center">Grade</th>
+                <th className="px-4 py-3 text-center">Units</th>
+                <th className="px-4 py-3 text-center" title="Subject display position">Order</th>
                 {selectedSection && (
-                  <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-center">
-                    Teacher
-                  </th>
+                  <th className="px-4 py-3 text-center">Teacher</th>
                 )}
-
-                <th
-                  className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-center"
-                  title="Written Works Weight"
-                >
-                  WW
-                </th>
-
-                <th
-                  className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-center"
-                  title="Performance Tasks Weight"
-                >
-                  PT
-                </th>
-
-                <th
-                  className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-center"
-                  title="Term Assessment Weight"
-                >
-                  TA
-                </th>
-
+                <th className="px-4 py-3 text-center" title="Written Works Weight">WW</th>
+                <th className="px-4 py-3 text-center" title="Performance Tasks Weight">PT</th>
+                <th className="px-4 py-3 text-center" title="Term Assessment Weight">TA</th>
                 {isActiveSY && (
-                  <th className="px-6 py-4 text-[11px] uppercase tracking-widest font-semibold text-right">
-                    Actions
-                  </th>
+                  <th className="px-4 py-3 text-right">Actions</th>
                 )}
               </tr>
             </thead>
 
-            <tbody className="divide-y divide-slate-100 bg-white">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 bg-white dark:bg-slate-900">
 
               {filteredSubjectsList.length === 0 ? (
                 <tr>
@@ -30281,56 +30806,44 @@ function SubjectsView({
                     }
                     className="px-6 py-12"
                   >
-                    <div className="flex flex-col items-center justify-center p-8 bg-slate-50/50 rounded-2xl border border-dashed border-slate-200 text-center max-w-md mx-auto">
-
-                      <div className="size-16 bg-white rounded-full border border-slate-200 flex items-center justify-center mx-auto mb-4 shadow-sm">
-                        <BookOpen
-                          size={24}
-                          className="text-slate-400"
-                        />
+                    <div className="flex flex-col items-center justify-center p-8 bg-slate-50/70 dark:bg-slate-950/40 rounded-xl border border-dashed border-slate-300 dark:border-slate-700 text-center max-w-md mx-auto">
+                      <div className="w-11 h-11 bg-white dark:bg-slate-800 rounded-lg border border-slate-200 dark:border-slate-700 flex items-center justify-center mx-auto mb-3">
+                        <BookOpen size={19} className="text-slate-400" />
                       </div>
-
-                      <div>
-                        <h2 className="text-lg font-bold text-slate-800 tracking-tight">
-                          No Subjects Configured
-                        </h2>
-
-                        <p className="text-sm text-slate-500 mt-1">
-                          Add new subjects or adjust filters to find
-                          configured curriculum details.
-                        </p>
-                      </div>
+                      <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                        No subjects configured
+                      </h2>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
+                        Add new subjects or adjust filters to find configured curriculum details.
+                      </p>
                     </div>
                   </td>
                 </tr>
               ) : (
                 [...filteredSubjectsList]
                   .sort(compareSubjectsByArrangeNumber)
-                  .map((subject) => (
+                  .map((subject, sIdx) => (
                     <tr
-                      key={subject.id}
-                      className="hover:bg-indigo-50/30 transition-colors group"
+                      key={`subj-row-${subject.id}-${sIdx}`}
+                      className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors"
                     >
-                      <td className="px-6 py-4">
-                        <span className="text-sm font-semibold text-slate-900">
+                      <td className="px-4 py-3.5">
+                        <span className="text-sm font-medium text-slate-900 dark:text-white">
                           {subject.name}
                         </span>
                       </td>
 
-                      <td className="px-6 py-4">
-                        <div className="flex flex-col gap-1.5 items-start">
+                      <td className="px-4 py-3.5">
+                        <div className="flex flex-col gap-0.5 items-start">
                           <span
-                            className={`text-[10px] font-bold px-2 py-0.5 rounded-md w-fit border ${
-                              (subject.subjectType || 'CORE') ===
-                              'CORE'
-                                ? 'bg-indigo-50 text-indigo-600 border-indigo-100/50'
-                                : subject.subjectType ===
-                                  'ELECTIVE'
-                                ? 'bg-amber-50 text-amber-600 border-amber-100/50'
-                                : subject.subjectType ===
-                                  'APPLIED'
-                                ? 'bg-emerald-50 text-emerald-600 border-emerald-100/50'
-                                : 'bg-pink-50 text-pink-600 border-pink-100/50'
+                            className={`text-xs font-semibold ${
+                              (subject.subjectType || 'CORE') === 'CORE'
+                                ? 'text-indigo-600 dark:text-indigo-400'
+                                : subject.subjectType === 'ELECTIVE'
+                                ? 'text-amber-600 dark:text-amber-400'
+                                : subject.subjectType === 'APPLIED'
+                                ? 'text-emerald-600 dark:text-emerald-400'
+                                : 'text-pink-600 dark:text-pink-400'
                             }`}
                           >
                             {subject.subjectType || 'CORE'}
@@ -30338,51 +30851,50 @@ function SubjectsView({
 
                           {subject.offeredTerms &&
                             subject.offeredTerms.length > 0 && (
-                              <span className="text-[10px] font-semibold text-amber-600/80 uppercase tracking-widest">
-                                Terms:{' '}
-                                {subject.offeredTerms.join(', ')}
+                              <span className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">
+                                Terms {subject.offeredTerms.join(', ')}
                               </span>
                             )}
                         </div>
                       </td>
 
-                      <td className="px-6 py-4">
-                        <span className="text-[11px] font-medium text-slate-500">
+                      <td className="px-4 py-3.5">
+                        <span className="text-xs text-slate-500 dark:text-slate-400">
                           {subject.group}
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-center">
-                        <span className="text-xs font-medium text-slate-600 text-center px-2 py-1 bg-slate-50 rounded-md border border-slate-100">
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums">
                           {Number(subject.gradeLevel) === 0
                             ? 'K'
                             : `G${subject.gradeLevel}`}
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-center">
-                        <span className="text-xs font-semibold text-slate-700">
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums">
                           {subject.unit !== undefined &&
                           subject.unit !== null
                             ? subject.unit
-                            : '-'}
+                            : '—'}
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-center">
-                        <span className={`inline-flex min-w-8 justify-center px-2 py-1 rounded-md border text-xs font-black ${getSubjectArrangeNumber(subject) !== null ? 'bg-indigo-50 text-indigo-700 border-indigo-100' : 'bg-slate-50 text-slate-400 border-slate-100'}`}>
-                          {getSubjectArrangeNumber(subject) ?? '-'}
+                      <td className="px-4 py-3.5 text-center">
+                        <span className={`text-xs font-semibold tabular-nums ${getSubjectArrangeNumber(subject) !== null ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400'}`}>
+                          {getSubjectArrangeNumber(subject) ?? '—'}
                         </span>
                       </td>
 
                       {selectedSection && (
-                        <td className="px-6 py-4 text-center">
-                          <span className="text-[13px] text-slate-600 truncate max-w-[150px] inline-block">
+                        <td className="px-4 py-3.5 text-center">
+                          <span className="text-xs text-slate-600 dark:text-slate-300 truncate max-w-[160px] inline-block">
                             {(() => {
                               if (!subject.teacherEmail) {
                                 return (
-                                  <span className="text-amber-600 font-semibold italic text-xs">
-                                    No Teacher Assigned
+                                  <span className="text-amber-600 dark:text-amber-400 font-medium text-xs">
+                                    Unassigned
                                   </span>
                                 );
                               }
@@ -30402,28 +30914,27 @@ function SubjectsView({
                         </td>
                       )}
 
-                      <td className="px-6 py-4 text-center">
-                        <span className="text-xs font-semibold text-slate-700">
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums">
                           {subject.wwWeight}%
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-center">
-                        <span className="text-xs font-semibold text-slate-700">
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums">
                           {subject.ptWeight}%
                         </span>
                       </td>
 
-                      <td className="px-6 py-4 text-center">
-                        <span className="text-xs font-semibold text-slate-700">
+                      <td className="px-4 py-3.5 text-center">
+                        <span className="text-xs font-medium text-slate-700 dark:text-slate-300 tabular-nums">
                           {subject.taWeight}%
                         </span>
                       </td>
 
                       {isActiveSY && (
-                        <td className="px-6 py-4 text-right align-middle">
-                          <div className="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 focus-within:opacity-100 flex-wrap">
-
+                        <td className="px-4 py-3.5 text-right align-middle">
+                          <div className="inline-flex items-center justify-end gap-1 whitespace-nowrap">
                             {/* EDIT */}
                             {(isAdmin ||
                               isSectionAdviser ||
@@ -30441,7 +30952,7 @@ function SubjectsView({
                                   setEditingId(subject.id);
                                   setIsModalOpen(true);
                                 }}
-                                className="p-1.5 text-slate-400 hover:text-indigo-600 hover:bg-indigo-50 border border-transparent hover:border-indigo-100 rounded-md transition-all flex items-center gap-1 text-xs"
+                                className="px-2 py-1.5 text-slate-600 hover:text-indigo-600 hover:bg-indigo-50 dark:text-slate-400 dark:hover:text-indigo-400 dark:hover:bg-indigo-950/60 rounded-lg transition-colors inline-flex items-center gap-1 text-xs font-medium cursor-pointer"
                                 title={
                                   selectedSection
                                     ? 'Edit Weights / Teacher'
@@ -30449,12 +30960,7 @@ function SubjectsView({
                                 }
                               >
                                 <Edit2 size={13} />
-
-                                <span className="font-bold px-1 whitespace-nowrap">
-                                  {selectedSection
-                                    ? 'Edit Weights / Teacher'
-                                    : 'Edit'}
-                                </span>
+                                <span>{selectedSection ? 'Edit' : 'Edit'}</span>
                               </button>
                             )}
 
@@ -30474,17 +30980,12 @@ function SubjectsView({
 
                                   onDeleteSubject(subject.id);
                                 }}
-                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 border border-transparent hover:border-rose-100 rounded-md transition-all flex items-center gap-1 text-xs"
+                                className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:text-rose-400 dark:hover:bg-rose-950/60 rounded-lg transition-colors cursor-pointer"
                                 title="Remove Subject"
                               >
-                                <Trash2 size={13} />
-
-                                <span className="font-bold px-1 whitespace-nowrap">
-                                  Delete
-                                </span>
+                                <Trash2 size={14} />
                               </button>
                             )}
-
                           </div>
                         </td>
                       )}
@@ -34689,12 +35190,18 @@ function TransferFacilityView({
     return matchesFilter && matchesSearch;
   });
 
-  const getStatusColor = (status?: string) => {
+  const getStatusDotColor = (status?: string) => {
     if (status === 'Transferred Out') {
-      return 'bg-rose-50 text-rose-700 border-rose-200';
+      return 'bg-rose-500';
     }
+    return 'bg-amber-500';
+  };
 
-    return 'bg-orange-50 text-orange-700 border-orange-200';
+  const getStatusTextColor = (status?: string) => {
+    if (status === 'Transferred Out') {
+      return 'text-rose-700 dark:text-rose-400';
+    }
+    return 'text-amber-700 dark:text-amber-400';
   };
 
   const getStatusLabel = (status?: string) => {
@@ -34704,238 +35211,281 @@ function TransferFacilityView({
   };
 
   return (
-    <div className="flex flex-col bg-slate-50 min-h-screen">
+    <div className="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
+      <div className="mx-auto max-w-[1440px] px-4 py-5 sm:px-6 sm:py-6 lg:px-8 space-y-5">
 
-      {/* Header */}
-      <div className="bg-white border-b border-slate-200 shadow-sm">
-        <div className="p-6 md:p-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-6">
-
-          <div className="flex items-center gap-4">
-            <div className="w-12 h-12 bg-rose-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-rose-200">
-              <Share2 size={24} />
+        {/* Unified Workspace Header */}
+        <div className="rounded-xl border border-slate-200/90 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+                <Share2 size={18} />
+              </div>
+              <div className="min-w-0">
+                <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                  Learner movement
+                </p>
+                <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
+                  Transfer & Dropout Facility
+                </h2>
+                <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                  Review and restore learners marked as transferred out or dropped out
+                </p>
+              </div>
             </div>
 
-            <div>
-              <h2 className="text-2xl font-bold text-slate-800 tracking-tight">
-                Transfer & Dropout Facility
-              </h2>
-
-              <p className="text-xs font-medium text-slate-500 uppercase tracking-widest mt-1">
-                Manage learners who transferred out or dropped out
-              </p>
+            <div className="flex shrink-0 items-center gap-2 text-xs text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+              <span>{inactiveStudents.length} inactive</span>
+              <span aria-hidden="true">·</span>
+              <span>{transferredStudents.length} transferred</span>
+              <span aria-hidden="true">·</span>
+              <span>{droppedStudents.length} dropped</span>
             </div>
           </div>
+        </div>
 
-          {/* Summary */}
-          <div className="flex flex-wrap gap-2">
+        {/* 3-Column Flat Hairline KPI Strip */}
+        <div className="grid grid-cols-1 divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+          <button
+            type="button"
+            onClick={() => setFilter('all')}
+            className={`flex cursor-pointer items-center justify-between px-5 py-4 text-left transition-colors ${
+              filter === 'all'
+                ? 'bg-slate-50/90 dark:bg-slate-800/60'
+                : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+            }`}
+          >
+            <div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">All Inactive</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                {inactiveStudents.length}
+              </p>
+            </div>
+            <span className="h-2.5 w-2.5 rounded-full bg-slate-400 dark:bg-slate-500" />
+          </button>
 
+          <button
+            type="button"
+            onClick={() => setFilter('transferred')}
+            className={`flex cursor-pointer items-center justify-between px-5 py-4 text-left transition-colors ${
+              filter === 'transferred'
+                ? 'bg-rose-50/50 dark:bg-rose-950/25'
+                : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+            }`}
+          >
+            <div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Transferred Out</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                {transferredStudents.length}
+              </p>
+            </div>
+            <span className="h-2.5 w-2.5 rounded-full bg-rose-500" />
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFilter('dropped')}
+            className={`flex cursor-pointer items-center justify-between px-5 py-4 text-left transition-colors ${
+              filter === 'dropped'
+                ? 'bg-amber-50/50 dark:bg-amber-950/25'
+                : 'hover:bg-slate-50/60 dark:hover:bg-slate-800/30'
+            }`}
+          >
+            <div>
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Dropped Out</p>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                {droppedStudents.length}
+              </p>
+            </div>
+            <span className="h-2.5 w-2.5 rounded-full bg-amber-500" />
+          </button>
+        </div>
+
+        {/* Search & Filter Toolbar */}
+        <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+          <div className="relative w-full sm:max-w-md">
+            <Search
+              size={15}
+              className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
+            />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search learner name or LRN..."
+              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-medium text-slate-800 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
+            />
+          </div>
+
+          <div className="flex w-fit shrink-0 items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
             <button
+              type="button"
               onClick={() => setFilter('all')}
-              className={`px-4 py-2 rounded-xl border text-xs font-black uppercase tracking-wide transition-all ${
+              className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition tabular-nums ${
                 filter === 'all'
-                  ? 'bg-slate-900 text-white border-slate-900'
-                  : 'bg-white text-slate-500 border-slate-200 hover:bg-slate-50'
+                  ? 'bg-white text-slate-900 shadow-xs dark:bg-slate-900 dark:text-white'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               All ({inactiveStudents.length})
             </button>
-
             <button
+              type="button"
               onClick={() => setFilter('transferred')}
-              className={`px-4 py-2 rounded-xl border text-xs font-black uppercase tracking-wide transition-all ${
+              className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition tabular-nums ${
                 filter === 'transferred'
-                  ? 'bg-rose-600 text-white border-rose-600'
-                  : 'bg-white text-slate-500 border-slate-200 hover:bg-rose-50'
+                  ? 'bg-white text-rose-700 shadow-xs dark:bg-slate-900 dark:text-rose-400'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               Transferred ({transferredStudents.length})
             </button>
-
             <button
+              type="button"
               onClick={() => setFilter('dropped')}
-              className={`px-4 py-2 rounded-xl border text-xs font-black uppercase tracking-wide transition-all ${
+              className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition tabular-nums ${
                 filter === 'dropped'
-                  ? 'bg-orange-600 text-white border-orange-600'
-                  : 'bg-white text-slate-500 border-slate-200 hover:bg-orange-50'
+                  ? 'bg-white text-amber-700 shadow-xs dark:bg-slate-900 dark:text-amber-400'
+                  : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
               }`}
             >
               Dropped ({droppedStudents.length})
             </button>
-
           </div>
         </div>
-      </div>
 
-      {/* Content */}
-      <div className="p-6 md:p-10">
-
-        {/* Search */}
-        {inactiveStudents.length > 0 && (
-          <div className="mb-6">
-            <div className="relative max-w-xl">
-              <Search
-                size={18}
-                className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400"
-              />
-
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Search learner name or LRN..."
-                className="w-full h-12 pl-11 pr-4 bg-white border border-slate-200 rounded-2xl outline-none focus:ring-4 focus:ring-indigo-500/10 focus:border-indigo-500 text-sm font-semibold text-slate-700"
-              />
-            </div>
-          </div>
-        )}
-
-        {/* Empty */}
+        {/* Empty State or Data Table */}
         {filteredStudents.length === 0 ? (
-          <div className="bg-white rounded-3xl p-16 flex flex-col items-center justify-center border-2 border-dashed border-slate-200">
-
-            <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center mb-5">
-              <Share2 size={38} className="text-slate-300" />
+          <div className="flex flex-col items-center justify-center rounded-xl border border-slate-200/90 bg-white px-6 py-16 text-center dark:border-slate-800 dark:bg-slate-900">
+            <div className="mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500">
+              <Share2 size={22} />
             </div>
-
-            <h3 className="text-lg font-bold text-slate-900 mb-1">
+            <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
               {inactiveStudents.length === 0
-                ? 'No Inactive Learners'
-                : 'No Matching Learners'}
+                ? 'No inactive learners'
+                : 'No matching learners'}
             </h3>
-
-            <p className="text-slate-500 text-sm text-center max-w-md">
+            <p className="mt-1 max-w-md text-xs text-slate-500 dark:text-slate-400">
               {inactiveStudents.length === 0
                 ? 'There are currently no learners marked as Transferred Out or Dropped Out.'
-                : 'Try changing the filter or search term.'}
+                : 'Try adjusting the status filter or search query.'}
             </p>
-
           </div>
         ) : (
-
-          <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
-
-            {filteredStudents.map(student => (
-
-              <motion.div
-                layout
-                key={student.id}
-                className="bg-white rounded-3xl p-6 shadow-sm border border-slate-100 hover:shadow-xl hover:border-slate-200 transition-all"
-              >
-
-                {/* Learner Header */}
-                <div className="flex justify-between items-start gap-4 mb-6">
-
-                  <div className="flex items-center gap-4 min-w-0">
-
-                    <div
-                      className={`w-14 h-14 shrink-0 rounded-2xl flex items-center justify-center font-black text-lg ${
-                        student.sex?.toLowerCase() === 'female'
-                          ? 'bg-indigo-50 text-indigo-600'
-                          : 'bg-blue-50 text-blue-600'
-                      }`}
+          <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[780px] border-collapse text-left">
+                <thead>
+                  <tr className="border-b border-slate-200 bg-slate-50/80 dark:border-slate-800 dark:bg-slate-800/50">
+                    <th className="w-12 px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">#</th>
+                    <th className="px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">Learner</th>
+                    <th className="w-40 px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">Status</th>
+                    <th className="w-40 px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">Date</th>
+                    <th className="px-4 py-3 text-xs font-medium text-slate-500 dark:text-slate-400">Destination / Reason</th>
+                    <th className="w-64 px-4 py-3 text-right text-xs font-medium text-slate-500 dark:text-slate-400">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                  {filteredStudents.map((student, idx) => (
+                    <tr
+                      key={`${student.id}-${idx}`}
+                      className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/40"
                     >
-                      {formatStudentName(student).charAt(0)}
-                    </div>
-
-                    <div className="min-w-0">
-                      <h3 className="font-bold text-slate-900 truncate">
-                        {formatStudentName(student)}
-                      </h3>
-
-                      <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mt-1">
-                        LRN: {student.lrn || 'N/A'}
-                      </p>
-                    </div>
-
-                  </div>
-
-                  <span
-                    className={`shrink-0 px-2.5 py-1 rounded-lg border text-[9px] font-black uppercase tracking-widest ${getStatusColor(student.status)}`}
-                  >
-                    {getStatusLabel(student.status)}
-                  </span>
-
-                </div>
-
-                {/* Details */}
-                <div className="space-y-3 mb-6">
-
-                  {student.dropoutDate && (
-                    <div className="flex items-center justify-between bg-slate-50 rounded-xl px-3 py-2">
-                      <span className="text-[9px] font-black uppercase tracking-widest text-slate-400">
-                        {student.status === 'Transferred Out'
-                          ? 'Transfer Date'
-                          : 'Last Attendance'}
-                      </span>
-
-                      <span className="text-xs font-bold text-slate-700">
-                        {new Date(student.dropoutDate).toLocaleDateString(
-                          undefined,
-                          {
-                            year: 'numeric',
-                            month: 'short',
-                            day: 'numeric'
-                          }
+                      <td className="px-4 py-3 text-xs font-medium text-slate-400 dark:text-slate-500 tabular-nums">
+                        {idx + 1}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                          <div
+                            className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border text-xs font-semibold ${
+                              student.sex?.toLowerCase() === 'female'
+                                ? 'border-rose-200/80 bg-rose-50 text-rose-700 dark:border-rose-900 dark:bg-rose-950/50 dark:text-rose-300'
+                                : 'border-blue-200/80 bg-blue-50 text-blue-700 dark:border-blue-900 dark:bg-blue-950/50 dark:text-blue-300'
+                            }`}
+                          >
+                            {formatStudentName(student).charAt(0)}
+                          </div>
+                          <div className="min-w-0">
+                            <p className="truncate text-sm font-medium text-slate-900 dark:text-white">
+                              {formatStudentName(student)}
+                            </p>
+                            <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">
+                              LRN: {student.lrn || 'N/A'}
+                            </p>
+                          </div>
+                        </div>
+                      </td>
+                      <td className="px-4 py-3">
+                        <span className={`inline-flex items-center gap-1.5 whitespace-nowrap text-xs font-medium ${getStatusTextColor(student.status)}`}>
+                          <span className={`h-1.5 w-1.5 rounded-full ${getStatusDotColor(student.status)}`} />
+                          {getStatusLabel(student.status)}
+                        </span>
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 tabular-nums whitespace-nowrap">
+                        {student.dropoutDate ? (
+                          <div>
+                            <p className="font-medium text-slate-700 dark:text-slate-200">
+                              {new Date(student.dropoutDate).toLocaleDateString(
+                                undefined,
+                                {
+                                  year: 'numeric',
+                                  month: 'short',
+                                  day: 'numeric'
+                                }
+                              )}
+                            </p>
+                            <p className="text-[11px] text-slate-400 dark:text-slate-500">
+                              {student.status === 'Transferred Out' ? 'Transfer date' : 'Last attendance'}
+                            </p>
+                          </div>
+                        ) : (
+                          <span className="text-slate-400 dark:text-slate-500">—</span>
                         )}
-                      </span>
-                    </div>
-                  )}
-
-                  {student.dropoutReason && (
-                    <div className="bg-slate-50 rounded-xl px-3 py-3">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-slate-400 mb-1">
-                        {student.status === 'Transferred Out'
-                          ? 'Destination / Reason'
-                          : 'Reason'}
-                      </p>
-
-                      <p className="text-xs font-semibold text-slate-700 leading-relaxed">
-                        {student.dropoutReason}
-                      </p>
-                    </div>
-                  )}
-
-                </div>
-
-                {/* Actions */}
-                <div className="pt-5 border-t border-slate-100 flex gap-2">
-
-                  {onViewReport && (
-                    <button
-                      onClick={() => onViewReport(student)}
-                      className="w-11 h-10 bg-indigo-50 text-indigo-600 border border-indigo-100 rounded-xl hover:bg-indigo-600 hover:text-white transition-all flex items-center justify-center"
-                      title="View SF 9"
-                    >
-                      <FileText size={16} />
-                    </button>
-                  )}
-
-                  {onViewBlankReport && (
-                    <button
-                      onClick={() => onViewBlankReport(student)}
-                      className="w-11 h-10 bg-slate-50 text-slate-600 border border-slate-200 rounded-xl hover:bg-slate-600 hover:text-white transition-all flex items-center justify-center"
-                      title="View Blank SF 9"
-                    >
-                      <Download size={16} />
-                    </button>
-                  )}
-
-                  <button
-                    onClick={() =>
-                      onToggleStatus?.(student.id, 'Active')
-                    }
-                    className="flex-1 h-10 bg-slate-900 text-white rounded-xl font-bold text-[10px] uppercase tracking-widest hover:bg-slate-800 transition-all flex items-center justify-center gap-2"
-                  >
-                    <RefreshCw size={14} />
-                    Restore to Active
-                  </button>
-
-                </div>
-
-              </motion.div>
-
-            ))}
-
+                      </td>
+                      <td className="px-4 py-3 text-xs text-slate-600 dark:text-slate-300 max-w-xs">
+                        {student.dropoutReason ? (
+                          <p className="line-clamp-2 leading-relaxed">{student.dropoutReason}</p>
+                        ) : (
+                          <span className="text-slate-400 dark:text-slate-500">No reason recorded</span>
+                        )}
+                      </td>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center justify-end gap-1.5">
+                          {onViewReport && (
+                            <button
+                              type="button"
+                              onClick={() => onViewReport(student)}
+                              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-indigo-700 dark:hover:bg-indigo-950/60 dark:hover:text-indigo-300"
+                              title="View SF 9"
+                            >
+                              <FileText size={14} />
+                            </button>
+                          )}
+                          {onViewBlankReport && (
+                            <button
+                              type="button"
+                              onClick={() => onViewBlankReport(student)}
+                              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
+                              title="View Blank SF 9"
+                            >
+                              <Download size={14} />
+                            </button>
+                          )}
+                          <button
+                            type="button"
+                            onClick={() => onToggleStatus?.(student.id, 'Active')}
+                            className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3 text-xs font-medium text-white transition hover:bg-indigo-700"
+                          >
+                            <RefreshCw size={13} />
+                            Restore
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           </div>
         )}
 
@@ -36283,8 +36833,8 @@ function StudentPortal({
                            className="bg-slate-50 border border-slate-200 rounded-lg px-3 py-1.5 text-xs text-slate-700 font-bold focus:outline-none focus:ring-1 focus:ring-indigo-500 focus:border-indigo-500 min-w-[140px]"
                          >
                            <option value="all">All School Years</option>
-                           {Array.from(new Set(allEnrollments.map(e => e.section.schoolYear).filter(Boolean))).sort().map(sy => (
-                             <option key={sy} value={sy}>SY {sy}</option>
+                           {Array.from(new Set(allEnrollments.map(e => e.section.schoolYear).filter(Boolean))).sort().map((sy, idx) => (
+                             <option key={`anec-sy-${sy}-${idx}`} value={sy}>SY {sy}</option>
                            ))}
                          </select>
                        </div>
@@ -37221,6 +37771,14 @@ function AdminUsersView({
 }) {
   const [users, setUsers] = useState<UserProfile[]>([]);
   const [loading, setLoading] = useState(true);
+  const [authUid, setAuthUid] = useState<string | null>(() => auth.currentUser?.uid || null);
+
+  useEffect(() => {
+    const unsub = onAuthStateChanged(auth, (fbUser) => {
+      setAuthUid(fbUser?.uid || null);
+    });
+    return () => unsub();
+  }, []);
   const [userToDelete, setUserToDelete] = useState<UserProfile | null>(null);
   const [userToEdit, setUserToEdit] = useState<UserProfile | null>(null);
   const [editUserName, setEditUserName] = useState("");
@@ -37336,7 +37894,8 @@ function AdminUsersView({
   }, [allSubjects, emptyAssignedSections]);
 
   useEffect(() => {
-    if (!showLogsDialog) return;
+    if (!showLogsDialog || !currentUser?.uid || !authUid || !auth.currentUser) return;
+    if (currentUser.role !== 'admin' && currentUser.role !== 'system_admin') return;
     setLoadingAuditLogs(true);
     let q;
     if (currentUser.role === 'system_admin') {
@@ -37349,14 +37908,16 @@ function AdminUsersView({
       setAuditLogs(snap.docs.map(doc => ({ id: doc.id, ...doc.data() })));
       setLoadingAuditLogs(false);
     }, (err) => {
-      console.error("Error fetching audit logs for admin window:", err);
+      if (err?.code !== 'permission-denied') {
+        console.warn("Error fetching audit logs for admin window:", err);
+      }
       setLoadingAuditLogs(false);
     });
     return () => unsub();
-  }, [showLogsDialog, currentUser.schoolId, currentUser.role]);
+  }, [showLogsDialog, currentUser?.uid, currentUser.schoolId, currentUser.role, authUid]);
 
   useEffect(() => {
-    if (!showLogsDialog) return;
+    if (!showLogsDialog || !currentUser?.uid || !authUid || !auth.currentUser) return;
 
     let cancelled = false;
 
@@ -37454,6 +38015,7 @@ function AdminUsersView({
     users,
     schoolCalendar,
     currentUser,
+    authUid,
     globalSettings?.activeSchoolYear
   ]);
 
@@ -37558,31 +38120,54 @@ function AdminUsersView({
   };
 
   useEffect(() => {
+    if (!currentUser?.uid || !authUid || !auth.currentUser) return;
+    const isAdminOrSysAdmin = currentUser.role === 'admin' || currentUser.role === 'system_admin';
+    if (!isAdminOrSysAdmin) {
+      setAllSubjects([]);
+      setAllAnecdotes([]);
+      setAllPTAPayments([]);
+      setAllEnrollmentsDiagnostic([]);
+      setAllSectionsDiagnostic([]);
+      setAllSchoolsDiagnostic([]);
+      return;
+    }
+
     let active = true;
-    const fetchAllData = async () => {
+    const safeFetchQuery = async (label: string, q: any) => {
       try {
-        const qSubj = query(collectionGroup(db, 'subjects'));
-        const snapSubj = await getDocs(qSubj);
-        
-        const qAnecdote = query(collection(db, 'anecdotal_records'));
-        const snapAn = await getDocs(qAnecdote);
-        
-        const qPTA = query(collection(db, 'pta_payments'));
-        const snapPTA = await getDocs(qPTA);
-        
-        const qEnrollments = query(collectionGroup(db, 'students'));
-        const snapEnroll = await getDocs(qEnrollments);
+        return await getDocs(q);
+      } catch (err: any) {
+        const code = err?.code || '';
+        const msg = String(err?.message || err || '');
+        if (code !== 'permission-denied' && !msg.includes('Missing or insufficient permissions')) {
+          console.warn(`Diagnostic query skipped (${label}):`, err);
+        }
+        return null;
+      }
+    };
 
-        const qAllSec = query(collection(db, 'sections'));
-        const snapAllSec = await getDocs(qAllSec);
+    const fetchAllData = async () => {
+      const [
+        snapSubj,
+        snapAn,
+        snapPTA,
+        snapEnroll,
+        snapAllSec,
+        snapSchools
+      ] = await Promise.all([
+        safeFetchQuery('subjects', query(collectionGroup(db, 'subjects'))),
+        safeFetchQuery('anecdotal_records', query(collection(db, 'anecdotal_records'))),
+        safeFetchQuery('pta_payments', query(collection(db, 'pta_payments'))),
+        safeFetchQuery('students', query(collectionGroup(db, 'students'))),
+        safeFetchQuery('sections', query(collection(db, 'sections'))),
+        safeFetchQuery('schools', query(collection(db, 'schools')))
+      ]);
 
-        const qSchools = query(collection(db, 'schools'));
-        const snapSchools = await getDocs(qSchools);
+      if (!active) return;
 
-        if (!active) return;
-        
+      if (snapSubj) {
         const subjList = snapSubj.docs.map(docSnap => {
-          const data = docSnap.data();
+          const data = docSnap.data() as Record<string, any>;
           const sectionId = docSnap.ref.parent.parent?.id;
           return {
             id: docSnap.id,
@@ -37591,13 +38176,19 @@ function AdminUsersView({
           } as Subject;
         });
         setAllSubjects(subjList);
-        
-        setAllAnecdotes(snapAn.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as AnecdotalRecord)));
-        
-        setAllPTAPayments(snapPTA.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() })));
-        
+      }
+
+      if (snapAn) {
+        setAllAnecdotes(snapAn.docs.map(docSnap => ({ id: docSnap.id, ...(docSnap.data() as Record<string, any>) } as AnecdotalRecord)));
+      }
+
+      if (snapPTA) {
+        setAllPTAPayments(snapPTA.docs.map(docSnap => ({ id: docSnap.id, ...(docSnap.data() as Record<string, any>) })));
+      }
+
+      if (snapEnroll) {
         const enrollList = snapEnroll.docs.map(docSnap => {
-          const data = docSnap.data();
+          const data = docSnap.data() as Record<string, any>;
           const sectionId = docSnap.ref.parent.parent?.id;
           return {
             id: docSnap.id,
@@ -37607,19 +38198,21 @@ function AdminUsersView({
           } as any;
         });
         setAllEnrollmentsDiagnostic(enrollList);
+      }
 
-        setAllSectionsDiagnostic(snapAllSec.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as Section)));
-        setAllSchoolsDiagnostic(snapSchools.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as School)));
+      if (snapAllSec) {
+        setAllSectionsDiagnostic(snapAllSec.docs.map(docSnap => ({ id: docSnap.id, ...(docSnap.data() as Record<string, any>) } as Section)));
+      }
 
-      } catch (err) {
-        console.error("Error fetching all diagnostic data:", err);
+      if (snapSchools) {
+        setAllSchoolsDiagnostic(snapSchools.docs.map(docSnap => ({ id: docSnap.id, ...(docSnap.data() as Record<string, any>) } as School)));
       }
     };
     fetchAllData();
     return () => {
       active = false;
     };
-  }, [currentUser]);
+  }, [currentUser?.uid, currentUser?.role, authUid]);
 
   const sectionMap = useMemo(() => {
     const map = new Map<string, Section>();
@@ -37738,6 +38331,7 @@ function AdminUsersView({
   };
 
   useEffect(() => {
+    if (!currentUser?.uid || !authUid || !auth.currentUser) return;
     let q;
     if (currentUser.role === 'system_admin') {
       q = query(collection(db, "users"), where("schoolId", "==", currentUser.schoolId));
@@ -37754,7 +38348,7 @@ function AdminUsersView({
       setLoading(false);
     });
     return () => unsub();
-  }, [currentUser]);
+  }, [currentUser, authUid]);
 
   const changeStatus = async (userToUpdate: UserProfile, status: 'approved' | 'rejected' | 'pending') => {
     try {
@@ -38075,7 +38669,7 @@ function AdminUsersView({
                       );
                     }
 
-                    return schoolYears.map(sy => {
+                    return schoolYears.map((sy, syIdx) => {
                       const syAdviserSections = adviserSections.filter(sec => (sec.schoolYear || 'Unknown SY') === sy);
                       const syAssignedSubjects = assignedSubjects.filter(sub => {
                         const sec = sectionMap.get(sub.sectionId || '');
@@ -38085,7 +38679,7 @@ function AdminUsersView({
                       const isExpanded = expandedSYAccordions[sy] !== false; // expanded by default
                       
                       return (
-                        <div key={sy} className="border border-slate-100 rounded-2xl overflow-hidden shadow-sm bg-white">
+                        <div key={`diag-sy-${sy}-${syIdx}`} className="border border-slate-100 rounded-2xl overflow-hidden shadow-sm bg-white">
                           <button
                             onClick={() => {
                               setExpandedSYAccordions(prev => ({
@@ -38121,8 +38715,8 @@ function AdminUsersView({
                                   <p className="text-xs text-slate-400 bg-slate-50/50 p-2.5 rounded-xl border border-slate-100 italic">No assigned section for this school year.</p>
                                 ) : (
                                   <div className="space-y-1.5">
-                                    {syAdviserSections.map(sec => (
-                                      <div key={sec.id} className="flex items-center justify-between p-3 bg-emerald-50/80 border border-emerald-200/80 rounded-xl shadow-2xs">
+                                    {syAdviserSections.map((sec, secIdx) => (
+                                      <div key={`diag-sec-${sec.id}-${secIdx}`} className="flex items-center justify-between p-3 bg-emerald-50/80 border border-emerald-200/80 rounded-xl shadow-2xs">
                                         <div className="flex items-center gap-2">
                                           <div className="size-2.5 bg-emerald-600 rounded-full animate-pulse" />
                                           <div>
@@ -38149,11 +38743,11 @@ function AdminUsersView({
                                   <p className="text-xs text-slate-400 bg-slate-50/50 p-2.5 rounded-xl border border-slate-100 italic">No assigned subjects for this school year.</p>
                                 ) : (
                                   <div className="space-y-1.5">
-                                    {syAssignedSubjects.map(sub => {
+                                    {syAssignedSubjects.map((sub, subIdx) => {
                                       const sec = sectionMap.get(sub.sectionId || '');
                                       const secLabel = sec ? `${sec.name}` : 'Unknown Section';
                                       return (
-                                        <div key={`${sub.id}-${sub.sectionId || ''}`} className="flex items-center justify-between p-3 bg-indigo-50/80 border border-indigo-200/80 rounded-xl shadow-2xs">
+                                        <div key={`diag-sub-${sub.id}-${sub.sectionId || ''}-${subIdx}`} className="flex items-center justify-between p-3 bg-indigo-50/80 border border-indigo-200/80 rounded-xl shadow-2xs">
                                           <div>
                                             <p className="text-xs font-black text-indigo-950 uppercase">{sub.name}</p>
                                             <p className="text-[10px] text-indigo-700 font-bold mt-0.5">Section: <span className="font-extrabold text-indigo-900">{secLabel}</span></p>
@@ -38302,8 +38896,8 @@ function AdminUsersView({
                               </tr>
                             </thead>
                             <tbody>
-                              {oSections.map(sec => (
-                                <tr key={sec.id} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
+                              {oSections.map((sec, idx) => (
+                                <tr key={`orphan-sec-${sec.id}-${idx}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
                                   <td className="p-4 font-black text-rose-300">{sec.name}</td>
                                   <td className="p-4 font-mono text-slate-400">{sec.schoolId || 'N/A'}</td>
                                   <td className="p-4 text-slate-400 font-semibold">{sec.gradeLevel}</td>
@@ -38336,8 +38930,8 @@ function AdminUsersView({
                               </tr>
                             </thead>
                             <tbody>
-                              {oSubjects.map(sub => (
-                                <tr key={`${sub.id}-${sub.sectionId || ''}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
+                              {oSubjects.map((sub, idx) => (
+                                <tr key={`orphan-sub-${sub.id}-${sub.sectionId || ''}-${idx}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
                                   <td className="p-4 font-black text-rose-300">{sub.name}</td>
                                   <td className="p-4 font-mono text-slate-400">{sub.sectionId || 'N/A (Missing)'}</td>
                                   <td className="p-4 text-slate-400 font-semibold">{sub.teacherEmail || 'No teacher assigned'}</td>
@@ -38370,8 +38964,8 @@ function AdminUsersView({
                               </tr>
                             </thead>
                             <tbody>
-                              {oAnecdotes.map(r => (
-                                <tr key={r.id} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
+                              {oAnecdotes.map((r, idx) => (
+                                <tr key={`orphan-anec-${r.id}-${idx}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
                                   <td className="p-4 font-black text-rose-300">{r.studentName}</td>
                                   <td className="p-4 font-mono text-slate-400">{r.sectionId || 'N/A (Missing)'}</td>
                                   <td className="p-4 text-slate-400 font-semibold">{r.category || 'Unknown'}</td>
@@ -38404,8 +38998,8 @@ function AdminUsersView({
                               </tr>
                             </thead>
                             <tbody>
-                              {oPTA.map(r => (
-                                <tr key={r.id} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
+                              {oPTA.map((r, idx) => (
+                                <tr key={`orphan-pta-${r.id}-${idx}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
                                   <td className="p-4 font-black text-rose-300">{r.studentName}</td>
                                   <td className="p-4 font-mono text-slate-400">{r.sectionId || 'N/A (Missing)'}</td>
                                   <td className="p-4 text-slate-400 font-semibold">₱{r.amountPaid}</td>
@@ -38437,8 +39031,8 @@ function AdminUsersView({
                               </tr>
                             </thead>
                             <tbody>
-                              {oEnrollments.map(r => (
-                                <tr key={r.id} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
+                              {oEnrollments.map((r, idx) => (
+                                <tr key={`orphan-enroll-${r.sectionId || 'nosec'}-${r.id}-${idx}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
                                   <td className="p-4 font-black text-rose-300">{r.studentName || 'Unknown Name'}</td>
                                   <td className="p-4 font-mono text-slate-400">{r.sectionId || 'N/A (Missing)'}</td>
                                   <td className="p-4 text-right">
@@ -38493,13 +39087,13 @@ function AdminUsersView({
                     </div>
                   ) : (
                     <div className="space-y-2 max-h-[35vh] overflow-y-auto custom-scrollbar pr-2">
-                      {auditLogs.map(log => {
+                      {auditLogs.map((log, idx) => {
                         const dateStr = log.timestamp && log.timestamp.seconds 
                           ? new Date(log.timestamp.seconds * 1000).toLocaleString()
                           : (log.timestamp ? new Date(log.timestamp).toLocaleString() : 'N/A');
                         
                         return (
-                          <div key={log.id} className="p-3.5 bg-slate-900/60 border border-slate-850 rounded-xl flex items-start justify-between gap-4 text-xs">
+                          <div key={`audit-log-${log.id}-${idx}`} className="p-3.5 bg-slate-900/60 border border-slate-850 rounded-xl flex items-start justify-between gap-4 text-xs">
                             <div className="space-y-1">
                               <div className="flex items-center gap-2">
                                 <span className="px-2 py-0.5 bg-slate-800 text-indigo-400 border border-slate-755 rounded font-black uppercase text-[9px] tracking-wider">
@@ -38674,7 +39268,7 @@ function AdminUsersView({
                           </p>
                         </div>
 
-                        {tleAssignedSubjectsWithoutEnrollees.map((subject: any) => {
+                        {tleAssignedSubjectsWithoutEnrollees.map((subject: any, idx: number) => {
                           const teacherEmail = String(subject.teacherEmail || '').trim();
                           const teacher = users.find(
                             u => String(u.email || '').trim().toLowerCase() === teacherEmail.toLowerCase()
@@ -38687,7 +39281,7 @@ function AdminUsersView({
 
                           return (
                             <div
-                              key={`tle-${subject.sectionId}-${subject.id}`}
+                              key={`tle-${subject.sectionId}-${subject.id}-${idx}`}
                               className="p-4 rounded-2xl bg-slate-900/80 border border-rose-900/50"
                             >
                               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -38841,7 +39435,7 @@ function AdminUsersView({
                           </p>
                         </div>
 
-                        {assignedSubjectsInEmptySections.map((subject: any) => {
+                        {assignedSubjectsInEmptySections.map((subject: any, idx: number) => {
                           const section = allSectionsDiagnostic.find(sec => sec.id === subject.sectionId);
                           const teacherEmail = String(subject.teacherEmail || '').trim();
                           const teacher = users.find(
@@ -38851,7 +39445,7 @@ function AdminUsersView({
 
                           return (
                             <div
-                              key={`${subject.sectionId}-${subject.id}`}
+                              key={`empty-sub-${subject.sectionId}-${subject.id}-${idx}`}
                               className="p-4 rounded-2xl bg-slate-900/80 border border-amber-900/50"
                             >
                               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
@@ -38979,7 +39573,7 @@ function AdminUsersView({
                           </p>
                         </div>
 
-                        {emptyAssignedSections.map(section => {
+                        {emptyAssignedSections.map((section, idx) => {
                           const adviserEmail = String(section.adviserEmail || '').trim();
                           const adviserUser = users.find(
                             u => String(u.email || '').trim().toLowerCase() === adviserEmail.toLowerCase()
@@ -38993,7 +39587,7 @@ function AdminUsersView({
 
                           return (
                             <div
-                              key={section.id}
+                              key={`empty-sec-${section.id}-${idx}`}
                               className="p-4 rounded-2xl bg-slate-900/80 border border-rose-900/50 hover:border-rose-700/70 transition-all"
                             >
                               <div className="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
@@ -39115,8 +39709,8 @@ function AdminUsersView({
                                         </tr>
                                       </thead>
                                       <tbody>
-                                        {group.subs.map(sub => (
-                                          <tr key={sub.id} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
+                                        {group.subs.map((sub, sIdx) => (
+                                          <tr key={`dup-sub-${sub.sectionId || 'nosec'}-${sub.id}-${sIdx}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
                                             <td className="p-3 font-mono text-slate-400">{sub.id}</td>
                                             <td className="p-3 text-slate-300">{sub.teacherFullName || sub.teacherEmail || 'No teacher'}</td>
                                             <td className="p-3 text-right">
@@ -39159,8 +39753,8 @@ function AdminUsersView({
                                         </tr>
                                       </thead>
                                       <tbody>
-                                        {group.stus.map(stu => (
-                                          <tr key={stu.id} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
+                                        {group.stus.map((stu, sIdx) => (
+                                          <tr key={`dup-stu-${stu.sectionId || 'nosec'}-${stu.id}-${sIdx}`} className="border-b border-slate-850 hover:bg-slate-800/30 transition-colors">
                                             <td className="p-3 font-mono text-slate-400">{stu.id}</td>
                                             <td className="p-3 text-slate-300">{stu.lrn || 'No LRN provided'}</td>
                                             <td className="p-3 text-right">
@@ -39406,7 +40000,7 @@ function AdminUsersView({
                           const adviserSections = sections.filter(sec => (sec.adviserEmail || "").trim().toLowerCase() === (u.email || "").trim().toLowerCase());
 
                           return (
-                            <tr key={u.uid} className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-0">
+                            <tr key={`user-row-${u.uid}-${idx}`} className="hover:bg-slate-50/70 transition-colors border-b border-slate-100 last:border-0">
                               <td className="px-5 py-3.5 align-top">
                                 <div className="flex items-start gap-3">
                                   <div className={`w-9 h-9 rounded-full flex items-center justify-center font-bold text-xs shrink-0 mt-0.5 ${avatarColor}`}>
@@ -39431,8 +40025,8 @@ function AdminUsersView({
                                     {u.role === 'teacher' && adviserSections.length > 0 && (
                                       <div className="mt-2 flex flex-wrap items-center gap-1">
                                         <span className="text-[8.5px] font-extrabold uppercase text-slate-400 tracking-wider">Advisory:</span>
-                                        {adviserSections.map(sec => (
-                                          <span key={sec.id} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-100 text-[9.5px] font-bold">
+                                        {adviserSections.map((sec, sIdx) => (
+                                          <span key={`adv-sec-${sec.id}-${sIdx}`} className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-md bg-emerald-50 text-emerald-800 border border-emerald-100 text-[9.5px] font-bold">
                                             {sec.name}
                                           </span>
                                         ))}

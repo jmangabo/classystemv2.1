@@ -567,7 +567,8 @@ export function AnecdotalRecordsView({
         return {
           title: 'Behavioral',
           color: 'rose',
-          bg: 'bg-rose-50 border-rose-100 text-rose-700',
+          textClass: 'text-rose-700 dark:text-rose-400',
+          bg: 'bg-rose-50 border-rose-100 text-rose-700 dark:bg-rose-950/40 dark:border-rose-900 dark:text-rose-300',
           badgeBg: 'bg-rose-600 text-white',
           dot: 'bg-rose-500'
         };
@@ -575,7 +576,8 @@ export function AnecdotalRecordsView({
         return {
           title: 'Academic',
           color: 'violet',
-          bg: 'bg-violet-50 border-violet-100 text-violet-700',
+          textClass: 'text-violet-700 dark:text-violet-400',
+          bg: 'bg-violet-50 border-violet-100 text-violet-700 dark:bg-violet-950/40 dark:border-violet-900 dark:text-violet-300',
           badgeBg: 'bg-violet-600 text-white',
           dot: 'bg-violet-500'
         };
@@ -583,7 +585,8 @@ export function AnecdotalRecordsView({
         return {
           title: 'Social/Emotional',
           color: 'blue',
-          bg: 'bg-blue-50 border-blue-100 text-blue-700',
+          textClass: 'text-blue-700 dark:text-blue-400',
+          bg: 'bg-blue-50 border-blue-100 text-blue-700 dark:bg-blue-950/40 dark:border-blue-900 dark:text-blue-300',
           badgeBg: 'bg-blue-600 text-white',
           dot: 'bg-blue-500'
         };
@@ -591,15 +594,17 @@ export function AnecdotalRecordsView({
         return {
           title: 'Attendance',
           color: 'amber',
-          bg: 'bg-amber-50 border-amber-100 text-amber-700',
+          textClass: 'text-amber-700 dark:text-amber-400',
+          bg: 'bg-amber-50 border-amber-100 text-amber-700 dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-300',
           badgeBg: 'bg-amber-600 text-white',
           dot: 'bg-amber-500'
         };
       default:
         return {
-          title: 'Other Context',
+          title: 'Other',
           color: 'slate',
-          bg: 'bg-slate-100 border-slate-200 text-slate-700',
+          textClass: 'text-slate-600 dark:text-slate-400',
+          bg: 'bg-slate-100 border-slate-200 text-slate-700 dark:bg-slate-800 dark:border-slate-700 dark:text-slate-300',
           badgeBg: 'bg-slate-600 text-white',
           dot: 'bg-slate-500'
         };
@@ -739,172 +744,179 @@ export function AnecdotalRecordsView({
     doc.save(`CLASS_Digital_Anecdotal_ClassReport_${new Date().toISOString().split('T')[0]}.pdf`);
   };
 
+  const hasActiveFilters = Boolean(
+    searchQuery ||
+    selectedCategory !== 'all' ||
+    selectedStudentId !== 'all' ||
+    selectedSectionId !== (selectedSection?.id || 'all') ||
+    dateRange.from ||
+    dateRange.to
+  );
+
+  const pendingInterventionsCount = Math.max(0, stats.total - stats.interventions);
+
   return (
-    <div className="w-full flex-1 flex flex-col min-h-screen bg-slate-50/50">
-      {/* Unified Page Header */}
-      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10">
-        <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
-          <div className="flex min-w-0 items-center gap-3">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
-              <MessageSquare size={18} />
+    <div className="min-h-full w-full min-w-0 bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
+      <div className="mx-auto w-full max-w-[1600px] space-y-5 px-4 py-6 sm:px-6 lg:px-8">
+        {/* Unified Workspace Header Card */}
+        <header className="flex flex-col gap-4 rounded-xl border border-slate-200/90 bg-white p-5 sm:flex-row sm:items-center sm:justify-between sm:p-6 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+              <MessageSquare size={20} />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
-                Learner Guidance
+              <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                Learner guidance
+                {selectedSection?.name && (
+                  <>
+                    <span aria-hidden="true" className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                    <span className="text-slate-500 dark:text-slate-400">{selectedSection.name}</span>
+                  </>
+                )}
               </p>
-              <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
-                Anecdotal Records Tracker
+              <h1 className="mt-0.5 truncate text-xl font-semibold leading-tight tracking-tight text-slate-900 sm:text-2xl dark:text-white">
+                Anecdotal Records
               </h1>
-              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                Manage behavioral, academic, social, and classroom developmental evaluations
+              <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-xs text-slate-500 dark:text-slate-400">
+                <span>Behavioral, academic, social, and classroom observations</span>
+                <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                <span className="tabular-nums">{stats.total} record{stats.total === 1 ? '' : 's'} shown</span>
               </p>
             </div>
           </div>
 
-        {/* CTA Actions */}
-        <div className="bg-slate-100 p-1 rounded-xl flex flex-wrap items-center justify-end gap-1.5 border border-slate-200/60 w-full md:w-auto shrink-0">
-          {/* Dynamic Sandbox Simulator */}
-          <div className="bg-amber-50/90 border border-amber-200/70 px-2.5 py-1.5 rounded-lg flex items-center gap-2">
-            <div className="flex items-center gap-1 shrink-0">
-              <Shield size={13} className="text-amber-600 animate-pulse" />
-              <span className="text-[9px] font-black uppercase tracking-wider text-amber-800">Evaluating Sandbox Roles</span>
-            </div>
-            <select 
-              value={activeRole} 
-              onChange={(e) => setActiveRole(e.target.value)}
-              className="bg-white text-amber-900 px-2.5 py-1 rounded-md border border-amber-200/80 outline-none text-[10px] font-black cursor-pointer hover:bg-slate-50 transition-all font-sans"
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowGuide(true)}
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 dark:hover:text-white"
             >
-              {allowedRoles.map(opt => (
-                <option key={opt.value} value={opt.value}>{opt.label}</option>
-              ))}
-            </select>
+              <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400" />
+              <span>Disciplinary Guide</span>
+            </button>
+            <button
+              type="button"
+              onClick={openNewRecordForm}
+              className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700"
+            >
+              <Plus size={15} />
+              <span>Add Record</span>
+            </button>
+          </div>
+        </header>
+
+        {/* 4-Column Flat Hairline KPI Summary Strip */}
+        <div className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border border-slate-200/90 bg-slate-200/80 lg:grid-cols-4 dark:border-slate-800 dark:bg-slate-800">
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Logs</span>
+              <BarChart2 size={15} className="shrink-0 text-slate-400 dark:text-slate-500" />
+            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">
+              {stats.total}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              All categorized observations
+            </p>
           </div>
 
-          <button
-            onClick={() => setShowGuide(true)}
-            className="hidden sm:inline-flex items-center justify-center gap-1.5 px-3.5 py-2 bg-white hover:bg-rose-50 text-rose-700 border border-rose-200 text-xs font-bold rounded-lg transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
-          >
-            <AlertTriangle size={15} />
-            <span>Disciplinary Interventions Guide</span>
-          </button>
-          <button
-            onClick={openNewRecordForm}
-            className="inline-flex items-center justify-center gap-1.5 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-lg transition-all shadow-sm active:scale-95 whitespace-nowrap cursor-pointer"
-          >
-            <Plus size={15} />
-            <span>Add Behavioral Record</span>
-          </button>
-        </div>
-        </div>
-      </header>
-
-      <div className="px-6 md:px-10 py-8 space-y-6">
-        {/* Analytics Bento Area */}
-        <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-[9px] font-bold text-slate-400 uppercase tracking-wider block">Total Logs Logged</span>
-              <p className="text-2xl md:text-3xl font-black text-indigo-700 leading-tight mt-1">{stats.total}</p>
-              <span className="text-[9px] font-medium text-slate-500 block mt-1">all categorized incidents</span>
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Behavioral Incidents</span>
+              <AlertTriangle size={15} className={`shrink-0 ${stats.behavioral > 0 ? 'text-rose-500 dark:text-rose-400' : 'text-slate-400 dark:text-slate-500'}`} />
             </div>
-            <div className="h-10 w-10 bg-indigo-50 text-indigo-600 rounded-xl flex items-center justify-center">
-              <BarChart2 size={20} />
-            </div>
+            <p className={`mt-2 text-2xl font-semibold tracking-tight tabular-nums ${stats.behavioral > 0 ? 'text-rose-700 dark:text-rose-400' : 'text-slate-900 dark:text-white'}`}>
+              {stats.behavioral}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+              Requiring counselor alignment
+            </p>
           </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-[9px] font-bold text-rose-500 uppercase tracking-wider block">Behavioral Incidents</span>
-              <p className="text-2xl md:text-3xl font-black text-rose-600 leading-tight mt-1">{stats.behavioral}</p>
-              <span className="text-[9px] font-medium text-rose-400 block mt-1">requiring counselor alignment</span>
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Academic Progress</span>
+              <BookOpen size={15} className="shrink-0 text-slate-400 dark:text-slate-500" />
             </div>
-            <div className="h-10 w-10 bg-rose-50 text-rose-600 rounded-xl flex items-center justify-center">
-              <AlertTriangle size={20} />
-            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">
+              {stats.academic}
+            </p>
+            <p className="mt-0.5 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+              {stats.social + stats.attendance} social &amp; attendance
+            </p>
           </div>
 
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-[9px] font-bold text-violet-500 uppercase tracking-wider block">Academic Progress</span>
-              <p className="text-2xl md:text-3xl font-black text-violet-600 leading-tight mt-1">{stats.academic}</p>
-              <span className="text-[9px] font-medium text-slate-500 block mt-1">learning curves context</span>
+          <div className="bg-white px-5 py-4 dark:bg-slate-900">
+            <div className="flex items-center justify-between gap-2">
+              <span className="text-xs font-medium text-slate-500 dark:text-slate-400">Interventions Done</span>
+              <CheckCircle size={15} className="shrink-0 text-emerald-500 dark:text-emerald-400" />
             </div>
-            <div className="h-10 w-10 bg-violet-50 text-violet-600 rounded-xl flex items-center justify-center">
-              <BookOpen size={20} />
-            </div>
-          </div>
-
-          <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm flex items-center justify-between">
-            <div>
-              <span className="text-[9px] font-bold text-emerald-500 uppercase tracking-wider block">Interventions Done</span>
-              <p className="text-2xl md:text-3xl font-black text-emerald-600 leading-tight mt-1">{stats.interventions}</p>
-              <span className="text-[9px] font-medium text-emerald-500 block mt-1">resolved active cases</span>
-            </div>
-            <div className="h-10 w-10 bg-emerald-50 text-emerald-600 rounded-xl flex items-center justify-center">
-              <CheckCircle size={20} />
-            </div>
+            <p className="mt-2 text-2xl font-semibold tracking-tight text-emerald-700 tabular-nums dark:text-emerald-400">
+              {stats.interventions}
+            </p>
+            <p className={`mt-0.5 text-xs tabular-nums ${pendingInterventionsCount > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-slate-500 dark:text-slate-400'}`}>
+              {pendingInterventionsCount > 0 ? `${pendingInterventionsCount} pending action` : 'All cases resolved'}
+            </p>
           </div>
         </div>
 
-        {/* Filters Panel */}
-        <div className="bg-white p-4 rounded-2xl border border-slate-200 shadow-sm space-y-4">
-          <div className="flex flex-col lg:flex-row items-center justify-between gap-4">
-            {/* Search Input */}
-            <div className="relative w-full lg:w-72">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={16} />
-              <input
-                type="text"
-                placeholder="Search observation notes or names..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="w-full pl-9 pr-4 py-2 bg-slate-50 border border-slate-200 rounded-xl outline-none focus:ring-2 focus:ring-indigo-500 text-xs font-semibold tracking-tight text-slate-700 transition-all placeholder:text-slate-400"
-              />
-            </div>
+        {/* Unified Filter & Export Toolbar */}
+        <div className="rounded-xl border border-slate-200/90 bg-white p-4 sm:px-5 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
+            <div className="flex flex-1 flex-col gap-2.5 sm:flex-row sm:flex-wrap sm:items-center">
+              <div className="relative w-full sm:w-64">
+                <Search className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 dark:text-slate-500" size={15} />
+                <input
+                  type="text"
+                  placeholder="Search notes, learner, or teacher..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white pl-9 pr-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500 dark:focus:ring-indigo-900/50"
+                />
+              </div>
 
-            {/* Inline filters */}
-            <div className="flex flex-wrap items-center gap-2 w-full lg:w-auto">
-              {/* Category Filter */}
               <select
                 value={selectedCategory}
                 onChange={(e) => setSelectedCategory(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 text-xs font-semibold rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                aria-label="Filter by category"
+                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-indigo-900/50"
               >
-                <option value="all">📁 All Incident Categories</option>
-                <option value="behavioral">⚠️ Behavioral Issues</option>
-                <option value="academic">📚 Academic Concerns</option>
-                <option value="social">🤝 Social-Emotional Traits</option>
-                <option value="attendance">📅 Attendance Observations</option>
-                <option value="other">💬 Other Contexts Details</option>
+                <option value="all">All Categories</option>
+                <option value="behavioral">Behavioral</option>
+                <option value="academic">Academic</option>
+                <option value="social">Social-Emotional</option>
+                <option value="attendance">Attendance</option>
+                <option value="other">Other</option>
               </select>
 
-              {/* Class Section Filter */}
               <select
                 value={selectedSectionId}
                 onChange={(e) => {
                   setSelectedSectionId(e.target.value);
-                  setSelectedStudentId('all'); // Clear student filter when section updates
+                  setSelectedStudentId('all');
                 }}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 text-xs font-semibold rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500"
+                aria-label="Filter by section"
+                className="h-9 rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-indigo-900/50"
               >
-                <option value="all">⭐ All Managed Sections</option>
+                <option value="all">All Sections</option>
                 {sections.map((s, i) => (
-                  <option key={`filter-sec-${s.id}-${i}`} value={s.id}>Class: {s.name} ({s.schoolYear})</option>
+                  <option key={`filter-sec-${s.id}-${i}`} value={s.id}>{s.name} ({s.schoolYear})</option>
                 ))}
               </select>
 
-              {/* Individual Student Filter */}
               <select
                 value={selectedStudentId}
                 onChange={(e) => setSelectedStudentId(e.target.value)}
-                className="px-3 py-2 bg-slate-50 border border-slate-200 text-xs font-semibold rounded-xl text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 max-w-[200px]"
+                aria-label="Filter by learner"
+                className="h-9 max-w-[220px] rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-indigo-900/50"
               >
-                <option value="all">👤 Filter by Learner (All)</option>
+                <option value="all">All Learners</option>
                 {(() => {
                   const sorted = [...allStudents].sort((a, b) => formatStudentName(a).localeCompare(formatStudentName(b)));
                   const maleStudents = sorted.filter(s => s.sex?.toLowerCase() === 'male');
                   const femaleStudents = sorted.filter(s => s.sex?.toLowerCase() === 'female');
                   const otherStudents = sorted.filter(s => s.sex?.toLowerCase() !== 'male' && s.sex?.toLowerCase() !== 'female');
-                  
+
                   return (
                     <>
                       {maleStudents.length > 0 && (
@@ -926,10 +938,72 @@ export function AnecdotalRecordsView({
                   );
                 })()}
               </select>
+            </div>
 
-              {/* Reset triggers */}
-              {(searchQuery || selectedCategory !== 'all' || selectedStudentId !== 'all' || selectedSectionId !== 'all' || dateRange.from || dateRange.to) && (
+            <div className="flex shrink-0 items-center gap-2">
+              <button
+                type="button"
+                onClick={exportToPDF}
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                title="Download PDF Summary"
+              >
+                <Printer size={14} className="text-rose-600 dark:text-rose-400" />
+                <span>PDF Summary</span>
+              </button>
+              <button
+                type="button"
+                onClick={exportToExcel}
+                className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+                title="Export Excel Report"
+              >
+                <Download size={14} className="text-emerald-600 dark:text-emerald-400" />
+                <span>Excel Export</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-3 flex flex-col gap-3 border-t border-slate-100 pt-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between dark:border-slate-800">
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="inline-flex items-center gap-1.5 font-medium text-slate-600 dark:text-slate-300">
+                <Calendar size={13} className="text-slate-400 dark:text-slate-500" />
+                Date range
+              </span>
+              <input
+                type="date"
+                value={dateRange.from}
+                onChange={(e) => setDateRange(prev => ({ ...prev, from: e.target.value }))}
+                aria-label="Date from"
+                className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:ring-indigo-900/50"
+              />
+              <span>to</span>
+              <input
+                type="date"
+                value={dateRange.to}
+                onChange={(e) => setDateRange(prev => ({ ...prev, to: e.target.value }))}
+                aria-label="Date to"
+                className="h-8 rounded-md border border-slate-200 bg-white px-2 text-xs text-slate-700 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:focus:ring-indigo-900/50"
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2.5">
+              {allowedRoles.length > 1 && (
+                <label className="inline-flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+                  <Shield size={13} className="text-amber-600 dark:text-amber-400" />
+                  <span>View as</span>
+                  <select
+                    value={activeRole}
+                    onChange={(e) => setActiveRole(e.target.value)}
+                    className="h-8 cursor-pointer rounded-md border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700 focus:border-indigo-500 focus:outline-none dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    {allowedRoles.map(opt => (
+                      <option key={opt.value} value={opt.value}>{opt.label}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              {hasActiveFilters && (
                 <button
+                  type="button"
                   onClick={() => {
                     setSearchQuery('');
                     setSelectedCategory('all');
@@ -937,328 +1011,268 @@ export function AnecdotalRecordsView({
                     setSelectedSectionId(selectedSection?.id || 'all');
                     setDateRange({ from: '', to: '' });
                   }}
-                  className="flex items-center gap-1.5 px-3 py-2 bg-slate-100 hover:bg-slate-200 text-slate-500 text-xs font-semibold rounded-xl transition-all"
-                  title="Clear Filters"
+                  className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-md border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                  title="Clear filters"
                 >
-                  <X size={14} />
-                  <span className="hidden sm:inline">Clear</span>
+                  <X size={13} /> Clear filters
                 </button>
               )}
-            </div>
-
-            {/* Exporting Suite */}
-            <div className="flex items-center gap-1.5 ml-auto lg:ml-0">
-              <button
-                onClick={exportToPDF}
-                className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 rounded-xl transition-all shadow-sm active:scale-95"
-                title="Download Class PDF Record Report"
-              >
-                <Printer size={14} className="text-rose-600" />
-                <span className="hidden sm:inline">PDF Summary</span>
-              </button>
-              <button
-                onClick={exportToExcel}
-                className="flex items-center gap-1.5 px-3 py-2 border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700 rounded-xl transition-all shadow-sm active:scale-95"
-                title="Export Class Excel Report"
-              >
-                <Download size={14} className="text-emerald-600" />
-                <span className="hidden sm:inline">Excel Export</span>
-              </button>
-            </div>
-          </div>
-
-          {/* Date Picker Range fields */}
-          <div className="flex items-center gap-3 bg-[#fafafa]/50 p-2.5 rounded-xl border border-slate-100/80 text-[11px] font-semibold text-slate-500">
-            <span className="uppercase tracking-wider flex items-center gap-1 text-[10px] text-slate-400">
-              <Calendar size={12} />
-              Filter by Date range:
-            </span>
-            <div className="flex items-center gap-2">
-              <input
-                type="date"
-                value={dateRange.from}
-                onChange={(e) => setDateRange(prev => ({ ...prev, from: e.target.value }))}
-                className="px-2 py-1 border border-slate-200 rounded bg-white outline-none focus:ring-1 focus:ring-indigo-500"
-              />
-              <span>to</span>
-              <input
-                type="date"
-                value={dateRange.to}
-                onChange={(e) => setDateRange(prev => ({ ...prev, to: e.target.value }))}
-                className="px-2 py-1 border border-slate-200 rounded bg-white outline-none focus:ring-1 focus:ring-indigo-500"
-              />
+              <span className="hidden text-xs text-slate-400 tabular-nums sm:inline dark:text-slate-500">
+                Showing {filteredRecords.length} record{filteredRecords.length === 1 ? '' : 's'}
+              </span>
             </div>
           </div>
         </div>
 
-        {/* Main Records Incident Feed */}
-        <div className="bg-white border border-slate-200 shadow-sm rounded-2xl p-6">
+        {/* High-Density Anecdotal Records Table */}
+        <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
           {loading ? (
-            <div className="py-24 text-center text-slate-500 font-bold tracking-widest uppercase flex flex-col items-center justify-center animate-pulse">
-              <MessageSquare size={36} className="text-slate-300 mb-4 animate-bounce" />
-              Loading anecdotal logs...
+            <div className="flex flex-col items-center justify-center py-20 text-center">
+              <Loader2 size={24} className="mb-3 animate-spin text-indigo-600 dark:text-indigo-400" />
+              <p className="text-sm font-medium text-slate-600 dark:text-slate-300">Loading anecdotal records…</p>
             </div>
           ) : filteredRecords.length === 0 ? (
-            <div className="py-24 text-center text-slate-550 font-medium flex flex-col items-center justify-center">
-              <AlertCircle size={42} className="text-indigo-200 mb-4" />
-              <p className="font-extrabold text-slate-600 uppercase tracking-wider text-sm">No Observation Records Found</p>
-              <p className="text-xs text-slate-400 mt-1 max-w-sm">
-                No observations match the current filter selection, or no behaviors have been logged yet for students in this class.
+            <div className="flex flex-col items-center justify-center px-6 py-20 text-center">
+              <div className="mb-3.5 flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100 text-slate-400 dark:bg-slate-800 dark:text-slate-500">
+                <MessageSquare size={20} />
+              </div>
+              <h2 className="text-base font-semibold text-slate-900 dark:text-white">No observation records found</h2>
+              <p className="mt-1 max-w-sm text-sm text-slate-500 dark:text-slate-400">
+                No observations match the current filters, or no records have been logged yet.
               </p>
               <button
+                type="button"
                 onClick={openNewRecordForm}
-                className="mt-6 px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all shadow-md active:scale-95"
+                className="mt-5 inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-medium text-white transition-colors hover:bg-indigo-700"
               >
-                Log First Anecdotal Observation
+                <Plus size={14} /> Log First Observation
               </button>
             </div>
           ) : (
-            <div className="relative border-l border-slate-100 pl-6 ml-4 space-y-6">
-              {filteredRecords.map((r, index) => {
-                const catInfo = getCategoryDetails(r.category);
-                const isCreator = r.createdBy === currentUser?.uid;
-                const isSystemAdmin = activeRole === 'system_admin' || activeRole === 'admin';
-                const matchingSection = sections.find(s => s.id === r.sectionId);
-                const isAdviserOfThisSection = (matchingSection?.adviserEmail || "").trim().toLowerCase() === (currentUser?.email || userProfile?.email || "").trim().toLowerCase();
-                const canEdit = isCreator;
-                const canDelete = isCreator || isSystemAdmin || isAdviserOfThisSection;
-                
-                let offenseCount = 0;
-                if (r.category === 'behavioral') {
-                  const sbr = allSchoolRecords.filter(sr => sr.studentId === r.studentId && sr.category === 'behavioral');
-                  sbr.sort((a,b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
-                  offenseCount = sbr.findIndex(sr => sr.id === r.id) + 1;
-                }
+            <div className="overflow-x-auto">
+              <table className="w-full min-w-[920px] border-collapse text-left text-xs">
+                <thead>
+                  <tr className="border-b border-slate-200/80 bg-slate-50/70 text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400">
+                    <th className="px-5 py-3 font-medium whitespace-nowrap sm:px-6">Date &amp; Time</th>
+                    <th className="px-4 py-3 font-medium">Learner &amp; Class</th>
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">Category</th>
+                    <th className="px-4 py-3 font-medium">Observation &amp; Resolution</th>
+                    <th className="px-4 py-3 font-medium whitespace-nowrap">Recorded By</th>
+                    <th className="px-5 py-3 text-right font-medium whitespace-nowrap sm:px-6">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-100 bg-white dark:divide-slate-800/70 dark:bg-slate-900">
+                  {filteredRecords.map((r, index) => {
+                    const catInfo = getCategoryDetails(r.category);
+                    const isCreator = r.createdBy === currentUser?.uid;
+                    const isSystemAdmin = activeRole === 'system_admin' || activeRole === 'admin';
+                    const matchingSection = sections.find(s => s.id === r.sectionId);
+                    const isAdviserOfThisSection = (matchingSection?.adviserEmail || "").trim().toLowerCase() === (currentUser?.email || userProfile?.email || "").trim().toLowerCase();
+                    const isAuthorizedRole = activeRole === 'school_head' || activeRole === 'guidance_designate' || isAdviserOfThisSection;
+                    const canEdit = isCreator;
+                    const canDelete = isCreator || isSystemAdmin || isAdviserOfThisSection;
 
-                return (
-                  <div key={`${r.id}-${index}`} className="relative group/timeline-card">
-                    {/* Circle dot Indicator */}
-                    <span className={`absolute -left-[31px] top-4 w-2.5 h-2.5 rounded-full ${catInfo.dot} border-[3px] border-white shadow ring-2 ring-slate-100 transition-transform group-hover/timeline-card:scale-125 z-10`} />
+                    let offenseCount = 0;
+                    if (r.category === 'behavioral') {
+                      const sbr = allSchoolRecords.filter(sr => sr.studentId === r.studentId && sr.category === 'behavioral');
+                      sbr.sort((a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
+                      offenseCount = sbr.findIndex(sr => sr.id === r.id) + 1;
+                    }
 
-                    {/* Incident Card */}
-                    <div className="p-5 bg-[#fafafa]/80 hover:bg-white border border-slate-100/60 hover:border-slate-200/80 rounded-2xl shadow-sm hover:shadow-md transition-all duration-200 flex flex-col md:flex-row md:items-start justify-between gap-4">
-                      
-                      {/* Left Column Content */}
-                      <div className="space-y-3 flex-1">
-                        <div className="flex flex-wrap items-center gap-2">
-                          <h4 className="text-sm font-black text-slate-800 tracking-tight uppercase">
-                            {r.studentName}
-                          </h4>
-                          <span className="text-[9px] font-mono text-slate-400 bg-slate-100 px-2 py-0.5 rounded">
-                            ID: {r.id.substring(0, 5).toUpperCase()}
-                          </span>
-                          {offenseCount > 0 && (
-                            <span className="text-[10px] font-black uppercase text-white bg-rose-600 px-2.5 py-0.5 rounded shadow-sm">
-                               {offenseCount === 1 ? '1st' : offenseCount === 2 ? '2nd' : offenseCount === 3 ? '3rd' : `${offenseCount}th`} Offense
-                            </span>
-                          )}
-                          <span className={`text-[9px] font-black uppercase tracking-widest px-2.5 py-0.5 rounded border ${catInfo.bg}`}>
-                            {catInfo.title}
-                          </span>
-                          {r.subjectName && (
-                            <span className="inline-flex items-center gap-1.5 text-[9px] font-bold text-indigo-600 bg-indigo-50 border border-indigo-100 px-2.5 py-0.5 rounded">
-                              <BookOpen size={10} />
-                              Subject: {r.subjectName}
-                            </span>
-                          )}
-                        </div>
+                    const offenseOrdinal = offenseCount === 1 ? '1st' : offenseCount === 2 ? '2nd' : offenseCount === 3 ? '3rd' : `${offenseCount}th`;
 
-                        {/* Metadata Line */}
-                        <div className="flex flex-wrap items-center gap-3 text-[10px] font-bold text-slate-400 uppercase tracking-wider">
-                          <span className="flex items-center gap-1">
-                            <Calendar size={12} className="text-slate-300" />
-                            {r.date}
-                          </span>
+                    return (
+                      <tr key={`${r.id}-${index}`} className="transition-colors hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                        <td className="whitespace-nowrap px-5 py-3.5 align-top tabular-nums sm:px-6">
+                          <p className="font-medium text-slate-900 dark:text-slate-100">{r.date}</p>
                           {r.time && (
-                            <span className="flex items-center gap-1 border-l border-slate-200 pl-3">
-                              <Clock size={12} className="text-slate-300" />
-                              {r.time}
-                            </span>
+                            <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">{r.time}</p>
                           )}
-                          <span className="border-l border-slate-200 pl-3">
-                            Class: <strong className="text-slate-500">{r.sectionName}</strong>
-                          </span>
-                        </div>
+                        </td>
 
-                        {/* Note Paragraph Content */}
-                        <div className="space-y-2 bg-white/70 p-3 rounded-xl border border-slate-100/50">
-                          <div>
-                            <span className="text-[9px] font-bold text-slate-400 block uppercase tracking-wider">Observation Notes:</span>
-                            <p className="text-xs text-slate-700 leading-relaxed font-medium whitespace-pre-wrap mt-1">
-                              {r.observation}
+                        <td className="max-w-[220px] px-4 py-3.5 align-top">
+                          <p className="font-medium text-slate-900 dark:text-slate-100">{r.studentName}</p>
+                          <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">
+                            {r.sectionName}
+                            <span aria-hidden="true" className="mx-1 text-slate-300 dark:text-slate-600">·</span>
+                            <span className="font-mono">{r.id.substring(0, 5).toUpperCase()}</span>
+                          </p>
+                          {r.subjectName && (
+                            <p className="mt-0.5 truncate text-[11px] text-indigo-600 dark:text-indigo-400" title={r.subjectName}>
+                              {r.subjectName}
                             </p>
-                          </div>
-                          
+                          )}
+                        </td>
+
+                        <td className="whitespace-nowrap px-4 py-3.5 align-top">
+                          <p className={`font-medium ${catInfo.textClass}`}>
+                            {catInfo.title}
+                          </p>
+                          {offenseCount > 0 && (
+                            <p className="mt-0.5 text-[11px] font-medium text-rose-600 dark:text-rose-400">
+                              {offenseOrdinal} Offense
+                            </p>
+                          )}
                           {r.category === 'behavioral' && (
-                            <div className="border-t border-rose-100 pt-2.5 mt-2 bg-rose-50/20 px-2 py-1.5 rounded-lg border border-rose-100/50">
-                              <span className="text-[9px] font-black text-rose-600 block uppercase tracking-wider">DepEd Prescribed Action / Penalty:</span>
-                              <p className="text-xs text-rose-950 font-extrabold mt-1">
-                                {getOffensePenalty(r.behaviorLevel || 'level1', offenseCount)}
-                              </p>
-                              <span className="text-[9px] text-slate-500 font-bold block mt-1 uppercase tracking-wide">
-                                Classification: {r.behaviorLevel === 'level3' ? 'Third Level - Extreme' : r.behaviorLevel === 'level2' ? 'Second Level - Serious' : 'First Level - Minor Bullying'}
-                              </span>
-                            </div>
+                            <p className="mt-0.5 text-[11px] text-slate-400 dark:text-slate-500">
+                              {r.behaviorLevel === 'level3' ? 'Level 3' : r.behaviorLevel === 'level2' ? 'Level 2' : 'Level 1'}
+                            </p>
                           )}
+                        </td>
 
-                          {r.actionTaken && (
-                            <div className="border-t border-slate-100 pt-2.5 mt-2">
-                              <span className="text-[9px] font-bold text-emerald-500 block uppercase tracking-wider">Action Taken / Resolution:</span>
-                              <p className="text-xs text-slate-600 leading-relaxed font-semibold italic mt-1">
-                                {r.actionTaken}
-                              </p>
-                            </div>
+                        <td className="max-w-[460px] px-4 py-3.5 align-top">
+                          <p className="whitespace-pre-wrap leading-relaxed text-slate-700 dark:text-slate-200">
+                            {r.observation}
+                          </p>
+                          {r.category === 'behavioral' && (
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-rose-700 dark:text-rose-400">
+                              <span className="font-medium">Prescribed penalty:</span>{' '}
+                              {getOffensePenalty(r.behaviorLevel || 'level1', offenseCount)}
+                            </p>
                           )}
-                        </div>
+                          {r.actionTaken ? (
+                            <p className="mt-1.5 text-[11px] leading-relaxed text-emerald-700 dark:text-emerald-400">
+                              <span className="font-medium">Action taken:</span>{' '}
+                              {r.actionTaken}
+                            </p>
+                          ) : (
+                            <p className="mt-1.5 text-[11px] text-amber-700 dark:text-amber-400">
+                              Pending intervention
+                            </p>
+                          )}
+                        </td>
 
-                        {/* Informational Author Indicator */}
-                        <div className="flex items-center gap-1 px-1.5 text-[9px] text-slate-400 font-bold uppercase tracking-widest">
-                          <span className="inline-block w-4 h-4 bg-slate-100 text-slate-500 rounded-full text-center text-[8px] leading-4 mr-1">
-                            {r.createdByName?.charAt(0).toUpperCase() || 'T'}
-                          </span>
-                          Recorded by {r.createdByName}
-                        </div>
-                      </div>
+                        <td className="whitespace-nowrap px-4 py-3.5 align-top text-slate-600 dark:text-slate-400">
+                          {r.createdByName || 'Staff'}
+                        </td>
 
-                      {/* Right Column Context Controls */}
-                      <div className="flex flex-col sm:flex-row md:flex-col items-stretch md:items-end gap-2 self-end md:self-start md:border-l md:border-slate-100 md:pl-4">
-                        {(() => {
-                          const matchingSection = sections.find(s => s.id === r.sectionId);
-                          const userRole = activeRole;
-                          const isAdviserOfThisSection = (matchingSection?.adviserEmail || "").trim().toLowerCase() === (currentUser?.email || userProfile?.email || "").trim().toLowerCase();
-                          const isAuthorizedRole = userRole === 'school_head' || userRole === 'guidance_designate' || isAdviserOfThisSection;
-                          
-                          if (isAuthorizedRole) {
-                            return (
+                        <td className="whitespace-nowrap px-5 py-3.5 text-right align-top sm:px-6">
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {isAuthorizedRole && (
                               <button
+                                type="button"
                                 onClick={() => {
                                   setReadRecord(r);
                                   setReadActionTaken(r.actionTaken || '');
                                 }}
-                                className="px-3 py-1.5 flex items-center justify-center gap-1.5 text-xs font-bold text-rose-700 bg-rose-50 hover:bg-rose-100/80 border border-rose-200 hover:border-rose-300 rounded-xl transition-all shadow-xs cursor-pointer active:scale-95"
+                                className="inline-flex cursor-pointer items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-indigo-700 transition-colors hover:border-indigo-300 hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-300 dark:hover:bg-indigo-950/50"
                               >
-                                <FileText size={13} />
-                                <span>Read & Open</span>
+                                <FileText size={12} />
+                                <span>Open</span>
                               </button>
-                            );
-                          }
-                          return null;
-                        })()}
-                        
-                        <div className="flex items-center gap-1.5 justify-end">
+                            )}
                             {canEdit && (
                               <button
+                                type="button"
                                 onClick={() => initiateEdit(r)}
-                                className="p-2 text-slate-500 hover:text-indigo-600 bg-white hover:bg-indigo-50 border border-slate-200 hover:border-indigo-100 rounded-xl transition-all shadow-sm active:scale-95"
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-indigo-300 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-400"
                                 title="Edit Record"
+                                aria-label="Edit Record"
                               >
                                 <Edit2 size={13} />
                               </button>
                             )}
                             {canDelete && (
                               <button
+                                type="button"
                                 onClick={() => setDeleteConfirmId(r.id)}
-                                className="p-2 text-slate-500 hover:text-rose-600 bg-white hover:bg-rose-50 border border-slate-200 hover:border-rose-100 rounded-xl transition-all shadow-sm active:scale-95"
+                                className="inline-flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
                                 title="Delete Record"
+                                aria-label="Delete Record"
                               >
                                 <Trash2 size={13} />
                               </button>
                             )}
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                );
-
-              })}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
             </div>
           )}
-        </div>
+        </section>
       </div>
 
       {/* Slide-over Right Overlay Form */}
       <AnimatePresence>
         {showForm && (
           <>
-            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.5 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={closeForm}
-              className="fixed inset-0 bg-black z-[110]"
+              className="fixed inset-0 z-[110] bg-slate-950/60 backdrop-blur-[2px]"
             />
 
-            {/* Panel */}
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl z-[120] flex flex-col outline-none overflow-hidden border-l border-slate-200"
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              className="fixed bottom-0 right-0 top-0 z-[120] flex w-full max-w-md flex-col overflow-hidden border-l border-slate-200 bg-white shadow-xl outline-none dark:border-slate-800 dark:bg-slate-900"
             >
-              {/* Slideover Header */}
-              <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="p-1.5 bg-indigo-50 border border-indigo-100 rounded-lg text-indigo-600">
-                    <Sparkles size={16} />
-                  </span>
+              <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
+                    <MessageSquare size={16} />
+                  </div>
                   <div>
-                    <h3 className="font-extrabold text-slate-900 tracking-tight text-sm uppercase">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                       {editingRecord ? "Edit Observation Record" : "Log Anecdotal Observation"}
                     </h3>
-                    <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-                      {editingRecord ? `Updating Record ID: ${editingRecord.id.substring(0, 5).toUpperCase()}` : "Log behavioral and educational developments"}
+                    <p className="text-xs text-slate-500 dark:text-slate-400">
+                      {editingRecord ? `Record ID ${editingRecord.id.substring(0, 5).toUpperCase()}` : "Record behavioral and academic developments"}
                     </p>
                   </div>
                 </div>
                 <button
+                  type="button"
                   onClick={closeForm}
-                  className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 text-slate-400 hover:text-slate-900 bg-white transition-all shadow-sm"
+                  aria-label="Close panel"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              {/* Form Content Scroll Section */}
-              <form onSubmit={handleSaveRecord} className="flex-1 overflow-y-auto p-5 space-y-4 custom-scrollbar">
-                
-                {/* Select Section context (For cross-selection) */}
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Class Section</label>
+              <form onSubmit={handleSaveRecord} className="custom-scrollbar flex-1 space-y-4 overflow-y-auto p-5">
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Class Section</label>
                   <select
                     disabled={!!editingRecord}
                     value={formSectionId}
                     onChange={(e) => {
                       setFormSectionId(e.target.value);
-                      setFormStudentId(''); // reset selection
+                      setFormStudentId('');
                     }}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-semibold focus:ring-2 focus:ring-indigo-500 bg-slate-50 disabled:opacity-50"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/50"
                   >
-                    <option value="">-- Select Section Class --</option>
+                    <option value="">Select section class</option>
                     {sections.map((s, i) => (
                       <option key={`form-sec-${s.id}-${i}`} value={s.id}>{s.name} ({s.schoolYear})</option>
                     ))}
                   </select>
                 </div>
 
-                {/* Select Student / Learner */}
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Learner Name</label>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Learner Name</label>
                   <select
                     required
                     disabled={!!editingRecord || !!preselectedStudent}
                     value={formStudentId}
                     onChange={(e) => setFormStudentId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-semibold focus:ring-2 focus:ring-indigo-500 bg-slate-50 disabled:opacity-50"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:disabled:bg-slate-800/50"
                   >
-                    <option value="">-- Choose Student --</option>
+                    <option value="">Choose learner</option>
                     {(() => {
                       const sorted = [...formStudents].sort((a, b) => formatStudentName(a).localeCompare(formatStudentName(b)));
                       const maleStudents = sorted.filter(s => s.sex?.toLowerCase() === 'male');
                       const femaleStudents = sorted.filter(s => s.sex?.toLowerCase() === 'female');
                       const otherStudents = sorted.filter(s => s.sex?.toLowerCase() !== 'male' && s.sex?.toLowerCase() !== 'female');
-                      
+
                       return (
                         <>
                           {maleStudents.length > 0 && (
@@ -1281,51 +1295,43 @@ export function AnecdotalRecordsView({
                     })()}
                   </select>
                   {preselectedStudent && (
-                    <span className="text-[9px] font-black text-indigo-500 uppercase mt-1 block">
-                      Target Learner Locked: {formatStudentName(preselectedStudent)}
+                    <span className="mt-1 block text-xs text-indigo-600 dark:text-indigo-400">
+                      Locked to {formatStudentName(preselectedStudent)}
                     </span>
                   )}
                 </div>
 
-                {/* Submitting Date & Time Fields */}
                 <div className="grid grid-cols-2 gap-3">
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Date of incident</label>
-                    <div className="relative">
-                      <Calendar className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
-                      <input
-                        required
-                        type="date"
-                        value={formDate}
-                        onChange={(e) => setFormDate(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-semibold focus:ring-2 focus:ring-indigo-500 bg-slate-50"
-                      />
-                    </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Date</label>
+                    <input
+                      required
+                      type="date"
+                      value={formDate}
+                      onChange={(e) => setFormDate(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    />
                   </div>
-                  <div className="space-y-1">
-                    <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Time (Optional)</label>
-                    <div className="relative">
-                      <Clock className="absolute left-2.5 top-1/2 -translate-y-1/2 text-slate-400" size={12} />
-                      <input
-                        type="time"
-                        value={formTime}
-                        onChange={(e) => setFormTime(e.target.value)}
-                        className="w-full pl-8 pr-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-semibold focus:ring-2 focus:ring-indigo-500 bg-slate-50"
-                      />
-                    </div>
+                  <div className="space-y-1.5">
+                    <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Time (Optional)</label>
+                    <input
+                      type="time"
+                      value={formTime}
+                      onChange={(e) => setFormTime(e.target.value)}
+                      className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                    />
                   </div>
                 </div>
 
-                {/* Category Picker */}
-                <div className="space-y-1.5">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Incident Category</label>
+                <div className="space-y-2">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Category</label>
                   <div className="grid grid-cols-2 gap-2">
                     {[
-                      { value: 'behavioral', label: 'Behavioral Issues', border: 'border-rose-200', text: 'text-rose-700', activeBg: 'bg-rose-50' },
-                      { value: 'academic', label: 'Academic Curve', border: 'border-violet-200', text: 'text-violet-700', activeBg: 'bg-violet-50' },
-                      { value: 'social', label: 'Social-Emotional', border: 'border-blue-200', text: 'text-blue-700', activeBg: 'bg-blue-50' },
-                      { value: 'attendance', label: 'Attendance', border: 'border-amber-200', text: 'text-amber-700', activeBg: 'bg-amber-50' },
-                      { value: 'other', label: 'Other Traits', border: 'border-slate-200', text: 'text-slate-700', activeBg: 'bg-slate-50' }
+                      { value: 'behavioral', label: 'Behavioral', activeClass: 'border-rose-300 bg-rose-50 text-rose-700 dark:border-rose-800 dark:bg-rose-950/40 dark:text-rose-300' },
+                      { value: 'academic', label: 'Academic', activeClass: 'border-violet-300 bg-violet-50 text-violet-700 dark:border-violet-800 dark:bg-violet-950/40 dark:text-violet-300' },
+                      { value: 'social', label: 'Social-Emotional', activeClass: 'border-blue-300 bg-blue-50 text-blue-700 dark:border-blue-800 dark:bg-blue-950/40 dark:text-blue-300' },
+                      { value: 'attendance', label: 'Attendance', activeClass: 'border-amber-300 bg-amber-50 text-amber-700 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-300' },
+                      { value: 'other', label: 'Other', activeClass: 'border-slate-400 bg-slate-100 text-slate-800 dark:border-slate-600 dark:bg-slate-800 dark:text-slate-100' }
                     ].map(item => (
                       <button
                         type="button"
@@ -1341,104 +1347,96 @@ export function AnecdotalRecordsView({
                             }
                           }
                         }}
-                        className={`px-3 py-2.5 rounded-xl border-2 text-[11px] font-bold text-left transition-all relative ${
-                          formCategory === item.value 
-                            ? `${item.activeBg} ${item.border} ${item.text} scale-102 ring-2 ring-indigo-50/50` 
-                            : 'bg-white border-slate-100/80 text-slate-500 hover:bg-slate-50/50'
+                        className={`cursor-pointer rounded-lg border px-3 py-2 text-left text-xs font-medium transition-colors ${
+                          formCategory === item.value
+                            ? item.activeClass
+                            : 'border-slate-200 bg-white text-slate-600 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-400 dark:hover:bg-slate-800'
                         }`}
                       >
-                        <span className="block">{item.label}</span>
+                        {item.label}
                       </button>
                     ))}
                   </div>
+
                   {formCategory === 'behavioral' && (
-                    <div className="pt-2 space-y-3">
-                        <div className="space-y-1">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Disciplinary Level (Category of Offense)</label>
-                          <select
-                            value={formBehaviorLevel}
-                            onChange={(e) => {
-                              const newLevel = e.target.value as 'level1' | 'level2' | 'level3';
-                              setFormBehaviorLevel(newLevel);
-                              setFormObservation(LEVEL_OFFENSES[newLevel][0]);
-                            }}
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-black focus:ring-2 focus:ring-rose-500 bg-slate-50 text-slate-800"
-                          >
-                            <option value="level1">First Level - Minor Bullying Acts & Precursors</option>
-                            <option value="level2">Second Level - Serious Bullying Acts</option>
-                            <option value="level3">Third Level - Extreme / Unresolvable Acts</option>
-                          </select>
-                        </div>
-
-                        {/* Dropdown for specific predefined incident under behavioral level */}
-                        <div className="space-y-1">
-                          <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Predefined Incident / Offense Type</label>
-                          <select
-                            value={LEVEL_OFFENSES[formBehaviorLevel].includes(formObservation) ? formObservation : ""}
-                            onChange={(e) => {
-                              if (e.target.value) {
-                                setFormObservation(e.target.value);
-                              }
-                            }}
-                            className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-bold focus:ring-2 focus:ring-rose-500 bg-rose-50/60 text-rose-950"
-                          >
-                            {LEVEL_OFFENSES[formBehaviorLevel].map((item, idx) => (
-                              <option key={`offense-option-${idx}`} value={item}>
-                                {item.length > 55 ? `${item.substring(0, 55)}...` : item}
-                              </option>
-                            ))}
-                            {!LEVEL_OFFENSES[formBehaviorLevel].includes(formObservation) && (
-                              <option value="">-- Custom description typed below --</option>
-                            )}
-                          </select>
-                        </div>
-
-                        {formStudentId && (() => {
-                           const prevCount = allSchoolRecords.filter(r => r.studentId === formStudentId && r.category === 'behavioral' && (!editingRecord || r.id !== editingRecord.id)).length;
-                           const nextOffense = prevCount + 1;
-                           return (
-                             <div className="bg-rose-50 border border-rose-100 p-3.5 rounded-xl flex items-start gap-3 shadow-inner">
-                               <AlertTriangle className="text-rose-500 shrink-0 mt-0.5" size={16} />
-                               <div className="space-y-1">
-                                 <p className="text-xs font-black text-rose-800 uppercase tracking-tight">
-                                   {nextOffense === 1 ? "1st Offense" : `${nextOffense}${nextOffense === 2 ? 'nd' : nextOffense === 3 ? 'rd' : 'th'} Offense`}
-                                 </p>
-                                 <p className="text-[10px] font-bold text-slate-500 uppercase tracking-wide">
-                                   Prescribed Disciplinary Intervention / Penalty:
-                                 </p>
-                                 <p className="text-[11.5px] font-black text-rose-950 bg-white/80 p-2.5 rounded-lg border border-rose-150 leading-relaxed shadow-sm">
-                                   {getOffensePenalty(formBehaviorLevel, nextOffense)}
-                                 </p>
-                                 <p className="text-[10px] font-semibold text-rose-600/90 mt-1 leading-relaxed">
-                                   Learner current total prior records: {prevCount}. Please document any corresponding parental notification or actions.
-                                 </p>
-                               </div>
-                             </div>
-                           );
-                        })()}
-                        <button
-                          type="button"
-                          onClick={() => setShowGuide(true)}
-                          className="flex items-center justify-center gap-1.5 w-full px-4 py-2 bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 text-xs font-semibold rounded-xl transition-all shadow-sm active:scale-95"
+                    <div className="space-y-3 pt-2">
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Disciplinary Level</label>
+                        <select
+                          value={formBehaviorLevel}
+                          onChange={(e) => {
+                            const newLevel = e.target.value as 'level1' | 'level2' | 'level3';
+                            setFormBehaviorLevel(newLevel);
+                            setFormObservation(LEVEL_OFFENSES[newLevel][0]);
+                          }}
+                          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                         >
-                          <AlertTriangle size={16} />
-                          <span>View Disciplinary Interventions Guide</span>
-                        </button>
-                     </div>
+                          <option value="level1">First Level — Minor Bullying Acts &amp; Precursors</option>
+                          <option value="level2">Second Level — Serious Bullying Acts</option>
+                          <option value="level3">Third Level — Extreme / Unresolvable Acts</option>
+                        </select>
+                      </div>
+
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Predefined Offense Type</label>
+                        <select
+                          value={LEVEL_OFFENSES[formBehaviorLevel].includes(formObservation) ? formObservation : ""}
+                          onChange={(e) => {
+                            if (e.target.value) setFormObservation(e.target.value);
+                          }}
+                          className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-rose-500 focus:outline-none focus:ring-2 focus:ring-rose-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                        >
+                          {LEVEL_OFFENSES[formBehaviorLevel].map((item, idx) => (
+                            <option key={`offense-option-${idx}`} value={item}>
+                              {item.length > 55 ? `${item.substring(0, 55)}...` : item}
+                            </option>
+                          ))}
+                          {!LEVEL_OFFENSES[formBehaviorLevel].includes(formObservation) && (
+                            <option value="">Custom description typed below</option>
+                          )}
+                        </select>
+                      </div>
+
+                      {formStudentId && (() => {
+                        const prevCount = allSchoolRecords.filter(r => r.studentId === formStudentId && r.category === 'behavioral' && (!editingRecord || r.id !== editingRecord.id)).length;
+                        const nextOffense = prevCount + 1;
+                        return (
+                          <div className="rounded-lg border border-rose-200 bg-rose-50/70 p-3.5 dark:border-rose-900/70 dark:bg-rose-950/30">
+                            <p className="text-xs font-semibold text-rose-800 dark:text-rose-300">
+                              {nextOffense === 1 ? "1st Offense" : `${nextOffense}${nextOffense === 2 ? 'nd' : nextOffense === 3 ? 'rd' : 'th'} Offense`}
+                              <span aria-hidden="true" className="mx-1.5 text-rose-300 dark:text-rose-700">·</span>
+                              <span className="font-normal tabular-nums">{prevCount} prior record{prevCount === 1 ? '' : 's'}</span>
+                            </p>
+                            <p className="mt-1.5 text-xs leading-relaxed text-rose-950 dark:text-rose-200">
+                              {getOffensePenalty(formBehaviorLevel, nextOffense)}
+                            </p>
+                            <p className="mt-1 text-[11px] text-rose-700/90 dark:text-rose-400">
+                              Please document parental notification or corresponding actions.
+                            </p>
+                          </div>
+                        );
+                      })()}
+
+                      <button
+                        type="button"
+                        onClick={() => setShowGuide(true)}
+                        className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-amber-700 transition-colors hover:bg-amber-50 dark:border-slate-700 dark:bg-slate-800 dark:text-amber-400 dark:hover:bg-amber-950/40"
+                      >
+                        <AlertTriangle size={14} />
+                        <span>View Disciplinary Interventions Guide</span>
+                      </button>
+                    </div>
                   )}
 
-                  {/* Dropdown for other active categories */}
                   {formCategory !== 'behavioral' && CATEGORY_OFFENSES[formCategory] && (
-                    <div className="pt-2 space-y-1">
-                      <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Predefined Incident / Behavior Template</label>
+                    <div className="space-y-1.5 pt-2">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Observation Template</label>
                       <select
                         value={CATEGORY_OFFENSES[formCategory].includes(formObservation) ? formObservation : ""}
                         onChange={(e) => {
-                          if (e.target.value) {
-                            setFormObservation(e.target.value);
-                          }
+                          if (e.target.value) setFormObservation(e.target.value);
                         }}
-                        className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-bold focus:ring-2 focus:ring-indigo-500 bg-indigo-50/60 text-indigo-950"
+                        className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                       >
                         {CATEGORY_OFFENSES[formCategory].map((tmpl, idx) => (
                           <option key={`tmpl-option-${idx}`} value={tmpl}>
@@ -1446,98 +1444,89 @@ export function AnecdotalRecordsView({
                           </option>
                         ))}
                         {!CATEGORY_OFFENSES[formCategory].includes(formObservation) && (
-                          <option value="">-- Custom description typed below --</option>
+                          <option value="">Custom description typed below</option>
                         )}
                       </select>
                     </div>
                   )}
                 </div>
 
-                {/* Optional Subject Context */}
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Subject Context (Optional)</label>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Subject Context (Optional)</label>
                   <select
                     value={formSubjectId}
                     onChange={(e) => setFormSubjectId(e.target.value)}
-                    className="w-full px-3 py-2 border border-slate-200 rounded-xl outline-none text-xs font-semibold focus:ring-2 focus:ring-indigo-500 bg-slate-50"
+                    className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
                   >
-                    <option value="">-- No Subject Context --</option>
+                    <option value="">No subject context</option>
                     {formSubjects.map((sub, i) => (
                       <option key={`form-sub-${sub.id}-${i}`} value={sub.id}>{sub.name}</option>
                     ))}
                   </select>
                 </div>
 
-                {/* Observation Narrative Area */}
-                <div className="space-y-1">
-                  <label className="text-[10px] font-black text-slate-400 uppercase tracking-wider block">Observation Details / Narrative</label>
+                <div className="space-y-1.5">
+                  <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">Observation Details</label>
                   <textarea
                     required
                     rows={4}
                     value={formObservation}
                     onChange={(e) => setFormObservation(e.target.value)}
-                    placeholder="Provide a clear, unbiased depiction of the student's behavior, academic achievement, attendance issue, or general school progression..."
-                    className="w-full p-3 border border-slate-200 rounded-xl outline-none text-xs focus:ring-2 focus:ring-indigo-500 font-semibold bg-slate-50 text-slate-700"
+                    placeholder="Provide a clear, unbiased depiction of the learner's behavior, academic achievement, attendance issue, or general progress..."
+                    className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
                   />
                 </div>
 
-                {/* Submissions Action CTA Bar */}
-                <div className="pt-4 border-t border-slate-200 flex gap-2">
-                  <button
-                    type="submit"
-                    className="flex-1 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold rounded-xl transition-all shadow-md active:scale-95 text-center cursor-pointer"
-                  >
-                    {editingRecord ? "Save observation" : "Save Record entry"}
-                  </button>
+                <div className="flex gap-2.5 border-t border-slate-200/80 pt-4 dark:border-slate-800">
                   <button
                     type="button"
                     onClick={closeForm}
-                    className="px-4 py-2.5 border border-slate-200 hover:bg-slate-50 text-slate-600 text-xs font-semibold rounded-xl transition-all active:scale-95"
+                    className="flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
                     Cancel
                   </button>
+                  <button
+                    type="submit"
+                    className="flex-1 cursor-pointer rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700"
+                  >
+                    {editingRecord ? "Save Changes" : "Save Record"}
+                  </button>
                 </div>
-
               </form>
             </motion.div>
           </>
         )}
 
-        {/* Read & Open Modal */}
+        {/* Read & Open Slide-over */}
         {readRecord && (
           <>
-            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.5 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => {
                 setReadRecord(null);
                 setReadActionTaken('');
               }}
-              className="fixed inset-0 bg-black z-[110]"
+              className="fixed inset-0 z-[110] bg-slate-950/60 backdrop-blur-[2px]"
             />
 
-            {/* Panel */}
             <motion.div
               initial={{ x: '100%' }}
               animate={{ x: 0 }}
               exit={{ x: '100%' }}
-              transition={{ type: 'spring', damping: 25, stiffness: 200 }}
-              className="fixed right-0 top-0 bottom-0 w-full max-w-md bg-white shadow-2xl z-[120] flex flex-col outline-none overflow-hidden border-l border-slate-200"
+              transition={{ type: 'spring', damping: 28, stiffness: 260 }}
+              className="fixed bottom-0 right-0 top-0 z-[120] flex w-full max-w-md flex-col overflow-hidden border-l border-slate-200 bg-white shadow-xl outline-none dark:border-slate-800 dark:bg-slate-900"
             >
-              {/* Slideover Header */}
-              <div className="p-4 border-b border-slate-200 bg-slate-50 flex items-center justify-between bg-white">
-                <div className="flex items-center gap-2">
-                  <span className="p-1.5 bg-rose-50 border border-rose-100 rounded-lg text-rose-600">
+              <div className="flex items-center justify-between border-b border-slate-200/80 px-5 py-4 dark:border-slate-800">
+                <div className="flex items-center gap-3">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-400">
                     <FileText size={16} />
-                  </span>
+                  </div>
                   <div>
-                    <h3 className="font-extrabold text-slate-900 tracking-tight text-xs uppercase">
-                      Observation Detail
-                    </h3>
-                    <p className="text-[10px] font-bold text-slate-400 uppercase tracking-widest mt-0.5">
-                      Inc. ID: {readRecord.id.substring(0, 8).toUpperCase()}
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Observation Detail</h3>
+                    <p className="font-mono text-xs text-slate-500 dark:text-slate-400">
+                      ID {readRecord.id.substring(0, 8).toUpperCase()}
                     </p>
                   </div>
                 </div>
@@ -1547,44 +1536,45 @@ export function AnecdotalRecordsView({
                     setReadRecord(null);
                     setReadActionTaken('');
                   }}
-                  className="w-8 h-8 rounded-full flex items-center justify-center border border-slate-200 text-slate-400 hover:text-slate-900 bg-white transition-all shadow-sm cursor-pointer"
+                  aria-label="Close panel"
+                  className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                 >
                   <X size={16} />
                 </button>
               </div>
 
-              {/* Slideover Content */}
-              <div className="flex-1 overflow-y-auto p-5 space-y-5">
-                <div className="p-4 bg-slate-50 border border-slate-200 rounded-2xl space-y-3">
-                  <div className="flex justify-between items-start flex-wrap gap-2">
+              <div className="custom-scrollbar flex-1 space-y-5 overflow-y-auto p-5">
+                <div className="space-y-3 border-b border-slate-200/80 pb-5 dark:border-slate-800">
+                  <div className="flex items-start justify-between gap-2">
                     <div>
-                      <h4 className="text-xs font-black text-rose-900 uppercase">
-                        {readRecord.studentName}
-                      </h4>
-                      <p className="text-[9px] font-bold text-slate-400 mt-0.5 uppercase">
-                        Class: {readRecord.sectionName}
+                      <h4 className="text-base font-semibold text-slate-900 dark:text-white">{readRecord.studentName}</h4>
+                      <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                        {readRecord.sectionName}
+                        <span aria-hidden="true" className="mx-1.5 text-slate-300 dark:text-slate-600">·</span>
+                        <span className={`font-medium ${getCategoryDetails(readRecord.category).textClass}`}>
+                          {getCategoryDetails(readRecord.category).title}
+                        </span>
                       </p>
                     </div>
-                    <span className="text-[8px] font-black bg-rose-100 text-rose-700 px-2.5 py-0.5 rounded border border-rose-200 uppercase tracking-wider h-fit">
-                      {readRecord.category}
-                    </span>
                   </div>
 
-                  <div className="bg-white p-3 rounded-xl border border-slate-100 space-y-0.5">
-                    <span className="text-[9px] font-bold text-slate-400 block uppercase tracking-wider">Observation Notes:</span>
-                    <p className="text-xs text-slate-700 leading-relaxed font-semibold whitespace-pre-wrap">
-                      {readRecord.observation}
-                    </p>
-                  </div>
+                  <p className="whitespace-pre-wrap text-sm leading-relaxed text-slate-700 dark:text-slate-200">
+                    {readRecord.observation}
+                  </p>
 
-                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[9px] font-bold text-slate-400 uppercase tracking-wide border-t border-slate-100 pt-2">
-                    <span>Date: {readRecord.date}</span>
-                    {readRecord.time && <span>Time: {readRecord.time}</span>}
-                    <span>By: {readRecord.createdByName || 'Staff'}</span>
+                  <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-slate-500 tabular-nums dark:text-slate-400">
+                    <span>{readRecord.date}</span>
+                    {readRecord.time && (
+                      <>
+                        <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                        <span>{readRecord.time}</span>
+                      </>
+                    )}
+                    <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+                    <span>By {readRecord.createdByName || 'Staff'}</span>
                   </div>
                 </div>
 
-                {/* ACTION TAKEN / INTERVENTIONS CONDUCTED */}
                 {(() => {
                   const matchingSection = sections.find(s => s.id === readRecord.sectionId);
                   const userRole = activeRole;
@@ -1592,52 +1582,49 @@ export function AnecdotalRecordsView({
                   const canSaveAction = readRecord.createdBy === currentUser?.uid || isAdminOrSysAdmin || isAdviserOfThisSection || userRole === 'school_head' || userRole === 'guidance_designate';
 
                   return (
-                    <form onSubmit={handleSaveActionTakenInRead} className="space-y-4 border-t border-slate-150 pt-4">
-                      <div className="space-y-1">
-                        <label className="text-[10px] font-black text-slate-500 uppercase tracking-wider block">
-                          Action Taken / Interventions Conducted
-                        </label>
-                        {!canSaveAction ? (
-                          <div className="bg-slate-50 p-3 rounded-xl border border-slate-200 text-xs text-slate-600 font-semibold italic">
-                            {readRecord.actionTaken ? readRecord.actionTaken : "No action taken has been documented yet."}
-                            <p className="text-[9px] font-bold text-slate-400 uppercase tracking-widest mt-2 not-italic select-none">
-                              * Only Class Advisers, creators, or administrators can document interventions.
-                            </p>
-                          </div>
-                        ) : (
-                          <>
-                            <span className="text-[9px] text-slate-400 block mb-2 leading-tight">
-                              Document what steps, parental consultations, counseling sessions, or guidance procedures were took.
-                            </span>
-                            <textarea
-                              required
-                              rows={4}
-                              value={readActionTaken}
-                              onChange={(e) => setReadActionTaken(e.target.value)}
-                              placeholder="Describe counseling, family conferences, disciplinary referrals, or follow-up actions..."
-                              className="w-full p-3 border border-slate-200 rounded-xl outline-none text-xs font-semibold bg-slate-50 text-slate-700 focus:bg-white focus:ring-2 focus:ring-rose-500/10 focus:border-rose-300 transition-all font-mono"
-                            />
-                            
-                            <button
-                              type="submit"
-                              disabled={isSavingIntervention}
-                              className="w-full py-2.5 mt-2 bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-extrabold rounded-xl transition-all shadow-md active:scale-95 text-center cursor-pointer flex items-center justify-center gap-1.5"
-                            >
-                              {isSavingIntervention ? (
-                                <>
-                                  <Loader2 size={14} className="animate-spin" />
-                                  <span>Saving...</span>
-                                </>
-                              ) : (
-                                <>
-                                  <CheckCircle size={14} />
-                                  <span>Save Action Taken</span>
-                                </>
-                              )}
-                            </button>
-                          </>
-                        )}
-                      </div>
+                    <form onSubmit={handleSaveActionTakenInRead} className="space-y-3">
+                      <label className="block text-xs font-medium text-slate-700 dark:text-slate-300">
+                        Action Taken / Interventions Conducted
+                      </label>
+                      {!canSaveAction ? (
+                        <div className="rounded-lg border border-slate-200 bg-slate-50 p-3.5 text-sm text-slate-600 dark:border-slate-700 dark:bg-slate-800/50 dark:text-slate-300">
+                          <p>{readRecord.actionTaken ? readRecord.actionTaken : "No action taken has been documented yet."}</p>
+                          <p className="mt-2 text-xs text-slate-400 dark:text-slate-500">
+                            Only class advisers, record creators, or administrators can document interventions.
+                          </p>
+                        </div>
+                      ) : (
+                        <>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">
+                            Document counseling sessions, parental consultations, or guidance follow-ups taken for this case.
+                          </p>
+                          <textarea
+                            required
+                            rows={4}
+                            value={readActionTaken}
+                            onChange={(e) => setReadActionTaken(e.target.value)}
+                            placeholder="Describe counseling, family conferences, referrals, or follow-up actions..."
+                            className="w-full rounded-lg border border-slate-200 bg-white p-3 text-sm text-slate-800 placeholder:text-slate-400 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-500"
+                          />
+                          <button
+                            type="submit"
+                            disabled={isSavingIntervention}
+                            className="flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-lg bg-indigo-600 py-2.5 text-sm font-medium text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                          >
+                            {isSavingIntervention ? (
+                              <>
+                                <Loader2 size={15} className="animate-spin" />
+                                <span>Saving...</span>
+                              </>
+                            ) : (
+                              <>
+                                <CheckCircle size={15} />
+                                <span>Save Action Taken</span>
+                              </>
+                            )}
+                          </button>
+                        </>
+                      )}
                     </form>
                   );
                 })()}
@@ -1650,76 +1637,74 @@ export function AnecdotalRecordsView({
         <AnimatePresence>
           {showGuide && (
             <>
-              {/* Backdrop */}
               <motion.div
                 initial={{ opacity: 0 }}
-                animate={{ opacity: 0.5 }}
+                animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 onClick={() => setShowGuide(false)}
-                className="fixed inset-0 bg-slate-900 backdrop-blur-sm z-[150]"
+                className="fixed inset-0 z-[150] bg-slate-950/60 backdrop-blur-[2px]"
               />
 
-              {/* Modal window */}
-              <div className="fixed inset-0 overflow-y-auto z-[160] flex items-center justify-center p-4">
+              <div className="fixed inset-0 z-[160] flex items-center justify-center overflow-y-auto p-4">
                 <motion.div
-                  initial={{ scale: 0.95, opacity: 0, y: 15 }}
+                  initial={{ scale: 0.96, opacity: 0, y: 10 }}
                   animate={{ scale: 1, opacity: 1, y: 0 }}
-                  exit={{ scale: 0.95, opacity: 0, y: 15 }}
-                  transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-                  className="w-full max-w-4xl bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden flex flex-col max-h-[90vh]"
+                  exit={{ scale: 0.96, opacity: 0, y: 10 }}
+                  className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200/90 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900"
                 >
-                  <div className="px-6 py-4 border-b border-slate-100 bg-slate-50 flex items-center justify-between sticky top-0 shrink-0">
+                  <div className="flex shrink-0 items-center justify-between border-b border-slate-200/80 px-6 py-4 dark:border-slate-800">
                     <div className="flex items-center gap-3">
-                      <div className="h-10 w-10 bg-indigo-100 text-indigo-700 rounded-xl flex items-center justify-center shadow-inner">
-                        <AlertTriangle size={20} />
+                      <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-amber-50 text-amber-600 dark:bg-amber-950/50 dark:text-amber-400">
+                        <AlertTriangle size={18} />
                       </div>
                       <div>
-                        <h2 className="text-sm font-black text-slate-900 uppercase tracking-tight">Levels of Disciplinary Intervention & Penalties</h2>
-                        <span className="text-[10px] font-bold text-slate-500 uppercase tracking-widest block">Reference Guide for Teachers & Advisers</span>
+                        <h2 className="text-base font-semibold text-slate-900 dark:text-white">Levels of Disciplinary Intervention &amp; Penalties</h2>
+                        <p className="text-xs text-slate-500 dark:text-slate-400">Reference guide for teachers, advisers, and school heads</p>
                       </div>
                     </div>
                     <button
+                      type="button"
                       onClick={() => setShowGuide(false)}
-                      className="p-2 hover:bg-slate-200 text-slate-500 hover:text-slate-800 rounded-full transition-colors bg-white shadow-sm border border-slate-200"
+                      aria-label="Close guide"
+                      className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
                     >
-                      <X size={18} />
+                      <X size={16} />
                     </button>
                   </div>
 
-                  <div className="p-6 overflow-y-auto bg-slate-50/50 space-y-6">
+                  <div className="custom-scrollbar divide-y divide-slate-200/80 overflow-y-auto dark:divide-slate-800">
                     {/* First Level */}
-                    <div className="bg-white border-l-4 border-rose-400 rounded-r-xl shadow-sm overflow-hidden">
-                      <div className="bg-rose-50 px-5 py-3 border-b border-rose-100">
-                        <h3 className="text-sm font-black text-rose-800 uppercase tracking-tight">First Level of Disciplinary Intervention</h3>
-                        <p className="text-[11px] font-bold text-rose-600/80 uppercase tracking-wider mt-0.5">including Precursors to Bullying</p>
+                    <div className="p-6">
+                      <div className="mb-3">
+                        <h3 className="text-sm font-semibold text-rose-700 dark:text-rose-400">First Level — Minor Bullying Acts &amp; Precursors</h3>
                       </div>
-                      <div className="p-5 flex flex-col md:flex-row gap-6">
-                        <div className="flex-1 space-y-2">
-                          <p className="text-xs text-slate-700 font-semibold leading-relaxed">
-                            This level of discipline applies to precursors to bullying or bullying behaviors that can be classified as <strong>"minor bullying acts"</strong> such as, but not limited to:
+                      <div className="grid gap-6 md:grid-cols-3">
+                        <div className="space-y-2 md:col-span-2">
+                          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            Applies to precursors to bullying or bullying behaviors classified as <strong>minor bullying acts</strong> such as, but not limited to:
                           </p>
-                          <ul className="text-[11px] text-slate-600 font-medium space-y-1.5 pl-4 list-decimal marker:font-black marker:text-rose-500">
+                          <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-slate-600 marker:font-semibold marker:text-rose-600 dark:text-slate-300 dark:marker:text-rose-400">
                             <li>Uttering profanities / swearwords against a learner;</li>
                             <li>Disruptive behavior and/or pranks against a learner;</li>
                             <li>Grabbing belongings of another learner without permission;</li>
                             <li>Punching, pinching another learner which does not result in physical injuries; and</li>
                             <li>Fighting a learner which does not result in physical injuries.</li>
-                          </ul>
+                          </ol>
                         </div>
-                        <div className="md:w-1/3 bg-slate-50 rounded-xl p-4 border border-slate-100 h-fit space-y-2.5 shrink-0">
-                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1.5">Penalties</h4>
-                          <div className="space-y-2">
+                        <div className="space-y-2.5 border-t border-slate-100 pt-3 md:border-l md:border-t-0 md:pl-5 md:pt-0 dark:border-slate-800">
+                          <h4 className="text-xs font-semibold text-slate-900 dark:text-white">Penalties</h4>
+                          <div className="space-y-2 text-xs">
                             <div>
-                              <span className="text-[9px] font-bold uppercase text-slate-500 block">First Offense:</span>
-                              <span className="text-[11px] font-semibold text-slate-800 block">Written reprimand and Summon of Parents</span>
+                              <span className="font-medium text-slate-500 dark:text-slate-400">First Offense: </span>
+                              <span className="text-slate-800 dark:text-slate-200">Written reprimand and Summon of Parents</span>
                             </div>
                             <div>
-                              <span className="text-[9px] font-bold uppercase text-slate-500 block">Second Offense:</span>
-                              <span className="text-[11px] font-semibold text-slate-800 block">Suspension from classes for three (3) days</span>
+                              <span className="font-medium text-slate-500 dark:text-slate-400">Second Offense: </span>
+                              <span className="text-slate-800 dark:text-slate-200">Suspension from classes for three (3) days</span>
                             </div>
                             <div>
-                              <span className="text-[9px] font-bold uppercase text-slate-500 block">Third/Subsequent:</span>
-                              <span className="text-[11px] font-semibold text-slate-800 block">Suspension from classes for five (5) days</span>
+                              <span className="font-medium text-slate-500 dark:text-slate-400">Third / Subsequent: </span>
+                              <span className="text-slate-800 dark:text-slate-200">Suspension from classes for five (5) days</span>
                             </div>
                           </div>
                         </div>
@@ -1727,37 +1712,37 @@ export function AnecdotalRecordsView({
                     </div>
 
                     {/* Second Level */}
-                    <div className="bg-white border-l-4 border-amber-500 rounded-r-xl shadow-sm overflow-hidden">
-                      <div className="bg-amber-50 px-5 py-3 border-b border-amber-100">
-                        <h3 className="text-sm font-black text-amber-800 uppercase tracking-tight">Second Level of Disciplinary Intervention</h3>
+                    <div className="p-6">
+                      <div className="mb-3">
+                        <h3 className="text-sm font-semibold text-amber-700 dark:text-amber-400">Second Level — Serious Bullying Acts</h3>
                       </div>
-                      <div className="p-5 flex flex-col md:flex-row gap-6">
-                        <div className="flex-1 space-y-2">
-                          <p className="text-xs text-slate-700 font-semibold leading-relaxed">
-                            This level of discipline applies to bullying behaviors that can be classified as <strong>"serious bullying acts"</strong> such as, but not limited to:
+                      <div className="grid gap-6 md:grid-cols-3">
+                        <div className="space-y-2 md:col-span-2">
+                          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            Applies to bullying behaviors classified as <strong>serious bullying acts</strong> such as, but not limited to:
                           </p>
-                          <ul className="text-[11px] text-slate-600 font-medium space-y-1.5 pl-4 list-decimal marker:font-black marker:text-amber-500">
+                          <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-slate-600 marker:font-semibold marker:text-amber-600 dark:text-slate-300 dark:marker:text-amber-400">
                             <li>Stalking;</li>
                             <li>Catcalling, wolf-whistling, unwanted invitations, misogynistic, transphobic, homophobic and sexist slurs, persistent uninvited comments or gestures on a person's appearance, relentless requests for personal details, statement of sexual comments and suggestions against a learner;</li>
                             <li>Assaulting or inflicting slight physical injuries to another learner;</li>
                             <li>Theft or stealing learner's belongings; and</li>
                             <li>Intimidating or threatening a learner.</li>
-                          </ul>
+                          </ol>
                         </div>
-                        <div className="md:w-1/3 bg-slate-50 rounded-xl p-4 border border-slate-100 h-fit space-y-2.5 shrink-0">
-                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1.5">Penalties</h4>
-                          <div className="space-y-2">
+                        <div className="space-y-2.5 border-t border-slate-100 pt-3 md:border-l md:border-t-0 md:pl-5 md:pt-0 dark:border-slate-800">
+                          <h4 className="text-xs font-semibold text-slate-900 dark:text-white">Penalties</h4>
+                          <div className="space-y-2 text-xs">
                             <div>
-                              <span className="text-[9px] font-bold uppercase text-slate-500 block">First Offense:</span>
-                              <span className="text-[11px] font-semibold text-slate-800 block">Suspension from classes for five (5) days, Summon of Parents, and referral to the Social Welfare Development Office</span>
+                              <span className="font-medium text-slate-500 dark:text-slate-400">First Offense: </span>
+                              <span className="text-slate-800 dark:text-slate-200">Suspension from classes for five (5) days, Summon of Parents, and referral to the Social Welfare Development Office</span>
                             </div>
                             <div>
-                              <span className="text-[9px] font-bold uppercase text-slate-500 block">Second Offense:</span>
-                              <span className="text-[11px] font-semibold text-slate-800 block">Non-readmission</span>
+                              <span className="font-medium text-slate-500 dark:text-slate-400">Second Offense: </span>
+                              <span className="text-slate-800 dark:text-slate-200">Non-readmission</span>
                             </div>
                             <div>
-                              <span className="text-[9px] font-bold uppercase text-slate-500 block">Third/Subsequent:</span>
-                              <span className="text-[11px] font-semibold text-slate-800 block">Exclusion</span>
+                              <span className="font-medium text-slate-500 dark:text-slate-400">Third / Subsequent: </span>
+                              <span className="text-slate-800 dark:text-slate-200">Exclusion</span>
                             </div>
                           </div>
                         </div>
@@ -1765,28 +1750,28 @@ export function AnecdotalRecordsView({
                     </div>
 
                     {/* Third Level */}
-                    <div className="bg-white border-l-4 border-indigo-600 rounded-r-xl shadow-sm overflow-hidden">
-                      <div className="bg-indigo-50 px-5 py-3 border-b border-indigo-100">
-                        <h3 className="text-sm font-black text-indigo-900 uppercase tracking-tight">Third Level of Disciplinary Intervention</h3>
+                    <div className="p-6">
+                      <div className="mb-3">
+                        <h3 className="text-sm font-semibold text-indigo-700 dark:text-indigo-400">Third Level — Extreme / Unresolvable Acts</h3>
                       </div>
-                      <div className="p-5 flex flex-col md:flex-row gap-6">
-                        <div className="flex-1 space-y-2">
-                          <p className="text-xs text-slate-700 font-semibold leading-relaxed">
-                            This level of discipline applies to acts of bullying that cannot be resolved by the teacher at the classroom level or by the Learner Formation Officer, such as, but not limited to:
+                      <div className="grid gap-6 md:grid-cols-3">
+                        <div className="space-y-2 md:col-span-2">
+                          <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                            Applies to acts of bullying that cannot be resolved by the teacher at the classroom level or by the Learner Formation Officer, such as, but not limited to:
                           </p>
-                          <ul className="text-[11px] text-slate-600 font-medium space-y-1.5 pl-4 list-decimal marker:font-black marker:text-indigo-600">
+                          <ol className="list-decimal space-y-1.5 pl-4 text-xs leading-relaxed text-slate-600 marker:font-semibold marker:text-indigo-600 dark:text-slate-300 dark:marker:text-indigo-400">
                             <li>Inflicting physical injuries to another learner when the victim is incapacitated or requires medical intervention for 10 days or more;</li>
                             <li>Offensive physical or body gestures at someone, and exposing private parts for the sexual gratification of the respondent with the effect of demeaning, harassing, threatening or intimidating the offended party, including flashing of private parts, public masturbation, groping, and similar lewd sexual actions;</li>
                             <li>Uploading and sharing recorded or live videos which degrades, demeans or shames other learners; and</li>
                             <li>Uploading and sharing one's or another student's recorded/live video, photo, or voice with sexual content in the social media or to any person willing to pay for purposes of gain or profit.</li>
-                          </ul>
+                          </ol>
                         </div>
-                        <div className="md:w-1/3 bg-slate-50 rounded-xl p-4 border border-slate-100 h-fit space-y-2.5 shrink-0">
-                          <h4 className="text-[10px] font-black text-slate-400 uppercase tracking-widest border-b border-slate-200 pb-1.5">Penalties</h4>
-                          <div className="space-y-2">
+                        <div className="space-y-2.5 border-t border-slate-100 pt-3 md:border-l md:border-t-0 md:pl-5 md:pt-0 dark:border-slate-800">
+                          <h4 className="text-xs font-semibold text-slate-900 dark:text-white">Penalties</h4>
+                          <div className="space-y-2 text-xs">
                             <div>
-                              <span className="text-[9px] font-bold uppercase text-slate-500 block">First Offense:</span>
-                              <span className="text-[11px] font-semibold text-slate-800 block">Exclusion</span>
+                              <span className="font-medium text-slate-500 dark:text-slate-400">First Offense: </span>
+                              <span className="text-slate-800 dark:text-slate-200">Exclusion</span>
                             </div>
                           </div>
                         </div>
@@ -1802,54 +1787,47 @@ export function AnecdotalRecordsView({
         {/* Delete Confirmation Modal */}
         {deleteConfirmId && (
           <>
-            {/* Backdrop */}
             <motion.div
               initial={{ opacity: 0 }}
-              animate={{ opacity: 0.5 }}
+              animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               onClick={() => setDeleteConfirmId(null)}
-              className="fixed inset-0 bg-slate-900 bg-opacity-65 backdrop-blur-xs z-[130]"
+              className="fixed inset-0 z-[130] bg-slate-950/60 backdrop-blur-[2px]"
             />
 
-            {/* Modal Window wrapper to center it perfectly */}
-            <div className="fixed inset-0 overflow-y-auto z-[140] flex items-center justify-center p-4">
+            <div className="fixed inset-0 z-[140] flex items-center justify-center overflow-y-auto p-4">
               <motion.div
-                initial={{ scale: 0.95, opacity: 0, y: 15 }}
+                initial={{ scale: 0.96, opacity: 0, y: 8 }}
                 animate={{ scale: 1, opacity: 1, y: 0 }}
-                exit={{ scale: 0.95, opacity: 0, y: 15 }}
-                transition={{ type: 'spring', damping: 25, stiffness: 350 }}
-                className="w-full max-w-sm bg-white rounded-3xl shadow-2xl border border-slate-100 overflow-hidden"
+                exit={{ scale: 0.96, opacity: 0, y: 8 }}
+                className="w-full max-w-sm overflow-hidden rounded-xl border border-slate-200/90 bg-white p-6 text-center shadow-lg dark:border-slate-800 dark:bg-slate-900"
               >
-                <div className="p-6 text-center">
-                  {/* Warning Icon accent */}
-                  <div className="mx-auto flex items-center justify-center h-12 w-12 rounded-2xl bg-rose-50 text-rose-600 mb-4 border border-rose-100/50 shadow-inner">
-                    <AlertTriangle size={24} className="animate-pulse text-rose-500" />
-                  </div>
-
-                  <h3 className="text-sm font-black text-slate-900 uppercase tracking-tight">
-                    Confirm Permanent Deletion
-                  </h3>
-                  
-                  <p className="text-[11px] text-slate-500 font-bold mt-2 leading-relaxed">
-                    Are you sure you want to permanently delete this anecdotal record? This response is irreversible and will remove this observation log from the database history.
-                  </p>
+                <div className="mx-auto mb-4 flex h-11 w-11 items-center justify-center rounded-lg bg-rose-50 text-rose-600 dark:bg-rose-950/50 dark:text-rose-400">
+                  <AlertTriangle size={22} />
                 </div>
 
-                {/* Footer Controls */}
-                <div className="bg-slate-50/80 px-6 py-4 flex flex-col gap-2 border-t border-slate-100">
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteRecord(deleteConfirmId)}
-                    className="w-full py-2.5 bg-rose-600 hover:bg-rose-700 text-white text-xs font-black rounded-xl transition-all shadow-md active:scale-95 cursor-pointer text-center"
-                  >
-                    Permanently Delete
-                  </button>
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
+                  Delete anecdotal record?
+                </h3>
+
+                <p className="mt-2 mb-6 text-sm leading-relaxed text-slate-500 dark:text-slate-400">
+                  This will permanently remove this observation log from the database history. This action cannot be undone.
+                </p>
+
+                <div className="flex w-full gap-2.5">
                   <button
                     type="button"
                     onClick={() => setDeleteConfirmId(null)}
-                    className="w-full py-2.5 bg-white hover:bg-slate-100 text-slate-600 hover:text-slate-800 border border-slate-200 text-xs font-bold rounded-xl transition-all active:scale-95 text-center cursor-pointer"
+                    className="flex-1 cursor-pointer rounded-lg border border-slate-200 bg-white py-2.5 text-sm font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
                   >
-                    Keep Record
+                    Cancel
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => handleDeleteRecord(deleteConfirmId)}
+                    className="flex-1 cursor-pointer rounded-lg bg-rose-600 py-2.5 text-sm font-medium text-white transition-colors hover:bg-rose-700"
+                  >
+                    Delete
                   </button>
                 </div>
               </motion.div>
@@ -1857,7 +1835,6 @@ export function AnecdotalRecordsView({
           </>
         )}
       </AnimatePresence>
-
     </div>
   );
 }

@@ -194,11 +194,11 @@ export function AdminSchoolYearView({ onBack, currentUser, onShowFeedback, isFee
                     <p className="text-sm text-slate-500 py-4 text-center">No school years added yet.</p>
                   ) : (
                     <div className="grid gap-3">
-                      {globalSettings.schoolYears.map((sy: string) => {
+                      {globalSettings.schoolYears.map((sy: string, idx: number) => {
                         const isActive = globalSettings.activeSchoolYear === sy;
                         const isClosed = (globalSettings.closedSchoolYears || []).includes(sy);
                         return (
-                          <div key={sy} className={`flex items-center justify-between p-4 rounded-lg border ${isActive ? 'bg-indigo-50 border-indigo-100' : isClosed ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200'}`}>
+                          <div key={`sy-row-${sy}-${idx}`} className={`flex items-center justify-between p-4 rounded-lg border ${isActive ? 'bg-indigo-50 border-indigo-100' : isClosed ? 'bg-slate-50 border-slate-100' : 'bg-white border-slate-200'}`}>
                             <div className="flex items-center gap-3">
                                <span className={`font-semibold ${isClosed ? 'text-slate-500' : 'text-slate-900'}`}>{sy}</span>
                                {isActive && (

@@ -1597,10 +1597,10 @@ export function MOOELiquidationView({
 
     if (visible.length === 0) {
       return (
-        <div className="bg-white border border-slate-200 rounded-2xl p-12 text-center">
-          <FileText size={32} className="mx-auto text-slate-300 mb-3" />
-          <p className="text-sm font-black text-slate-700">{emptyLabel}</p>
-          <p className="text-xs text-slate-500 mt-1">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-12 text-center">
+          <FileText size={32} className="mx-auto text-slate-300 dark:text-slate-600 mb-3" />
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">{emptyLabel}</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">
             {isTeacherOnly
               ? 'Click "+ New Purchase Request" above to submit a request for AO / ADAS / PO approval.'
               : canEdit
@@ -1612,77 +1612,77 @@ export function MOOELiquidationView({
     }
 
     return (
-      <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+      <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
         <div className="overflow-x-auto">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                <th className="px-4 py-3">Ref / Serial No.</th>
-                <th className="px-4 py-3">Date & Period</th>
-                <th className="px-4 py-3">Fund Source</th>
+              <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                <th className="px-4 py-3 whitespace-nowrap">Ref / Serial No.</th>
+                <th className="px-4 py-3 whitespace-nowrap">Date &amp; Period</th>
+                <th className="px-4 py-3 whitespace-nowrap">Fund Source</th>
                 <th className="px-4 py-3">Payee / Purpose</th>
-                <th className="px-4 py-3 text-right">Amount</th>
-                <th className="px-4 py-3">Status</th>
-                <th className="px-4 py-3 text-right">Actions</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Amount</th>
+                <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
-              {visible.map(f => (
-                <tr key={f.id} className="hover:bg-slate-50/70 transition-colors">
+            <tbody className="divide-y divide-slate-100 dark:divide-slate-800 text-xs">
+              {visible.map((f, fIdx) => (
+                <tr key={`form-row-${f.id}-${fIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition-colors">
                   <td className="px-4 py-3">
-                    <div className="font-mono font-black text-slate-900">{f.referenceNo}</div>
-                    <div className="text-[10px] text-slate-400 font-bold uppercase">{FORM_TYPE_META[f.formType].appendix}</div>
+                    <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{f.referenceNo}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400">{FORM_TYPE_META[f.formType].appendix}</div>
                   </td>
                   <td className="px-4 py-3 whitespace-nowrap">
-                    <div className="font-bold text-slate-800">{f.date}</div>
-                    <div className="text-[10px] text-slate-400">{f.period || f.fiscalYear}</div>
+                    <div className="font-medium text-slate-800 dark:text-slate-200 tabular-nums">{f.date}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{f.period || f.fiscalYear}</div>
                   </td>
                   <td className="px-4 py-3">
-                    <span className="inline-flex px-2 py-0.5 rounded-md bg-slate-100 text-slate-700 font-bold text-[10px] whitespace-nowrap">
+                    <span className="text-xs font-medium text-slate-700 dark:text-slate-300 whitespace-nowrap">
                       {f.fundSource}
                     </span>
                   </td>
                   <td className="px-4 py-3 max-w-xs">
-                    <div className="font-bold text-slate-800 truncate">{f.payee || f.awardedSupplier || '—'}</div>
-                    <div className="text-[11px] text-slate-500 truncate">{f.purpose || `${f.items?.length || 0} line item(s)`}</div>
+                    <div className="font-semibold text-slate-800 dark:text-slate-100 truncate">{f.payee || f.awardedSupplier || '—'}</div>
+                    <div className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{f.purpose || `${f.items?.length || 0} line item(s)`}</div>
                     {(f.formType === 'PR' || f.formType === 'RIS') && (f.requestedByName || f.createdByName) && (
-                      <div className="text-[10px] text-indigo-700 font-semibold mt-0.5 truncate">
+                      <div className="text-[11px] text-indigo-600 dark:text-indigo-400 font-medium mt-0.5 truncate">
                         Requested by: {f.requestedByName || f.createdByName}{f.requestedByUnit ? ` (${f.requestedByUnit})` : ''}
                       </div>
                     )}
                     {f.reviewRemarks && (
-                      <div className="mt-1 px-2 py-0.5 rounded bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-medium">
+                      <div className="mt-1 px-2 py-0.5 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-medium">
                         Remarks: {f.reviewRemarks}
                       </div>
                     )}
                   </td>
                   <td className="px-4 py-3 text-right whitespace-nowrap">
-                    <div className="font-mono font-black text-slate-900">{formatPHP(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount) : f.totalAmount)}</div>
+                    <div className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{formatPHP(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount) : f.totalAmount)}</div>
                     {f.formType === 'LR' && Number(f.cashAdvanceAmount || 0) > 0 && (
-                      <div className="text-[10px] text-slate-400">CA: {formatPHP(f.cashAdvanceAmount)}</div>
+                      <div className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">CA: {formatPHP(f.cashAdvanceAmount)}</div>
                     )}
                   </td>
                   <td className="px-4 py-3">
                     <div className="flex flex-col items-start gap-1">
-                      <span className={`inline-flex px-2.5 py-0.5 rounded-full text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
+                      <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${statusBadge(f.status)}`}>
                         {f.status}
                       </span>
                       {['PO', 'PR', 'DV'].includes(f.formType) && (f.isPurchased || f.isLiquidated) && (
-                        <div className="flex flex-wrap gap-1">
+                        <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
                           {f.isPurchased && (
                             <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-black uppercase tracking-wider"
+                              className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400"
                               title={f.purchasedAt ? `Purchased on ${new Date(f.purchasedAt).toLocaleDateString()}${f.purchasedByName ? ` by ${f.purchasedByName}` : ''}` : 'Purchased'}
                             >
-                              <ShoppingBag size={10} /> Purchased
+                              <ShoppingBag size={11} /> Purchased
                             </span>
                           )}
                           {f.isLiquidated && (
                             <span
-                              className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase tracking-wider"
+                              className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400"
                               title={f.liquidatedAt ? `Liquidated on ${new Date(f.liquidatedAt).toLocaleDateString()}${f.liquidatedByName ? ` by ${f.liquidatedByName}` : ''}${f.liquidationOrNo ? ` • OR: ${f.liquidationOrNo}` : ''}` : 'Liquidated'}
                             >
-                              <Receipt size={10} /> Liquidated{f.liquidationOrNo ? ` • OR: ${f.liquidationOrNo}` : ''}
+                              <Receipt size={11} /> Liquidated{f.liquidationOrNo ? ` · OR: ${f.liquidationOrNo}` : ''}
                             </span>
                           )}
                         </div>
@@ -1698,10 +1698,10 @@ export function MOOELiquidationView({
                             disabled={Boolean(togglingFulfillment[`${f.id}_purchased`])}
                             onClick={() => handleToggleFulfillment(f, 'purchased')}
                             title={f.isPurchased ? 'Marked Purchased — click to undo' : `Mark ${f.formType} as Purchased`}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
                               f.isPurchased
                                 ? 'bg-sky-600 text-white border-sky-600 hover:bg-sky-700'
-                                : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'
+                                : 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800 hover:bg-sky-50 dark:hover:bg-sky-950/40'
                             }`}
                           >
                             {togglingFulfillment[`${f.id}_purchased`] ? <Loader2 size={11} className="animate-spin" /> : <ShoppingBag size={11} />}
@@ -1712,10 +1712,10 @@ export function MOOELiquidationView({
                             disabled={Boolean(togglingFulfillment[`${f.id}_liquidated`])}
                             onClick={() => handleToggleFulfillment(f, 'liquidated')}
                             title={f.isLiquidated ? 'Marked Liquidated — click to undo' : `Mark ${f.formType} as Liquidated`}
-                            className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                            className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
                               f.isLiquidated
                                 ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
-                                : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+                                : 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                             }`}
                           >
                             {togglingFulfillment[`${f.id}_liquidated`] ? <Loader2 size={11} className="animate-spin" /> : <Receipt size={11} />}
@@ -1725,14 +1725,14 @@ export function MOOELiquidationView({
                       )}
                       <button
                         onClick={() => setPrintingForm(f)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
                         title="Print Official DepEd Form"
                       >
                         <Printer size={14} />
                       </button>
                       <button
                         onClick={() => handleExportFormExcel(f)}
-                        className="p-1.5 rounded-lg text-slate-500 hover:text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                        className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-emerald-600 dark:hover:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
                         title="Export Excel"
                       >
                         <FileSpreadsheet size={14} />
@@ -1740,7 +1740,7 @@ export function MOOELiquidationView({
                       {((canEdit && (f.status !== 'Approved' || canApprove)) || (isTeacherOnly && f.createdBy === currentUser?.uid && (f.formType === 'PR' || f.formType === 'RIS') && (f.status === 'Draft' || f.status === 'Returned'))) && (
                         <button
                           onClick={() => openEditForm(f)}
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
                           title="Edit"
                         >
                           <Edit2 size={14} />
@@ -1749,7 +1749,7 @@ export function MOOELiquidationView({
                       {((canEdit && f.status === 'Draft') || (isTeacherOnly && f.createdBy === currentUser?.uid && (f.formType === 'PR' || f.formType === 'RIS') && (f.status === 'Draft' || f.status === 'Returned'))) && (
                         <button
                           onClick={() => handleStatusChange(f, 'Submitted')}
-                          className="p-1.5 rounded-lg text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                          className="p-1.5 rounded-lg text-indigo-600 dark:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
                           title="Submit for Approval"
                         >
                           <Send size={14} />
@@ -1759,7 +1759,7 @@ export function MOOELiquidationView({
                         <>
                           <button
                             onClick={() => handleStatusChange(f, 'Approved')}
-                            className="p-1.5 rounded-lg text-emerald-600 hover:bg-emerald-50 cursor-pointer"
+                            className="p-1.5 rounded-lg text-emerald-600 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-emerald-950/40 cursor-pointer"
                             title="Approve"
                           >
                             <CheckCircle size={14} />
@@ -1769,7 +1769,7 @@ export function MOOELiquidationView({
                               setReturningForm(f);
                               setReturnRemarks(f.reviewRemarks || '');
                             }}
-                            className="p-1.5 rounded-lg text-amber-600 hover:bg-amber-50 cursor-pointer"
+                            className="p-1.5 rounded-lg text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/40 cursor-pointer"
                             title="Return for Revision"
                           >
                             <RotateCcw size={14} />
@@ -1779,7 +1779,7 @@ export function MOOELiquidationView({
                       {(canApprove || ((canEdit || isTeacherOnly) && f.status === 'Draft' && f.createdBy === currentUser?.uid)) && (
                         <button
                           onClick={() => handleDeleteForm(f)}
-                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
+                          className="p-1.5 rounded-lg text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 cursor-pointer"
                           title="Delete"
                         >
                           <Trash2 size={14} />
@@ -1798,15 +1798,15 @@ export function MOOELiquidationView({
 
   if (!canAccess) {
     return (
-      <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
-        <div className="max-w-md w-full bg-white border border-slate-200 rounded-2xl p-8 text-center shadow-sm">
-          <Shield size={36} className="mx-auto text-slate-300 mb-3" />
-          <h2 className="text-base font-black text-slate-800 mb-1">Restricted Financial Access</h2>
-          <p className="text-xs text-slate-500 leading-relaxed mb-5">
+      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 flex items-center justify-center p-6">
+        <div className="max-w-md w-full bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-8 text-center">
+          <Shield size={32} className="mx-auto text-slate-300 dark:text-slate-600 mb-3" />
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white mb-1">Restricted Financial Access</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed mb-5">
             DepEd School Finance &amp; MOOE Liquidation records are restricted to the System Administrator, School Head, and users explicitly assigned by the System Admin.
           </p>
           {onBack && (
-            <button onClick={onBack} className="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl cursor-pointer">
+            <button onClick={onBack} className="h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg cursor-pointer">
               Go Back
             </button>
           )}
@@ -1822,12 +1822,12 @@ export function MOOELiquidationView({
     const fundLabel = selectedFundFilter === 'ALL' ? 'All Fund Sources' : selectedFundFilter;
     const generatedDate = new Date().toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' });
     return (
-      <div className="min-h-screen bg-slate-100 p-4 md:p-8 print:bg-white print:p-0">
+      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 p-4 md:p-8 print:bg-white print:p-0">
         <div className="max-w-6xl mx-auto mb-4 flex flex-wrap items-center justify-between gap-3 print:hidden">
           <button
             type="button"
             onClick={() => setShowConsolidatedPrint(false)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex h-9 items-center gap-2 px-3.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowLeft size={15} /> Back to MOOE
           </button>
@@ -1835,7 +1835,7 @@ export function MOOELiquidationView({
             <select
               value={selectedFiscalYear}
               onChange={e => setSelectedFiscalYear(e.target.value)}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="ALL">All Fiscal Years</option>
               {[2024, 2025, 2026, 2027, 2028].map(y => (
@@ -1845,25 +1845,25 @@ export function MOOELiquidationView({
             <select
               value={selectedFundFilter}
               onChange={e => setSelectedFundFilter(e.target.value)}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="ALL">All Fund Sources</option>
               {DEPED_FUND_SOURCES.map(fs => (
                 <option key={fs} value={fs}>{fs}</option>
               ))}
             </select>
-            <div className="inline-flex bg-white border border-slate-200 rounded-xl p-0.5">
+            <div className="inline-flex h-9 items-center bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5">
               <button
                 type="button"
                 onClick={() => setReportStatusScope('all')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${reportStatusScope === 'all' ? 'bg-indigo-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
+                className={`h-8 px-3 rounded-md text-xs font-semibold cursor-pointer transition whitespace-nowrap ${reportStatusScope === 'all' ? 'bg-indigo-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
               >
                 All Records
               </button>
               <button
                 type="button"
                 onClick={() => setReportStatusScope('approved')}
-                className={`px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${reportStatusScope === 'approved' ? 'bg-emerald-600 text-white' : 'text-slate-600 hover:text-slate-900'}`}
+                className={`h-8 px-3 rounded-md text-xs font-semibold cursor-pointer transition whitespace-nowrap ${reportStatusScope === 'approved' ? 'bg-emerald-600 text-white' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}`}
               >
                 Approved Only
               </button>
@@ -1871,32 +1871,32 @@ export function MOOELiquidationView({
             <select
               value={reportFulfillmentScope}
               onChange={e => setReportFulfillmentScope(e.target.value as 'all' | 'liquidated' | 'purchased')}
-              className="px-3 py-2 bg-white border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
               title="Filter PR, PO, and DV records by fulfillment status"
             >
               <option value="all">All PR / PO / DV</option>
               <option value="liquidated">Liquidated Only</option>
               <option value="purchased">Purchased Only</option>
             </select>
-            <div className="inline-flex items-center gap-1 bg-white border border-slate-200 rounded-xl p-0.5" title="Toggle which forms are deducted from MOOE Allotment (e.g. uncheck PR/PO to avoid double-counting with DV)">
+            <div className="inline-flex h-9 items-center gap-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-0.5" title="Toggle which forms are deducted from MOOE Allotment (e.g. uncheck PR/PO to avoid double-counting with DV)">
               <button
                 type="button"
                 onClick={() => setIncludePrInReport(v => !v)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${includePrInReport ? 'bg-sky-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                className={`inline-flex h-8 items-center gap-1 px-2.5 rounded-md text-xs font-semibold cursor-pointer transition ${includePrInReport ? 'bg-sky-600 text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
               >
                 <Check size={12} className={includePrInReport ? 'opacity-100' : 'opacity-25'} /> PR
               </button>
               <button
                 type="button"
                 onClick={() => setIncludePoInReport(v => !v)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${includePoInReport ? 'bg-amber-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                className={`inline-flex h-8 items-center gap-1 px-2.5 rounded-md text-xs font-semibold cursor-pointer transition ${includePoInReport ? 'bg-amber-600 text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
               >
                 <Check size={12} className={includePoInReport ? 'opacity-100' : 'opacity-25'} /> PO
               </button>
               <button
                 type="button"
                 onClick={() => setIncludeDvInReport(v => !v)}
-                className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer transition ${includeDvInReport ? 'bg-indigo-600 text-white' : 'text-slate-500 hover:text-slate-800'}`}
+                className={`inline-flex h-8 items-center gap-1 px-2.5 rounded-md text-xs font-semibold cursor-pointer transition ${includeDvInReport ? 'bg-indigo-600 text-white' : 'text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'}`}
               >
                 <Check size={12} className={includeDvInReport ? 'opacity-100' : 'opacity-25'} /> DV
               </button>
@@ -1904,7 +1904,7 @@ export function MOOELiquidationView({
             <button
               type="button"
               onClick={() => window.print()}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-sm"
+              className="inline-flex h-9 items-center gap-2 px-3.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer whitespace-nowrap shrink-0"
             >
               <Printer size={15} /> Print Report
             </button>
@@ -2224,32 +2224,32 @@ export function MOOELiquidationView({
     const f = printingForm;
     const meta = FORM_TYPE_META[f.formType];
     return (
-      <div className="min-h-screen bg-slate-100 p-4 md:p-8 print:bg-white print:p-0">
-        <div className="max-w-4xl mx-auto mb-4 flex items-center justify-between print:hidden">
+      <div className="min-h-screen bg-slate-100 dark:bg-slate-950 p-4 md:p-8 print:bg-white print:p-0">
+        <div className="max-w-4xl mx-auto mb-4 flex items-center justify-between gap-3 print:hidden">
           <button
             onClick={() => setPrintingForm(null)}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-white border border-slate-200 text-xs font-bold text-slate-700 hover:bg-slate-50 cursor-pointer"
+            className="inline-flex h-9 items-center gap-2 px-3.5 rounded-lg bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-50 dark:hover:bg-slate-700 cursor-pointer whitespace-nowrap shrink-0"
           >
             <ArrowLeft size={15} /> Back to Forms
           </button>
           <button
             onClick={() => window.print()}
-            className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-bold hover:bg-indigo-700 cursor-pointer shadow-sm"
+            className="inline-flex h-9 items-center gap-2 px-3.5 rounded-lg bg-indigo-600 text-white text-xs font-semibold hover:bg-indigo-700 cursor-pointer whitespace-nowrap shrink-0"
           >
             <Printer size={15} /> Print Official Form
           </button>
         </div>
 
         {f.formType === 'PR' && (
-          <div className="max-w-4xl mx-auto mb-4 bg-white border border-indigo-200 rounded-2xl p-4 shadow-sm print:hidden">
+          <div className="max-w-4xl mx-auto mb-4 bg-white dark:bg-slate-900 border border-indigo-200/80 dark:border-indigo-900/60 rounded-xl p-4 print:hidden">
             <div className="flex flex-col md:flex-row md:items-end gap-3">
               <div className="flex-1">
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">
+                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 block mb-1">
                   Certified Correct (ADAS Name)
-                  <span className="ml-2 text-[10px] font-semibold text-slate-400">
+                  <span className="ml-2 text-[11px] font-normal text-slate-400 dark:text-slate-500">
                     {defaultAdasName
-                      ? `Auto-filled from ADAS role`
-                      : `No ADAS user found — enter manually`}
+                      ? 'Auto-filled from ADAS role'
+                      : 'No ADAS user found — enter manually'}
                   </span>
                 </label>
                 <input
@@ -2258,7 +2258,7 @@ export function MOOELiquidationView({
                   value={prPrintCertifiedName}
                   onChange={e => setPrPrintCertifiedName(e.target.value)}
                   placeholder="Enter ADAS name manually..."
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs font-semibold text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
                 />
                 {adasUsers.length > 0 && (
                   <datalist id="pr-adas-print-options">
@@ -2269,13 +2269,13 @@ export function MOOELiquidationView({
                 )}
               </div>
               <div className="w-full md:w-64">
-                <label className="text-[11px] font-bold text-slate-700 block mb-1">Designation</label>
+                <label className="text-[11px] font-semibold text-slate-700 dark:text-slate-200 block mb-1">Designation</label>
                 <input
                   type="text"
                   value={prPrintCertifiedDesig}
                   onChange={e => setPrPrintCertifiedDesig(e.target.value)}
                   placeholder="Administrative Assistant (ADAS)"
-                  className="w-full px-3 py-2 border border-slate-200 rounded-xl text-xs text-slate-800 outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
@@ -2447,9 +2447,9 @@ export function MOOELiquidationView({
   }
 
   return (
-    <div className="w-full min-h-screen bg-slate-50 font-sans pb-16">
-      {/* Unified Page Header */}
-      <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 print:hidden">
+    <div className="w-full min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100 font-sans pb-16">
+      {/* Unified Flat Workspace Header */}
+      <header className="w-full shrink-0 border-b border-slate-200/90 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 sm:px-8 lg:px-10 print:hidden">
         <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             {onBack && (
@@ -2467,7 +2467,7 @@ export function MOOELiquidationView({
               <Landmark size={18} />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              <p className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
                 {isTeacherOnly ? 'Procurement Requests' : 'Finance & Liquidation'}
               </p>
               <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
@@ -2481,44 +2481,46 @@ export function MOOELiquidationView({
             </div>
           </div>
 
-        {!isTeacherOnly && (
-          <div className="bg-slate-100 p-1 rounded-xl flex items-center gap-1 border border-slate-200/60 w-full lg:w-auto overflow-x-auto shrink-0">
-            {[
-              { id: 'overview', label: 'Overview', icon: Coins, badge: 0 },
-              { id: 'approvals', label: 'Approvals', icon: ClipboardCheck, badge: kpis.pendingReview },
-              { id: 'liquidation', label: 'Liquidation (LR)', icon: Receipt, badge: 0 },
-              { id: 'forms', label: 'Other Forms', icon: FileText, badge: 0 },
-              { id: 'mrd', label: 'MRD / FAR 4', icon: Layers, badge: 0 },
-              ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users, badge: 0 }] : []),
-              { id: 'audit', label: 'Audit Log', icon: History, badge: pendingAuditClearRequests.length }
-            ].map(item => {
-              const Icon = item.icon;
-              return (
-                <button
-                  key={item.id}
-                  onClick={() => setTab(item.id as any)}
-                  className={`px-3 py-2 text-[10px] font-black uppercase tracking-wider rounded-lg transition-all flex items-center gap-1.5 whitespace-nowrap cursor-pointer ${
-                    tab === item.id ? 'bg-white text-indigo-700 shadow-sm border border-slate-200/40' : 'text-slate-500 hover:text-slate-900'
-                  }`}
-                >
-                  <Icon size={13} />
-                  {item.label}
-                  {item.badge > 0 && (
-                    <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-md bg-amber-500 text-white text-[9px] font-black leading-none">
-                      {item.badge}
-                    </span>
-                  )}
-                </button>
-              );
-            })}
-          </div>
-        )}
+          {!isTeacherOnly && (
+            <div className="inline-flex items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 p-0.5 w-full lg:w-auto overflow-x-auto shrink-0">
+              {[
+                { id: 'overview', label: 'Overview', icon: Coins, badge: 0 },
+                { id: 'approvals', label: 'Approvals', icon: ClipboardCheck, badge: kpis.pendingReview },
+                { id: 'liquidation', label: 'Liquidation (LR)', icon: Receipt, badge: 0 },
+                { id: 'forms', label: 'Other Forms', icon: FileText, badge: 0 },
+                { id: 'mrd', label: 'MRD / FAR 4', icon: Layers, badge: 0 },
+                ...(canManageAssignments ? [{ id: 'assignments', label: 'Assigned Users', icon: Users, badge: 0 }] : []),
+                { id: 'audit', label: 'Audit Log', icon: History, badge: pendingAuditClearRequests.length }
+              ].map(item => {
+                const Icon = item.icon;
+                return (
+                  <button
+                    key={item.id}
+                    onClick={() => setTab(item.id as any)}
+                    className={`h-8 px-3 text-xs font-semibold rounded-md transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0 cursor-pointer ${
+                      tab === item.id
+                        ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-slate-200/80 dark:border-slate-700'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
+                    }`}
+                  >
+                    <Icon size={13} />
+                    {item.label}
+                    {item.badge > 0 && (
+                      <span className="ml-0.5 inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded bg-amber-500 text-white text-[10px] font-semibold leading-none tabular-nums">
+                        {item.badge}
+                      </span>
+                    )}
+                  </button>
+                );
+              })}
+            </div>
+          )}
         </div>
       </header>
 
       {/* Toast Notification */}
       {toast && (
-        <div className={`fixed bottom-6 right-6 z-[200] px-4 py-3 rounded-xl shadow-lg text-xs font-bold flex items-center gap-2 border ${
+        <div className={`fixed bottom-6 right-6 z-[200] px-4 py-3 rounded-lg text-xs font-semibold flex items-center gap-2 border ${
           toast.type === 'success' ? 'bg-emerald-600 text-white border-emerald-500' : 'bg-rose-600 text-white border-rose-500'
         }`}>
           {toast.type === 'success' ? <CheckCircle size={15} /> : <AlertCircle size={15} />}
@@ -2526,14 +2528,14 @@ export function MOOELiquidationView({
         </div>
       )}
 
-      <div className="px-6 md:px-10 py-6 space-y-6">
+      <div className="px-5 sm:px-8 lg:px-10 py-6 space-y-5">
         {/* Filter Strip */}
-        <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-wrap items-center gap-3">
+        <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-2.5">
             <select
               value={selectedFiscalYear}
               onChange={e => setSelectedFiscalYear(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="ALL">All Fiscal Years</option>
               {[2024, 2025, 2026, 2027, 2028].map(y => (
@@ -2543,7 +2545,7 @@ export function MOOELiquidationView({
             <select
               value={selectedFundFilter}
               onChange={e => setSelectedFundFilter(e.target.value)}
-              className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+              className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
             >
               <option value="ALL">All Fund Sources</option>
               {DEPED_FUND_SOURCES.map(fs => (
@@ -2551,13 +2553,13 @@ export function MOOELiquidationView({
               ))}
             </select>
             {!canEdit && !isTeacherOnly && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-amber-50 border border-amber-200 text-amber-700 text-[10px] font-black uppercase tracking-wider">
-                <Eye size={12} /> Read-Only Access
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400">
+                <Eye size={13} /> Read-only access
               </span>
             )}
             {isTeacherOnly && (
-              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-black uppercase tracking-wider">
-                <Send size={12} /> Reviewed by AO / ADAS / PO
+              <span className="inline-flex items-center gap-1.5 text-xs font-medium text-indigo-600 dark:text-indigo-400">
+                <Send size={13} /> Reviewed by AO / ADAS / PO
               </span>
             )}
           </div>
@@ -2566,7 +2568,7 @@ export function MOOELiquidationView({
               <button
                 type="button"
                 onClick={() => setShowConsolidatedPrint(true)}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Printer size={14} /> Print Liquidation Report
               </button>
@@ -2588,15 +2590,15 @@ export function MOOELiquidationView({
                   });
                   setShowAllotmentModal(true);
                 }}
-                className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
-                <Wallet size={14} className="text-emerald-600" /> Add MOOE Allotment
+                <Wallet size={14} className="text-emerald-600 dark:text-emerald-400" /> Add MOOE Allotment
               </button>
             )}
             {(canEdit || isTeacherOnly) && (
               <button
                 onClick={() => openNewForm(isTeacherOnly ? selectedFormTypeTab : (tab === 'forms' ? selectedFormTypeTab : 'LR'))}
-                className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold shadow-sm cursor-pointer"
+                className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
               >
                 <Plus size={14} /> New {isTeacherOnly
                   ? FORM_TYPE_META[selectedFormTypeTab].label
@@ -2608,52 +2610,52 @@ export function MOOELiquidationView({
 
         {/* ================= OVERVIEW TAB ================= */}
         {tab === 'overview' && (
-          <div className="space-y-6">
-            <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-400">Total MOOE Allotment</p>
-                <p className="text-xl font-black text-slate-900 mt-1 font-mono">{formatPHP(kpis.totalAllotted)}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Released: {formatPHP(kpis.totalReleased)}</p>
+          <div className="space-y-5">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/90 dark:divide-slate-800">
+              <div className="p-4">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total MOOE Allotment</p>
+                <p className="text-lg font-semibold text-slate-900 dark:text-white mt-1 font-mono tabular-nums">{formatPHP(kpis.totalAllotted)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">Released: {formatPHP(kpis.totalReleased)}</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600">Total Liquidated (LR)</p>
-                <p className="text-xl font-black text-emerald-700 mt-1 font-mono">{formatPHP(kpis.totalLiquidated)}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Approved: {formatPHP(kpis.totalApprovedLiquidated)}</p>
+              <div className="p-4">
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Total Liquidated (LR)</p>
+                <p className="text-lg font-semibold text-emerald-700 dark:text-emerald-400 mt-1 font-mono tabular-nums">{formatPHP(kpis.totalLiquidated)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">Approved: {formatPHP(kpis.totalApprovedLiquidated)}</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-indigo-600">Total Disbursed (DV)</p>
-                <p className="text-xl font-black text-indigo-700 mt-1 font-mono">{formatPHP(kpis.totalDisbursed)}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Cash Advances: {formatPHP(kpis.totalCashAdvance)}</p>
+              <div className="p-4">
+                <p className="text-xs font-medium text-indigo-700 dark:text-indigo-400">Total Disbursed (DV)</p>
+                <p className="text-lg font-semibold text-indigo-700 dark:text-indigo-400 mt-1 font-mono tabular-nums">{formatPHP(kpis.totalDisbursed)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">Cash Advances: {formatPHP(kpis.totalCashAdvance)}</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-amber-600">Remaining Balance</p>
-                <p className="text-xl font-black text-amber-700 mt-1 font-mono">{formatPHP(kpis.remainingBalance)}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Liquidation Rate: {kpis.liquidationRate.toFixed(1)}%</p>
+              <div className="p-4">
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Remaining Balance</p>
+                <p className="text-lg font-semibold text-amber-700 dark:text-amber-400 mt-1 font-mono tabular-nums">{formatPHP(kpis.remainingBalance)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">Liquidation Rate: {kpis.liquidationRate.toFixed(1)}%</p>
               </div>
               <button
                 type="button"
                 onClick={() => setTab('approvals')}
-                className="bg-white border border-amber-200 hover:border-amber-400 hover:shadow-md rounded-2xl p-4 shadow-sm text-left transition cursor-pointer"
+                className="p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition cursor-pointer"
               >
-                <p className="text-[10px] font-black uppercase tracking-wider text-amber-600">Pending Approval</p>
-                <p className="text-xl font-black text-slate-900 mt-1">{kpis.pendingReview}</p>
-                <p className="text-[10px] text-indigo-600 font-bold mt-1">Open Approvals →</p>
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Pending Approval</p>
+                <p className="text-lg font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">{kpis.pendingReview}</p>
+                <p className="text-[11px] text-indigo-600 dark:text-indigo-400 font-semibold mt-0.5">Open Approvals →</p>
               </button>
             </div>
 
-            <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+            <div className="grid grid-cols-1 lg:grid-cols-12 gap-5">
               {/* Utilization Chart */}
-              <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm">
+              <div className="lg:col-span-7 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5">
                 <div className="flex items-center justify-between mb-4">
                   <div>
-                    <h3 className="text-sm font-black text-slate-900">Monthly Fund Utilization</h3>
-                    <p className="text-[11px] text-slate-500">Released allotment vs. Liquidated (LR) &amp; Disbursed (DV)</p>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Monthly Fund Utilization</h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400">Released allotment vs. Liquidated (LR) &amp; Disbursed (DV)</p>
                   </div>
                 </div>
                 <div className="h-72 w-full">
                   <ResponsiveContainer width="100%" height="100%">
                     <BarChart data={monthlyChartData}>
-                      <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                      <CartesianGrid strokeDasharray="3 3" stroke="#cbd5e1" opacity={0.4} />
                       <XAxis dataKey="month" tick={{ fontSize: 11, fill: '#64748b' }} />
                       <YAxis tick={{ fontSize: 11, fill: '#64748b' }} />
                       <Tooltip formatter={(v: any) => formatPHP(Number(v))} />
@@ -2667,21 +2669,23 @@ export function MOOELiquidationView({
               </div>
 
               {/* Quick Create DepEd Forms */}
-              <div className="lg:col-span-5 bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-3">
-                <h3 className="text-sm font-black text-slate-900">Official DepEd Financial Forms</h3>
-                <p className="text-[11px] text-slate-500">Quick-open any standard school financial or procurement form</p>
-                <div className="grid grid-cols-1 gap-2 pt-1">
+              <div className="lg:col-span-5 bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col">
+                <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Official DepEd Financial Forms</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Quick-open any standard school financial or procurement form</p>
+                </div>
+                <div className="divide-y divide-slate-100 dark:divide-slate-800">
                   {(Object.keys(FORM_TYPE_META) as DepEdFinancialFormType[]).map(code => {
                     const m = FORM_TYPE_META[code];
                     const count = filteredForms.filter(f => f.formType === code).length;
                     return (
-                      <div key={code} className="flex items-center justify-between gap-2 p-2.5 rounded-xl border border-slate-200 hover:border-indigo-300 hover:bg-indigo-50/30 transition">
+                      <div key={code} className="flex items-center justify-between gap-2 px-5 py-2.5 hover:bg-slate-50/70 dark:hover:bg-slate-800/40 transition">
                         <div className="min-w-0">
                           <div className="flex items-center gap-2">
-                            <span className={`px-1.5 py-0.5 rounded text-[9px] font-black border ${m.color}`}>{m.short}</span>
-                            <span className="text-xs font-bold text-slate-800 truncate">{m.label}</span>
+                            <span className={`px-1.5 py-0.5 rounded text-[10px] font-semibold border shrink-0 ${m.color}`}>{m.short}</span>
+                            <span className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{m.label}</span>
                           </div>
-                          <p className="text-[10px] text-slate-500 truncate mt-0.5">{m.appendix} • {count} record(s)</p>
+                          <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5 tabular-nums">{m.appendix} · {count} record(s)</p>
                         </div>
                         <button
                           onClick={() => {
@@ -2694,7 +2698,7 @@ export function MOOELiquidationView({
                               setTab('forms');
                             }
                           }}
-                          className="px-2.5 py-1.5 rounded-lg bg-slate-100 hover:bg-indigo-600 hover:text-white text-[10px] font-black uppercase text-slate-700 transition cursor-pointer shrink-0"
+                          className="h-7 px-2.5 rounded-md border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 hover:bg-indigo-600 hover:border-indigo-600 hover:text-white text-[11px] font-semibold text-slate-700 dark:text-slate-200 transition cursor-pointer shrink-0 whitespace-nowrap"
                         >
                           {canEdit ? '+ New' : 'View'}
                         </button>
@@ -2706,43 +2710,44 @@ export function MOOELiquidationView({
             </div>
 
             {/* Allotments Table */}
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-              <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
                 <div>
-                  <h3 className="text-sm font-black text-slate-900">MOOE &amp; School Fund Allotments</h3>
-                  <p className="text-[11px] text-slate-500">Tracked budgets by object of expenditure / UACS</p>
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">MOOE &amp; School Fund Allotments</h3>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">Tracked budgets by object of expenditure / UACS</p>
                 </div>
+                <span className="text-xs text-slate-500 dark:text-slate-400 tabular-nums">{filteredAllotments.length} record(s)</span>
               </div>
               {filteredAllotments.length === 0 ? (
-                <div className="p-10 text-center text-xs text-slate-500">
+                <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">
                   No budget allotments recorded yet for the selected filters.
                 </div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                        <th className="px-4 py-3">Period</th>
-                        <th className="px-4 py-3">Fund Source</th>
+                      <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <th className="px-4 py-3 whitespace-nowrap">Period</th>
+                        <th className="px-4 py-3 whitespace-nowrap">Fund Source</th>
                         <th className="px-4 py-3">Category / UACS</th>
-                        <th className="px-4 py-3">Sub-ARO / Ref</th>
-                        <th className="px-4 py-3 text-right">Allotted</th>
-                        <th className="px-4 py-3 text-right">Released</th>
-                        {canEdit && <th className="px-4 py-3 text-right">Actions</th>}
+                        <th className="px-4 py-3 whitespace-nowrap">Sub-ARO / Ref</th>
+                        <th className="px-4 py-3 text-right whitespace-nowrap">Allotted</th>
+                        <th className="px-4 py-3 text-right whitespace-nowrap">Released</th>
+                        {canEdit && <th className="px-4 py-3 text-right whitespace-nowrap">Actions</th>}
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {filteredAllotments.map(a => (
-                        <tr key={a.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3 font-bold text-slate-800 whitespace-nowrap">{a.month} {a.fiscalYear}</td>
-                          <td className="px-4 py-3"><span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-bold">{a.fundSource}</span></td>
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {filteredAllotments.map((a, aIdx) => (
+                        <tr key={`allot-${a.id}-${aIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="px-4 py-3 font-medium text-slate-800 dark:text-slate-200 whitespace-nowrap tabular-nums">{a.month} {a.fiscalYear}</td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-slate-300 font-medium whitespace-nowrap">{a.fundSource}</td>
                           <td className="px-4 py-3">
-                            <div className="font-bold text-slate-800">{a.category}</div>
-                            {a.uacsCode && <div className="text-[10px] font-mono text-slate-400">UACS: {a.uacsCode}</div>}
+                            <div className="font-semibold text-slate-800 dark:text-slate-100">{a.category}</div>
+                            {a.uacsCode && <div className="text-[11px] font-mono text-slate-500 dark:text-slate-400 tabular-nums">UACS: {a.uacsCode}</div>}
                           </td>
-                          <td className="px-4 py-3 font-mono text-slate-600">{a.referenceNo || '—'}</td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-slate-800">{formatPHP(a.allottedAmount)}</td>
-                          <td className="px-4 py-3 text-right font-mono font-bold text-emerald-700">{formatPHP(a.releasedAmount)}</td>
+                          <td className="px-4 py-3 font-mono text-slate-600 dark:text-slate-300 tabular-nums">{a.referenceNo || '—'}</td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold text-slate-800 dark:text-slate-100 tabular-nums">{formatPHP(a.allottedAmount)}</td>
+                          <td className="px-4 py-3 text-right font-mono font-semibold text-emerald-700 dark:text-emerald-400 tabular-nums">{formatPHP(a.releasedAmount)}</td>
                           {canEdit && (
                             <td className="px-4 py-3 text-right whitespace-nowrap">
                               <button
@@ -2761,12 +2766,12 @@ export function MOOELiquidationView({
                                   });
                                   setShowAllotmentModal(true);
                                 }}
-                                className="p-1.5 text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 rounded-lg cursor-pointer"
+                                className="p-1.5 text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 rounded-lg cursor-pointer"
                               >
                                 <Edit2 size={14} />
                               </button>
                               {canApprove && (
-                                <button onClick={() => handleDeleteAllotment(a)} className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer">
+                                <button onClick={() => handleDeleteAllotment(a)} className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg cursor-pointer">
                                   <Trash2 size={14} />
                                 </button>
                               )}
@@ -2787,8 +2792,8 @@ export function MOOELiquidationView({
           <div className="space-y-4">
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-black text-slate-900">DepEd Liquidation Reports (Appendix 44)</h2>
-                <p className="text-xs text-slate-500">Liquidate MOOE, SBFP, SEF, and school cash advances with itemized receipts and printable official format.</p>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">DepEd Liquidation Reports (Appendix 44)</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Liquidate MOOE, SBFP, SEF, and school cash advances with itemized receipts and printable official format.</p>
               </div>
               <div className="relative w-full sm:w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2797,7 +2802,7 @@ export function MOOELiquidationView({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search LR no., payee, purpose..."
-                  className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full h-9 pl-9 pr-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
@@ -2808,7 +2813,7 @@ export function MOOELiquidationView({
         {/* ================= OTHER DEPED FORMS TAB ================= */}
         {tab === 'forms' && (
           <div className="space-y-4">
-            <div className="flex flex-wrap gap-2">
+            <div className="inline-flex flex-wrap items-center gap-0.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 p-0.5">
               {((isTeacherOnly ? ['PR', 'RIS'] : ['DV', 'PR', 'AOQ', 'PO', 'IAR', 'RIS', 'RER', 'CDR']) as DepEdFinancialFormType[]).map(code => {
                 const m = FORM_TYPE_META[code];
                 const cnt = filteredForms.filter(f => f.formType === code).length;
@@ -2816,14 +2821,14 @@ export function MOOELiquidationView({
                   <button
                     key={code}
                     onClick={() => setSelectedFormTypeTab(code)}
-                    className={`px-3.5 py-2 rounded-xl border text-xs font-bold transition cursor-pointer flex items-center gap-2 ${
+                    className={`h-8 px-3 rounded-md text-xs font-semibold transition cursor-pointer flex items-center gap-1.5 whitespace-nowrap ${
                       selectedFormTypeTab === code
-                        ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm'
-                        : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
+                        ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-slate-200/80 dark:border-slate-700'
+                        : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
                     }`}
                   >
                     <span>{m.short} — {m.label}</span>
-                    <span className={`px-1.5 py-0.2 rounded-full text-[10px] font-black ${selectedFormTypeTab === code ? 'bg-white/20 text-white' : 'bg-slate-100 text-slate-600'}`}>
+                    <span className={`text-[11px] tabular-nums ${selectedFormTypeTab === code ? 'text-indigo-600 dark:text-indigo-400' : 'text-slate-400 dark:text-slate-500'}`}>
                       {cnt}
                     </span>
                   </button>
@@ -2832,10 +2837,10 @@ export function MOOELiquidationView({
             </div>
             <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-black text-slate-900">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">
                   {FORM_TYPE_META[selectedFormTypeTab].label} ({FORM_TYPE_META[selectedFormTypeTab].appendix})
                 </h2>
-                <p className="text-xs text-slate-500">{FORM_TYPE_META[selectedFormTypeTab].desc}</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">{FORM_TYPE_META[selectedFormTypeTab].desc}</p>
               </div>
               <div className="relative w-full sm:w-64">
                 <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -2844,7 +2849,7 @@ export function MOOELiquidationView({
                   value={searchQuery}
                   onChange={e => setSearchQuery(e.target.value)}
                   placeholder="Search reference, payee..."
-                  className="w-full pl-9 pr-3 py-2 bg-white border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500"
+                  className="w-full h-9 pl-9 pr-3 bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
                 />
               </div>
             </div>
@@ -2871,49 +2876,49 @@ export function MOOELiquidationView({
           <div className="space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-black text-slate-900">Monthly Report of Disbursements (FAR No. 4 Summary)</h2>
-                <p className="text-xs text-slate-500">Auto-consolidated totals by UACS object of expenditure across allotments, DVs, RERs, and Liquidation Reports.</p>
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Monthly Report of Disbursements (FAR No. 4 Summary)</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">Auto-consolidated totals by UACS object of expenditure across allotments, DVs, RERs, and Liquidation Reports.</p>
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setShowConsolidatedPrint(true)}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Printer size={14} /> Print Full Report
                 </button>
                 <button
                   onClick={handleExportMRDExcel}
-                  className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                  className="inline-flex h-9 items-center gap-1.5 px-3.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer whitespace-nowrap shrink-0"
                 >
                   <Download size={14} /> Export Excel
                 </button>
               </div>
             </div>
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      <th className="px-4 py-3">UACS Code</th>
+                    <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      <th className="px-4 py-3 whitespace-nowrap">UACS Code</th>
                       <th className="px-4 py-3">Object of Expenditure</th>
-                      <th className="px-4 py-3 text-right">Allotted / Released</th>
-                      <th className="px-4 py-3 text-right">Disbursed (DV)</th>
-                      <th className="px-4 py-3 text-right">Liquidated (LR/RER)</th>
-                      <th className="px-4 py-3 text-right">Balance</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Allotted / Released</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Disbursed (DV)</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Liquidated (LR/RER)</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Balance</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {categorySummary.length === 0 ? (
-                      <tr><td colSpan={6} className="p-8 text-center text-slate-500">No financial records yet to summarize.</td></tr>
-                    ) : categorySummary.map(row => (
-                      <tr key={row.category} className="hover:bg-slate-50/70">
-                        <td className="px-4 py-3 font-mono text-slate-500">{row.uacs || '—'}</td>
-                        <td className="px-4 py-3 font-bold text-slate-800">{row.category}</td>
-                        <td className="px-4 py-3 text-right font-mono">{formatPHP(row.allotted)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-indigo-700">{formatPHP(row.disbursed)}</td>
-                        <td className="px-4 py-3 text-right font-mono text-emerald-700 font-bold">{formatPHP(row.liquidated)}</td>
-                        <td className="px-4 py-3 text-right font-mono font-bold text-amber-700">{formatPHP(Math.max(0, row.allotted - row.liquidated))}</td>
+                      <tr><td colSpan={6} className="p-8 text-center text-slate-500 dark:text-slate-400">No financial records yet to summarize.</td></tr>
+                    ) : categorySummary.map((row, rIdx) => (
+                      <tr key={`mrd-${row.category}-${rIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                        <td className="px-4 py-3 font-mono text-slate-500 dark:text-slate-400 tabular-nums">{row.uacs || '—'}</td>
+                        <td className="px-4 py-3 font-semibold text-slate-800 dark:text-slate-100">{row.category}</td>
+                        <td className="px-4 py-3 text-right font-mono text-slate-800 dark:text-slate-200 tabular-nums">{formatPHP(row.allotted)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-indigo-700 dark:text-indigo-400 tabular-nums">{formatPHP(row.disbursed)}</td>
+                        <td className="px-4 py-3 text-right font-mono text-emerald-700 dark:text-emerald-400 font-semibold tabular-nums">{formatPHP(row.liquidated)}</td>
+                        <td className="px-4 py-3 text-right font-mono font-semibold text-amber-700 dark:text-amber-400 tabular-nums">{formatPHP(Math.max(0, row.allotted - row.liquidated))}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -2925,15 +2930,15 @@ export function MOOELiquidationView({
 
         {/* ================= APPROVALS TAB ================= */}
         {tab === 'approvals' && (
-          <div className="space-y-6">
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div className="space-y-5">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 flex flex-col md:flex-row md:items-center justify-between gap-4">
               <div className="flex items-start gap-3">
-                <div className="w-10 h-10 rounded-xl bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
-                  <ClipboardCheck size={20} />
+                <div className="w-9 h-9 rounded-lg border border-emerald-200/80 dark:border-emerald-900/60 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-600 dark:text-emerald-400 flex items-center justify-center shrink-0">
+                  <ClipboardCheck size={18} />
                 </div>
                 <div>
-                  <h2 className="text-base font-black text-slate-900">MOOE &amp; Procurement Approvals</h2>
-                  <p className="text-xs text-slate-500 mt-0.5">
+                  <h2 className="text-base font-semibold text-slate-900 dark:text-white">MOOE &amp; Procurement Approvals</h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     {canApprove
                       ? 'Review, approve, or return submitted Purchase Requests (PR), RIS, Liquidation Reports, Disbursement Vouchers, and procurement forms.'
                       : canApproveTeacherPR
@@ -2947,45 +2952,45 @@ export function MOOELiquidationView({
                   <button
                     type="button"
                     onClick={() => { setApprovalStatusFilter('pending'); setApprovalTypeFilter('PR'); }}
-                    className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-indigo-50 hover:bg-indigo-100 border border-indigo-200 text-indigo-800 text-[11px] font-bold cursor-pointer"
+                    className="inline-flex h-8 items-center gap-1.5 px-3 rounded-lg bg-indigo-50 dark:bg-indigo-950/50 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
                   >
                     <Send size={13} /> {kpis.pendingPrReview} Pending PR / RIS
                   </button>
                 )}
                 {!canApprove && (
-                  <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-amber-50 border border-amber-200 text-amber-800 text-[11px] font-bold shrink-0">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400 shrink-0">
                     <Shield size={13} /> {canApproveTeacherPR ? 'PR / RIS Approver: AO / ADAS / PO' : 'Approver: School Head / Admin'}
                   </span>
                 )}
               </div>
             </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="bg-white border border-amber-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-amber-600">Pending Approval</p>
-                <p className="text-2xl font-black text-slate-900 mt-1">{kpis.pendingReview}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Awaiting review</p>
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 divide-y sm:divide-y-0 sm:divide-x divide-slate-200/90 dark:divide-slate-800">
+              <div className="p-4">
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">Pending Approval</p>
+                <p className="text-2xl font-semibold text-slate-900 dark:text-white mt-1 tabular-nums">{kpis.pendingReview}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Awaiting review</p>
               </div>
-              <div className="bg-white border border-emerald-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-emerald-600">Approved</p>
-                <p className="text-2xl font-black text-emerald-700 mt-1">{kpis.approvedCount}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Cleared records</p>
+              <div className="p-4">
+                <p className="text-xs font-medium text-emerald-700 dark:text-emerald-400">Approved</p>
+                <p className="text-2xl font-semibold text-emerald-700 dark:text-emerald-400 mt-1 tabular-nums">{kpis.approvedCount}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Cleared records</p>
               </div>
-              <div className="bg-white border border-rose-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-rose-600">Returned</p>
-                <p className="text-2xl font-black text-rose-700 mt-1">{kpis.returnedCount}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Needs revision</p>
+              <div className="p-4">
+                <p className="text-xs font-medium text-rose-700 dark:text-rose-400">Returned</p>
+                <p className="text-2xl font-semibold text-rose-700 dark:text-rose-400 mt-1 tabular-nums">{kpis.returnedCount}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">Needs revision</p>
               </div>
-              <div className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm">
-                <p className="text-[10px] font-black uppercase tracking-wider text-slate-500">Pending Value</p>
-                <p className="text-xl font-black text-slate-900 mt-1 font-mono">{formatPHP(kpis.pendingAmount)}</p>
-                <p className="text-[10px] text-slate-500 mt-1">Across {kpis.pendingReview} form(s)</p>
+              <div className="p-4">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Pending Value</p>
+                <p className="text-xl font-semibold text-slate-900 dark:text-white mt-1 font-mono tabular-nums">{formatPHP(kpis.pendingAmount)}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">Across {kpis.pendingReview} form(s)</p>
               </div>
             </div>
 
-            <div className="bg-white border border-slate-200 rounded-2xl shadow-sm overflow-hidden">
-              <div className="p-4 border-b border-slate-100 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
-                <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-xl">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="p-4 border-b border-slate-100 dark:border-slate-800 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                <div className="inline-flex flex-wrap items-center gap-0.5 bg-slate-100 dark:bg-slate-800 border border-slate-200/80 dark:border-slate-700 p-0.5 rounded-lg">
                   {[
                     { id: 'pending' as const, label: 'Pending Approval', count: kpis.pendingReview },
                     { id: 'Approved' as const, label: 'Approved', count: kpis.approvedCount },
@@ -2996,13 +3001,13 @@ export function MOOELiquidationView({
                       key={item.id}
                       type="button"
                       onClick={() => setApprovalStatusFilter(item.id)}
-                      className={`px-3 py-1.5 rounded-lg text-[11px] font-bold transition cursor-pointer ${
+                      className={`h-8 px-3 rounded-md text-xs font-semibold transition cursor-pointer whitespace-nowrap ${
                         approvalStatusFilter === item.id
-                          ? 'bg-white text-indigo-700 shadow-sm'
-                          : 'text-slate-600 hover:text-slate-900'
+                          ? 'bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-400 border border-slate-200/80 dark:border-slate-700'
+                          : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-slate-100 border border-transparent'
                       }`}
                     >
-                      {item.label} <span className="ml-1 text-[10px] opacity-70">({item.count})</span>
+                      {item.label} <span className="ml-1 text-[11px] opacity-75 tabular-nums">({item.count})</span>
                     </button>
                   ))}
                 </div>
@@ -3010,7 +3015,7 @@ export function MOOELiquidationView({
                   <select
                     value={approvalTypeFilter}
                     onChange={e => setApprovalTypeFilter(e.target.value as any)}
-                    className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-bold text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="ALL">All Form Types</option>
                     {(Object.keys(FORM_TYPE_META) as DepEdFinancialFormType[]).map(code => (
@@ -3024,7 +3029,7 @@ export function MOOELiquidationView({
                       value={searchQuery}
                       onChange={e => setSearchQuery(e.target.value)}
                       placeholder="Search ref, payee, purpose..."
-                      className="pl-8 pr-3 py-2 bg-slate-50 border border-slate-200 rounded-xl text-xs font-medium text-slate-700 outline-none focus:ring-2 focus:ring-indigo-500 w-56"
+                      className="h-9 pl-8 pr-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-700 dark:text-slate-200 outline-none focus:ring-2 focus:ring-indigo-500 w-56"
                     />
                   </div>
                 </div>
@@ -3033,22 +3038,22 @@ export function MOOELiquidationView({
               <div className="overflow-x-auto">
                 <table className="w-full text-left border-collapse text-xs">
                   <thead>
-                    <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                      <th className="px-4 py-3">Form / Reference</th>
-                      <th className="px-4 py-3">Date &amp; Fund</th>
+                    <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                      <th className="px-4 py-3 whitespace-nowrap">Form / Reference</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Date &amp; Fund</th>
                       <th className="px-4 py-3">Payee / Particulars</th>
-                      <th className="px-4 py-3 text-right">Amount</th>
-                      <th className="px-4 py-3">Status</th>
-                      <th className="px-4 py-3 text-right">Action</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Amount</th>
+                      <th className="px-4 py-3 whitespace-nowrap">Status</th>
+                      <th className="px-4 py-3 text-right whitespace-nowrap">Action</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-slate-100">
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
                     {approvalForms.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="p-10 text-center text-slate-500">
+                        <td colSpan={6} className="p-10 text-center text-slate-500 dark:text-slate-400">
                           <div className="flex flex-col items-center gap-2">
-                            <ClipboardCheck size={24} className="text-slate-300" />
-                            <p className="font-bold text-slate-600">
+                            <ClipboardCheck size={24} className="text-slate-300 dark:text-slate-600" />
+                            <p className="font-semibold text-slate-600 dark:text-slate-300">
                               {approvalStatusFilter === 'pending'
                                 ? 'No forms waiting for approval right now.'
                                 : 'No matching forms found.'}
@@ -3056,55 +3061,55 @@ export function MOOELiquidationView({
                           </div>
                         </td>
                       </tr>
-                    ) : approvalForms.map(f => (
-                      <tr key={f.id} className="hover:bg-slate-50/70">
+                    ) : approvalForms.map((f, fIdx) => (
+                      <tr key={`approval-${f.id}-${fIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex items-center gap-2">
-                            <span className="px-2 py-0.5 rounded-md bg-indigo-50 border border-indigo-200 text-indigo-700 text-[10px] font-black">
+                            <span className="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] font-semibold">
                               {f.formType}
                             </span>
-                            <span className="font-mono font-bold text-slate-900">{f.referenceNo}</span>
+                            <span className="font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">{f.referenceNo}</span>
                           </div>
                           {f.preparedByName && (
-                            <div className="text-[10px] text-slate-400 mt-0.5">By: {f.preparedByName}</div>
+                            <div className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">By: {f.preparedByName}</div>
                           )}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
-                          <div className="font-semibold text-slate-700">{f.date}</div>
-                          <div className="text-[10px] text-slate-400">{f.fundSource}</div>
+                          <div className="font-medium text-slate-700 dark:text-slate-200 tabular-nums">{f.date}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400">{f.fundSource}</div>
                         </td>
                         <td className="px-4 py-3 max-w-xs">
-                          <div className="font-bold text-slate-800 truncate">{f.payee || '—'}</div>
-                          <div className="text-[11px] text-slate-500 line-clamp-2">{f.purpose || f.particulars || 'No particulars entered'}</div>
+                          <div className="font-semibold text-slate-800 dark:text-slate-100 truncate">{f.payee || '—'}</div>
+                          <div className="text-[11px] text-slate-500 dark:text-slate-400 line-clamp-2">{f.purpose || f.particulars || 'No particulars entered'}</div>
                           {(f.formType === 'PR' || f.formType === 'RIS') && (f.requestedByName || f.createdByName) && (
-                            <div className="mt-0.5 text-[10px] font-bold text-indigo-700">
+                            <div className="mt-0.5 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
                               Requested by: {f.requestedByName || f.createdByName}{f.requestedByUnit ? ` (${f.requestedByUnit})` : ''}
                             </div>
                           )}
                           {f.reviewRemarks && (
-                            <div className="mt-1 px-2 py-1 rounded-md bg-amber-50 border border-amber-200 text-amber-800 text-[10px] font-medium">
+                            <div className="mt-1 px-2 py-1 rounded-md bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-amber-800 dark:text-amber-300 text-[11px] font-medium">
                               Remarks: {f.reviewRemarks}
                             </div>
                           )}
                         </td>
-                        <td className="px-4 py-3 text-right whitespace-nowrap font-mono font-black text-slate-900">
+                        <td className="px-4 py-3 text-right whitespace-nowrap font-mono font-semibold text-slate-900 dark:text-slate-100 tabular-nums">
                           {formatPHP(f.formType === 'DV' ? (f.netAmount ?? f.totalAmount) : f.totalAmount)}
                         </td>
                         <td className="px-4 py-3 whitespace-nowrap">
                           <div className="flex flex-col items-start gap-1">
-                            <span className={`inline-flex px-2.5 py-0.5 rounded-md text-[10px] font-black uppercase tracking-wider border ${statusBadge(f.status)}`}>
+                            <span className={`inline-flex px-2 py-0.5 rounded-md text-[11px] font-semibold border ${statusBadge(f.status)}`}>
                               {f.status}
                             </span>
                             {['PO', 'PR', 'DV'].includes(f.formType) && (f.isPurchased || f.isLiquidated) && (
-                              <div className="flex flex-wrap gap-1">
+                              <div className="flex flex-wrap items-center gap-2 text-[11px] font-medium">
                                 {f.isPurchased && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-sky-50 text-sky-700 border border-sky-200 text-[9px] font-black uppercase">
-                                    <ShoppingBag size={9} /> Purchased
+                                  <span className="inline-flex items-center gap-1 text-sky-700 dark:text-sky-400">
+                                    <ShoppingBag size={10} /> Purchased
                                   </span>
                                 )}
                                 {f.isLiquidated && (
-                                  <span className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 text-[9px] font-black uppercase">
-                                    <Receipt size={9} /> Liquidated{f.liquidationOrNo ? ` • OR: ${f.liquidationOrNo}` : ''}
+                                  <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-400">
+                                    <Receipt size={10} /> Liquidated{f.liquidationOrNo ? ` · OR: ${f.liquidationOrNo}` : ''}
                                   </span>
                                 )}
                               </div>
@@ -3120,10 +3125,10 @@ export function MOOELiquidationView({
                                   disabled={Boolean(togglingFulfillment[`${f.id}_purchased`])}
                                   onClick={() => handleToggleFulfillment(f, 'purchased')}
                                   title={f.isPurchased ? 'Marked Purchased — click to undo' : `Mark ${f.formType} as Purchased`}
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
                                     f.isPurchased
                                       ? 'bg-sky-600 text-white border-sky-600 hover:bg-sky-700'
-                                      : 'bg-white text-sky-700 border-sky-200 hover:bg-sky-50'
+                                      : 'bg-white dark:bg-slate-800 text-sky-700 dark:text-sky-400 border-sky-200 dark:border-sky-800 hover:bg-sky-50 dark:hover:bg-sky-950/40'
                                   }`}
                                 >
                                   {togglingFulfillment[`${f.id}_purchased`] ? <Loader2 size={11} className="animate-spin" /> : <ShoppingBag size={11} />}
@@ -3134,10 +3139,10 @@ export function MOOELiquidationView({
                                   disabled={Boolean(togglingFulfillment[`${f.id}_liquidated`])}
                                   onClick={() => handleToggleFulfillment(f, 'liquidated')}
                                   title={f.isLiquidated ? 'Marked Liquidated — click to undo' : `Mark ${f.formType} as Liquidated`}
-                                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-lg text-[10px] font-bold border transition cursor-pointer disabled:opacity-50 ${
+                                  className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition cursor-pointer disabled:opacity-50 ${
                                     f.isLiquidated
                                       ? 'bg-emerald-600 text-white border-emerald-600 hover:bg-emerald-700'
-                                      : 'bg-white text-emerald-700 border-emerald-200 hover:bg-emerald-50'
+                                      : 'bg-white dark:bg-slate-800 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800 hover:bg-emerald-50 dark:hover:bg-emerald-950/40'
                                   }`}
                                 >
                                   {togglingFulfillment[`${f.id}_liquidated`] ? <Loader2 size={11} className="animate-spin" /> : <Receipt size={11} />}
@@ -3148,7 +3153,7 @@ export function MOOELiquidationView({
                             <button
                               type="button"
                               onClick={() => setPrintingForm(f)}
-                              className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                              className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
                               title="Preview / Print Form"
                             >
                               <Printer size={14} />
@@ -3157,7 +3162,7 @@ export function MOOELiquidationView({
                               <button
                                 type="button"
                                 onClick={() => openEditForm(f)}
-                                className="p-1.5 rounded-lg text-slate-500 hover:text-indigo-600 hover:bg-indigo-50 cursor-pointer"
+                                className="p-1.5 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-950/40 cursor-pointer"
                                 title="Edit Form"
                               >
                                 <Edit2 size={14} />
@@ -3167,7 +3172,7 @@ export function MOOELiquidationView({
                               <button
                                 type="button"
                                 onClick={() => handleStatusChange(f, 'Submitted')}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer"
+                                className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-semibold cursor-pointer"
                               >
                                 <Send size={12} /> Submit
                               </button>
@@ -3177,7 +3182,7 @@ export function MOOELiquidationView({
                                 <button
                                   type="button"
                                   onClick={() => handleStatusChange(f, 'Approved')}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-bold cursor-pointer"
+                                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-[11px] font-semibold cursor-pointer"
                                 >
                                   <Check size={12} /> Approve
                                 </button>
@@ -3187,7 +3192,7 @@ export function MOOELiquidationView({
                                     setReturningForm(f);
                                     setReturnRemarks(f.reviewRemarks || '');
                                   }}
-                                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-white border border-amber-300 hover:bg-amber-50 text-amber-700 text-[11px] font-bold cursor-pointer"
+                                  className="inline-flex items-center gap-1 h-7 px-2.5 rounded-lg bg-white dark:bg-slate-800 border border-amber-300 dark:border-amber-700 hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-700 dark:text-amber-400 text-[11px] font-semibold cursor-pointer"
                                 >
                                   <RotateCcw size={12} /> Return
                                 </button>
@@ -3206,21 +3211,21 @@ export function MOOELiquidationView({
 
         {/* ================= ASSIGNED USERS TAB (System Admin) ================= */}
         {tab === 'assignments' && canManageAssignments && (
-          <div className="space-y-6">
-            <div className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
+          <div className="space-y-5">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl p-5 space-y-4">
               <div>
-                <h2 className="text-base font-black text-slate-900">Assign Authorized Users (System Admin Control)</h2>
-                <p className="text-xs text-slate-500 mt-0.5">
+                <h2 className="text-base font-semibold text-slate-900 dark:text-white">Assign Authorized Users (System Admin Control)</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                   Delegate who can create/edit/submit MOOE Liquidation &amp; DepEd financial forms, view read-only reports, or manage school-wide ADAS/AO/PDO tasks.
                 </p>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-12 gap-3 items-end">
                 <div className="md:col-span-5">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">Select Registered School User</label>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">Select Registered School User</label>
                   <select
                     value={assignEmailInput}
                     onChange={e => setAssignEmailInput(e.target.value)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="">-- Choose staff / teacher --</option>
                     {schoolUsers.map(u => (
@@ -3231,11 +3236,11 @@ export function MOOELiquidationView({
                   </select>
                 </div>
                 <div className="md:col-span-4">
-                  <label className="text-[10px] font-black uppercase tracking-wider text-slate-500 block mb-1">Permission Role</label>
+                  <label className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 block mb-1">Permission Role</label>
                   <select
                     value={assignGroup}
                     onChange={e => setAssignGroup(e.target.value as any)}
-                    className="w-full px-3 py-2.5 bg-slate-50 border border-slate-200 rounded-xl text-xs font-semibold outline-none focus:ring-2 focus:ring-indigo-500"
+                    className="w-full h-9 px-3 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500"
                   >
                     <option value="editor">Finance Editor (Create, Edit &amp; Submit MOOE Forms)</option>
                     <option value="viewer">Finance Viewer (Read-Only &amp; Exports)</option>
@@ -3245,7 +3250,7 @@ export function MOOELiquidationView({
                 <div className="md:col-span-3">
                   <button
                     onClick={handleAssignUser}
-                    className="w-full py-2.5 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-black uppercase tracking-wider rounded-xl cursor-pointer flex items-center justify-center gap-1.5"
+                    className="w-full h-9 px-4 bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold rounded-lg cursor-pointer flex items-center justify-center gap-1.5 whitespace-nowrap"
                   >
                     <Plus size={14} /> Assign User
                   </button>
@@ -3255,29 +3260,29 @@ export function MOOELiquidationView({
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
               {[
-                { key: 'editor' as const, title: 'Assigned Finance Editors', desc: 'Can encode allotments, Liquidation Reports, DV, PR, AOQ, IAR, RER & CDR', emails: financeConfig.financeEditorEmails, badge: 'bg-emerald-50 text-emerald-700 border-emerald-200' },
-                { key: 'viewer' as const, title: 'Assigned Finance Viewers', desc: 'Read-only access to MOOE balances, forms, prints, and exports', emails: financeConfig.financeViewerEmails, badge: 'bg-sky-50 text-sky-700 border-sky-200' },
-                { key: 'task_manager' as const, title: 'Admin Task Managers', desc: 'Can assign, review, and oversee ADAS, AO, and PDO tasks', emails: financeConfig.adminTaskManagerEmails, badge: 'bg-violet-50 text-violet-700 border-violet-200' }
+                { key: 'editor' as const, title: 'Assigned Finance Editors', desc: 'Can encode allotments, Liquidation Reports, DV, PR, AOQ, IAR, RER & CDR', emails: financeConfig.financeEditorEmails },
+                { key: 'viewer' as const, title: 'Assigned Finance Viewers', desc: 'Read-only access to MOOE balances, forms, prints, and exports', emails: financeConfig.financeViewerEmails },
+                { key: 'task_manager' as const, title: 'Admin Task Managers', desc: 'Can assign, review, and oversee ADAS, AO, and PDO tasks', emails: financeConfig.adminTaskManagerEmails }
               ].map(group => (
-                <div key={group.key} className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm flex flex-col">
-                  <div className="mb-3">
-                    <h3 className="text-sm font-black text-slate-900">{group.title}</h3>
-                    <p className="text-[11px] text-slate-500 mt-0.5">{group.desc}</p>
+                <div key={group.key} className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden flex flex-col">
+                  <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800">
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">{group.title}</h3>
+                    <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">{group.desc}</p>
                   </div>
-                  <div className="space-y-2 flex-1">
+                  <div className="divide-y divide-slate-100 dark:divide-slate-800 flex-1">
                     {group.emails.length === 0 ? (
-                      <p className="text-xs text-slate-400 italic py-4 text-center">No users assigned yet.</p>
-                    ) : group.emails.map(em => {
+                      <p className="text-xs text-slate-400 dark:text-slate-500 italic py-6 px-5 text-center">No users assigned yet.</p>
+                    ) : group.emails.map((em, emIdx) => {
                       const matched = schoolUsers.find(u => (u.email || '').toLowerCase() === em);
                       return (
-                        <div key={em} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-200/80">
+                        <div key={`${group.key}-${em}-${emIdx}`} className="flex items-center justify-between gap-2 px-5 py-2.5">
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-800 truncate">{matched?.displayName || em}</p>
-                            <p className="text-[10px] text-slate-500 truncate">{em}</p>
+                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{matched?.displayName || em}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{em}</p>
                           </div>
                           <button
                             onClick={() => handleRemoveAssigned(em, group.key)}
-                            className="p-1.5 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-lg cursor-pointer shrink-0"
+                            className="p-1.5 text-slate-400 hover:text-rose-600 dark:hover:text-rose-400 hover:bg-rose-50 dark:hover:bg-rose-950/40 rounded-lg cursor-pointer shrink-0"
                             title="Remove assignment"
                           >
                             <Trash2 size={14} />
@@ -3297,24 +3302,24 @@ export function MOOELiquidationView({
                   ['ADAS', 'AO', 'PDO', 'PO', 'Bookkeeper', 'Disbursing Officer', 'Property Custodian', 'BAC Secretariat'].includes(u.adminDesignation || '')
               );
               return (
-                <div className="bg-sky-50/70 border border-sky-200 rounded-2xl p-5 shadow-sm">
-                  <div className="mb-3">
-                    <h3 className="text-sm font-black text-sky-900">Auto-Assigned by Role (ADAS / AO / PDO / PO)</h3>
-                    <p className="text-[11px] text-sky-700 mt-0.5">
+                <div className="bg-white dark:bg-slate-900 border border-sky-200/80 dark:border-sky-900/60 rounded-xl overflow-hidden">
+                  <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 bg-sky-50/40 dark:bg-sky-950/20">
+                    <h3 className="text-sm font-semibold text-sky-900 dark:text-sky-300">Auto-Assigned by Role (ADAS / AO / PDO / PO)</h3>
+                    <p className="text-[11px] text-sky-700 dark:text-sky-400 mt-0.5">
                       Users logging in with these designations automatically receive Finance Editor, Finance Viewer, and Admin Task Manager access.
                     </p>
                   </div>
                   {autoAssigned.length === 0 ? (
-                    <p className="text-xs text-sky-600/80 italic">No ADAS, AO, PDO, or PO users registered in this school yet.</p>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 italic p-5">No ADAS, AO, PDO, or PO users registered in this school yet.</p>
                   ) : (
-                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2.5">
-                      {autoAssigned.map(u => (
-                        <div key={u.uid} className="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-white border border-sky-200/80">
+                    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 divide-y sm:divide-y-0 sm:divide-x divide-slate-100 dark:divide-slate-800">
+                      {autoAssigned.map((u, uIdx) => (
+                        <div key={`auto-${u.uid}-${uIdx}`} className="flex items-center justify-between gap-2 px-5 py-3">
                           <div className="min-w-0">
-                            <p className="text-xs font-bold text-slate-800 truncate">{u.displayName || u.email}</p>
-                            <p className="text-[10px] text-slate-500 truncate">{u.email}</p>
+                            <p className="text-xs font-semibold text-slate-800 dark:text-slate-100 truncate">{u.displayName || u.email}</p>
+                            <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate">{u.email}</p>
                           </div>
-                          <span className="px-2 py-0.5 rounded bg-sky-100 text-sky-700 border border-sky-200 text-[9px] font-black uppercase shrink-0">
+                          <span className="text-[11px] font-semibold text-sky-700 dark:text-sky-400 shrink-0">
                             {u.adminDesignation || 'Admin Staff'}
                           </span>
                         </div>
@@ -3334,26 +3339,26 @@ export function MOOELiquidationView({
             {pendingAuditClearRequests.map(req => (
               <div
                 key={req.id}
-                className="bg-amber-50/90 border border-amber-200 rounded-2xl p-4 sm:p-5 shadow-sm flex flex-col lg:flex-row lg:items-center justify-between gap-4"
+                className="bg-amber-50/80 dark:bg-amber-950/30 border border-amber-200 dark:border-amber-800 rounded-xl p-4 sm:p-5 flex flex-col lg:flex-row lg:items-center justify-between gap-4"
               >
                 <div className="flex items-start gap-3">
-                  <div className="w-10 h-10 rounded-xl bg-amber-100 text-amber-700 flex items-center justify-center shrink-0">
+                  <div className="w-9 h-9 rounded-lg bg-amber-100 dark:bg-amber-900/50 text-amber-700 dark:text-amber-400 flex items-center justify-center shrink-0">
                     <Shield size={18} />
                   </div>
                   <div className="space-y-1 min-w-0">
                     <div className="flex flex-wrap items-center gap-2">
-                      <h3 className="text-sm font-black text-amber-950">Pending Request to Clear Audit Logs</h3>
-                      <span className="px-2 py-0.5 rounded bg-amber-200/80 text-amber-900 text-[10px] font-black uppercase">
+                      <h3 className="text-sm font-semibold text-amber-950 dark:text-amber-200">Pending Request to Clear Audit Logs</h3>
+                      <span className="px-2 py-0.5 rounded bg-amber-200/80 dark:bg-amber-900/70 text-amber-900 dark:text-amber-200 text-[11px] font-semibold">
                         Awaiting Approval
                       </span>
                     </div>
-                    <p className="text-xs text-amber-900">
-                      Requested by <strong className="font-bold">{req.requestedByName}</strong> ({req.requestedByEmail}) on{' '}
-                      <span className="font-mono text-[11px]">{new Date(req.requestedAt).toLocaleString()}</span> •{' '}
-                      <strong className="font-bold tabular-nums">{auditLogs.length}</strong> current log(s) will be cleared ({req.requestedLogCount} at time of request).
+                    <p className="text-xs text-amber-900 dark:text-amber-300">
+                      Requested by <strong className="font-semibold">{req.requestedByName}</strong> ({req.requestedByEmail}) on{' '}
+                      <span className="font-mono text-[11px] tabular-nums">{new Date(req.requestedAt).toLocaleString()}</span> ·{' '}
+                      <strong className="font-semibold tabular-nums">{auditLogs.length}</strong> current log(s) will be cleared ({req.requestedLogCount} at time of request).
                     </p>
-                    <p className="text-xs text-slate-700 bg-white/80 border border-amber-200/70 rounded-lg px-3 py-2">
-                      <span className="font-bold text-slate-900">Reason:</span> {req.reason}
+                    <p className="text-xs text-slate-700 dark:text-slate-200 bg-white dark:bg-slate-900 border border-amber-200/70 dark:border-amber-800/70 rounded-lg px-3 py-2">
+                      <span className="font-semibold text-slate-900 dark:text-white">Reason:</span> {req.reason}
                     </p>
                   </div>
                 </div>
@@ -3368,7 +3373,7 @@ export function MOOELiquidationView({
                           setReviewClearAction('approve');
                           setReviewClearRemarks('');
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        className="h-9 px-3.5 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         <CheckCircle size={14} /> Approve &amp; Clear All
                       </button>
@@ -3380,13 +3385,13 @@ export function MOOELiquidationView({
                           setReviewClearAction('reject');
                           setReviewClearRemarks('');
                         }}
-                        className="px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 disabled:opacity-50 text-slate-700 text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                        className="h-9 px-3.5 rounded-lg bg-white dark:bg-slate-800 hover:bg-slate-50 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-600 disabled:opacity-50 text-slate-700 dark:text-slate-200 text-xs font-semibold flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
                       >
                         <X size={14} /> Reject
                       </button>
                     </>
                   ) : (
-                    <span className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-white border border-amber-200 text-amber-800 text-[11px] font-bold">
+                    <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-800 dark:text-amber-300">
                       <Clock size={13} /> Needs School Head / School System Admin Approval
                     </span>
                   )}
@@ -3397,14 +3402,14 @@ export function MOOELiquidationView({
                           type="button"
                           disabled={processingAuditClear}
                           onClick={() => handleCancelAuditClearRequest(req)}
-                          className="px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold cursor-pointer"
+                          className="h-9 px-3 rounded-lg bg-slate-800 hover:bg-slate-900 text-white text-xs font-semibold cursor-pointer whitespace-nowrap"
                         >
                           Confirm Cancel
                         </button>
                         <button
                           type="button"
                           onClick={() => setCancelingClearRequestId(null)}
-                          className="px-2.5 py-2 rounded-xl border border-slate-300 bg-white text-slate-600 text-xs font-bold cursor-pointer"
+                          className="h-9 px-2.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-semibold cursor-pointer"
                         >
                           Keep
                         </button>
@@ -3414,7 +3419,7 @@ export function MOOELiquidationView({
                         type="button"
                         disabled={processingAuditClear}
                         onClick={() => setCancelingClearRequestId(req.id)}
-                        className="px-3 py-2 rounded-xl border border-amber-300 bg-white hover:bg-amber-100/60 text-amber-900 text-xs font-bold cursor-pointer"
+                        className="h-9 px-3 rounded-lg border border-amber-300 dark:border-amber-700 bg-white dark:bg-slate-900 hover:bg-amber-100/60 dark:hover:bg-amber-950/50 text-amber-900 dark:text-amber-300 text-xs font-semibold cursor-pointer whitespace-nowrap"
                       >
                         Cancel Request
                       </button>
@@ -3424,23 +3429,23 @@ export function MOOELiquidationView({
               </div>
             ))}
 
-            <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-              <div className="px-5 py-4 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
+              <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                 <div>
                   <div className="flex items-center gap-2">
-                    <h2 className="text-sm font-black text-slate-900">School Finance Audit Trail</h2>
-                    <span className="text-[11px] font-bold text-slate-500 tabular-nums">
+                    <h2 className="text-sm font-semibold text-slate-900 dark:text-white">School Finance Audit Trail</h2>
+                    <span className="text-xs font-medium text-slate-500 dark:text-slate-400 tabular-nums">
                       ({auditLogs.length} {auditLogs.length === 1 ? 'entry' : 'entries'})
                     </span>
                   </div>
-                  <p className="text-xs text-slate-500">
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
                     Immutable record of allotments, financial form changes, approvals, and user assignments. Clearing logs requires School Head or School System Admin approval.
                   </p>
                 </div>
                 {canEdit && (
                   <div className="flex items-center gap-2 shrink-0">
                     {pendingAuditClearRequests.length > 0 ? (
-                      <span className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-bold whitespace-nowrap">
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-amber-700 dark:text-amber-400 whitespace-nowrap">
                         <Clock size={14} /> Clear Request Pending
                       </span>
                     ) : (
@@ -3451,7 +3456,7 @@ export function MOOELiquidationView({
                           setAuditClearReason('');
                           setShowAuditClearRequestModal(true);
                         }}
-                        className="px-3.5 py-2 rounded-xl border border-rose-200 bg-rose-50 hover:bg-rose-100 disabled:opacity-45 disabled:cursor-not-allowed text-rose-700 text-xs font-bold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
+                        className="h-9 px-3.5 rounded-lg border border-rose-200 dark:border-rose-800 bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 dark:hover:bg-rose-900/50 disabled:opacity-45 disabled:cursor-not-allowed text-rose-700 dark:text-rose-400 text-xs font-semibold flex items-center gap-1.5 whitespace-nowrap cursor-pointer"
                       >
                         <Trash2 size={14} /> Request Clear Audit Log
                       </button>
@@ -3460,31 +3465,31 @@ export function MOOELiquidationView({
                 )}
               </div>
               {auditLogs.length === 0 ? (
-                <div className="p-10 text-center text-xs text-slate-500">No audit entries yet.</div>
+                <div className="p-10 text-center text-xs text-slate-500 dark:text-slate-400">No audit entries yet.</div>
               ) : (
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                        <th className="px-4 py-3">Timestamp</th>
-                        <th className="px-4 py-3">Action</th>
+                      <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <th className="px-4 py-3 whitespace-nowrap">Timestamp</th>
+                        <th className="px-4 py-3 whitespace-nowrap">Action</th>
                         <th className="px-4 py-3">Details</th>
-                        <th className="px-4 py-3">Performed By</th>
+                        <th className="px-4 py-3 whitespace-nowrap">Performed By</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {auditLogs.map(log => (
-                        <tr key={log.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-3 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {auditLogs.map((log, lIdx) => (
+                        <tr key={`audit-${log.id}-${lIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="px-4 py-3 whitespace-nowrap text-slate-500 dark:text-slate-400 font-mono text-[11px] tabular-nums">
                             {new Date(log.timestamp).toLocaleString()}
                           </td>
-                          <td className="px-4 py-3">
-                            <span className="px-2 py-0.5 rounded bg-slate-100 text-slate-700 text-[10px] font-black uppercase">
-                              {log.actionType.replace(/_/g, ' ')}
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 capitalize">
+                              {log.actionType.replace(/_/g, ' ').toLowerCase()}
                             </span>
                           </td>
-                          <td className="px-4 py-3 text-slate-700">{log.details}</td>
-                          <td className="px-4 py-3 text-slate-500 whitespace-nowrap">{log.performedByName}</td>
+                          <td className="px-4 py-3 text-slate-700 dark:text-slate-300">{log.details}</td>
+                          <td className="px-4 py-3 text-slate-500 dark:text-slate-400 whitespace-nowrap">{log.performedByName}</td>
                         </tr>
                       ))}
                     </tbody>
@@ -3495,61 +3500,61 @@ export function MOOELiquidationView({
 
             {/* Clear Audit Log Request History */}
             {auditClearRequests.length > 0 && (
-              <div className="bg-white border border-slate-200 rounded-2xl overflow-hidden shadow-sm">
-                <div className="px-5 py-3.5 border-b border-slate-100">
-                  <h3 className="text-xs font-black uppercase tracking-wider text-slate-700">
+              <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl overflow-hidden">
+                <div className="px-5 py-3.5 border-b border-slate-100 dark:border-slate-800">
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                     Clear Audit Log Request History
                   </h3>
                 </div>
                 <div className="overflow-x-auto">
                   <table className="w-full text-left border-collapse text-xs">
                     <thead>
-                      <tr className="bg-slate-50 border-b border-slate-200 text-[10px] font-black uppercase tracking-wider text-slate-500">
-                        <th className="px-4 py-2.5">Requested</th>
-                        <th className="px-4 py-2.5">Requested By</th>
+                      <tr className="bg-slate-50/80 dark:bg-slate-800/60 border-b border-slate-200/90 dark:border-slate-800 text-xs font-semibold text-slate-500 dark:text-slate-400">
+                        <th className="px-4 py-2.5 whitespace-nowrap">Requested</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Requested By</th>
                         <th className="px-4 py-2.5">Reason</th>
-                        <th className="px-4 py-2.5">Logs</th>
-                        <th className="px-4 py-2.5">Status</th>
-                        <th className="px-4 py-2.5">Reviewed By</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Logs</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Status</th>
+                        <th className="px-4 py-2.5 whitespace-nowrap">Reviewed By</th>
                       </tr>
                     </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {auditClearRequests.map(req => (
-                        <tr key={req.id} className="hover:bg-slate-50/70">
-                          <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 font-mono text-[11px]">
+                    <tbody className="divide-y divide-slate-100 dark:divide-slate-800">
+                      {auditClearRequests.map((req, rqIdx) => (
+                        <tr key={`clr-req-${req.id}-${rqIdx}`} className="hover:bg-slate-50/70 dark:hover:bg-slate-800/40">
+                          <td className="px-4 py-2.5 whitespace-nowrap text-slate-500 dark:text-slate-400 font-mono text-[11px] tabular-nums">
                             {new Date(req.requestedAt).toLocaleString()}
                           </td>
-                          <td className="px-4 py-2.5 text-slate-700 whitespace-nowrap">{req.requestedByName}</td>
-                          <td className="px-4 py-2.5 text-slate-700 max-w-xs">
+                          <td className="px-4 py-2.5 text-slate-700 dark:text-slate-200 whitespace-nowrap">{req.requestedByName}</td>
+                          <td className="px-4 py-2.5 text-slate-700 dark:text-slate-300 max-w-xs">
                             <p>{req.reason}</p>
                             {req.reviewRemarks && (
-                              <p className="text-[11px] text-slate-500 mt-0.5">
+                              <p className="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5">
                                 <span className="font-semibold">Remarks:</span> {req.reviewRemarks}
                               </p>
                             )}
                           </td>
-                          <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-slate-600">
+                          <td className="px-4 py-2.5 whitespace-nowrap tabular-nums text-slate-600 dark:text-slate-300">
                             {req.status === 'Approved' ? (req.clearedLogCount ?? req.requestedLogCount) : req.requestedLogCount}
                           </td>
                           <td className="px-4 py-2.5 whitespace-nowrap">
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-black uppercase ${
+                              className={`px-2 py-0.5 rounded-md text-[11px] font-semibold border ${
                                 req.status === 'Approved'
-                                  ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
+                                  ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-400 border-emerald-200 dark:border-emerald-800'
                                   : req.status === 'Rejected'
-                                    ? 'bg-rose-50 text-rose-700 border border-rose-200'
-                                    : 'bg-amber-50 text-amber-800 border border-amber-200'
+                                    ? 'bg-rose-50 dark:bg-rose-950/50 text-rose-700 dark:text-rose-400 border-rose-200 dark:border-rose-800'
+                                    : 'bg-amber-50 dark:bg-amber-950/50 text-amber-800 dark:text-amber-300 border-amber-200 dark:border-amber-800'
                               }`}
                             >
                               {req.status}
                             </span>
                           </td>
-                          <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap">
+                          <td className="px-4 py-2.5 text-slate-500 dark:text-slate-400 whitespace-nowrap">
                             {req.reviewedByName ? (
                               <span>
                                 {req.reviewedByName}
                                 {req.reviewedByRole ? ` (${req.reviewedByRole})` : ''}
-                                {req.reviewedAt ? ` • ${new Date(req.reviewedAt).toLocaleDateString()}` : ''}
+                                {req.reviewedAt ? ` · ${new Date(req.reviewedAt).toLocaleDateString()}` : ''}
                               </span>
                             ) : (
                               '—'
@@ -3568,66 +3573,66 @@ export function MOOELiquidationView({
 
       {/* ================= ALLOTMENT MODAL ================= */}
       {showAllotmentModal && (
-        <div className="fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl w-full max-w-lg shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50">
-              <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+        <div className="fixed inset-0 z-[150] bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl w-full max-w-lg overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/40">
+              <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                 {editingAllotment ? 'Edit MOOE Allotment' : 'Add MOOE / Fund Allotment'}
               </h3>
-              <button onClick={() => setShowAllotmentModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 cursor-pointer"><X size={18} /></button>
+              <button onClick={() => setShowAllotmentModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"><X size={16} /></button>
             </div>
-            <form onSubmit={handleSaveAllotment} className="p-6 space-y-4 text-xs">
+            <form onSubmit={handleSaveAllotment} className="p-5 space-y-4 text-xs">
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1">Fiscal Year</label>
-                  <select value={allotmentForm.fiscalYear} onChange={e => setAllotmentForm(p => ({ ...p, fiscalYear: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Fiscal Year</label>
+                  <select value={allotmentForm.fiscalYear} onChange={e => setAllotmentForm(p => ({ ...p, fiscalYear: e.target.value }))} className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium">
                     {[2024, 2025, 2026, 2027, 2028].map(y => <option key={y} value={String(y)}>{y}</option>)}
                   </select>
                 </div>
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1">Month / Period</label>
-                  <select value={allotmentForm.month} onChange={e => setAllotmentForm(p => ({ ...p, month: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Month / Period</label>
+                  <select value={allotmentForm.month} onChange={e => setAllotmentForm(p => ({ ...p, month: e.target.value }))} className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium">
                     <option value="Annual">Annual</option>
                     {MONTHS.map(m => <option key={m} value={m}>{m}</option>)}
                   </select>
                 </div>
               </div>
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Fund Source</label>
-                <select value={allotmentForm.fundSource} onChange={e => setAllotmentForm(p => ({ ...p, fundSource: e.target.value as DepEdFundSource }))} className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold">
+                <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Fund Source</label>
+                <select value={allotmentForm.fundSource} onChange={e => setAllotmentForm(p => ({ ...p, fundSource: e.target.value as DepEdFundSource }))} className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium">
                   {DEPED_FUND_SOURCES.map(fs => <option key={fs} value={fs}>{fs}</option>)}
                 </select>
               </div>
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Object of Expenditure / Category</label>
+                <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Object of Expenditure / Category</label>
                 <select
                   value={allotmentForm.category}
                   onChange={e => {
                     const cat = DEPED_EXPENSE_CATEGORIES.find(c => c.name === e.target.value);
                     setAllotmentForm(p => ({ ...p, category: e.target.value, uacsCode: cat?.uacs || '' }));
                   }}
-                  className="w-full p-2.5 border border-slate-200 rounded-xl bg-slate-50 font-semibold"
+                  className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-slate-50 dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-medium"
                 >
                   {DEPED_EXPENSE_CATEGORIES.map(c => <option key={c.name} value={c.name}>{c.name} ({c.uacs})</option>)}
                 </select>
               </div>
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1">Allotted Amount (PHP) *</label>
-                  <input type="number" step="0.01" required value={allotmentForm.allottedAmount} onChange={e => setAllotmentForm(p => ({ ...p, allottedAmount: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl font-mono" placeholder="0.00" />
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Allotted Amount (PHP) *</label>
+                  <input type="number" step="0.01" required value={allotmentForm.allottedAmount} onChange={e => setAllotmentForm(p => ({ ...p, allottedAmount: e.target.value }))} className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-mono tabular-nums" placeholder="0.00" />
                 </div>
                 <div>
-                  <label className="font-bold text-slate-600 block mb-1">Released Amount (PHP)</label>
-                  <input type="number" step="0.01" value={allotmentForm.releasedAmount} onChange={e => setAllotmentForm(p => ({ ...p, releasedAmount: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl font-mono" placeholder="Defaults to allotted" />
+                  <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Released Amount (PHP)</label>
+                  <input type="number" step="0.01" value={allotmentForm.releasedAmount} onChange={e => setAllotmentForm(p => ({ ...p, releasedAmount: e.target.value }))} className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100 font-mono tabular-nums" placeholder="Defaults to allotted" />
                 </div>
               </div>
               <div>
-                <label className="font-bold text-slate-600 block mb-1">Sub-ARO / Check / Reference No.</label>
-                <input type="text" value={allotmentForm.referenceNo} onChange={e => setAllotmentForm(p => ({ ...p, referenceNo: e.target.value }))} className="w-full p-2.5 border border-slate-200 rounded-xl" placeholder="e.g., Sub-ARO-2026-001" />
+                <label className="font-semibold text-slate-600 dark:text-slate-300 block mb-1">Sub-ARO / Check / Reference No.</label>
+                <input type="text" value={allotmentForm.referenceNo} onChange={e => setAllotmentForm(p => ({ ...p, referenceNo: e.target.value }))} className="w-full h-9 px-3 border border-slate-200 dark:border-slate-700 rounded-lg bg-white dark:bg-slate-800 text-slate-800 dark:text-slate-100" placeholder="e.g., Sub-ARO-2026-001" />
               </div>
               <div className="flex justify-end gap-2 pt-2">
-                <button type="button" onClick={() => setShowAllotmentModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 font-bold text-slate-600 cursor-pointer">Cancel</button>
-                <button type="submit" disabled={saving} className="px-5 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer flex items-center gap-1.5">
+                <button type="button" onClick={() => setShowAllotmentModal(false)} className="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">Cancel</button>
+                <button type="submit" disabled={saving} className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white font-semibold cursor-pointer flex items-center gap-1.5">
                   {saving ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save Allotment
                 </button>
               </div>
@@ -3638,16 +3643,16 @@ export function MOOELiquidationView({
 
       {/* ================= FINANCIAL FORM BUILDER MODAL ================= */}
       {showFormModal && (
-        <div className="fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-sm flex items-center justify-center p-2 md:p-4">
-          <div className="bg-white rounded-3xl w-full max-w-5xl max-h-[94vh] flex flex-col shadow-2xl overflow-hidden">
-            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between bg-slate-50 shrink-0">
+        <div className="fixed inset-0 z-[150] bg-slate-900/50 flex items-center justify-center p-2 md:p-4">
+          <div className="bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 rounded-xl w-full max-w-5xl max-h-[94vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-slate-50/70 dark:bg-slate-800/40 shrink-0">
               <div>
-                <h3 className="text-sm font-black text-slate-900 uppercase tracking-wider">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
                   {editingForm ? 'Edit' : 'New'} {FORM_TYPE_META[formState.formType].label} ({FORM_TYPE_META[formState.formType].appendix})
                 </h3>
-                <p className="text-[11px] text-slate-500">{FORM_TYPE_META[formState.formType].desc}</p>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">{FORM_TYPE_META[formState.formType].desc}</p>
               </div>
-              <button onClick={() => setShowFormModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:bg-slate-200 cursor-pointer"><X size={18} /></button>
+              <button onClick={() => setShowFormModal(false)} className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-200/70 dark:hover:bg-slate-700 cursor-pointer"><X size={16} /></button>
             </div>
 
             <div className="flex-1 overflow-y-auto p-6 space-y-5 text-xs">
@@ -4052,16 +4057,16 @@ export function MOOELiquidationView({
               </div>
             </div>
 
-            <div className="px-6 py-4 border-t border-slate-100 bg-slate-50 flex flex-wrap items-center justify-end gap-2 shrink-0">
-              <button type="button" onClick={() => setShowFormModal(false)} className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer">Cancel</button>
-              <button type="button" disabled={saving} onClick={() => handleSaveForm('Draft')} className="px-4 py-2 rounded-xl bg-white border border-slate-300 hover:bg-slate-100 text-xs font-bold text-slate-800 cursor-pointer">
+            <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex flex-wrap items-center justify-end gap-2 shrink-0">
+              <button type="button" onClick={() => setShowFormModal(false)} className="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer">Cancel</button>
+              <button type="button" disabled={saving} onClick={() => handleSaveForm('Draft')} className="h-9 px-4 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 hover:bg-slate-100 dark:hover:bg-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-100 cursor-pointer">
                 Save as Draft
               </button>
-              <button type="button" disabled={saving} onClick={() => handleSaveForm('Submitted')} className="px-4 py-2 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+              <button type="button" disabled={saving} onClick={() => handleSaveForm('Submitted')} className="h-9 px-4 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5">
                 <Send size={13} /> Save &amp; Submit
               </button>
               {(canApprove || (canApproveTeacherPR && (formState.formType === 'PR' || formState.formType === 'RIS'))) && (
-                <button type="button" disabled={saving} onClick={() => handleSaveForm('Approved')} className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer flex items-center gap-1.5">
+                <button type="button" disabled={saving} onClick={() => handleSaveForm('Approved')} className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold cursor-pointer flex items-center gap-1.5">
                   <Check size={14} /> Save &amp; Approve
                 </button>
               )}
@@ -4072,36 +4077,36 @@ export function MOOELiquidationView({
 
       {/* Return for Revision Modal */}
       {returningForm && (
-        <div className="fixed inset-0 z-[150] bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
-          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-md overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <div className="fixed inset-0 z-[150] bg-slate-900/50 flex items-center justify-center p-4">
+          <div className="bg-white dark:bg-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-800 w-full max-w-md overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between">
               <div>
-                <h3 className="text-sm font-black text-slate-900">Return Form for Revision</h3>
-                <p className="text-[11px] text-slate-500">{returningForm.formType} • {returningForm.referenceNo}</p>
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Return Form for Revision</h3>
+                <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums">{returningForm.formType} · {returningForm.referenceNo}</p>
               </div>
               <button
                 type="button"
                 onClick={() => { setReturningForm(null); setReturnRemarks(''); }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
             <div className="p-5 space-y-3">
-              <label className="block text-xs font-bold text-slate-700">Revision Remarks</label>
+              <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200">Revision Remarks</label>
               <textarea
                 rows={4}
                 value={returnRemarks}
                 onChange={e => setReturnRemarks(e.target.value)}
                 placeholder="Explain what needs to be corrected or which supporting receipt is missing..."
-                className="w-full p-3 border border-slate-200 rounded-xl text-xs outline-none focus:ring-2 focus:ring-amber-500"
+                className="w-full p-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-amber-500"
               />
             </div>
-            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => { setReturningForm(null); setReturnRemarks(''); }}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
               >
                 Cancel
               </button>
@@ -4116,7 +4121,7 @@ export function MOOELiquidationView({
                   setReturningForm(null);
                   setReturnRemarks('');
                 }}
-                className="px-4 py-2 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-lg bg-amber-600 hover:bg-amber-700 text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <RotateCcw size={13} /> Return Form
               </button>
@@ -4127,31 +4132,31 @@ export function MOOELiquidationView({
 
       {/* LIQUIDATE FORM MODAL — CAPTURE OFFICIAL RECEIPT (OR) / SALES INVOICE NO. */}
       {liquidatingForm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-emerald-50/60">
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50">
+          <div className="bg-white dark:bg-slate-900 rounded-xl w-full max-w-md border border-slate-200/90 dark:border-slate-800 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-emerald-50/50 dark:bg-emerald-950/30">
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-                  <Receipt size={15} className="text-emerald-600" /> Liquidate {liquidatingForm.formType}
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Receipt size={15} className="text-emerald-600 dark:text-emerald-400" /> Liquidate {liquidatingForm.formType}
                 </h3>
-                <p className="text-[11px] text-slate-600">
-                  {liquidatingForm.referenceNo} • {formatPHP(liquidatingForm.formType === 'DV' ? (liquidatingForm.netAmount ?? liquidatingForm.totalAmount) : liquidatingForm.totalAmount)}
+                <p className="text-[11px] text-slate-600 dark:text-slate-400 tabular-nums">
+                  {liquidatingForm.referenceNo} · {formatPHP(liquidatingForm.formType === 'DV' ? (liquidatingForm.netAmount ?? liquidatingForm.totalAmount) : liquidatingForm.totalAmount)}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => { setLiquidatingForm(null); setLiquidateOrNo(''); }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
             <div className="p-5 space-y-4">
-              <p className="text-xs text-slate-600 leading-relaxed">
+              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
                 Enter the <strong>Official Receipt (OR) / Sales Invoice No.</strong> issued upon payment. This receipt will automatically appear on the form, badges, and Consolidated MOOE Liquidation Report.
               </p>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
                   OR / Sales Invoice No. {(liquidatingForm.formType === 'PR' || liquidatingForm.formType === 'PO') && <span className="text-rose-500">*</span>}
                 </label>
                 <input
@@ -4160,24 +4165,24 @@ export function MOOELiquidationView({
                   value={liquidateOrNo}
                   onChange={e => setLiquidateOrNo(e.target.value)}
                   placeholder="e.g. OR-2026-00123 / SI-4567"
-                  className="w-full p-2.5 border border-slate-300 rounded-xl font-mono text-xs font-semibold outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg font-mono text-xs font-medium text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">OR / Receipt Date</label>
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">OR / Receipt Date</label>
                 <input
                   type="date"
                   value={liquidateOrDate}
                   onChange={e => setLiquidateOrDate(e.target.value)}
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-emerald-500"
+                  className="w-full h-9 px-3 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-emerald-500"
                 />
               </div>
             </div>
-            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex justify-end gap-2">
               <button
                 type="button"
                 onClick={() => { setLiquidatingForm(null); setLiquidateOrNo(''); }}
-                className="px-4 py-2 rounded-xl border border-slate-200 text-xs font-bold text-slate-600 cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
               >
                 Cancel
               </button>
@@ -4192,7 +4197,7 @@ export function MOOELiquidationView({
                   setLiquidateOrNo('');
                   await handleToggleFulfillment(target, 'liquidated', { orNo, orDate });
                 }}
-                className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
               >
                 <Receipt size={13} /> Confirm Liquidate
               </button>
@@ -4203,35 +4208,35 @@ export function MOOELiquidationView({
 
       {/* REQUEST CLEAR AUDIT LOG MODAL */}
       {showAuditClearRequestModal && (
-        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
-            <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between bg-rose-50/70">
+        <div className="fixed inset-0 z-[160] flex items-center justify-center p-4 bg-slate-900/50">
+          <div className="bg-white dark:bg-slate-900 rounded-xl w-full max-w-md border border-slate-200/90 dark:border-slate-800 overflow-hidden">
+            <div className="px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between bg-rose-50/50 dark:bg-rose-950/30">
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
-                  <Trash2 size={15} className="text-rose-600" /> Request Clear Audit Log
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                  <Trash2 size={15} className="text-rose-600 dark:text-rose-400" /> Request Clear Audit Log
                 </h3>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
                   Requires approval from School Head or School System Admin
                 </p>
               </div>
               <button
                 type="button"
                 onClick={() => setShowAuditClearRequestModal(false)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
             <form onSubmit={handleSubmitAuditClearRequest}>
               <div className="p-5 space-y-4">
-                <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-xs text-amber-900 leading-relaxed">
+                <div className="p-3 rounded-lg bg-amber-50 dark:bg-amber-950/40 border border-amber-200 dark:border-amber-800 text-xs text-amber-900 dark:text-amber-300 leading-relaxed">
                   <strong>No logs will be deleted yet.</strong> Your request to clear{' '}
                   <strong className="tabular-nums">{auditLogs.length}</strong> audit log{' '}
                   {auditLogs.length === 1 ? 'entry' : 'entries'} will be sent for review and must be approved by the{' '}
                   <strong>School Head</strong> or <strong>School System Admin</strong> before all logs are permanently cleared.
                 </div>
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                  <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
                     Reason for Request <span className="text-rose-500">*</span>
                   </label>
                   <textarea
@@ -4242,25 +4247,25 @@ export function MOOELiquidationView({
                     value={auditClearReason}
                     onChange={e => setAuditClearReason(e.target.value)}
                     placeholder="e.g. End of fiscal year archiving completed and verified..."
-                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-rose-500 resize-none"
+                    className="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-rose-500 resize-none"
                   />
-                  <p className="text-[10px] text-slate-400 text-right mt-1 tabular-nums">
+                  <p className="text-[11px] text-slate-400 text-right mt-1 tabular-nums">
                     {auditClearReason.length}/500
                   </p>
                 </div>
               </div>
-              <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+              <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex justify-end gap-2">
                 <button
                   type="button"
                   onClick={() => setShowAuditClearRequestModal(false)}
-                  className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
+                  className="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   disabled={!auditClearReason.trim() || processingAuditClear}
-                  className="px-4 py-2 rounded-xl bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer"
+                  className="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer"
                 >
                   {processingAuditClear ? <Loader2 size={13} className="animate-spin" /> : <Send size={13} />}
                   Submit Request
@@ -4273,25 +4278,25 @@ export function MOOELiquidationView({
 
       {/* APPROVE / REJECT CLEAR AUDIT LOG MODAL */}
       {reviewingClearRequest && reviewClearAction && (
-        <div className="fixed inset-0 z-[165] flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl w-full max-w-md shadow-2xl border border-slate-200 overflow-hidden">
+        <div className="fixed inset-0 z-[165] flex items-center justify-center p-4 bg-slate-900/50">
+          <div className="bg-white dark:bg-slate-900 rounded-xl w-full max-w-md border border-slate-200/90 dark:border-slate-800 overflow-hidden">
             <div
-              className={`px-5 py-4 border-b border-slate-100 flex items-center justify-between ${
-                reviewClearAction === 'approve' ? 'bg-rose-50/80' : 'bg-slate-50'
+              className={`px-5 py-4 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between ${
+                reviewClearAction === 'approve' ? 'bg-rose-50/60 dark:bg-rose-950/30' : 'bg-slate-50/70 dark:bg-slate-800/40'
               }`}
             >
               <div>
-                <h3 className="text-sm font-black text-slate-900 flex items-center gap-1.5">
+                <h3 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
                   {reviewClearAction === 'approve' ? (
-                    <AlertCircle size={15} className="text-rose-600" />
+                    <AlertCircle size={15} className="text-rose-600 dark:text-rose-400" />
                   ) : (
-                    <X size={15} className="text-slate-600" />
+                    <X size={15} className="text-slate-600 dark:text-slate-400" />
                   )}
                   {reviewClearAction === 'approve'
                     ? 'Approve & Clear All Audit Logs?'
                     : 'Reject Clear Audit Log Request'}
                 </h3>
-                <p className="text-[11px] text-slate-600">
+                <p className="text-[11px] text-slate-600 dark:text-slate-400">
                   Requested by {reviewingClearRequest.requestedByName}
                 </p>
               </div>
@@ -4303,28 +4308,28 @@ export function MOOELiquidationView({
                   setReviewClearAction(null);
                   setReviewClearRemarks('');
                 }}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-white cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-white/60 dark:hover:bg-slate-800 cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
             <div className="p-5 space-y-4">
               {reviewClearAction === 'approve' ? (
-                <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-900 leading-relaxed">
+                <div className="p-3 rounded-lg bg-rose-50 dark:bg-rose-950/40 border border-rose-200 dark:border-rose-800 text-xs text-rose-900 dark:text-rose-300 leading-relaxed">
                   Approving this request will <strong>permanently delete all {auditLogs.length}</strong> finance audit log{' '}
                   {auditLogs.length === 1 ? 'entry' : 'entries'} for this school. This action cannot be undone.
                 </div>
               ) : (
-                <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700 leading-relaxed">
+                <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300 leading-relaxed">
                   All existing audit logs will remain intact and unchanged.
                 </div>
               )}
-              <div className="p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs text-slate-700">
-                <p className="font-bold text-slate-900 mb-0.5">Requester&apos;s Reason</p>
+              <div className="p-3 rounded-lg bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 text-xs text-slate-700 dark:text-slate-300">
+                <p className="font-semibold text-slate-900 dark:text-white mb-0.5">Requester&apos;s Reason</p>
                 <p>{reviewingClearRequest.reason}</p>
               </div>
               <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1.5">
+                <label className="block text-xs font-semibold text-slate-700 dark:text-slate-200 mb-1.5">
                   Approval / Rejection Remarks <span className="text-slate-400 font-normal">(optional)</span>
                 </label>
                 <textarea
@@ -4333,11 +4338,11 @@ export function MOOELiquidationView({
                   value={reviewClearRemarks}
                   onChange={e => setReviewClearRemarks(e.target.value)}
                   placeholder="Add notes for the request history record..."
-                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
+                  className="w-full p-2.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-lg text-xs text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 resize-none"
                 />
               </div>
             </div>
-            <div className="px-5 py-3.5 border-t border-slate-100 bg-slate-50 flex justify-end gap-2">
+            <div className="px-5 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/70 dark:bg-slate-800/40 flex justify-end gap-2">
               <button
                 type="button"
                 disabled={processingAuditClear}
@@ -4346,7 +4351,7 @@ export function MOOELiquidationView({
                   setReviewClearAction(null);
                   setReviewClearRemarks('');
                 }}
-                className="px-4 py-2 rounded-xl border border-slate-200 bg-white text-xs font-bold text-slate-600 cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-xs font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
               >
                 Cancel
               </button>
@@ -4354,7 +4359,7 @@ export function MOOELiquidationView({
                 type="button"
                 disabled={processingAuditClear}
                 onClick={handleConfirmReviewAuditClear}
-                className={`px-4 py-2 rounded-xl text-white text-xs font-bold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
+                className={`h-9 px-4 rounded-lg text-white text-xs font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-50 ${
                   reviewClearAction === 'approve'
                     ? 'bg-rose-600 hover:bg-rose-700'
                     : 'bg-slate-800 hover:bg-slate-900'

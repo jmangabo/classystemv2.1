@@ -2598,104 +2598,105 @@ const getMonthlyExitRemark = (student: Student) => {
   if (!section) return null;
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden print:overflow-visible print:border-none print:shadow-none print:rounded-none print:block flex flex-col gap-0">
-      {/* Standardized Header */}
+    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900 print:block print:overflow-visible print:rounded-none print:border-none print:shadow-none">
+      {/* Toolbar Header */}
       {!isPrintMode && (
-        <div className="p-8 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-6 print:hidden">
-        <div className="flex items-center gap-5">
-           <div className="w-12 h-12 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 border border-indigo-500">
-              <Calendar size={24} />
-           </div>
-           <div>
-              <h2 className="text-2xl font-bold text-slate-800 tracking-tight">SF2 Attendance Report</h2>
-              <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">Daily Attendance Report of Learners (Form 2)</p>
-           </div>
-        </div>
-
-        <div className="flex items-center gap-3">
-          <button 
-            onClick={() => setIsPrintModalOpen(true)}
-            className="flex items-center gap-2 px-6 h-12 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:scale-105 transition-all active:scale-95"
-          >
-            <Printer size={16} />
-            View & Print Form
-          </button>
-          <button 
-            onClick={handleExport}
-            className="flex items-center gap-2 px-6 h-12 bg-emerald-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-emerald-100 hover:scale-105 transition-all active:scale-95"
-          >
-            <Download size={16} />
-            Excel Export
-          </button>
-        </div>
-      </div>
-      )}
-
-      {/* Selectors Area */}
-      {!isPrintMode && (
-        <div className="p-6 border-b border-slate-100 flex flex-col gap-6 print:hidden">
-        <div className="flex flex-col lg:flex-row items-stretch gap-4 flex-wrap">
-          <div className="w-full flex flex-col gap-2 p-3 border border-slate-200 rounded-2xl bg-slate-50/50">
-            <div className="flex items-center justify-between border-b border-slate-100 pb-1 mb-1">
-              <span className="text-[10px] font-black text-slate-400 uppercase tracking-widest">School Months</span>
-              <span className="text-[9px] font-bold text-slate-400">One entry per month</span>
+        <div className="flex flex-col gap-3 border-b border-slate-200 px-5 py-4 dark:border-slate-800 md:flex-row md:items-center md:justify-between print:hidden">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Calendar size={18} />
             </div>
-            <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-6 xl:grid-cols-8 gap-2">
-              {monthsList.map(m => {
-                // Sum all term portions for the month. This gives one
-                // combined school-day count when Term 1 and Term 2 share
-                // the same calendar month.
-                const schoolDaysCount = calendar
-                  .filter(c => c.month === m.month && c.schoolYear === section.schoolYear)
-                  .reduce((sum, c) => sum + (parseInt(c.days) || 0), 0);
-                const isSelected = selectedMonthKey === m.key;
-
-                return (
-                  <button
-                    key={m.key}
-                    onClick={() => setSelectedMonthKey(m.key)}
-                    className={`group relative flex flex-col items-center justify-center p-2 rounded-xl text-center transition-all ${
-                      isSelected
-                        ? 'bg-indigo-600 text-white shadow-md ring-2 ring-indigo-600 ring-offset-2'
-                        : 'bg-white border border-slate-200 text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/30'
-                    }`}
-                  >
-                    <span className={`text-[11px] font-black uppercase tracking-tight ${isSelected ? 'text-white' : 'text-slate-900 group-hover:text-indigo-700'}`}>
-                      {m.month}
-                    </span>
-                    <span className={`text-[9px] font-bold mt-0.5 ${isSelected ? 'text-indigo-100' : 'text-slate-400'}`}>
-                      Days: {schoolDaysCount || schoolDaysInMonth.length}
-                    </span>
-                  </button>
-                );
-              })}
+            <div className="min-w-0">
+              <h3 className="truncate text-base font-semibold leading-tight text-slate-900 dark:text-white">
+                SF2 Attendance Report
+              </h3>
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Daily Attendance Report of Learners · {section.gradeLevel} - {section.name}
+              </p>
             </div>
           </div>
+
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setIsPrintModalOpen(true)}
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+            >
+              <Printer size={14} />
+              View & Print Form
+            </button>
+            <button
+              type="button"
+              onClick={handleExport}
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3.5 text-xs font-medium text-white transition hover:bg-emerald-700"
+            >
+              <Download size={14} />
+              Excel Export
+            </button>
+          </div>
         </div>
-      </div>
+      )}
+
+      {/* School Months Selector */}
+      {!isPrintMode && (
+        <div className="border-b border-slate-200 bg-slate-50/50 px-5 py-4 dark:border-slate-800 dark:bg-slate-800/30 print:hidden">
+          <div className="mb-2.5 flex items-center justify-between gap-2">
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200">School Months</span>
+            <span className="text-xs text-slate-500 dark:text-slate-400">Select a month to generate SF2</span>
+          </div>
+          <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 md:grid-cols-6 xl:grid-cols-8">
+            {monthsList.map((m, idx) => {
+              const schoolDaysCount = calendar
+                .filter(c => c.month === m.month && c.schoolYear === section.schoolYear)
+                .reduce((sum, c) => sum + (parseInt(c.days) || 0), 0);
+              const isSelected = selectedMonthKey === m.key;
+
+              return (
+                <button
+                  type="button"
+                  key={`${m.key}-${idx}`}
+                  onClick={() => setSelectedMonthKey(m.key)}
+                  className={`flex cursor-pointer flex-col items-center justify-center rounded-lg border px-2.5 py-2 text-center transition ${
+                    isSelected
+                      ? 'border-indigo-600 bg-indigo-600 text-white'
+                      : 'border-slate-200 bg-white text-slate-700 hover:border-indigo-300 hover:bg-indigo-50/40 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-600 dark:hover:bg-indigo-950/30'
+                  }`}
+                >
+                  <span className={`text-xs font-semibold ${isSelected ? 'text-white' : 'text-slate-900 dark:text-white'}`}>
+                    {m.month}
+                  </span>
+                  <span className={`mt-0.5 text-[11px] tabular-nums ${isSelected ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                    {schoolDaysCount || schoolDaysInMonth.length} days
+                  </span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
 
       {!currentMonthData ? (
-        <div className="p-12 text-center">
-           <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
-              <Calendar size={24} className="text-slate-300" />
-           </div>
-           <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Please select a month to view report</p>
+        <div className="px-6 py-14 text-center">
+          <div className="mx-auto mb-3 flex h-11 w-11 items-center justify-center rounded-lg border border-slate-200 bg-slate-50 text-slate-400 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-500">
+            <Calendar size={20} />
+          </div>
+          <p className="text-sm font-medium text-slate-700 dark:text-slate-200">Select a month to view report</p>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">Choose a school month above to load the SF2 attendance sheet.</p>
         </div>
       ) : (
-        <div className="w-full overflow-x-auto text-black print:overflow-visible p-8 print:p-0">
-            <style dangerouslySetInnerHTML={{ __html: `
-              @media print {
-                @page { size: landscape; margin: 0.5in 5mm 5mm 5mm; }
-                .sf2-report-container { width: 100% !important; border: none !important; padding: 0 !important; page-break-inside: avoid !important; break-inside: avoid !important; }
-                table { border-collapse: collapse !important; width: 100% !important; }
-                th, td { border: 1px solid black !important; }
-                tr { page-break-inside: avoid !important; break-inside: avoid !important; }
-                .no-print { display: none !important; }
-                body { background: white !important; }
-              }
-            `}} />
-            <div ref={reportRef} className="sf2-report-container min-w-[1100px] p-6 bg-white border border-slate-100 shadow-sm rounded-2xl print:shadow-none print:border-none print:p-0 print:min-w-0">
+        <div className="w-full overflow-x-auto bg-slate-50/50 p-5 text-black dark:bg-slate-950/60 sm:p-6 print:overflow-visible print:bg-white print:p-0">
+          <style dangerouslySetInnerHTML={{ __html: `
+            @media print {
+              @page { size: landscape; margin: 0.5in 5mm 5mm 5mm; }
+              .sf2-report-container { width: 100% !important; border: none !important; padding: 0 !important; page-break-inside: avoid !important; break-inside: avoid !important; }
+              table { border-collapse: collapse !important; width: 100% !important; }
+              th, td { border: 1px solid black !important; }
+              tr { page-break-inside: avoid !important; break-inside: avoid !important; }
+              .no-print { display: none !important; }
+              body { background: white !important; }
+            }
+          `}} />
+          <div ref={reportRef} className="sf2-report-container min-w-[1100px] rounded-lg border border-slate-200 bg-white p-6 dark:border-slate-700 print:min-w-0 print:rounded-none print:border-none print:p-0 print:shadow-none">
                {/* Header Section */}
                <div className="text-center mb-6">
                  <h1 className="font-black text-lg md:text-xl uppercase">Daily Attendance Report of Learners</h1>

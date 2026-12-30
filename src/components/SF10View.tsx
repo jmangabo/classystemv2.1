@@ -1089,100 +1089,106 @@ export function SF10View({
   if (!section) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8">
-        <div className="w-24 h-24 bg-indigo-50 rounded-[2.5rem] flex items-center justify-center text-indigo-500 mb-8 shadow-xl shadow-indigo-100 border border-indigo-100 animate-pulse">
-           <FileText size={48} />
+        <div className="rounded-xl border border-slate-200/90 bg-white px-8 py-12 max-w-md w-full dark:border-slate-800 dark:bg-slate-900">
+          <div className="w-12 h-12 rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 flex items-center justify-center mx-auto mb-4 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <FileText size={22} />
+          </div>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white mb-1.5">Learners Records System</h2>
+          <p className="text-xs text-slate-500 dark:text-slate-400 leading-relaxed">Please select a class section to manage and generate learner permanent academic records.</p>
         </div>
-        <h2 className="text-3xl font-black text-slate-900 uppercase italic tracking-tighter mb-4">Learners Records System</h2>
-        <p className="text-slate-500 max-w-sm mx-auto leading-relaxed font-semibold">Please select a class section to manage and generate learner permanent academic records.</p>
       </div>
     );
   }
 
   if (!selectedStudentId || !selectedStudent) {
     return (
-      <>
+      <div className="min-h-screen bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
         {/* Unified Page Header */}
-        <header className="sticky top-0 z-30 flex w-full shrink-0 flex-col justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900/95 no-print">
+        <header className="w-full shrink-0 border-b border-slate-200/90 bg-white px-5 py-4 sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900 no-print">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
               <FileText size={18} />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
                 School Form 10 (SF10)
               </p>
               <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 Learner&apos;s Academic History
               </h1>
               <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                Section: {section.name} · Grade {section.gradeLevel}
+                Section: {section.name} · Grade {section.gradeLevel} · <span className="tabular-nums">{students.length}</span> learner{students.length === 1 ? '' : 's'}
               </p>
             </div>
           </div>
         </header>
 
-        <div className="p-8">
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {[...students].sort((a,b) => a.name.localeCompare(b.name)).map(student => (
-              <button
-                key={student.id}
-                onClick={() => setSelectedStudentId(student.id)}
-                className="group relative bg-white p-6 rounded-[2.5rem] border border-slate-100 shadow-sm hover:shadow-2xl hover:shadow-indigo-500/10 hover:border-indigo-200 transition-all text-left overflow-hidden"
-              >
-                <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-bl-[5rem] -mr-10 -mt-10 opacity-50" />
-                
-                <div className="relative z-10 flex flex-col h-full">
-                  <div className="w-12 h-12 bg-slate-50 rounded-2xl flex items-center justify-center text-slate-400 mb-4 shadow-inner overflow-hidden border border-slate-100">
-                    {student.photo ? (
-                      <img src={student.photo} alt={student.name} className="w-full h-full object-cover" />
-                    ) : (
-                      <User size={20} />
-                    )}
+        <div className="p-5 sm:p-8 lg:p-10">
+          {students.length === 0 ? (
+            <div className="rounded-xl border border-dashed border-slate-300 bg-white p-12 text-center dark:border-slate-700 dark:bg-slate-900">
+              <p className="text-sm font-medium text-slate-700 dark:text-slate-300">No learners found in this section.</p>
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-3.5">
+              {[...students].sort((a,b) => a.name.localeCompare(b.name)).map((student, idx) => (
+                <button
+                  key={`sf10-stu-${student.id}-${idx}`}
+                  onClick={() => setSelectedStudentId(student.id)}
+                  className="group flex flex-col justify-between bg-white p-4 rounded-xl border border-slate-200/90 hover:border-indigo-300 dark:bg-slate-900 dark:border-slate-800 dark:hover:border-indigo-700 transition-colors text-left cursor-pointer"
+                >
+                  <div className="flex items-start gap-3">
+                    <div className="w-10 h-10 shrink-0 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 overflow-hidden border border-slate-200 dark:bg-slate-800 dark:border-slate-700">
+                      {student.photo ? (
+                        <img src={student.photo} alt={student.name} referrerPolicy="no-referrer" className="w-full h-full object-cover" />
+                      ) : (
+                        <User size={18} />
+                      )}
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-sm font-semibold text-slate-900 dark:text-white truncate">{formatStudentName(student)}</p>
+                      <p className="text-xs text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">LRN: {student.lrn || '—'}</p>
+                    </div>
                   </div>
-                  <div className="flex-1">
-                    <p className="font-black text-slate-900 uppercase tracking-tight leading-tight mb-1">{formatStudentName(student)}</p>
-                    <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest">LRN: {student.lrn}</p>
+                  <div className="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between">
+                    <span className="text-xs font-medium text-indigo-600 dark:text-indigo-400 group-hover:underline">
+                      Open record &rarr;
+                    </span>
+                    <ShieldCheck size={15} className="text-emerald-500 shrink-0" />
                   </div>
-                  <div className="mt-6 flex items-center justify-between">
-                     <div className="px-4 py-1.5 bg-indigo-50 rounded-full text-[10px] font-black text-indigo-600 uppercase tracking-widest">
-                        Open Record
-                     </div>
-                     <ShieldCheck size={18} className="text-emerald-500" />
-                  </div>
-                </div>
-              </button>
-            ))}
-          </div>
+                </button>
+              ))}
+            </div>
+          )}
         </div>
-      </>
+      </div>
     );
   }
 
   return (
-    <div className="bg-slate-50 min-h-screen">
+    <div className="bg-slate-50 dark:bg-slate-950 dark:text-slate-100 min-h-screen">
       {/* Unified Page Header */}
-      <header className="sticky top-0 z-30 flex w-full shrink-0 flex-col justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900/95 no-print">
+      <header className="w-full shrink-0 flex flex-col justify-between gap-3 border-b border-slate-200/90 bg-white px-5 py-4 md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900 no-print">
         <div className="flex min-w-0 items-center gap-3">
           <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
             <FileText size={18} />
           </div>
           <div className="min-w-0">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
               School Form 10 (SF10)
             </p>
             <h1 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
               Learner&apos;s Academic History
             </h1>
             <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400 tabular-nums">
-              {formatStudentName(selectedStudent)} ({selectedStudent.lrn})
+              {formatStudentName(selectedStudent)} · LRN {selectedStudent.lrn || '—'}
             </p>
           </div>
         </div>
         
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button 
             onClick={handleDownloadPDF}
-            className="px-4 py-2.5 bg-indigo-600 hover:bg-indigo-700 text-white font-bold rounded-xl transition-all hover:shadow-lg hover:shadow-indigo-200 flex items-center gap-2 text-[10px] uppercase tracking-widest"
+            className="h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white font-semibold rounded-lg transition-colors flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer"
           >
             <Download size={14} />
             PDF
@@ -1190,7 +1196,7 @@ export function SF10View({
           {section && (typeof section.gradeLevel === 'string' ? parseInt(section.gradeLevel) : (section.gradeLevel || 0)) <= 6 && (
             <button 
               onClick={() => handleDownloadExcel('elementary')}
-              className="px-4 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold rounded-xl transition-all hover:shadow-lg hover:shadow-emerald-200 flex items-center gap-2 text-[10px] uppercase tracking-widest"
+              className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download size={14} />
               Excel (Elem 1-6)
@@ -1199,7 +1205,7 @@ export function SF10View({
           {section && (typeof section.gradeLevel === 'string' ? parseInt(section.gradeLevel) : (section.gradeLevel || 0)) >= 7 && (typeof section.gradeLevel === 'string' ? parseInt(section.gradeLevel) : (section.gradeLevel || 0)) <= 10 && (
             <button 
               onClick={() => handleDownloadExcel('jhs')}
-              className="px-4 py-2.5 bg-emerald-700 hover:bg-emerald-800 text-white font-bold rounded-xl transition-all hover:shadow-lg hover:shadow-emerald-200 flex items-center gap-2 text-[10px] uppercase tracking-widest"
+              className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download size={14} />
               Excel (JHS 7-10)
@@ -1208,7 +1214,7 @@ export function SF10View({
           {section && (typeof section.gradeLevel === 'string' ? parseInt(section.gradeLevel) : (section.gradeLevel || 0)) >= 11 && (
             <button 
               onClick={() => handleDownloadExcel('shs')}
-              className="px-4 py-2.5 bg-teal-600 hover:bg-teal-700 text-white font-bold rounded-xl transition-all hover:shadow-lg hover:shadow-teal-100 flex items-center gap-2 text-[10px] uppercase tracking-widest"
+              className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white font-semibold rounded-lg transition-colors flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer"
             >
               <Download size={14} />
               Excel (SHS 11-12)
@@ -1216,7 +1222,7 @@ export function SF10View({
           )}
           <button 
             onClick={() => setSelectedStudentId(null)}
-            className="px-6 py-2.5 bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold rounded-xl transition-all hover:-translate-y-0.5 flex items-center gap-2 text-[10px] uppercase tracking-widest"
+            className="h-9 px-3.5 bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 font-semibold rounded-lg transition-colors flex items-center gap-1.5 text-xs whitespace-nowrap shrink-0 cursor-pointer dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
           >
             <ArrowLeft size={14} />
             Back
@@ -1224,128 +1230,129 @@ export function SF10View({
         </div>
       </header>
 
-      <div ref={pdfRef} className="p-4 md:p-10 max-w-6xl mx-auto py-10 space-y-10 bg-white print:p-0">
+      <div className="p-4 sm:p-6 lg:p-8 print:p-0">
+      <div ref={pdfRef} className="p-5 md:p-8 max-w-6xl mx-auto space-y-6 bg-white text-slate-900 rounded-xl border border-slate-200/90 dark:border-slate-700 print:border-0 print:rounded-none print:p-0 print:max-w-none">
         {/* Learner Info Card */}
-        <section className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm grid grid-cols-2 md:grid-cols-5 gap-6">
+        <section className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200/90 grid grid-cols-2 md:grid-cols-5 gap-5">
             <div className="row-span-4 flex items-center justify-center">
                  <input type="file" ref={photoInputRef} onChange={handlePhotoUpload} className="hidden" accept="image/*" />
-                 <button onClick={() => photoInputRef.current?.click()} className="group relative w-48 h-48 border-2 border-dashed border-slate-300 rounded-2xl flex items-center justify-center overflow-hidden hover:border-indigo-500 transition-all">
+                 <button onClick={() => photoInputRef.current?.click()} className="group relative w-36 h-36 sm:w-40 sm:h-40 border border-dashed border-slate-300 rounded-xl flex items-center justify-center overflow-hidden hover:border-indigo-500 transition-colors cursor-pointer">
                       {learnerPhoto ? (
-                         <img src={learnerPhoto} alt="Learner Photo" className="w-full h-full object-cover" />
+                         <img src={learnerPhoto} alt="Learner Photo" referrerPolicy="no-referrer" className="w-full h-full object-cover" />
                       ) : (
-                         <div className="text-center text-slate-400 text-[10px] p-2">Upload Passport Photo</div>
+                         <div className="text-center text-slate-400 text-xs p-2">Upload passport photo</div>
                       )}
                  </button>
             </div>
             <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Name</p>
-                <p className="font-bold text-slate-900">{formatStudentName(currentStudent)}</p>
+                <p className="text-[11px] font-medium text-slate-500 mb-0.5">Name</p>
+                <p className="text-sm font-semibold text-slate-900">{formatStudentName(currentStudent)}</p>
             </div>
             <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">LRN</p>
-                <p className="font-bold text-slate-900">{currentStudent?.lrn}</p>
+                <p className="text-[11px] font-medium text-slate-500 mb-0.5">LRN</p>
+                <p className="text-sm font-semibold text-slate-900 tabular-nums">{currentStudent?.lrn || '—'}</p>
             </div>
             <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Sex</p>
-                <p className="font-bold text-slate-900">{currentStudent?.sex}</p>
+                <p className="text-[11px] font-medium text-slate-500 mb-0.5">Sex</p>
+                <p className="text-sm font-semibold text-slate-900">{currentStudent?.sex || '—'}</p>
             </div>
             <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1">Birthdate</p>
-                <p className="font-bold text-slate-900">{currentStudent?.birthdate}</p>
+                <p className="text-[11px] font-medium text-slate-500 mb-0.5">Birthdate</p>
+                <p className="text-sm font-semibold text-slate-900 tabular-nums">{currentStudent?.birthdate || '—'}</p>
             </div>
         </section>
         
         {/* Eligibility Details Card */}
-        <section className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6">
-          <div className="border-b border-slate-100 pb-3 flex items-center gap-3">
-            <div className="w-8 h-8 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <FileCheck size={16} />
+        <section className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200/90 space-y-5">
+          <div className="border-b border-slate-100 pb-3 flex items-center gap-2.5">
+            <div className="w-8 h-8 rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 flex items-center justify-center shrink-0">
+              <FileCheck size={15} />
             </div>
-            <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest">{getEligibilityTitle(section?.gradeLevel)}</h3>
+            <h3 className="text-sm font-semibold text-slate-900">{getEligibilityTitle(section?.gradeLevel)}</h3>
           </div>
-          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-6 gap-y-8">
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-4 gap-5">
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Credential Type</p>
-              <p className="font-bold text-slate-700 uppercase tracking-tight">{currentStudent?.eligibility?.type || 'Elementary School Completer'}</p>
+              <p className="text-[11px] font-medium text-slate-500 mb-0.5">Credential type</p>
+              <p className="text-sm font-semibold text-slate-800">{currentStudent?.eligibility?.type || 'Elementary School Completer'}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">General Average</p>
-              <p className="font-extrabold text-indigo-600 text-[15px]">{currentStudent?.eligibility?.genAvg || 'N/A'}</p>
+              <p className="text-[11px] font-medium text-slate-500 mb-0.5">General average</p>
+              <p className="text-sm font-semibold text-indigo-600 tabular-nums">{currentStudent?.eligibility?.genAvg || 'N/A'}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Graduating School</p>
-              <p className="font-bold text-slate-700 uppercase tracking-tight">
+              <p className="text-[11px] font-medium text-slate-500 mb-0.5">Graduating school</p>
+              <p className="text-sm font-semibold text-slate-800">
                 {currentStudent?.eligibility?.elemSchoolName || currentStudent?.eligibility?.jhsSchoolName || currentStudent?.eligibility?.hsSchoolName || 'N/A'}
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">School ID</p>
-              <p className="font-bold text-slate-700 tracking-tight">{currentStudent?.eligibility?.elemSchoolId || 'N/A'}</p>
+              <p className="text-[11px] font-medium text-slate-500 mb-0.5">School ID</p>
+              <p className="text-sm font-semibold text-slate-800 tabular-nums">{currentStudent?.eligibility?.elemSchoolId || 'N/A'}</p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Address</p>
-              <p className="font-bold text-slate-700 uppercase tracking-tight">
+              <p className="text-[11px] font-medium text-slate-500 mb-0.5">Address</p>
+              <p className="text-sm font-semibold text-slate-800">
                 {currentStudent?.eligibility?.elemSchoolAddress || currentStudent?.eligibility?.hsSchoolAddress || currentStudent?.eligibility?.jhsSchoolAddress || 'N/A'}
               </p>
             </div>
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Date Completed</p>
-              <p className="font-bold text-slate-700">{currentStudent?.eligibility?.elemCompletionDate || currentStudent?.eligibility?.hsCompletionDate || currentStudent?.eligibility?.jhsCompletionDate || 'N/A'}</p>
+              <p className="text-[11px] font-medium text-slate-500 mb-0.5">Date completed</p>
+              <p className="text-sm font-semibold text-slate-800 tabular-nums">{currentStudent?.eligibility?.elemCompletionDate || currentStudent?.eligibility?.hsCompletionDate || currentStudent?.eligibility?.jhsCompletionDate || 'N/A'}</p>
             </div>
             {currentStudent?.eligibility?.type === 'PEPT Passer' && (
               <>
                 <div>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">PEPT Rating</p>
-                  <p className="font-bold text-slate-700">{currentStudent?.eligibility?.peptRating || 'N/A'}</p>
+                  <p className="text-[11px] font-medium text-slate-500 mb-0.5">PEPT rating</p>
+                  <p className="text-sm font-semibold text-slate-800 tabular-nums">{currentStudent?.eligibility?.peptRating || 'N/A'}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">PEPT Exam Date</p>
-                  <p className="font-bold text-slate-700">{currentStudent?.eligibility?.peptDate || 'N/A'}</p>
+                  <p className="text-[11px] font-medium text-slate-500 mb-0.5">PEPT exam date</p>
+                  <p className="text-sm font-semibold text-slate-800 tabular-nums">{currentStudent?.eligibility?.peptDate || 'N/A'}</p>
                 </div>
               </>
             )}
             {currentStudent?.eligibility?.type === 'ALS A & E Passer' && (
               <>
                 <div>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">ALS Rating</p>
-                  <p className="font-bold text-slate-700">{currentStudent?.eligibility?.alsRating || 'N/A'}</p>
+                  <p className="text-[11px] font-medium text-slate-500 mb-0.5">ALS rating</p>
+                  <p className="text-sm font-semibold text-slate-800 tabular-nums">{currentStudent?.eligibility?.alsRating || 'N/A'}</p>
                 </div>
                 <div>
-                  <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">ALS Center Info</p>
-                  <p className="font-bold text-slate-700">{currentStudent?.eligibility?.alsCenterInfo || 'N/A'}</p>
+                  <p className="text-[11px] font-medium text-slate-500 mb-0.5">ALS center info</p>
+                  <p className="text-sm font-semibold text-slate-800">{currentStudent?.eligibility?.alsCenterInfo || 'N/A'}</p>
                 </div>
               </>
             )}
             {currentStudent?.eligibility?.type === 'Others' && (
               <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Other details</p>
-                <p className="font-bold text-slate-700">{currentStudent?.eligibility?.othersSpecify || 'N/A'}</p>
+                <p className="text-[11px] font-medium text-slate-500 mb-0.5">Other details</p>
+                <p className="text-sm font-semibold text-slate-800">{currentStudent?.eligibility?.othersSpecify || 'N/A'}</p>
               </div>
             )}
             <div>
-              <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Citation / Certificate</p>
-              <p className="font-bold text-slate-700 uppercase tracking-tight">{currentStudent?.eligibility?.citation || 'N/A'}</p>
+              <p className="text-[11px] font-medium text-slate-500 mb-0.5">Citation / certificate</p>
+              <p className="text-sm font-semibold text-slate-800">{currentStudent?.eligibility?.citation || 'N/A'}</p>
             </div>
           </div>
         </section>
 
         {/* Scholastic Record */}
-        <section className="space-y-6">
+        <section className="space-y-5">
            {hasAnyRecord ? (
              <>
-               <div className="flex items-center justify-between">
-                 <h2 className="text-lg font-black text-slate-900 uppercase tracking-widest">Academic History</h2>
-                 <div className="bg-white rounded-lg border border-slate-200 p-1 flex items-center">
-                   <button onClick={() => { setTermMode(3); setSemMode('all'); }} className={`px-4 py-1 text-xs font-bold rounded ${termMode === 3 && semMode === 'all' ? 'bg-indigo-600 text-white' : 'text-slate-500'}`}>3 Terms</button>
-                   <button onClick={() => { setTermMode(4); setSemMode('all'); }} className={`px-4 py-1 text-xs font-bold rounded ${termMode === 4 && semMode === 'all' ? 'bg-indigo-600 text-white' : 'text-slate-500'}`}>4 Terms</button>
-                   <div className="w-px h-4 bg-slate-200 my-auto mx-1"></div>
-                   <button onClick={() => { setTermMode(4); setSemMode('1st'); }} className={`px-4 py-1 text-xs font-bold rounded ${semMode === '1st' ? 'bg-indigo-600 text-white' : 'text-slate-500'}`}>1st Sem</button>
-                   <button onClick={() => { setTermMode(4); setSemMode('2nd'); }} className={`px-4 py-1 text-xs font-bold rounded ${semMode === '2nd' ? 'bg-indigo-600 text-white' : 'text-slate-500'}`}>2nd Sem</button>
+               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                 <h2 className="text-sm font-semibold text-slate-900">Academic History</h2>
+                 <div className="inline-flex items-center bg-slate-100 rounded-lg border border-slate-200 p-0.5 print:hidden">
+                   <button onClick={() => { setTermMode(3); setSemMode('all'); }} className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${termMode === 3 && semMode === 'all' ? 'bg-white text-indigo-700 border border-slate-200' : 'text-slate-600 hover:text-slate-900 border border-transparent'}`}>3 Terms</button>
+                   <button onClick={() => { setTermMode(4); setSemMode('all'); }} className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${termMode === 4 && semMode === 'all' ? 'bg-white text-indigo-700 border border-slate-200' : 'text-slate-600 hover:text-slate-900 border border-transparent'}`}>4 Terms</button>
+                   <div className="w-px h-4 bg-slate-200 mx-1"></div>
+                   <button onClick={() => { setTermMode(4); setSemMode('1st'); }} className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${semMode === '1st' ? 'bg-white text-indigo-700 border border-slate-200' : 'text-slate-600 hover:text-slate-900 border border-transparent'}`}>1st Sem</button>
+                   <button onClick={() => { setTermMode(4); setSemMode('2nd'); }} className={`px-3 py-1 text-xs font-semibold rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer ${semMode === '2nd' ? 'bg-white text-indigo-700 border border-slate-200' : 'text-slate-600 hover:text-slate-900 border border-transparent'}`}>2nd Sem</button>
                  </div>
                </div>
                
                {historicalData.map((data, idx) => (
-                 <div key={idx} className="bg-white p-6 rounded-3xl border border-slate-200 shadow-sm">
+                 <div key={`sf10-hist-${data.section?.id || idx}-${idx}`} className="bg-white p-5 rounded-xl border border-slate-200/90 print:border-0 print:p-0">
                     <AcademicYearTable 
                       section={data.section} 
                       student={data.student} 
@@ -1358,7 +1365,7 @@ export function SF10View({
                ))}
 
                {subjects.length > 0 && (
-                 <div className="bg-white p-6 rounded-3xl border border-indigo-200 shadow-sm shadow-indigo-100">
+                 <div className="bg-white p-5 rounded-xl border border-indigo-200 print:border-0 print:p-0">
                    <AcademicYearTable 
                       section={section} 
                       student={selectedStudent} 
@@ -1372,21 +1379,21 @@ export function SF10View({
                )}
 
                {/* Bottom Certification Card */}
-               <div className="bg-white p-8 rounded-3xl border border-slate-200 shadow-sm space-y-6 print:border-none print:shadow-none break-inside-avoid">
-                 <div className="border-b border-slate-100 pb-3 flex items-center gap-3">
-                   <div className="w-8 h-8 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-                     <FileCheck size={16} />
+               <div className="bg-white p-5 sm:p-6 rounded-xl border border-slate-200/90 space-y-5 print:border-none print:shadow-none break-inside-avoid">
+                 <div className="border-b border-slate-100 pb-3 flex items-center gap-2.5">
+                   <div className="w-8 h-8 rounded-lg border border-emerald-200/80 bg-emerald-50 text-emerald-600 flex items-center justify-center shrink-0">
+                     <FileCheck size={15} />
                    </div>
-                   <h3 className="text-xs font-black text-slate-900 uppercase tracking-widest text-[#107C41]">CERTIFICATION</h3>
+                   <h3 className="text-sm font-semibold text-emerald-800">Certification</h3>
                  </div>
 
                  <div className="text-xs text-slate-700 leading-relaxed space-y-6">
                    <p className="indent-8 text-justify leading-relaxed">
-                     I CERTIFY that this is a true record of <span className="font-extrabold text-slate-950 uppercase border-b border-slate-300 px-2 inline-block pb-0.5">{formatStudentName(currentStudent || selectedStudent)}</span> with LRN <span className="font-extrabold text-slate-950 border-b border-slate-300 px-2 inline-block pb-0.5">{currentStudent?.lrn || selectedStudent?.lrn || 'N/A'}</span> and that he/she is eligible for admission to <span className="font-extrabold text-slate-950 border-b border-slate-300 px-2 inline-block pb-0.5">
+                     I CERTIFY that this is a true record of <span className="font-semibold text-slate-950 uppercase border-b border-slate-300 px-2 inline-block pb-0.5">{formatStudentName(currentStudent || selectedStudent)}</span> with LRN <span className="font-semibold text-slate-950 border-b border-slate-300 px-2 inline-block pb-0.5 tabular-nums">{currentStudent?.lrn || selectedStudent?.lrn || 'N/A'}</span> and that he/she is eligible for admission to <span className="font-semibold text-slate-950 border-b border-slate-300 px-2 inline-block pb-0.5">
                        <select
                          value={eligibleAdmissionTo}
                          onChange={(e) => setEligibleAdmissionTo(e.target.value)}
-                         className="bg-transparent font-extrabold text-indigo-600 outline-none cursor-pointer border-none py-0.5 pr-2 focus:ring-2 focus:ring-indigo-200 rounded-md transition-all duration-150 print:hidden"
+                         className="bg-transparent font-semibold text-indigo-600 outline-none cursor-pointer border-none py-0.5 pr-2 focus:ring-2 focus:ring-indigo-200 rounded-md transition-all duration-150 print:hidden"
                        >
                          {Array.from({ length: 12 }, (_, i) => `Grade ${i + 1}`).map((g) => (
                            <option key={g} value={g} className="text-slate-900 bg-white font-normal">{g}</option>
@@ -1397,25 +1404,25 @@ export function SF10View({
                      </span>.
                    </p>
 
-                   <div className="grid grid-cols-1 md:grid-cols-3 gap-6 pt-2">
+                   <div className="grid grid-cols-1 md:grid-cols-3 gap-5 pt-2">
                      <div>
-                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Name of School</p>
-                       <p className="font-bold text-slate-800 uppercase border-b border-slate-200 pb-1">{section?.schoolName || 'N/A'}</p>
+                       <p className="text-[11px] font-medium text-slate-500 mb-0.5">Name of school</p>
+                       <p className="text-sm font-semibold text-slate-800 border-b border-slate-200 pb-1">{section?.schoolName || 'N/A'}</p>
                      </div>
                      <div>
-                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">School ID</p>
-                       <p className="font-bold text-slate-800 uppercase border-b border-slate-200 pb-1">{section?.schoolId || 'N/A'}</p>
+                       <p className="text-[11px] font-medium text-slate-500 mb-0.5">School ID</p>
+                       <p className="text-sm font-semibold text-slate-800 border-b border-slate-200 pb-1 tabular-nums">{section?.schoolId || 'N/A'}</p>
                      </div>
                      <div>
-                       <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Last School Year Attended</p>
-                       <p className="font-bold text-slate-800 uppercase border-b border-slate-200 pb-1">{section?.schoolYear || 'N/A'}</p>
+                       <p className="text-[11px] font-medium text-slate-500 mb-0.5">Last school year attended</p>
+                       <p className="text-sm font-semibold text-slate-800 border-b border-slate-200 pb-1 tabular-nums">{section?.schoolYear || 'N/A'}</p>
                      </div>
                    </div>
 
                    <div className="grid grid-cols-1 md:grid-cols-3 gap-8 pt-6 items-end">
                      <div className="text-center md:text-left">
-                       <p className="font-bold text-slate-800 border-b border-slate-200 pb-0.5">{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
-                       <p className="text-[10px] font-semibold text-slate-400 uppercase tracking-widest pt-1">Date</p>
+                       <p className="font-semibold text-slate-800 border-b border-slate-200 pb-0.5 tabular-nums">{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</p>
+                       <p className="text-[11px] font-medium text-slate-500 pt-1">Date</p>
                      </div>
                      <div className="text-center relative group flex flex-col items-center justify-end h-full">
   <input type="file" ref={principalSignatureRef} onChange={handlePrincipalSignatureUpload} className="hidden" accept="image/*" />
@@ -1424,8 +1431,8 @@ export function SF10View({
     {currentSchool?.principalSignature ? (
       <div className="relative w-full h-full flex flex-col items-center justify-center">
          <button onClick={() => principalSignatureRef.current?.click()} className="relative w-full h-full flex items-center justify-center outline-none hover:bg-slate-50 transition-colors rounded-lg" disabled={isUploadingSignature}>
-           <img src={currentSchool.principalSignature} alt="Principal Signature" className="max-h-20 w-auto object-contain z-10 drop-shadow-sm scale-125 origin-bottom translate-y-8" />
-           {!isUploadingSignature && <div className="absolute inset-0 bg-white/60 items-center justify-center border border-indigo-200 rounded-lg text-xs font-bold text-indigo-600 tracking-wider shadow opacity-0 group-hover:opacity-100 transition-opacity z-20 print:hidden hidden md:flex"><Upload size={14} className="mr-1" /> Replace</div>}
+           <img src={currentSchool.principalSignature} alt="Principal Signature" referrerPolicy="no-referrer" className="max-h-20 w-auto object-contain z-10 scale-125 origin-bottom translate-y-8" />
+           {!isUploadingSignature && <div className="absolute inset-0 bg-white/70 items-center justify-center border border-indigo-200 rounded-lg text-xs font-medium text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity z-20 print:hidden hidden md:flex"><Upload size={14} className="mr-1" /> Replace</div>}
          </button>
          <button 
            onClick={async (e) => {
@@ -1438,26 +1445,26 @@ export function SF10View({
                }
              }
            }} 
-           className="absolute top-0 -right-2 z-30 print:hidden opacity-0 group-hover/sign:opacity-100 bg-rose-100 text-rose-600 p-1.5 rounded-full hover:bg-rose-200 transition-all shadow-sm"
+           className="absolute top-0 -right-2 z-30 print:hidden opacity-0 group-hover/sign:opacity-100 bg-rose-100 text-rose-600 p-1.5 rounded-lg hover:bg-rose-200 transition-colors"
            title="Remove Signature"
          >
            <X size={14} />
          </button>
       </div>
     ) : (
-      <button onClick={() => principalSignatureRef.current?.click()} className="absolute z-10 bottom-4 print:hidden flex items-center gap-1 bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 px-3 py-1.5 rounded-full text-[10px] font-bold tracking-wider shadow-sm transition-all opacity-0 group-hover:opacity-100 outline-none" disabled={isUploadingSignature}>
+      <button onClick={() => principalSignatureRef.current?.click()} className="absolute z-10 bottom-4 print:hidden flex items-center gap-1 bg-white text-indigo-600 border border-indigo-200 hover:bg-indigo-50 px-3 py-1.5 rounded-lg text-xs font-medium transition-colors opacity-0 group-hover:opacity-100 outline-none" disabled={isUploadingSignature}>
         {isUploadingSignature ? <span className="animate-pulse">Uploading...</span> : <><Upload size={12} /> Upload Sign</>}
       </button>
     )}
   </div>
 
   <div className="w-full border-b border-slate-200 pb-1.5 mt-2 relative">
-    <span className="font-bold text-slate-800 uppercase text-xs z-0">
+    <span className="font-semibold text-slate-800 uppercase text-xs z-0">
       {currentSchool?.headOfSchool || "____________________________________"}
     </span>
   </div>
-                       <p className="text-[10px] font-bold text-slate-900 uppercase tracking-widest pt-1 bg-white relative z-20">Signature of Principal/School Head</p>
-                       <p className="text-[9px] font-medium text-slate-400 uppercase tracking-wider">(Over Printed Name)</p>
+                       <p className="text-[11px] font-semibold text-slate-800 pt-1 bg-white relative z-20">Signature of Principal / School Head</p>
+                       <p className="text-[10px] text-slate-500">(Over printed name)</p>
                      </div>
                      <div className="text-center md:text-right flex flex-col items-center md:items-end justify-center relative group">
                        <input type="file" ref={sealRef} onChange={handleSealUpload} className="hidden" accept="image/*" />
@@ -1467,30 +1474,31 @@ export function SF10View({
                            <img 
                              src={currentSchool.logo} 
                              alt="School Seal" 
+                             referrerPolicy="no-referrer"
                              className="w-full h-full object-contain mix-blend-multiply opacity-25 grayscale contrast-150"
                              style={{ filter: "drop-shadow(1px 1px 1px rgba(0,0,0,0.4)) drop-shadow(-1px -1px 0px rgba(255,255,255,0.8))" }}
                            />
                            {!isUploadingSeal && (
-                             <div className="absolute inset-0 bg-white/60 rounded-full flex flex-col items-center justify-center text-xs font-bold text-indigo-600 tracking-wider shadow opacity-0 group-hover:opacity-100 transition-opacity z-20 print:hidden hidden md:flex">
+                             <div className="absolute inset-0 bg-white/70 rounded-full flex flex-col items-center justify-center text-xs font-medium text-indigo-600 opacity-0 group-hover:opacity-100 transition-opacity z-20 print:hidden hidden md:flex">
                                <Upload size={14} className="mb-1" />
                                Replace
                              </div>
                            )}
                            {isUploadingSeal && (
                              <div className="absolute inset-0 bg-white/60 rounded-full flex items-center justify-center">
-                               <span className="animate-pulse text-[10px] font-bold text-indigo-600">...</span>
+                               <span className="animate-pulse text-[10px] font-semibold text-indigo-600">...</span>
                              </div>
                            )}
                          </button>
                        ) : (
-                         <button onClick={() => sealRef.current?.click()} className="w-24 h-24 border-2 border-dashed border-slate-200 rounded-full flex flex-col items-center justify-center text-[8px] text-slate-400 uppercase tracking-widest text-center leading-normal p-2 hover:bg-slate-50 hover:border-indigo-300 hover:text-indigo-500 transition-colors group cursor-pointer outline-none relative" disabled={isUploadingSeal}>
+                         <button onClick={() => sealRef.current?.click()} className="w-24 h-24 border border-dashed border-slate-300 rounded-full flex flex-col items-center justify-center text-[10px] text-slate-400 text-center leading-snug p-2 hover:bg-slate-50 hover:border-indigo-300 hover:text-indigo-500 transition-colors group cursor-pointer outline-none relative" disabled={isUploadingSeal}>
                            {isUploadingSeal ? (
-                             <span className="animate-pulse font-bold text-[10px] text-indigo-600">Uploading...</span>
+                             <span className="animate-pulse font-semibold text-[10px] text-indigo-600">Uploading...</span>
                            ) : (
                              <>
                                <Upload size={14} className="mb-1 text-slate-300 group-hover:text-indigo-400 print:hidden" />
-                               <span>Affix School</span>
-                               <span>Seal Here</span>
+                               <span>Affix school</span>
+                               <span>seal here</span>
                              </>
                            )}
                          </button>
@@ -1501,17 +1509,18 @@ export function SF10View({
                </div>
              </>
            ) : (
-             <div className="bg-white p-12 rounded-[3rem] border border-slate-200 text-center space-y-6">
-                <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center text-slate-300 mx-auto">
-                   <History size={40} />
+             <div className="bg-white p-10 rounded-xl border border-dashed border-slate-300 text-center space-y-3">
+                <div className="w-12 h-12 bg-slate-100 rounded-lg flex items-center justify-center text-slate-400 mx-auto">
+                   <History size={22} />
                 </div>
-                <div className="space-y-2">
-                   <h3 className="text-xl font-bold text-slate-900">No Assessment Records</h3>
-                   <p className="text-slate-500 max-w-sm mx-auto text-sm leading-relaxed">This learner's academic assessment will be displayed here once subjects are assigned and grading has commenced.</p>
+                <div className="space-y-1">
+                   <h3 className="text-sm font-semibold text-slate-900">No assessment records</h3>
+                   <p className="text-slate-500 max-w-sm mx-auto text-xs leading-relaxed">This learner&apos;s academic assessment will be displayed here once subjects are assigned and grading has commenced.</p>
                 </div>
              </div>
            )}
         </section>
+      </div>
       </div>
       {cropImageSrc && (
          <PhotoCropModal
@@ -1739,27 +1748,27 @@ const AcademicYearTable: React.FC<AcademicYearTableProps> = ({ section, student,
 
   return (
     <div className="space-y-4">
-       <div className="flex items-center justify-between mb-4 px-2">
-          <div className="flex items-center gap-5">
-             <div className={`w-12 h-12 rounded-2xl flex items-center justify-center text-white shadow-lg ${isCurrent ? 'bg-indigo-600 shadow-indigo-200' : 'bg-slate-900 shadow-slate-200'}`}>
-                <GraduationCap size={20} />
+       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-3">
+          <div className="flex items-center gap-3">
+             <div className={`w-9 h-9 rounded-lg flex items-center justify-center text-white shrink-0 ${isCurrent ? 'bg-indigo-600' : 'bg-slate-800'}`}>
+                <GraduationCap size={17} />
              </div>
              <div>
-                <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">Grade Level & Section</p>
-                <div className="flex items-center gap-3">
-                  <p className="text-lg font-black text-slate-900 uppercase tracking-tighter leading-none italic">Grade {section.gradeLevel} - {section.name} <span className="text-slate-300 font-medium not-italic ml-2">({section.schoolYear})</span></p>
+                <p className="text-[11px] font-medium text-slate-500">Grade Level &amp; Section</p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <p className="text-sm font-semibold text-slate-900 leading-tight">Grade {section.gradeLevel} - {section.name} <span className="text-slate-500 font-normal tabular-nums">({section.schoolYear})</span></p>
                   {(student.status === 'Dropped Out' || student.status === 'Transferred Out') && (
-                    <span className={`text-[10px] px-2 py-0.5 rounded-full font-black uppercase tracking-tighter ${student.status === 'Dropped Out' ? 'bg-orange-100 text-orange-600' : 'bg-rose-100 text-rose-600'}`}>
-                      {student.status.toUpperCase()}
-                      {student.status === 'Dropped Out' ? ` ON ${student.dropoutDate || 'N/A'} - ${student.dropoutReason || 'N/A'}` : ` TO ${student.transferSchool || 'N/A'}`}
+                    <span className={`text-[11px] font-medium ${student.status === 'Dropped Out' ? 'text-orange-700' : 'text-rose-700'}`}>
+                      · {student.status}
+                      {student.status === 'Dropped Out' ? ` on ${student.dropoutDate || 'N/A'} - ${student.dropoutReason || 'N/A'}` : ` to ${student.transferSchool || 'N/A'}`}
                     </span>
                   )}
                 </div>
              </div>
           </div>
-          <div className="text-right">
-             <p className="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1 italic">School ID / Name</p>
-             <p className="text-xs font-black text-slate-900 leading-none uppercase">{section.schoolId} • {section.schoolName}</p>
+          <div className="sm:text-right">
+             <p className="text-[11px] font-medium text-slate-500">School ID / Name</p>
+             <p className="text-xs font-semibold text-slate-900 tabular-nums">{section.schoolId} · {section.schoolName}</p>
           </div>
        </div>
 
@@ -1805,15 +1814,15 @@ const AcademicYearTable: React.FC<AcademicYearTableProps> = ({ section, student,
 
                          if (isNotOffered) {
                            return (
-                             <td key={i} className="px-1 border border-slate-600 bg-slate-900" />
+                             <td key={`g-${f.id}-${index}-${i}`} className="px-1 border border-slate-600 bg-slate-900" />
                            );
                          }
 
                          return (
-                           <td key={i} className={`px-1 text-center font-medium border border-slate-600 ${f.isMapehComponent ? 'italic text-slate-500' : 'text-slate-700'}`}>{g || '--'}</td>
+                           <td key={`g-${f.id}-${index}-${i}`} className={`px-1 text-center font-medium tabular-nums border border-slate-600 ${f.isMapehComponent ? 'italic text-slate-500' : 'text-slate-700'}`}>{g || '--'}</td>
                          );
                       })}
-                      <td className="px-2 text-center font-bold text-slate-900 border border-slate-600">{f.isMapehComponent ? '' : (f.final || '--')}</td>
+                      <td className="px-2 text-center font-bold tabular-nums text-slate-900 border border-slate-600">{f.isMapehComponent ? '' : (f.final || '--')}</td>
                       <td className="px-3 text-center font-medium uppercase text-slate-700 border border-slate-600">
                          {f.isMapehComponent ? '' : (f.final > 0 ? (f.final >= 75 ? 'Passed' : 'Failed') : '--')}
                       </td>
@@ -1826,7 +1835,7 @@ const AcademicYearTable: React.FC<AcademicYearTableProps> = ({ section, student,
                  <tr className="bg-slate-50 h-10">
                     <td className="px-3 font-bold text-slate-900 text-xs border border-slate-600">General Average</td>
                     <td colSpan={termColsCount} className="border border-slate-600"></td>
-                    <td className="px-2 text-center font-bold text-slate-900 border border-slate-600 text-sm">{genAvg || '--'}</td>
+                    <td className="px-2 text-center font-bold tabular-nums text-slate-900 border border-slate-600 text-sm">{genAvg || '--'}</td>
                     <td className="px-3 text-center font-bold uppercase text-slate-900 text-[10px] border border-slate-600">
                        {genAvg > 0 ? (genAvg >= 75 ? 'Promoted' : 'Retained') : '--'}
                     </td>
@@ -1835,25 +1844,25 @@ const AcademicYearTable: React.FC<AcademicYearTableProps> = ({ section, student,
            </table>
         </div>
 
-       <div className="grid grid-cols-1 pt-8 px-6">
-          <div className="space-y-4">
-             <p className="text-[10px] font-black text-slate-400 uppercase tracking-widest italic mb-2">Academic Certification</p>
-             <div className="flex justify-between items-center italic">
+       <div className="grid grid-cols-1 pt-6 px-2">
+          <div className="space-y-3">
+             <p className="text-[11px] font-medium text-slate-500">Academic Certification</p>
+             <div className="flex justify-between items-center">
                 <div>
-                   <p className="text-[9px] font-black text-indigo-600 uppercase mb-2">Adviser Name</p>
-                   <p className="text-[10px] font-black border-b border-slate-300 pb-1 uppercase">{section.adviserName}</p>
+                   <p className="text-[11px] font-medium text-indigo-600 mb-1">Adviser Name</p>
+                   <p className="text-xs font-semibold border-b border-slate-300 pb-1 uppercase">{section.adviserName}</p>
                 </div>
                 <div className="flex flex-col items-center">
                    <input type="file" ref={signatureInputRef} onChange={handleSignatureUpload} className="hidden" accept="image/*" />
-                   <button onClick={() => signatureInputRef.current?.click()} className="text-center group">
+                   <button onClick={() => signatureInputRef.current?.click()} className="text-center group cursor-pointer">
                       {signature ? (
-                         <img src={signature} alt="Adviser Signature" className="h-12 w-24 object-contain" />
+                         <img src={signature} alt="Adviser Signature" referrerPolicy="no-referrer" className="h-12 w-24 object-contain" />
                       ) : (
-                         <div className="w-32 h-12 border-2 border-dashed border-slate-300 rounded-lg flex items-center justify-center text-slate-400 group-hover:border-indigo-500 transition-colors text-[8px]">
+                         <div className="w-32 h-12 border border-dashed border-slate-300 rounded-lg flex items-center justify-center text-slate-400 group-hover:border-indigo-500 transition-colors text-[10px]">
                             Upload Signature
                          </div>
                       )}
-                      <p className="mt-1 text-[8px] font-black uppercase tracking-widest text-slate-900">Digital Authentication</p>
+                      <p className="mt-1 text-[10px] font-medium text-slate-600">Digital Authentication</p>
                    </button>
                 </div>
              </div>

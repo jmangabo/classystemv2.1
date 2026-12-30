@@ -415,186 +415,168 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
   const isEditable = activeRole === 'Admin' || activeRole === 'ARAL Coordinator';
 
   return (
-    <div className="bg-white rounded-3xl border border-slate-100 shadow-sm overflow-hidden">
-      {/* Tab Navigation header */}
-      <div className="border-b border-slate-100 bg-slate-50/50 p-4 flex gap-2 overflow-x-auto">
-        <button
-          onClick={() => setSubTab('school')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-            subTab === 'school' 
-              ? 'bg-[#002060] text-white' 
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
-          }`}
-        >
-          <School size={15} />
-          School Information
-        </button>
-        <button
-          onClick={() => setSubTab('competencies')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-            subTab === 'competencies' 
-              ? 'bg-[#002060] text-white' 
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
-          }`}
-        >
-          <ListPlus size={15} />
-          Learning Competencies
-        </button>
-        <button
-          onClick={() => setSubTab('subjects')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-            subTab === 'subjects' 
-              ? 'bg-[#002060] text-white' 
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
-          }`}
-        >
-          <BookOpen size={15} />
-          Subjects & Programs
-        </button>
-        <button
-          onClick={() => setSubTab('sections')}
-          className={`flex items-center gap-2 px-4 py-2.5 rounded-xl text-xs font-bold transition-all shrink-0 ${
-            subTab === 'sections' 
-              ? 'bg-[#002060] text-white' 
-              : 'text-slate-500 hover:text-slate-800 hover:bg-slate-100'
-          }`}
-        >
-          <Layers size={15} />
-          Remedial Sections & Grades
-        </button>
+    <div className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+      {/* Sub-tab Underline Navigation */}
+      <div className="flex gap-1 overflow-x-auto border-b border-slate-200/90 bg-slate-50/60 px-4 dark:border-slate-800 dark:bg-slate-800/30">
+        {[
+          { id: 'school' as const, label: 'School Information', icon: <School size={14} /> },
+          { id: 'competencies' as const, label: 'Learning Competencies', icon: <ListPlus size={14} /> },
+          { id: 'subjects' as const, label: 'Subjects & Programs', icon: <BookOpen size={14} /> },
+          { id: 'sections' as const, label: 'Remedial Sections & Classes', icon: <Layers size={14} /> }
+        ].map(t => (
+          <button
+            key={t.id}
+            type="button"
+            onClick={() => setSubTab(t.id)}
+            className={`inline-flex items-center gap-2 whitespace-nowrap shrink-0 border-b-2 px-3.5 py-3 text-xs font-semibold transition-colors cursor-pointer ${
+              subTab === t.id
+                ? 'border-indigo-600 text-indigo-700 dark:border-indigo-400 dark:text-indigo-400'
+                : 'border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+            }`}
+          >
+            {t.icon}
+            {t.label}
+          </button>
+        ))}
       </div>
 
-      <div className="p-6">
+      <div className="p-5 sm:p-6">
         {/* TAB 1: SCHOOL INFO */}
         {subTab === 'school' && (
-          <div className="max-w-2xl">
-            <h3 className="text-base font-black text-slate-800 uppercase tracking-tight mb-4 flex items-center gap-2 text-[#002060]">
-              <School size={18} />
-              Philippine DepEd School Registry
-            </h3>
-
-            <form onSubmit={handleSchoolSave} className="space-y-4">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-400 block uppercase mb-1">School ID (6 digits)</label>
-                  <input
-                    type="text"
-                    required
-                    disabled={!isEditable}
-                    value={editSchool.schoolId}
-                    onChange={e => setEditSchool(prev => ({ ...prev, schoolId: e.target.value }))}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] focus:ring-1 focus:ring-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none disabled:opacity-60"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-400 block uppercase mb-1">School Year</label>
-                  <input
-                    type="text"
-                    required
-                    disabled={!isEditable}
-                    value={editSchool.schoolYear}
-                    onChange={e => setEditSchool(prev => ({ ...prev, schoolYear: e.target.value }))}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] focus:ring-1 focus:ring-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none disabled:opacity-60"
-                  />
-                </div>
-              </div>
-
+          <div className="max-w-2xl space-y-8">
+            <div className="space-y-4">
               <div>
-                <label className="text-[11px] font-bold text-slate-400 block uppercase mb-1">Official School Name</label>
-                <input
-                  type="text"
-                  required
-                  disabled={!isEditable}
-                  value={editSchool.schoolName}
-                  onChange={e => setEditSchool(prev => ({ ...prev, schoolName: e.target.value }))}
-                  className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] focus:ring-1 focus:ring-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none disabled:opacity-60"
-                />
+                <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+                  <School size={16} className="text-indigo-600 dark:text-indigo-400" />
+                  Philippine DepEd School Registry
+                </h3>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Official school identification printed on ARAL reports and forms.
+                </p>
               </div>
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                <div>
-                  <label className="text-[11px] font-bold text-slate-400 block uppercase mb-1">Region</label>
-                  <input
-                    type="text"
-                    required
-                    disabled={!isEditable}
-                    value={editSchool.region}
-                    onChange={e => setEditSchool(prev => ({ ...prev, region: e.target.value }))}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] focus:ring-1 focus:ring-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none disabled:opacity-60"
-                  />
+              <form onSubmit={handleSchoolSave} className="space-y-4">
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">School ID (6 digits)</label>
+                    <input
+                      type="text"
+                      required
+                      disabled={!isEditable}
+                      value={editSchool.schoolId}
+                      onChange={e => setEditSchool(prev => ({ ...prev, schoolId: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-indigo-900/40 dark:disabled:bg-slate-800/50 tabular-nums"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">School Year</label>
+                    <input
+                      type="text"
+                      required
+                      disabled={!isEditable}
+                      value={editSchool.schoolYear}
+                      onChange={e => setEditSchool(prev => ({ ...prev, schoolYear: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-indigo-900/40 dark:disabled:bg-slate-800/50 tabular-nums"
+                    />
+                  </div>
                 </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-400 block uppercase mb-1">Division</label>
-                  <input
-                    type="text"
-                    required
-                    disabled={!isEditable}
-                    value={editSchool.division}
-                    onChange={e => setEditSchool(prev => ({ ...prev, division: e.target.value }))}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] focus:ring-1 focus:ring-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none disabled:opacity-60"
-                  />
-                </div>
-                <div>
-                  <label className="text-[11px] font-bold text-slate-400 block uppercase mb-1">District</label>
-                  <input
-                    type="text"
-                    required
-                    disabled={!isEditable}
-                    value={editSchool.district}
-                    onChange={e => setEditSchool(prev => ({ ...prev, district: e.target.value }))}
-                    className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] focus:ring-1 focus:ring-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none disabled:opacity-60"
-                  />
-                </div>
-              </div>
 
-              {isEditable && (
-                <div className="flex items-center gap-3 pt-2">
-                  <button
-                    type="submit"
-                    className="flex items-center gap-2 px-5 py-2.5 bg-[#002060] hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all shadow"
-                  >
-                    <Save size={14} />
-                    Save Changes
-                  </button>
-                  {isSaved && (
-                    <span className="text-xs text-emerald-600 font-bold flex items-center gap-1.5">
-                      <CheckCircle2 size={14} />
-                      School settings updated successfully!
-                    </span>
-                  )}
+                <div>
+                  <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">Official School Name</label>
+                  <input
+                    type="text"
+                    required
+                    disabled={!isEditable}
+                    value={editSchool.schoolName}
+                    onChange={e => setEditSchool(prev => ({ ...prev, schoolName: e.target.value }))}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-indigo-900/40 dark:disabled:bg-slate-800/50"
+                  />
                 </div>
-              )}
-            </form>
+
+                <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">Region</label>
+                    <input
+                      type="text"
+                      required
+                      disabled={!isEditable}
+                      value={editSchool.region}
+                      onChange={e => setEditSchool(prev => ({ ...prev, region: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-indigo-900/40 dark:disabled:bg-slate-800/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">Division</label>
+                    <input
+                      type="text"
+                      required
+                      disabled={!isEditable}
+                      value={editSchool.division}
+                      onChange={e => setEditSchool(prev => ({ ...prev, division: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-indigo-900/40 dark:disabled:bg-slate-800/50"
+                    />
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-xs font-medium text-slate-700 dark:text-slate-300">District</label>
+                    <input
+                      type="text"
+                      required
+                      disabled={!isEditable}
+                      value={editSchool.district}
+                      onChange={e => setEditSchool(prev => ({ ...prev, district: e.target.value }))}
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-indigo-900/40 dark:disabled:bg-slate-800/50"
+                    />
+                  </div>
+                </div>
+
+                {isEditable && (
+                  <div className="flex flex-wrap items-center gap-3 pt-1">
+                    <button
+                      type="submit"
+                      className="inline-flex items-center gap-2 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer"
+                    >
+                      <Save size={14} />
+                      Save Changes
+                    </button>
+                    {isSaved && (
+                      <span className="inline-flex items-center gap-1.5 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                        <CheckCircle2 size={14} />
+                        School settings updated.
+                      </span>
+                    )}
+                  </div>
+                )}
+              </form>
+            </div>
 
             {/* Designated ARAL Coordinators Section */}
-            <div className="mt-8 pt-8 border-t border-slate-100">
-              <h3 className="text-base font-black text-slate-800 uppercase tracking-tight mb-2 flex items-center gap-2 text-[#002060]">
-                <User size={18} className="text-[#002060]" />
+            <div className="border-t border-slate-100 pt-7 dark:border-slate-800">
+              <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+                <User size={16} className="text-indigo-600 dark:text-indigo-400" />
                 Designated ARAL Coordinators
               </h3>
-              <p className="text-xs text-slate-500 leading-relaxed mb-4">
-                Assign educators who can accomplish reports, edit Master Data Registries, and manipulate the ARAL Program Module as coordinators, even if they have a standard Teacher profile role.
+              <p className="mt-1 mb-4 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                Assign educators who can accomplish reports, edit Master Data Registries, and manage the ARAL Program Module as coordinators.
               </p>
 
-              {/* List of current coordinators */}
-              <div className="space-y-2 mb-4">
+              <div className="mb-4 space-y-2">
                 {(!editSchool.coordinatorEmails || editSchool.coordinatorEmails.length === 0) ? (
-                  <div className="text-xs italic text-slate-400 p-4 bg-slate-50 rounded-2xl border border-dashed border-slate-200">
+                  <div className="rounded-lg border border-dashed border-slate-200 bg-slate-50/70 p-4 text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/30 dark:text-slate-400">
                     No designated ARAL Coordinators assigned yet.
                   </div>
                 ) : (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
                     {editSchool.coordinatorEmails.map((email) => (
-                      <div key={email} className="flex items-center justify-between p-3 bg-white border border-slate-100 rounded-2xl shadow-xs">
-                        <div className="flex items-center gap-2 min-w-0">
-                          <div className="w-2 h-2 rounded-full bg-emerald-500 shrink-0"></div>
-                          <span className="text-xs font-semibold text-slate-700 truncate">{email}</span>
+                      <div key={email} className="flex items-center justify-between gap-2 rounded-lg border border-slate-200/90 bg-slate-50/50 px-3 py-2.5 dark:border-slate-800 dark:bg-slate-800/40">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <span className="h-2 w-2 rounded-full bg-emerald-500 shrink-0" />
+                          <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">{email}</span>
                         </div>
                         {(userProfile?.role === 'system_admin' || userProfile?.role === 'admin') && (
                           <button
                             type="button"
                             onClick={() => handleRemoveCoordinatorEmail(email)}
-                            className="p-1 hover:bg-rose-50 text-slate-400 hover:text-rose-600 rounded-lg transition-all"
+                            className="rounded-md p-1 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
                             title="Remove assignment"
                           >
                             <Trash2 size={14} />
@@ -606,29 +588,26 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                 )}
               </div>
 
-              {/* Add form (Only for System Admin or Admin) */}
               {(userProfile?.role === 'system_admin' || userProfile?.role === 'admin') ? (
-                <form onSubmit={handleAddCoordinatorEmail} className="flex items-center gap-2 max-w-md">
-                  <div className="relative flex-1">
-                    <input
-                      type="email"
-                      required
-                      placeholder="Enter teacher's email address..."
-                      value={newCoordinatorEmail}
-                      onChange={e => setNewCoordinatorEmail(e.target.value)}
-                      className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] focus:ring-1 focus:ring-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none"
-                    />
-                  </div>
+                <form onSubmit={handleAddCoordinatorEmail} className="flex max-w-md flex-col gap-2 sm:flex-row sm:items-center">
+                  <input
+                    type="email"
+                    required
+                    placeholder="Enter teacher's email address..."
+                    value={newCoordinatorEmail}
+                    onChange={e => setNewCoordinatorEmail(e.target.value)}
+                    className="flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none transition-colors focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100 dark:focus:ring-indigo-900/40"
+                  />
                   <button
                     type="submit"
-                    className="flex items-center gap-1.5 px-4 py-2.5 bg-[#002060] hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all shadow shrink-0"
+                    className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer"
                   >
                     <Plus size={14} />
                     Assign Coordinator
                   </button>
                 </form>
               ) : (
-                <div className="p-3 bg-blue-50/50 border border-blue-100 text-[#002060] rounded-2xl text-[11px] font-semibold">
+                <div className="rounded-lg border border-sky-200 bg-sky-50/70 px-3.5 py-2.5 text-xs text-sky-900 dark:border-sky-900/60 dark:bg-sky-950/30 dark:text-sky-200">
                   Only System Administrators or School Heads can assign or modify ARAL Coordinators.
                 </div>
               )}
@@ -638,29 +617,38 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
 
         {/* TAB 2: COMPETENCIES */}
         {subTab === 'competencies' && (
-          <div className="space-y-6">
-            <div className="flex justify-between items-center">
+          <div className="space-y-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="text-base font-black text-slate-800 uppercase tracking-tight flex items-center gap-2 text-[#002060]">
-                  <ListPlus size={18} />
+                <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+                  <ListPlus size={16} className="text-indigo-600 dark:text-indigo-400" />
                   Learning Competencies Registry
                 </h3>
-                <p className="text-xs text-slate-400">Manage diagnostic benchmarks mapped to session logs and progress reports</p>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Manage diagnostic benchmarks mapped to session logs and progress reports.
+                </p>
               </div>
+              <button
+                type="button"
+                onClick={() => setShowAllGrades(prev => !prev)}
+                className="self-start whitespace-nowrap shrink-0 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 sm:self-auto cursor-pointer"
+              >
+                {showAllGrades ? `Filter to ${activeGradeText}` : 'Show All Grade Levels'}
+              </button>
             </div>
 
             {isEditable && (
-              <form onSubmit={handleAddComp} className="p-5 border border-slate-100 bg-slate-50/50 rounded-2xl space-y-4">
-                <span className="text-xs font-black text-slate-700 block uppercase tracking-wide">
+              <form onSubmit={handleAddComp} className="space-y-4 rounded-xl border border-slate-200/80 bg-slate-50/70 p-4 dark:border-slate-800 dark:bg-slate-800/30 sm:p-5">
+                <p className="text-xs font-semibold text-slate-800 dark:text-slate-200">
                   Add New Competency Code
-                </span>
-                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4">
+                </p>
+                <div className="grid grid-cols-1 gap-3.5 md:grid-cols-2 lg:grid-cols-5">
                   <div>
-                    <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Subject</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Subject</label>
                     <select
                       value={newComp.subject}
                       onChange={e => setNewComp(prev => ({ ...prev, subject: e.target.value }))}
-                      className="w-full text-xs font-semibold text-slate-700 bg-white border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     >
                       <option value="Reading">Reading / English</option>
                       <option value="Mathematics">Mathematics</option>
@@ -668,83 +656,67 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Grade Level</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Grade Level</label>
                     <select
                       value={newComp.gradeLevel}
                       onChange={e => setNewComp(prev => ({ ...prev, gradeLevel: e.target.value }))}
-                      className="w-full text-xs font-semibold text-slate-700 bg-white border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     >
-                      <option value="Grade 1">Grade 1</option>
-                      <option value="Grade 2">Grade 2</option>
-                      <option value="Grade 3">Grade 3</option>
-                      <option value="Grade 4">Grade 4</option>
-                      <option value="Grade 5">Grade 5</option>
-                      <option value="Grade 6">Grade 6</option>
-                      <option value="Grade 7">Grade 7</option>
-                      <option value="Grade 8">Grade 8</option>
-                      <option value="Grade 9">Grade 9</option>
-                      <option value="Grade 10">Grade 10</option>
+                      {[1,2,3,4,5,6,7,8,9,10].map(g => (
+                        <option key={g} value={`Grade ${g}`}>Grade {g}</option>
+                      ))}
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Remedial Week</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Remedial Week</label>
                     <select
                       value={newComp.week || 'Week 1'}
                       onChange={e => setNewComp(prev => ({ ...prev, week: e.target.value }))}
-                      className="w-full text-xs font-semibold text-slate-700 bg-white border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     >
-                      <option value="Week 1">Week 1</option>
-                      <option value="Week 2">Week 2</option>
-                      <option value="Week 3">Week 3</option>
-                      <option value="Week 4">Week 4</option>
-                      <option value="Week 5">Week 5</option>
-                      <option value="Week 6">Week 6</option>
-                      <option value="Week 7">Week 7</option>
-                      <option value="Week 8">Week 8</option>
-                      <option value="Week 9">Week 9</option>
-                      <option value="Week 10">Week 10</option>
-                      <option value="Week 11">Week 11</option>
-                      <option value="Week 12">Week 12</option>
+                      {Array.from({ length: 12 }, (_, i) => `Week ${i + 1}`).map(w => (
+                        <option key={w} value={w}>{w}</option>
+                      ))}
                     </select>
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Competency Code (e.g. M7NS-I-b-1)</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Competency Code</label>
                     <input
                       type="text"
                       required
-                      placeholder="Code identifier"
+                      placeholder="e.g. M7NS-I-b-1"
                       value={newComp.code}
                       onChange={e => setNewComp(prev => ({ ...prev, code: e.target.value }))}
-                      className="w-full text-xs font-semibold text-slate-700 bg-white border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2 outline-none"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
                   <div>
-                    <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Lesson / Topic Name</label>
+                    <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Lesson / Topic</label>
                     <input
                       type="text"
                       placeholder="e.g. Addition of Decimals"
                       value={newComp.lesson || ''}
                       onChange={e => setNewComp(prev => ({ ...prev, lesson: e.target.value }))}
-                      className="w-full text-xs font-semibold text-slate-700 bg-white border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2 outline-none"
+                      className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                     />
                   </div>
                 </div>
 
                 <div>
-                  <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Competency Description</label>
+                  <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Competency Description</label>
                   <textarea
                     required
                     rows={2}
                     placeholder="Describe what skills the learner must master..."
                     value={newComp.description}
                     onChange={e => setNewComp(prev => ({ ...prev, description: e.target.value }))}
-                    className="w-full text-xs font-semibold text-slate-700 bg-white border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2 outline-none resize-none"
+                    className="w-full resize-none rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                   />
                 </div>
 
                 <button
                   type="submit"
-                  className="flex items-center gap-2 px-4 py-2 bg-[#002060] hover:bg-blue-800 text-white rounded-xl text-xs font-bold transition-all"
+                  className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer"
                 >
                   <Plus size={14} />
                   Add Competency
@@ -752,72 +724,62 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
               </form>
             )}
 
-            {/* Grade Level Filter Notice & Controls */}
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 bg-blue-50/50 border border-blue-100 rounded-2xl p-4">
-              <div className="flex items-center gap-2">
-                <span className="w-2.5 h-2.5 rounded-full bg-[#002060]"></span>
-                <span className="text-xs font-semibold text-slate-700">
-                  {selectedSection ? (
-                    <>
-                      Currently filtering registry for <strong className="font-bold text-[#002060]">{activeGradeText}</strong> matching the active advisory section's grade level.
-                    </>
-                  ) : (
-                    "Manage competencies across all Grade Levels."
-                  )}
-                </span>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowAllGrades(prev => !prev)}
-                className="px-3.5 py-1.5 bg-white border border-slate-200 hover:border-[#002060] text-slate-600 hover:text-[#002060] text-[10px] font-black uppercase tracking-wider rounded-xl transition-all shadow-xs"
-              >
-                {showAllGrades ? "Filter to Active Grade" : "Show All Grade Levels"}
-              </button>
-            </div>
+            <p className="text-xs text-slate-500 dark:text-slate-400">
+              {selectedSection && !showAllGrades ? (
+                <>
+                  Showing competencies for <strong className="font-semibold text-slate-800 dark:text-slate-200">{activeGradeText}</strong>
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span className="tabular-nums">{displayedCompetencies.length} registered</span>
+                </>
+              ) : (
+                <>
+                  Showing competencies across all grade levels
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span className="tabular-nums">{displayedCompetencies.length} registered</span>
+                </>
+              )}
+            </p>
 
-            {/* List Table */}
-            <div className="overflow-x-auto border border-slate-100 rounded-2xl">
-              <table className="w-full text-left border-collapse text-xs">
+            {/* Competencies Table */}
+            <div className="overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800">
+              <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-400 font-bold uppercase tracking-wider border-b border-slate-100">
-                    <th className="p-3">Subject</th>
-                    <th className="p-3">Grade</th>
-                    <th className="p-3">Week</th>
-                    <th className="p-3">Code</th>
-                    <th className="p-3">Lesson Topic</th>
-                    <th className="p-3">Description</th>
-                    {isEditable && <th className="p-3 text-center">Actions</th>}
+                  <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                    <th className="px-4 py-3">Subject</th>
+                    <th className="px-4 py-3">Grade</th>
+                    <th className="px-4 py-3">Week</th>
+                    <th className="px-4 py-3">Code</th>
+                    <th className="px-4 py-3">Lesson Topic</th>
+                    <th className="px-4 py-3">Description</th>
+                    {isEditable && <th className="px-4 py-3 text-right">Actions</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-600 font-medium">
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                   {displayedCompetencies.length > 0 ? (
                     displayedCompetencies.map(comp => (
-                      <tr key={comp.id} className="hover:bg-slate-50/50">
-                        <td className="p-3">
-                          <span className={`px-2 py-0.5 text-[10px] font-bold rounded-full ${
-                            comp.subject === 'Reading' 
-                              ? 'bg-blue-50 text-blue-700 border border-blue-100' 
-                              : comp.subject === 'Mathematics' 
-                              ? 'bg-amber-50 text-amber-700 border border-amber-100' 
-                              : 'bg-teal-50 text-teal-700 border border-teal-100'
+                      <tr key={comp.id} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                        <td className="px-4 py-3 whitespace-nowrap">
+                          <span className={`font-semibold ${
+                            comp.subject === 'Reading'
+                              ? 'text-indigo-600 dark:text-indigo-400'
+                              : comp.subject === 'Mathematics'
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-teal-600 dark:text-teal-400'
                           }`}>
                             {comp.subject}
                           </span>
                         </td>
-                        <td className="p-3 text-slate-500">{comp.gradeLevel}</td>
-                        <td className="p-3">
-                          <span className="px-2 py-0.5 text-[10px] font-bold rounded-full bg-slate-100 text-slate-700 border border-slate-200">
-                            {comp.week || "Week 1"}
-                          </span>
-                        </td>
-                        <td className="p-3 font-mono font-bold text-slate-700">{comp.code}</td>
-                        <td className="p-3 font-bold text-slate-800">{comp.lesson || "—"}</td>
-                        <td className="p-3 max-w-sm font-normal text-slate-500 leading-relaxed">{comp.description}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-600 dark:text-slate-400">{comp.gradeLevel}</td>
+                        <td className="px-4 py-3 whitespace-nowrap text-slate-600 tabular-nums dark:text-slate-400">{comp.week || 'Week 1'}</td>
+                        <td className="px-4 py-3 whitespace-nowrap font-mono font-semibold text-slate-900 dark:text-slate-100">{comp.code}</td>
+                        <td className="px-4 py-3 font-medium text-slate-900 dark:text-slate-100">{comp.lesson || '—'}</td>
+                        <td className="max-w-sm px-4 py-3 leading-relaxed text-slate-500 dark:text-slate-400">{comp.description}</td>
                         {isEditable && (
-                          <td className="p-3 text-center">
+                          <td className="px-4 py-3 text-right">
                             <button
+                              type="button"
                               onClick={() => onDeleteCompetency(comp.id)}
-                              className="p-1.5 text-rose-500 hover:bg-rose-50 rounded-lg transition-all"
+                              className="rounded-md p-1.5 text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 cursor-pointer"
                               title="Delete Competency"
                             >
                               <Trash2 size={14} />
@@ -828,11 +790,11 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                     ))
                   ) : (
                     <tr>
-                      <td colSpan={isEditable ? 7 : 6} className="p-8 text-center text-slate-400">
-                        <div className="flex flex-col items-center justify-center gap-2">
-                          <ListPlus size={24} className="text-slate-300" />
-                          <p className="font-bold">No benchmarks registered for {activeGradeText} yet.</p>
-                          <p className="text-[11px] font-normal text-slate-400">You can add custom competencies using the form above or click "Show All Grade Levels".</p>
+                      <td colSpan={isEditable ? 7 : 6} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                        <div className="flex flex-col items-center justify-center gap-1.5">
+                          <ListPlus size={22} className="text-slate-300 dark:text-slate-600" />
+                          <p className="font-medium text-slate-700 dark:text-slate-300">No benchmarks registered for {activeGradeText} yet.</p>
+                          <p className="text-xs text-slate-500 dark:text-slate-400">Add a competency above or click Show All Grade Levels.</p>
                         </div>
                       </td>
                     </tr>
@@ -845,66 +807,63 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
 
         {/* TAB 3: SUBJECTS */}
         {subTab === 'subjects' && (
-          <div className="space-y-4">
-            <h3 className="text-base font-black text-slate-800 uppercase tracking-tight flex items-center gap-2 text-[#002060]">
-              <BookOpen size={18} />
-              Approved Academic Remediation Core Subjects
-            </h3>
-            <p className="text-xs text-slate-400 max-w-xl">
-              Remediation programs officially mandated under the DepEd ARAL Program framework:
-            </p>
+          <div className="space-y-6">
+            <div>
+              <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+                <BookOpen size={16} className="text-indigo-600 dark:text-indigo-400" />
+                Approved Academic Remediation Core Subjects
+              </h3>
+              <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                Remediation programs officially mandated under the DepEd ARAL Program framework.
+              </p>
+            </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
-              <div className="p-5 border border-blue-100 bg-blue-50/20 rounded-2xl space-y-2">
-                <span className="px-2 py-0.5 bg-blue-100 text-blue-800 text-[10px] font-black uppercase rounded">Mandated Core</span>
-                <h4 className="font-bold text-slate-800 text-sm">Reading Program (English & Filipino)</h4>
-                <p className="text-xs text-slate-500 leading-relaxed">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              <div className="space-y-1.5 rounded-xl border border-slate-200/90 bg-slate-50/40 p-5 dark:border-slate-800 dark:bg-slate-800/30">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Mandated Core</p>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Reading Program (English & Filipino)</h4>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   Focuses on phonics, word mechanics, reading fluency, vocabulary contexts, and structured reading comprehension guides.
                 </p>
               </div>
 
-              <div className="p-5 border border-amber-100 bg-amber-50/20 rounded-2xl space-y-2">
-                <span className="px-2 py-0.5 bg-amber-100 text-amber-800 text-[10px] font-black uppercase rounded">Mandated Core</span>
-                <h4 className="font-bold text-slate-800 text-sm">Mathematics Numeracy Program</h4>
-                <p className="text-xs text-slate-500 leading-relaxed">
+              <div className="space-y-1.5 rounded-xl border border-slate-200/90 bg-slate-50/40 p-5 dark:border-slate-800 dark:bg-slate-800/30">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-400">Mandated Core</p>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Mathematics Numeracy Program</h4>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   Dedicated to fundamental numeracy, fractions, integers arithmetic, and word-problem translation models.
                 </p>
               </div>
 
-              <div className="p-5 border border-teal-100 bg-teal-50/20 rounded-2xl space-y-2">
-                <span className="px-2 py-0.5 bg-teal-100 text-teal-800 text-[10px] font-black uppercase rounded">Supplemental</span>
-                <h4 className="font-bold text-slate-800 text-sm">Science Remedial Electives</h4>
-                <p className="text-xs text-slate-500 leading-relaxed">
+              <div className="space-y-1.5 rounded-xl border border-slate-200/90 bg-slate-50/40 p-5 dark:border-slate-800 dark:bg-slate-800/30">
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-teal-600 dark:text-teal-400">Supplemental</p>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Science Remedial Electives</h4>
+                <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
                   Available for Grades 7 to 10 covering critical scientific methods, systemic models, force mechanics, and life organs.
                 </p>
               </div>
             </div>
 
-            {/* ARAL Tracks Division */}
-            <div className="pt-6 border-t border-slate-100">
-              <h4 className="text-sm font-black text-slate-800 uppercase tracking-tight text-[#002060] mb-2">
-                ARAL Program Tracks
-              </h4>
-              <p className="text-xs text-slate-400 max-w-xl mb-4">
-                The program provides two customized recovery tracks tailored to individual student needs:
-              </p>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                <div className="p-5 border border-indigo-150 bg-indigo-50/30 rounded-2xl space-y-2">
-                  <span className="px-2.5 py-0.5 bg-indigo-100 text-indigo-850 text-[10px] font-black uppercase rounded-md tracking-wider">
-                    Track A
-                  </span>
-                  <h4 className="font-bold text-indigo-950 text-sm">Aral Basic</h4>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    Designed for learners requiring foundational intervention. This includes basic decoding, syllable-based reading diagnostics, letter sounds recognition, and fundamental single-digit and double-digit math operations (addition, subtraction, multiplication tables).
+            <div className="space-y-4 border-t border-slate-100 pt-6 dark:border-slate-800">
+              <div>
+                <h4 className="text-sm font-semibold text-slate-900 dark:text-white">ARAL Program Tracks</h4>
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  Two recovery tracks tailored to individual learner readiness.
+                </p>
+              </div>
+              <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                <div className="space-y-1.5 rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-indigo-600 dark:text-indigo-400">Track A</p>
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Aral Basic</h4>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Designed for learners requiring foundational intervention. Includes basic decoding, syllable-based reading diagnostics, letter sound recognition, and fundamental arithmetic operations.
                   </p>
                 </div>
-                <div className="p-5 border border-purple-150 bg-purple-50/30 rounded-2xl space-y-2">
-                  <span className="px-2.5 py-0.5 bg-purple-100 text-purple-850 text-[10px] font-black uppercase rounded-md tracking-wider">
-                    Track B
-                  </span>
-                  <h4 className="font-bold text-purple-950 text-sm">Aral Plus</h4>
-                  <p className="text-xs text-slate-500 leading-relaxed">
-                    Designed for grade-level competency recovery and academic enrichment. Focuses on advanced reading comprehension, paragraph summary mechanics, vocabulary contexts, fractional operations, word problems translations, and core Science system models.
+                <div className="space-y-1.5 rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900">
+                  <p className="text-[11px] font-semibold uppercase tracking-wider text-purple-600 dark:text-purple-400">Track B</p>
+                  <h4 className="text-sm font-semibold text-slate-900 dark:text-white">Aral Plus</h4>
+                  <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-400">
+                    Designed for grade-level competency recovery and enrichment. Focuses on reading comprehension, summary mechanics, vocabulary contexts, fractions, word problems, and core Science models.
                   </p>
                 </div>
               </div>
@@ -914,18 +873,31 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
 
         {/* TAB 4: SECTIONS */}
         {subTab === 'sections' && (
-          <div className="space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-5">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
-                <h3 className="text-base font-black text-slate-800 uppercase tracking-tight flex items-center gap-2 text-[#002060]">
-                  <Layers size={18} />
+                <h3 className="flex items-center gap-2 text-base font-semibold tracking-tight text-slate-900 dark:text-white">
+                  <Layers size={16} className="text-indigo-600 dark:text-indigo-400" />
                   Grade Levels & ARAL Classes
                 </h3>
-                <p className="text-xs text-slate-400">
-                  Listing of available ARAL classes participating in remedial tutoring:
+                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                  {selectedSection && !showAllSections
+                    ? `Showing ARAL classes for ${activeGradeText}`
+                    : 'Showing all registered ARAL classes'}
+                  <span className="mx-1.5" aria-hidden="true">·</span>
+                  <span className="tabular-nums">{displayedSections.length} {displayedSections.length === 1 ? 'class' : 'classes'}</span>
                 </p>
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                {aralClasses && aralClasses.length > 0 && (
+                  <button
+                    type="button"
+                    onClick={() => setShowAllSections(prev => !prev)}
+                    className="whitespace-nowrap shrink-0 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
+                  >
+                    {showAllSections ? `Filter to ${activeGradeText}` : 'Show All Grade Levels'}
+                  </button>
+                )}
                 {onCreateAralClass && (
                   <button
                     type="button"
@@ -956,107 +928,72 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                       setNewClassStudentIds([]);
                       setIsAddClassModalOpen(true);
                     }}
-                    className="px-3.5 py-1.5 bg-[#002060] hover:bg-[#001848] text-white text-[10px] font-black uppercase tracking-wider rounded-xl transition-all shadow-xs flex items-center gap-1.5"
+                    className="inline-flex items-center gap-1.5 whitespace-nowrap shrink-0 rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer"
                   >
-                    <ListPlus size={14} />
+                    <Plus size={14} />
                     Add ARAL Class
-                  </button>
-                )}
-                {aralClasses && aralClasses.length > 0 && (
-                  <button
-                    type="button"
-                    onClick={() => setShowAllSections(prev => !prev)}
-                    className="px-3.5 py-1.5 bg-white border border-slate-200 hover:border-[#002060] text-slate-600 hover:text-[#002060] text-[10px] font-black uppercase tracking-wider rounded-xl transition-all shadow-xs"
-                  >
-                    {showAllSections ? "Filter to Active Grade" : "Show All Grade Levels"}
                   </button>
                 )}
               </div>
             </div>
 
-            {/* Filter Notice */}
-            <div className="bg-slate-50 border border-slate-100 rounded-2xl p-4 text-xs font-semibold text-slate-600 flex items-center gap-2">
-              <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse"></span>
-              <span>
-                {selectedSection ? (
-                  showAllSections ? (
-                    "Showing all registered ARAL classes."
-                  ) : (
-                    <>Showing ARAL classes for <strong className="font-bold text-[#002060]">{activeGradeText}</strong>.</>
-                  )
-                ) : (
-                  "Showing all registered ARAL classes."
-                )}
-              </span>
-            </div>
-
-            <div className="border border-slate-100 rounded-2xl overflow-hidden text-xs">
-              <table className="w-full text-left border-collapse">
+            <div className="overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800">
+              <table className="w-full border-collapse text-left text-xs">
                 <thead>
-                  <tr className="bg-slate-50 text-slate-400 font-bold uppercase border-b border-slate-100">
-                    <th className="p-3">ARAL Class</th>
-                    <th className="p-3">Grade Level</th>
-                    <th className="p-3">Target Subject</th>
-                    <th className="p-3">Active Tutor / Teacher</th>
-                    <th className="p-3">Learners Identified</th>
-                    {isEditable && <th className="p-3 text-right">Actions</th>}
+                  <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                    <th className="px-4 py-3">ARAL Class</th>
+                    <th className="px-4 py-3">Grade Level</th>
+                    <th className="px-4 py-3">Target Subject</th>
+                    <th className="px-4 py-3">Active Tutor / Teacher</th>
+                    <th className="px-4 py-3 text-right">Learners</th>
+                    {isEditable && <th className="px-4 py-3 text-right">Actions</th>}
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100 text-slate-600 font-medium">
+                <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
                   {displayedSections.length > 0 ? (
                     displayedSections.map(s => {
                       const isCurrentSection = selectedSection && s.name === selectedSection.name;
                       return (
-                        <tr key={s.id || s.name} className={`hover:bg-slate-50/50 ${isCurrentSection ? 'bg-blue-50/40 border-l-4 border-l-[#002060]' : ''}`}>
-                          <td className="p-3 font-bold text-slate-800 flex items-center gap-2">
-                            {s.name}
+                        <tr
+                          key={s.id || s.name}
+                          className={`transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30 ${
+                            isCurrentSection ? 'bg-indigo-50/40 dark:bg-indigo-950/20' : ''
+                          }`}
+                        >
+                          <td className="px-4 py-3 whitespace-nowrap">
+                            <span className="font-semibold text-slate-900 dark:text-white">{s.name}</span>
                             {isCurrentSection && (
-                              <span className="px-1.5 py-0.5 bg-[#002060] text-white text-[8px] font-bold uppercase rounded">
-                                Active Section
+                              <span className="ml-2 text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                                · Active section
                               </span>
                             )}
                           </td>
-                          <td className="p-3">Grade {s.gradeLevel}</td>
-                          <td className="p-3">{s.targetSubject || 'Mathematics & Reading'}</td>
-                          <td className="p-3">
-                            <div className="flex items-center justify-between group/tutor max-w-[280px]">
-                              <div className="flex flex-col">
-                                <span className="font-semibold text-slate-800">{s.adviserName || 'Teacher Karen Villena'}</span>
-                                {s.adviserEmail ? (
-                                  <span className="text-[10px] text-slate-400 font-normal mt-0.5">{s.adviserEmail}</span>
-                                ) : (
-                                  <span className="text-[10px] text-slate-400 font-normal italic mt-0.5">No email registered</span>
-                                )}
-                              </div>
-                              {isEditable && s.id && (
-                                <button
-                                  type="button"
-                                  onClick={() => handleOpenEditModal(s)}
-                                  className="opacity-0 group-hover/tutor:opacity-100 p-1 hover:bg-slate-100 text-slate-400 hover:text-[#002060] rounded-lg transition-all ml-2"
-                                  title="Edit ARAL Class"
-                                >
-                                  <Edit size={12} />
-                                </button>
+                          <td className="px-4 py-3 whitespace-nowrap tabular-nums">Grade {s.gradeLevel}</td>
+                          <td className="px-4 py-3">{s.targetSubject || 'Mathematics & Reading'}</td>
+                          <td className="px-4 py-3">
+                            <div className="flex flex-col">
+                              <span className="font-medium text-slate-900 dark:text-slate-100">{s.adviserName || 'Teacher Karen Villena'}</span>
+                              {s.adviserEmail ? (
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">{s.adviserEmail}</span>
+                              ) : (
+                                <span className="text-[11px] italic text-slate-400">No email registered</span>
                               )}
                             </div>
                           </td>
-                          <td className="p-3">
-                            <div className="flex items-center gap-2">
-                              <span className="font-bold text-slate-700 bg-slate-100 px-2 py-1 rounded-md text-xs">{s.studentIds?.length || 0}</span>
-                              <span className="text-[10px] text-slate-400">Learners</span>
-                            </div>
+                          <td className="px-4 py-3 text-right font-semibold text-slate-900 tabular-nums dark:text-slate-100">
+                            {s.studentIds?.length || 0}
                           </td>
                           {isEditable && (
-                            <td className="p-3 text-right">
+                            <td className="px-4 py-3 text-right">
                               <div className="flex items-center justify-end gap-1.5">
                                 <button
                                   type="button"
                                   onClick={() => handleOpenEditModal(s)}
-                                  className="p-1.5 bg-slate-50 hover:bg-[#002060]/10 text-[#002060] border border-slate-200 hover:border-[#002060]/30 rounded-xl transition-all font-semibold flex items-center gap-1 text-[11px]"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 cursor-pointer"
                                   title="Edit ARAL Class"
                                 >
-                                  <Edit size={13} />
-                                  <span>Edit</span>
+                                  <Edit size={12} />
+                                  Edit
                                 </button>
                                 <button
                                   type="button"
@@ -1064,11 +1001,11 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                                     setClassToDelete(s);
                                     setIsDeleteModalOpen(true);
                                   }}
-                                  className="p-1.5 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 hover:border-rose-300 rounded-xl transition-all font-semibold flex items-center gap-1 text-[11px]"
+                                  className="inline-flex items-center gap-1 whitespace-nowrap rounded-lg border border-rose-200 bg-white px-2.5 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
                                   title="Delete ARAL Class"
                                 >
-                                  <Trash2 size={13} />
-                                  <span>Delete</span>
+                                  <Trash2 size={12} />
+                                  Delete
                                 </button>
                               </div>
                             </td>
@@ -1078,8 +1015,8 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                     })
                   ) : (
                     <tr>
-                      <td colSpan={isEditable ? 6 : 5} className="p-8 text-center text-slate-400 italic">
-                        No ARAL classes have been defined or created yet. Click <strong className="text-[#002060]">"Add ARAL Class"</strong> above to set up a remediation tutoring class.
+                      <td colSpan={isEditable ? 6 : 5} className="px-6 py-12 text-center text-slate-500 dark:text-slate-400">
+                        No ARAL classes have been created yet. Click <strong className="font-semibold text-slate-800 dark:text-slate-200">Add ARAL Class</strong> above to set up a remediation class.
                       </td>
                     </tr>
                   )}
@@ -1090,29 +1027,31 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
         )}
 
         {isDeleteModalOpen && classToDelete && (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-[100] p-4 font-sans animate-in fade-in duration-200">
-            <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl p-6 w-full max-w-sm animate-in fade-in zoom-in-95 duration-200">
-              <h3 className="text-base font-black text-slate-800 uppercase tracking-tight mb-2">Delete ARAL Class</h3>
-              <p className="text-sm text-slate-600 mb-6">
-                Are you sure you want to permanently delete the ARAL Class <strong>"{classToDelete.name}"</strong>? This action cannot be undone.
+          <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+            <div className="w-full max-w-sm rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+              <h3 className="text-base font-semibold text-slate-900 dark:text-white">Delete ARAL Class</h3>
+              <p className="mt-2 mb-6 text-sm leading-relaxed text-slate-600 dark:text-slate-400">
+                Permanently delete the ARAL Class <strong className="font-semibold text-slate-900 dark:text-white">&ldquo;{classToDelete.name}&rdquo;</strong>? This action cannot be undone.
               </p>
-              <div className="flex justify-end gap-3">
+              <div className="flex justify-end gap-2">
                 <button
+                  type="button"
                   onClick={() => {
                     setIsDeleteModalOpen(false);
                     setClassToDelete(null);
                   }}
-                  className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-700 bg-slate-50 hover:bg-slate-100 rounded-xl transition-all"
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
+                  type="button"
                   onClick={() => {
                     onDeleteAralClass?.(classToDelete.id);
                     setIsDeleteModalOpen(false);
                     setClassToDelete(null);
                   }}
-                  className="px-4 py-2 text-xs font-bold text-white bg-rose-600 hover:bg-rose-700 rounded-xl transition-all"
+                  className="rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700 cursor-pointer"
                 >
                   Delete Permanently
                 </button>
@@ -1122,55 +1061,49 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
         )}
 
         {isAddClassModalOpen && (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 font-sans animate-in fade-in duration-200">
-            <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden max-w-4xl w-full max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
-              {/* Modal Header */}
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+            <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/90 px-6 py-4 dark:border-slate-800">
                 <div>
-                  <h3 className="text-base font-black text-[#002060] uppercase tracking-tight flex items-center gap-2">
-                    <ListPlus size={18} />
-                    Define ARAL Class
+                  <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+                    <ListPlus size={16} className="text-indigo-600 dark:text-indigo-400" />
+                    Add ARAL Class
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Configure your remedial tutoring class room.</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Configure a remedial tutoring class and assign learners.</p>
                 </div>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setIsAddClassModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 font-bold text-sm bg-slate-100 hover:bg-slate-200 p-1.5 rounded-full transition-colors w-8 h-8 flex items-center justify-center"
+                  aria-label="Close modal"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
 
-              {/* Modal Body */}
-              <div className="p-6 overflow-y-auto flex-1">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Column: Metadata & Tutor Details */}
-                  <div className="lg:col-span-5 space-y-5">
-                    {/* Class Name & Grade Level */}
-                    <div className="space-y-4">
-                      {/* Class Name */}
+              <div className="flex-1 overflow-y-auto p-6">
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                  <div className="space-y-5 lg:col-span-5">
+                    <div className="space-y-3.5">
                       <div>
-                        <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">ARAL Class Name (e.g. Class 1)</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">ARAL Class Name</label>
                         <input
                           type="text"
                           required
                           value={newClassName}
                           onChange={e => setNewClassName(e.target.value)}
-                          placeholder="Enter Class Name"
-                          className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none"
+                          placeholder="e.g. Class 1"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         />
                       </div>
 
-                      {/* Grade Level Selection */}
                       <div>
-                        <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Grade Level</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Grade Level</label>
                         <select
                           value={newClassGradeLevel}
                           onChange={e => {
                             const val = parseInt(e.target.value, 10);
                             setNewClassGradeLevel(val);
-                            // Update default class name based on grade level
                             const currentGradeClasses = aralClasses.filter(c => {
                               const classGradeNum = parseInt(String(c.gradeLevel).replace(/\D/g, ''), 10);
                               return classGradeNum === val;
@@ -1178,7 +1111,7 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                             setNewClassName(`Class ${currentGradeClasses.length + 1}`);
                             setNewClassStudentIds([]);
                           }}
-                          className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 outline-none transition-all"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         >
                           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(lvl => (
                             <option key={lvl} value={lvl}>Grade {lvl}</option>
@@ -1186,147 +1119,129 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                         </select>
                       </div>
 
-                      {/* Target Subject (Manual Input) */}
                       <div>
-                        <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Target Subject (e.g. Mathematics)</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Target Subject</label>
                         <input
                           type="text"
                           required
                           value={newClassTargetSubject}
                           onChange={e => setNewClassTargetSubject(e.target.value)}
-                          placeholder="Enter Target Subject"
-                          className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none"
+                          placeholder="e.g. Mathematics"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         />
                       </div>
                     </div>
 
-                    {/* Active Tutor / Teacher */}
-                    <div className="space-y-3 border-t border-slate-100 pt-4">
-                      <span className="text-[10px] font-black text-[#002060] block uppercase tracking-wider">
-                        Assigned Remedial Tutor
-                      </span>
-                      
-                      {candidates.length > 0 ? (
-                        <div className="space-y-2.5">
-                          <div>
-                            <label className="text-[9px] font-bold text-slate-400 block uppercase mb-1">Registered Tutor Select</label>
-                            <select 
-                              value={newClassTutorEmail}
-                              onChange={e => {
-                                const val = e.target.value;
-                                const matched = candidates.find(c => c.email === val);
-                                setNewClassTutorEmail(val);
-                                setNewClassTutorName(matched ? (matched.displayName || matched.email) : val);
-                              }}
-                              className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2 outline-none transition-all"
-                            >
-                              <option value="">Select Registered Email...</option>
-                              {candidates.map(c => (
-                                <option key={c.uid} value={c.email}>
-                                  {c.displayName || c.email} ({c.email})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest">— OR ENTER MANUALLY —</div>
-                        </div>
-                      ) : null}
-
-                      <div className="space-y-3">
-                        <div>
-                          <label className="text-[9px] font-bold text-slate-400 block uppercase mb-1">Tutor Email</label>
-                          <input 
-                            type="email"
+                    <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white">Assigned Remedial Tutor</p>
+                      {candidates.length > 0 && (
+                        <div className="space-y-2">
+                          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">Registered Tutor</label>
+                          <select
                             value={newClassTutorEmail}
                             onChange={e => {
                               const val = e.target.value;
+                              const matched = candidates.find(c => c.email === val);
                               setNewClassTutorEmail(val);
-                              const matched = candidates.find(c => (c.email || '').toLowerCase() === val.toLowerCase());
-                              if (matched) {
-                                setNewClassTutorName(matched.displayName || matched.email);
-                              }
+                              setNewClassTutorName(matched ? (matched.displayName || matched.email) : val);
                             }}
-                            className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 outline-none transition-all"
-                            placeholder="tutor@school.edu"
-                          />
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          >
+                            <option value="">Select Registered Email...</option>
+                            {candidates.map(c => (
+                              <option key={c.uid} value={c.email}>
+                                {c.displayName || c.email} ({c.email})
+                              </option>
+                            ))}
+                          </select>
                         </div>
-                        <div>
-                          <label className="text-[9px] font-bold text-slate-400 block uppercase mb-1">Tutor Name</label>
-                          <input 
-                            type="text"
-                            value={newClassTutorName}
-                            onChange={e => setNewClassTutorName(e.target.value)}
-                            className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 outline-none transition-all"
-                            placeholder="Tutor Name"
-                          />
-                        </div>
+                      )}
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Tutor Email</label>
+                        <input
+                          type="email"
+                          value={newClassTutorEmail}
+                          onChange={e => {
+                            const val = e.target.value;
+                            setNewClassTutorEmail(val);
+                            const matched = candidates.find(c => (c.email || '').toLowerCase() === val.toLowerCase());
+                            if (matched) setNewClassTutorName(matched.displayName || matched.email);
+                          }}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          placeholder="tutor@school.edu"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Tutor Name</label>
+                        <input
+                          type="text"
+                          value={newClassTutorName}
+                          onChange={e => setNewClassTutorName(e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          placeholder="Tutor Name"
+                        />
                       </div>
                     </div>
                   </div>
 
-                  {/* Right Column: Learners Checklist */}
-                  <div className="lg:col-span-7 space-y-2 border-t lg:border-t-0 lg:border-l border-slate-100 pt-5 lg:pt-0 lg:pl-6 h-full flex flex-col justify-between">
-                    <div>
-                      <div className="flex justify-between items-center mb-2">
-                        <span className="text-[10px] font-black text-[#002060] block uppercase tracking-wider">
-                          Identify Learners (Grade {newClassGradeLevel})
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                          {newClassStudentIds.length} Selected
-                        </span>
-                      </div>
-
-                      <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/40 min-h-[300px]">
-                        {addClassModalStudents.length > 0 ? (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[360px] overflow-y-auto pr-1">
-                            {addClassModalStudents.map(student => (
-                              <label key={student.id} className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 hover:bg-white border border-transparent hover:border-slate-100 rounded-xl transition-all select-none shadow-xs">
-                                <input 
-                                  type="checkbox" 
-                                  className="rounded-md border-slate-300 text-[#002060] focus:ring-[#002060] w-4 h-4"
-                                  checked={newClassStudentIds.includes(student.id)}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setNewClassStudentIds(prev => [...prev, student.id]);
-                                    } else {
-                                      setNewClassStudentIds(prev => prev.filter(id => id !== student.id));
-                                    }
-                                  }}
-                                />
-                                <span className="text-[11px] text-slate-700 truncate font-semibold">
-                                  {student.lastName}, {student.firstName} <span className="text-[9px] text-slate-400 font-normal block sm:inline">({student.sectionName || 'N/A'})</span>
-                                </span>
-                              </label>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="p-12 text-center flex flex-col items-center justify-center min-h-[260px]">
-                            <span className="text-xs text-slate-400 italic block">No registered students found for Grade {newClassGradeLevel}.</span>
-                            <span className="text-[10px] text-slate-400 block mt-1">Please make sure you have added advisory sections and registered students for Grade {newClassGradeLevel} first.</span>
-                          </div>
-                        )}
-                      </div>
+                  <div className="space-y-2.5 border-t border-slate-100 pt-5 dark:border-slate-800 lg:col-span-7 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                        Identify Learners (Grade {newClassGradeLevel})
+                      </span>
+                      <span className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                        {newClassStudentIds.length} selected
+                      </span>
+                    </div>
+                    <div className="min-h-[300px] rounded-lg border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+                      {addClassModalStudents.length > 0 ? (
+                        <div className="grid max-h-[360px] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                          {addClassModalStudents.map(student => (
+                            <label key={student.id} className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-white dark:hover:bg-slate-800">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                checked={newClassStudentIds.includes(student.id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setNewClassStudentIds(prev => [...prev, student.id]);
+                                  } else {
+                                    setNewClassStudentIds(prev => prev.filter(id => id !== student.id));
+                                  }
+                                }}
+                              />
+                              <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                                {student.lastName}, {student.firstName}{' '}
+                                <span className="font-normal text-slate-400">({student.sectionName || 'N/A'})</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex min-h-[260px] flex-col items-center justify-center p-8 text-center">
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">No registered students found for Grade {newClassGradeLevel}.</span>
+                          <span className="mt-1 text-xs text-slate-400">Add advisory sections and students for Grade {newClassGradeLevel} first.</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Modal Footer */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-end gap-3">
+              <div className="flex items-center justify-end gap-2 border-t border-slate-200/90 bg-slate-50/70 px-6 py-3.5 dark:border-slate-800 dark:bg-slate-800/30">
                 <button
                   type="button"
                   onClick={() => setIsAddClassModalOpen(false)}
-                  className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors"
+                  className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   type="button"
                   onClick={handleSaveNewClass}
-                  className="px-4 py-2 bg-[#002060] hover:bg-blue-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center gap-1.5"
+                  className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer"
                 >
-                  <CheckCircle2 size={13} />
+                  <CheckCircle2 size={14} />
                   Create Class
                 </button>
               </div>
@@ -1335,49 +1250,44 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
         )}
 
         {isEditClassModalOpen && (
-          <div className="fixed inset-0 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center z-50 p-4 font-sans animate-in fade-in duration-200">
-            <div className="bg-white rounded-3xl border border-slate-100 shadow-2xl overflow-hidden max-w-4xl w-full max-h-[90vh] flex flex-col animate-in fade-in zoom-in-95 duration-200">
-              {/* Modal Header */}
-              <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+            <div className="flex max-h-[90vh] w-full max-w-4xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white shadow-xl dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex items-start justify-between gap-3 border-b border-slate-200/90 px-6 py-4 dark:border-slate-800">
                 <div>
-                  <h3 className="text-base font-black text-[#002060] uppercase tracking-tight flex items-center gap-2">
-                    <Edit size={18} />
+                  <h3 className="flex items-center gap-2 text-base font-semibold text-slate-900 dark:text-white">
+                    <Edit size={16} className="text-indigo-600 dark:text-indigo-400" />
                     Edit ARAL Class
                   </h3>
-                  <p className="text-xs text-slate-400 mt-0.5">Modify your remedial tutoring class configuration.</p>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">Modify the remedial tutoring class configuration.</p>
                 </div>
-                <button 
-                  type="button" 
+                <button
+                  type="button"
                   onClick={() => setIsEditClassModalOpen(false)}
-                  className="text-slate-400 hover:text-slate-600 font-bold text-sm bg-slate-100 hover:bg-slate-200 p-1.5 rounded-full transition-colors w-8 h-8 flex items-center justify-center"
+                  aria-label="Close modal"
+                  className="flex h-8 w-8 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-slate-800 dark:hover:text-slate-200 cursor-pointer"
                 >
                   ✕
                 </button>
               </div>
 
-              {/* Modal Body */}
-              <div className="p-6 overflow-y-auto flex-1">
-                <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                  {/* Left Column: Metadata & Tutor Details */}
-                  <div className="lg:col-span-5 space-y-5">
-                    {/* Class Name & Grade Level */}
-                    <div className="space-y-4">
-                      {/* Class Name */}
+              <div className="flex-1 overflow-y-auto p-6">
+                <div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-12">
+                  <div className="space-y-5 lg:col-span-5">
+                    <div className="space-y-3.5">
                       <div>
-                        <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">ARAL Class Name (e.g. Class 1)</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">ARAL Class Name</label>
                         <input
                           type="text"
                           required
                           value={editClassName}
                           onChange={e => setEditClassName(e.target.value)}
-                          placeholder="Enter Class Name"
-                          className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none"
+                          placeholder="e.g. Class 1"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         />
                       </div>
 
-                      {/* Grade Level Selection */}
                       <div>
-                        <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Grade Level</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Grade Level</label>
                         <select
                           value={editClassGradeLevel}
                           onChange={e => {
@@ -1385,7 +1295,7 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                             setEditClassGradeLevel(val);
                             setEditClassStudentIds([]);
                           }}
-                          className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 outline-none transition-all"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         >
                           {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map(lvl => (
                             <option key={lvl} value={lvl}>Grade {lvl}</option>
@@ -1393,159 +1303,141 @@ export const AralMasterData: React.FC<AralMasterDataProps> = ({
                         </select>
                       </div>
 
-                      {/* Target Subject (Manual Input) */}
                       <div>
-                        <label className="text-[10px] font-black text-slate-400 block uppercase mb-1">Target Subject (e.g. Mathematics)</label>
+                        <label className="mb-1 block text-xs font-medium text-slate-700 dark:text-slate-300">Target Subject</label>
                         <input
                           type="text"
                           required
                           value={editClassTargetSubject}
                           onChange={e => setEditClassTargetSubject(e.target.value)}
-                          placeholder="Enter Target Subject"
-                          className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 transition-all outline-none"
+                          placeholder="e.g. Mathematics"
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
                         />
                       </div>
                     </div>
 
-                    {/* Active Tutor / Teacher */}
-                    <div className="space-y-3 border-t border-slate-100 pt-4">
-                      <span className="text-[10px] font-black text-[#002060] block uppercase tracking-wider">
-                        Assigned Remedial Tutor
-                      </span>
-                      
-                      {candidates.length > 0 ? (
-                        <div className="space-y-2.5">
-                          <div>
-                            <label className="text-[9px] font-bold text-slate-400 block uppercase mb-1">Registered Tutor Select</label>
-                            <select 
-                              value={editClassTutorEmail}
-                              onChange={e => {
-                                const val = e.target.value;
-                                const matched = candidates.find(c => c.email === val);
-                                setEditClassTutorEmail(val);
-                                setEditClassTutorName(matched ? (matched.displayName || matched.email) : val);
-                              }}
-                              className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2 outline-none transition-all"
-                            >
-                              <option value="">Select Registered Email...</option>
-                              {candidates.map(c => (
-                                <option key={c.uid} value={c.email}>
-                                  {c.displayName || c.email} ({c.email})
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-
-                          <div className="text-center text-[10px] font-bold text-slate-400 uppercase tracking-widest">— OR ENTER MANUALLY —</div>
-                        </div>
-                      ) : null}
-
-                      <div className="space-y-3">
-                        <div>
-                          <label className="text-[9px] font-bold text-slate-400 block uppercase mb-1">Tutor Email</label>
-                          <input 
-                            type="email"
+                    <div className="space-y-3 border-t border-slate-100 pt-4 dark:border-slate-800">
+                      <p className="text-xs font-semibold text-slate-900 dark:text-white">Assigned Remedial Tutor</p>
+                      {candidates.length > 0 && (
+                        <div className="space-y-2">
+                          <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">Registered Tutor</label>
+                          <select
                             value={editClassTutorEmail}
                             onChange={e => {
                               const val = e.target.value;
+                              const matched = candidates.find(c => c.email === val);
                               setEditClassTutorEmail(val);
-                              const matched = candidates.find(c => (c.email || '').toLowerCase() === val.toLowerCase());
-                              if (matched) {
-                                setEditClassTutorName(matched.displayName || matched.email);
-                              }
+                              setEditClassTutorName(matched ? (matched.displayName || matched.email) : val);
                             }}
-                            className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 outline-none transition-all"
-                            placeholder="tutor@school.edu"
-                          />
+                            className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          >
+                            <option value="">Select Registered Email...</option>
+                            {candidates.map(c => (
+                              <option key={c.uid} value={c.email}>
+                                {c.displayName || c.email} ({c.email})
+                              </option>
+                            ))}
+                          </select>
                         </div>
-                        <div>
-                          <label className="text-[9px] font-bold text-slate-400 block uppercase mb-1">Tutor Name</label>
-                          <input 
-                            type="text"
-                            value={editClassTutorName}
-                            onChange={e => setEditClassTutorName(e.target.value)}
-                            className="w-full text-xs font-semibold text-slate-700 bg-slate-50 border border-slate-200 focus:border-[#002060] rounded-xl px-3 py-2.5 outline-none transition-all"
-                            placeholder="Tutor Name"
-                          />
-                        </div>
+                      )}
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Tutor Email</label>
+                        <input
+                          type="email"
+                          value={editClassTutorEmail}
+                          onChange={e => {
+                            const val = e.target.value;
+                            setEditClassTutorEmail(val);
+                            const matched = candidates.find(c => (c.email || '').toLowerCase() === val.toLowerCase());
+                            if (matched) setEditClassTutorName(matched.displayName || matched.email);
+                          }}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          placeholder="tutor@school.edu"
+                        />
+                      </div>
+                      <div>
+                        <label className="mb-1 block text-xs font-medium text-slate-600 dark:text-slate-400">Tutor Name</label>
+                        <input
+                          type="text"
+                          value={editClassTutorName}
+                          onChange={e => setEditClassTutorName(e.target.value)}
+                          className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          placeholder="Tutor Name"
+                        />
                       </div>
                     </div>
                   </div>
 
-                  {/* Right Column: Learners Checklist */}
-                  <div className="lg:col-span-7 space-y-2 border-t lg:border-t-0 lg:border-l border-slate-100 pt-5 lg:pt-0 lg:pl-6 h-full flex flex-col justify-between">
-                    <div>
-                      <div className="flex justify-between items-center mb-2">
-                        <span className="text-[10px] font-black text-[#002060] block uppercase tracking-wider">
-                          Identify Learners (Grade {editClassGradeLevel})
-                        </span>
-                        <span className="text-[10px] font-bold text-slate-500 bg-slate-100 px-2 py-0.5 rounded-full">
-                          {editClassStudentIds.length} Selected
-                        </span>
-                      </div>
-
-                      <div className="border border-slate-200 rounded-2xl p-4 bg-slate-50/40 min-h-[300px]">
-                        {editClassModalStudents.length > 0 ? (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 max-h-[360px] overflow-y-auto pr-1">
-                            {editClassModalStudents.map(student => (
-                              <label key={student.id} className="flex items-center gap-2.5 cursor-pointer py-1.5 px-2 hover:bg-white border border-transparent hover:border-slate-100 rounded-xl transition-all select-none shadow-xs">
-                                <input 
-                                  type="checkbox" 
-                                  className="rounded-md border-slate-300 text-[#002060] focus:ring-[#002060] w-4 h-4"
-                                  checked={editClassStudentIds.includes(student.id)}
-                                  onChange={(e) => {
-                                    if (e.target.checked) {
-                                      setEditClassStudentIds(prev => [...prev, student.id]);
-                                    } else {
-                                      setEditClassStudentIds(prev => prev.filter(id => id !== student.id));
-                                    }
-                                  }}
-                                />
-                                <span className="text-[11px] text-slate-700 truncate font-semibold">
-                                  {student.lastName}, {student.firstName} <span className="text-[9px] text-slate-400 font-normal block sm:inline">({student.sectionName || 'N/A'})</span>
-                                </span>
-                              </label>
-                            ))}
-                          </div>
-                        ) : (
-                          <div className="p-12 text-center flex flex-col items-center justify-center min-h-[260px]">
-                            <span className="text-xs text-slate-400 italic block">No registered students found for Grade {editClassGradeLevel}.</span>
-                            <span className="text-[10px] text-slate-400 block mt-1">Please make sure you have added advisory sections and registered students for Grade {editClassGradeLevel} first.</span>
-                          </div>
-                        )}
-                      </div>
+                  <div className="space-y-2.5 border-t border-slate-100 pt-5 dark:border-slate-800 lg:col-span-7 lg:border-l lg:border-t-0 lg:pl-6 lg:pt-0">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-semibold text-slate-900 dark:text-white">
+                        Identify Learners (Grade {editClassGradeLevel})
+                      </span>
+                      <span className="text-xs font-medium text-slate-500 tabular-nums dark:text-slate-400">
+                        {editClassStudentIds.length} selected
+                      </span>
+                    </div>
+                    <div className="min-h-[300px] rounded-lg border border-slate-200 bg-slate-50/50 p-3 dark:border-slate-800 dark:bg-slate-800/30">
+                      {editClassModalStudents.length > 0 ? (
+                        <div className="grid max-h-[360px] grid-cols-1 gap-1.5 overflow-y-auto pr-1 sm:grid-cols-2">
+                          {editClassModalStudents.map(student => (
+                            <label key={student.id} className="flex cursor-pointer select-none items-center gap-2.5 rounded-lg px-2.5 py-2 transition-colors hover:bg-white dark:hover:bg-slate-800">
+                              <input
+                                type="checkbox"
+                                className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                                checked={editClassStudentIds.includes(student.id)}
+                                onChange={(e) => {
+                                  if (e.target.checked) {
+                                    setEditClassStudentIds(prev => [...prev, student.id]);
+                                  } else {
+                                    setEditClassStudentIds(prev => prev.filter(id => id !== student.id));
+                                  }
+                                }}
+                              />
+                              <span className="truncate text-xs font-medium text-slate-700 dark:text-slate-200">
+                                {student.lastName}, {student.firstName}{' '}
+                                <span className="font-normal text-slate-400">({student.sectionName || 'N/A'})</span>
+                              </span>
+                            </label>
+                          ))}
+                        </div>
+                      ) : (
+                        <div className="flex min-h-[260px] flex-col items-center justify-center p-8 text-center">
+                          <span className="text-xs font-medium text-slate-500 dark:text-slate-400">No registered students found for Grade {editClassGradeLevel}.</span>
+                          <span className="mt-1 text-xs text-slate-400">Add advisory sections and students for Grade {editClassGradeLevel} first.</span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 </div>
               </div>
 
-              {/* Modal Footer */}
-              <div className="p-4 border-t border-slate-100 bg-slate-50 flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/90 bg-slate-50/70 px-6 py-3.5 dark:border-slate-800 dark:bg-slate-800/30">
                 <div>
                   {onDeleteAralClass && (
                     <button
                       type="button"
                       onClick={handleDeleteClass}
-                      className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center gap-1.5"
+                      className="rounded-lg border border-rose-200 bg-white px-4 py-2 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/40 cursor-pointer"
                     >
                       Delete Class
                     </button>
                   )}
                 </div>
-                <div className="flex items-center gap-3">
+                <div className="flex items-center gap-2">
                   <button
                     type="button"
                     onClick={() => setIsEditClassModalOpen(false)}
-                    className="px-4 py-2 text-xs font-bold text-slate-500 hover:text-slate-800 transition-colors"
+                    className="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-medium text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700 cursor-pointer"
                   >
                     Cancel
                   </button>
                   <button
                     type="button"
                     onClick={handleSaveEditClass}
-                    className="px-4 py-2 bg-[#002060] hover:bg-blue-800 text-white rounded-xl text-xs font-black uppercase tracking-wider transition-all shadow-md flex items-center gap-1.5"
+                    className="inline-flex items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 cursor-pointer"
                   >
-                    <CheckCircle2 size={13} />
+                    <CheckCircle2 size={14} />
                     Save Changes
                   </button>
                 </div>

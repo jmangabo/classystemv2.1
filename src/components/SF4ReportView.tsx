@@ -1,8 +1,8 @@
-import React, { useState, useMemo, useEffect } from 'react';
-import { db, handleFirestoreError, safeGetDocs as getDocs } from '../firebase';
-import { collection, query, where, collectionGroup } from 'firebase/firestore';
-import { Section, Student, School, TermNumber } from '../types';
-import { FileText, Download, Loader2, Calendar, RefreshCw, X, Printer } from 'lucide-react';
+import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
+import { db, safeGetDoc as getDoc, safeGetDocs as getDocs } from '../firebase';
+import { collection, doc, limit, query, where } from 'firebase/firestore';
+import { Section, Student, School } from '../types';
+import { FileText, Download, Loader2, RefreshCw, X, Printer, AlertCircle } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import * as XLSX from 'xlsx-js-style';
 import { printHTMLContent } from '../utils';
@@ -11,6 +11,7 @@ interface SF4ReportViewProps {
   schoolId: string;
   calendar: any[];
   globalSettings?: any;
+  fallbackSections?: Section[];
 }
 
 interface MonthlySummary {
@@ -46,76 +47,313 @@ interface MonthlySummary {
   femaleLateMonth: number;
 }
 
-export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar, globalSettings }) => {
+const toIsoDateString = (value: any): string | null => {
+  if (!value) return null;
+  if (typeof value === 'string') {
+    const trimmed = value.trim();
+    if (!trimmed) return null;
+    const match = trimmed.match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
+    if (match) {
+      return `${match[1]}-${String(Number(match[2])).padStart(2, '0')}-${String(Number(match[3])).padStart(2, '0')}`;
+    }
+    const parsed = new Date(trimmed);
+    if (!Number.isNaN(parsed.getTime())) {
+      return `${parsed.getFullYear()}-${String(parsed.getMonth() + 1).padStart(2, '0')}-${String(parsed.getDate()).padStart(2, '0')}`;
+    }
+    return null;
+  }
+  if (value instanceof Date) {
+    if (Number.isNaN(value.getTime())) return null;
+    return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+  }
+  if (typeof value?.toDate === 'function') {
+    try {
+      return toIsoDateString(value.toDate());
+    } catch {
+      return null;
+    }
+  }
+  if (typeof value?.seconds === 'number') {
+    return toIsoDateString(new Date(value.seconds * 1000));
+  }
+  if (typeof value === 'number' && Number.isFinite(value)) {
+    return toIsoDateString(new Date(value));
+  }
+  return null;
+};
+
+const parseYearMonth = (value: any): { year: number; monthIndex: number } | null => {
+  const iso = toIsoDateString(value);
+  if (!iso) return null;
+  const parts = iso.split('-');
+  if (parts.length < 2) return null;
+  const year = parseInt(parts[0], 10);
+  const month = parseInt(parts[1], 10);
+  if (!Number.isFinite(year) || !Number.isFinite(month) || month < 1 || month > 12) return null;
+  return { year, monthIndex: month - 1 };
+};
+
+const formatShortDate = (value: any): string => {
+  const iso = toIsoDateString(value);
+  if (!iso) return 'Unknown Date';
+  const [y, m, d] = iso.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, d || 1);
+  if (Number.isNaN(dt.getTime())) return 'Unknown Date';
+  return dt.toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+};
+
+const normalizeSchoolYear = (value: any): string => {
+  return String(value ?? '')
+    .trim()
+    .replace(/^s\.?y\.?\s*/i, '')
+    .replace(/\s*[-–—]\s*/g, '-')
+    .replace(/\s+/g, ' ');
+};
+
+const normalizeMonthName = (value: any): string | null => {
+  const raw = String(value ?? '').trim().toLowerCase();
+  if (!raw) return null;
+  const map: Record<string, string> = {
+    jan: 'January', january: 'January', '1': 'January', '01': 'January',
+    feb: 'February', february: 'February', '2': 'February', '02': 'February',
+    mar: 'March', march: 'March', '3': 'March', '03': 'March',
+    apr: 'April', april: 'April', '4': 'April', '04': 'April',
+    may: 'May', '5': 'May', '05': 'May',
+    jun: 'June', june: 'June', '6': 'June', '06': 'June',
+    jul: 'July', july: 'July', '7': 'July', '07': 'July',
+    aug: 'August', august: 'August', '8': 'August', '08': 'August',
+    sep: 'September', sept: 'September', september: 'September', '9': 'September', '09': 'September',
+    oct: 'October', october: 'October', '10': 'October',
+    nov: 'November', november: 'November', '11': 'November',
+    dec: 'December', december: 'December', '12': 'December',
+  };
+  return map[raw] || null;
+};
+
+const normalizeSex = (value: any): 'male' | 'female' | null => {
+  const s = String(value ?? '').trim().toLowerCase();
+  if (s === 'male' || s === 'm' || s === 'boy') return 'male';
+  if (s === 'female' || s === 'f' || s === 'girl') return 'female';
+  return null;
+};
+
+const getStudentStatus = (s: any): 'dropped' | 'transOut' | 'active' => {
+  const st = String(s?.status ?? '').trim().toLowerCase();
+  if (st === 'dropped out' || st === 'dropped' || st === 'nlpa') return 'dropped';
+  if (st === 'transferred out' || st === 'transfer out') return 'transOut';
+  return 'active';
+};
+
+const getFirstAttendanceValue = (s: any): any =>
+  s?.dateOfFirstAttendance || s?.transferInDate || s?.dateOfAdmission || null;
+
+const getExitDateValue = (s: any): any =>
+  s?.dropoutDate || s?.transferOutDate || s?.updatedAt || null;
+
+const MONTH_ORDER = ["June", "July", "August", "September", "October", "November", "December", "January", "February", "March", "April", "May"];
+const MONTH_NAMES = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+const MONTH_INDICES: { [key: string]: number } = {
+  'January': 0, 'February': 1, 'March': 2, 'April': 3, 'May': 4, 'June': 5,
+  'July': 6, 'August': 7, 'September': 8, 'October': 9, 'November': 10, 'December': 11
+};
+
+export const SF4ReportView: React.FC<SF4ReportViewProps> = ({
+  schoolId,
+  calendar,
+  globalSettings,
+  fallbackSections,
+}) => {
   const [sections, setSections] = useState<Section[]>([]);
   const [school, setSchool] = useState<School | null>(null);
+  const [fetchedCalendar, setFetchedCalendar] = useState<any[]>([]);
   const [systemAdminName, setSystemAdminName] = useState<string>('');
   const [loading, setLoading] = useState(true);
+  const [fetchError, setFetchError] = useState<string | null>(null);
   const [sectionStudents, setSectionStudents] = useState<{[sectionId: string]: Student[]}>({});
+  const [selectedSchoolYear, setSelectedSchoolYear] = useState<string>('');
   const [selectedMonthKey, setSelectedMonthKey] = useState<string>('');
   const [selectedCategory, setSelectedCategory] = useState<'dropped' | 'transOut' | 'transIn' | 'late' | null>(null);
   const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
 
+  const normalizedSchoolId = String(schoolId ?? '').trim();
+  const fallbackSectionsRef = useRef<Section[]>(Array.isArray(fallbackSections) ? fallbackSections : []);
   useEffect(() => {
-    const fetchData = async () => {
-      setLoading(true);
-      try {
-        // Fetch school info
-        const schoolQ = query(collection(db, 'schools'), where('schoolId', '==', schoolId));
-        const schoolSnap = await getDocs(schoolQ);
-        let fetchedSchool: any = null;
-        if (!schoolSnap.empty) {
-          fetchedSchool = schoolSnap.docs[0].data();
-          setSchool(fetchedSchool as School);
-        }
+    fallbackSectionsRef.current = Array.isArray(fallbackSections) ? fallbackSections : [];
+  }, [fallbackSections]);
 
-        // Resolve the System Admin's printed name from the users collection.
-        // The role/name field names vary between deployments, so support common variants.
-        try {
-          const usersSnap = await getDocs(query(collection(db, 'users')));
-          const users = usersSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as any));
-          const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
-          const admin = users.find(user => {
-            const roles = [user.role, user.userRole, user.accountType, user.position, ...(Array.isArray(user.roles) ? user.roles : [])]
-              .map(normalize);
-            return roles.some(role => role === 'system admin' || role === 'system administrator' || role.includes('system admin'));
-          });
-          const adminName = admin && (
-            admin.fullName || admin.displayName || admin.name || admin.completeName || admin.username ||
-            [admin.firstName || admin.firstname || admin.givenName, admin.middleName || admin.middlename, admin.lastName || admin.lastname || admin.surname]
-              .filter(Boolean).join(' ')
-          );
-          setSystemAdminName(String(adminName || '').trim());
-        } catch (adminLookupError) {
-          console.warn('Unable to resolve System Admin name for SF4 signature:', adminLookupError);
-          setSystemAdminName('');
-        }
+  // Merge calendar prop with direct school_calendar fetch (App.tsx uses orderBy('year') which skips docs without `year`).
+  const safeCalendar = useMemo(() => {
+    const propList = Array.isArray(calendar) ? calendar : [];
+    const byId = new Map<string, any>();
+    propList.forEach((entry, idx) => {
+      if (!entry) return;
+      const id = String(entry.id || `prop_${idx}_${entry.month}_${entry.schoolYear}_${entry.term}`);
+      byId.set(id, entry);
+    });
+    fetchedCalendar.forEach((entry, idx) => {
+      if (!entry) return;
+      const id = String(entry.id || `fetch_${idx}_${entry.month}_${entry.schoolYear}_${entry.term}`);
+      if (!byId.has(id)) byId.set(id, entry);
+    });
+    return Array.from(byId.values());
+  }, [calendar, fetchedCalendar]);
 
-        // Fetch sections
-        const sectionsQ = query(collection(db, 'sections'), where('schoolId', '==', schoolId));
-        const sectionsSnap = await getDocs(sectionsQ);
-        const fetchedSections = sectionsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Section));
-        setSections(fetchedSections);
-
-        // Fetch students for each section
-        const studentsRef: {[sectionId: string]: Student[]} = {};
-        for (const section of fetchedSections) {
-          const studentsQ = query(collection(db, `sections/${section.id}/students`));
-          const studentsSnap = await getDocs(studentsQ);
-          studentsRef[section.id] = studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-        }
-        setSectionStudents(studentsRef);
-      } catch (error) {
-        handleFirestoreError(error, 'list', 'sf4_data');
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (schoolId) {
-      fetchData();
+  const loadReportData = useCallback(async () => {
+    const safeFallback = fallbackSectionsRef.current;
+    if (!normalizedSchoolId && safeFallback.length === 0) {
+      setSchool(null);
+      setSections([]);
+      setSectionStudents({});
+      setSystemAdminName('');
+      setFetchError(null);
+      setLoading(false);
+      return;
     }
-  }, [schoolId]);
+
+    setLoading(true);
+    setFetchError(null);
+    try {
+      let resolvedSchool: (School & { id?: string }) | null = null;
+
+      // Fetch school info (non-fatal if restricted)
+      if (normalizedSchoolId) {
+        try {
+          const schoolQ = query(collection(db, 'schools'), where('schoolId', '==', normalizedSchoolId));
+          const schoolSnap = await getDocs(schoolQ);
+          if (!schoolSnap.empty) {
+            resolvedSchool = { id: schoolSnap.docs[0].id, ...(schoolSnap.docs[0].data() as School) };
+          } else {
+            // In case schoolId prop is the Firestore document ID instead of the schoolId field
+            const byDoc = await getDoc(doc(db, 'schools', normalizedSchoolId));
+            if (byDoc.exists()) {
+              resolvedSchool = { id: byDoc.id, ...(byDoc.data() as School) };
+            }
+          }
+          setSchool(resolvedSchool);
+        } catch (schoolErr) {
+          console.warn('Unable to load school metadata for SF4:', schoolErr);
+          setSchool(null);
+        }
+      }
+
+      // Fetch school_calendar directly without orderBy so entries lacking `year` are not silently dropped
+      try {
+        const calSnap = await getDocs(query(collection(db, 'school_calendar'), limit(200)));
+        setFetchedCalendar(calSnap.docs.map(d => ({ id: d.id, ...d.data() })));
+      } catch (calErr) {
+        console.warn('Unable to load school_calendar fallback for SF4:', calErr);
+      }
+
+      // Resolve the System Admin's printed name from the users collection.
+      try {
+        const usersSnap = await getDocs(query(collection(db, 'users'), limit(500)));
+        const users = usersSnap.docs.map(docSnap => ({ id: docSnap.id, ...docSnap.data() } as any));
+        const normalize = (value: unknown) => String(value ?? '').trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+        const admin = users.find(user => {
+          const userSchool = String(user.schoolId ?? '').trim().toLowerCase();
+          const matchesSchool = !normalizedSchoolId || !userSchool || userSchool === normalizedSchoolId.toLowerCase();
+          if (!matchesSchool) return false;
+          const roles = [user.role, user.userRole, user.accountType, user.position, ...(Array.isArray(user.roles) ? user.roles : [])]
+            .map(normalize);
+          return roles.some(role => role === 'system admin' || role === 'system administrator' || role.includes('system admin'));
+        });
+        const adminName = admin && (
+          admin.fullName || admin.displayName || admin.name || admin.completeName || admin.username ||
+          [admin.firstName || admin.firstname || admin.givenName, admin.middleName || admin.middlename, admin.lastName || admin.lastname || admin.surname]
+            .filter(Boolean).join(' ')
+        );
+        setSystemAdminName(String(adminName || '').trim());
+      } catch (adminLookupError) {
+        console.warn('Unable to resolve System Admin name for SF4 signature:', adminLookupError);
+        setSystemAdminName('');
+      }
+
+      // Fetch sections with multi-step tolerant matching (string -> numeric -> fallbackSections -> bounded client filter)
+      const targetIds = new Set<string>();
+      if (normalizedSchoolId) targetIds.add(normalizedSchoolId.toLowerCase());
+      if (resolvedSchool?.schoolId) targetIds.add(String(resolvedSchool.schoolId).trim().toLowerCase());
+      if (resolvedSchool?.id) targetIds.add(String(resolvedSchool.id).trim().toLowerCase());
+
+      let fetchedSections: Section[] = [];
+
+      if (normalizedSchoolId) {
+        const sectionsQ = query(collection(db, 'sections'), where('schoolId', '==', normalizedSchoolId));
+        const sectionsSnap = await getDocs(sectionsQ);
+        fetchedSections = sectionsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Section));
+
+        // Check numeric schoolId if string query returned nothing
+        if (fetchedSections.length === 0 && /^\d+$/.test(normalizedSchoolId)) {
+          try {
+            const numSnap = await getDocs(query(collection(db, 'sections'), where('schoolId', '==', Number(normalizedSchoolId))));
+            fetchedSections = numSnap.docs.map(d => ({ id: d.id, ...d.data() } as Section));
+          } catch {
+            // ignore
+          }
+        }
+
+        // Check resolved school's schoolId field if it differs from prop
+        if (fetchedSections.length === 0 && resolvedSchool?.schoolId) {
+          const altId = String(resolvedSchool.schoolId).trim();
+          if (altId && altId !== normalizedSchoolId) {
+            const altSnap = await getDocs(query(collection(db, 'sections'), where('schoolId', '==', altId)));
+            fetchedSections = altSnap.docs.map(d => ({ id: d.id, ...d.data() } as Section));
+          }
+        }
+      }
+
+      // Fallback to already-loaded sections from App.tsx if Firestore exact query returned empty
+      if (fetchedSections.length === 0 && safeFallback.length > 0) {
+        const matchedFallback = targetIds.size > 0
+          ? safeFallback.filter(sec => targetIds.has(String(sec?.schoolId ?? '').trim().toLowerCase()))
+          : safeFallback;
+        fetchedSections = matchedFallback.length > 0 ? matchedFallback : safeFallback;
+      }
+
+      // Final bounded client-side match for whitespace/casing mismatches in Firestore
+      if (fetchedSections.length === 0) {
+        try {
+          const allSecSnap = await getDocs(query(collection(db, 'sections'), limit(300)));
+          const allSecs = allSecSnap.docs.map(d => ({ id: d.id, ...d.data() } as Section));
+          const matched = targetIds.size > 0
+            ? allSecs.filter(sec => targetIds.has(String(sec?.schoolId ?? '').trim().toLowerCase()))
+            : allSecs;
+          fetchedSections = matched.length > 0 ? matched : (targetIds.size === 0 ? allSecs : []);
+        } catch (fallbackErr) {
+          console.warn('Unable to run fallback sections scan for SF4:', fallbackErr);
+        }
+      }
+
+      setSections(fetchedSections);
+
+      // Fetch students for each section in parallel with per-section error isolation
+      const studentsEntries = await Promise.all(
+        fetchedSections.map(async (section): Promise<[string, Student[]]> => {
+          try {
+            const studentsQ = query(collection(db, `sections/${section.id}/students`));
+            const studentsSnap = await getDocs(studentsQ);
+            return [section.id, studentsSnap.docs.map(d => ({ id: d.id, ...d.data() } as Student))];
+          } catch (sectionErr) {
+            console.warn(`Unable to load students for section ${section.id}:`, sectionErr);
+            return [section.id, []];
+          }
+        })
+      );
+      const studentsRef: {[sectionId: string]: Student[]} = {};
+      studentsEntries.forEach(([secId, list]) => {
+        studentsRef[secId] = list;
+      });
+      setSectionStudents(studentsRef);
+    } catch (error: any) {
+      console.error('Failed to load SF4 report data:', error);
+      setFetchError(error?.message || 'Unable to load School Form 4 data. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  }, [normalizedSchoolId]);
+
+  useEffect(() => {
+    loadReportData();
+  }, [loadReportData]);
 
   const schoolHeadName = useMemo(() => {
     const data = school as any;
@@ -131,56 +369,136 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
     return '';
   }, [school]);
 
-  const monthsList = useMemo(() => {
-    if (!calendar || calendar.length === 0) return [];
+  // All available normalized school years from both sections and calendar entries
+  const availableSchoolYears = useMemo(() => {
+    const sySet = new Set<string>();
+    sections.forEach(s => {
+      const sy = normalizeSchoolYear(s?.schoolYear);
+      if (sy) sySet.add(sy);
+    });
+    safeCalendar.forEach(c => {
+      const sy = normalizeSchoolYear(c?.schoolYear);
+      if (sy) sySet.add(sy);
+    });
+    const activeSy = normalizeSchoolYear(globalSettings?.activeSchoolYear);
+    if (activeSy) sySet.add(activeSy);
+    return Array.from(sySet).sort((a, b) => b.localeCompare(a));
+  }, [sections, safeCalendar, globalSettings]);
 
-    let filteredCalendar = calendar;
-    if (globalSettings?.activeSchoolYear) {
-      filteredCalendar = calendar.filter(c => c.schoolYear === globalSettings.activeSchoolYear);
+  const sectionSchoolYears = useMemo(() => {
+    const sySet = new Set<string>();
+    sections.forEach(s => {
+      const sy = normalizeSchoolYear(s?.schoolYear);
+      if (sy) sySet.add(sy);
+    });
+    return sySet;
+  }, [sections]);
+
+  useEffect(() => {
+    if (availableSchoolYears.length === 0) {
+      if (selectedSchoolYear) setSelectedSchoolYear('');
+      return;
+    }
+    if (selectedSchoolYear && availableSchoolYears.includes(selectedSchoolYear)) return;
+    const activeSy = normalizeSchoolYear(globalSettings?.activeSchoolYear);
+    // Prefer activeSchoolYear when it actually has sections; otherwise pick the most recent SY with sections
+    if (activeSy && sectionSchoolYears.has(activeSy)) {
+      setSelectedSchoolYear(activeSy);
+    } else if (sectionSchoolYears.size > 0) {
+      const firstWithSections = availableSchoolYears.find(sy => sectionSchoolYears.has(sy));
+      setSelectedSchoolYear(firstWithSections || availableSchoolYears[0]);
+    } else if (activeSy && availableSchoolYears.includes(activeSy)) {
+      setSelectedSchoolYear(activeSy);
+    } else {
+      setSelectedSchoolYear(availableSchoolYears[0]);
+    }
+  }, [availableSchoolYears, sectionSchoolYears, globalSettings, selectedSchoolYear]);
+
+  const usingFallbackCalendar = useMemo(() => {
+    const normalizedEntries = safeCalendar.filter(c => normalizeMonthName(c?.month));
+    if (normalizedEntries.length === 0) return sections.length > 0;
+    if (!selectedSchoolYear) return false;
+    const hasForSy = normalizedEntries.some(c => {
+      const cSy = normalizeSchoolYear(c?.schoolYear);
+      return !cSy || cSy === selectedSchoolYear;
+    });
+    return !hasForSy && sections.length > 0;
+  }, [safeCalendar, selectedSchoolYear, sections.length]);
+
+  const monthsList = useMemo(() => {
+    const targetSy = normalizeSchoolYear(selectedSchoolYear);
+    let filteredCalendar = safeCalendar.filter(c => c && normalizeMonthName(c.month));
+
+    if (targetSy && filteredCalendar.length > 0) {
+      const exactMatches = filteredCalendar.filter(c => normalizeSchoolYear(c.schoolYear) === targetSy);
+      const blankSyMatches = filteredCalendar.filter(c => !normalizeSchoolYear(c.schoolYear));
+      if (exactMatches.length > 0) {
+        filteredCalendar = exactMatches;
+      } else if (blankSyMatches.length > 0) {
+        filteredCalendar = blankSyMatches;
+      }
     }
 
-    const list: { key: string; month: string; year: number; term: string; schoolYear: string }[] = [];
-    const seenKeys = new Set<string>();
-    filteredCalendar.forEach((c, idx) => {
-      const term = (c.term || '1').toString();
-      const baseKey = `${c.month}_${term}_${c.schoolYear}`;
-      let uniqueKey = baseKey;
-      if (seenKeys.has(uniqueKey)) {
-        uniqueKey = `${baseKey}_${c.id || idx}`;
+    // Deduplicate by (normalized month, normalized schoolYear) to align with SF2 (1 report per calendar month)
+    const byMonthSy = new Map<string, { key: string; month: string; year: number; term: string; schoolYear: string; isFallback?: boolean }>();
+    filteredCalendar.forEach((c) => {
+      const month = normalizeMonthName(c?.month);
+      if (!month) return;
+      const schoolYear = normalizeSchoolYear(c?.schoolYear) || targetSy || '';
+      const term = String(c?.term || '1').trim();
+      const mapKey = `${month}_${schoolYear}`;
+      if (!byMonthSy.has(mapKey)) {
+        const syStart = parseInt(schoolYear.split('-')[0], 10);
+        const rawYear = parseInt(String(c?.year ?? ''), 10);
+        const mIdx = MONTH_INDICES[month];
+        const inferredYear = Number.isFinite(rawYear) && rawYear > 1900
+          ? rawYear
+          : (Number.isFinite(syStart) ? (mIdx >= 5 ? syStart : syStart + 1) : new Date().getFullYear());
+        byMonthSy.set(mapKey, {
+          key: `${month}_${term}_${schoolYear || 'default'}`,
+          month,
+          year: inferredYear,
+          term,
+          schoolYear
+        });
       }
-      seenKeys.add(uniqueKey);
-      list.push({
-        key: uniqueKey,
-        month: c.month,
-        year: parseInt(c.year) || new Date().getFullYear(),
-        term,
-        schoolYear: c.schoolYear
-      });
     });
-    
-    const monthOrder = ["June", "July", "August", "September", "October", "November", "December", "January", "February", "March", "April", "May"];
+
+    const list = Array.from(byMonthSy.values());
+
+    // If no calendar entries exist at all, synthesize current month so sections & learner counts still render
+    if (list.length === 0 && sections.length > 0) {
+      const now = new Date();
+      const fallbackSy = targetSy || normalizeSchoolYear(sections[0]?.schoolYear) || `${now.getMonth() >= 5 ? now.getFullYear() : now.getFullYear() - 1}-${now.getMonth() >= 5 ? now.getFullYear() + 1 : now.getFullYear()}`;
+      const month = MONTH_NAMES[now.getMonth()];
+      list.push({
+        key: `${month}_1_${fallbackSy}_fallback`,
+        month,
+        year: now.getFullYear(),
+        term: '1',
+        schoolYear: fallbackSy,
+        isFallback: true
+      });
+    }
+
     return list.sort((a, b) => {
        if (a.schoolYear !== b.schoolYear) return a.schoolYear.localeCompare(b.schoolYear);
-       return monthOrder.indexOf(a.month) - monthOrder.indexOf(b.month);
+       const aIdx = MONTH_ORDER.indexOf(a.month);
+       const bIdx = MONTH_ORDER.indexOf(b.month);
+       return (aIdx === -1 ? 99 : aIdx) - (bIdx === -1 ? 99 : bIdx);
     });
-  }, [calendar, globalSettings]);
+  }, [safeCalendar, selectedSchoolYear, sections]);
 
   useEffect(() => {
     if (monthsList.length > 0) {
       if (!selectedMonthKey || !monthsList.some(m => m.key === selectedMonthKey)) {
-        // Try to find current month and year
         const now = new Date();
-        const currentMonthIndex = now.getMonth();
-        const monthNames = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
-        const currentMonthName = monthNames[currentMonthIndex];
+        const currentMonthName = MONTH_NAMES[now.getMonth()];
         const currentYear = now.getFullYear();
 
-        const matchedMonth = monthsList.find(m => m.month === currentMonthName && m.year === currentYear);
-        if (matchedMonth) {
-          setSelectedMonthKey(matchedMonth.key);
-        } else {
-          setSelectedMonthKey(monthsList[0].key);
-        }
+        const matchedMonth = monthsList.find(m => m.month === currentMonthName && m.year === currentYear)
+          || monthsList.find(m => m.month === currentMonthName);
+        setSelectedMonthKey(matchedMonth ? matchedMonth.key : monthsList[0].key);
       }
     } else {
       setSelectedMonthKey('');
@@ -188,179 +506,140 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
   }, [monthsList, selectedMonthKey]);
 
   const currentMonthData = useMemo(() => {
-    return monthsList.find(m => m.key === selectedMonthKey);
+    return monthsList.find(m => m.key === selectedMonthKey) || monthsList[0];
   }, [monthsList, selectedMonthKey]);
 
-  const monthIndices: { [key: string]: number } = {
-    'January': 0, 'February': 1, 'March': 2, 'April': 3, 'May': 4, 'June': 5,
-    'July': 6, 'August': 7, 'September': 8, 'October': 9, 'November': 10, 'December': 11
-  };
+  const matchingSections = useMemo(() => {
+    if (!currentMonthData) return [];
+    const currentSy = normalizeSchoolYear(currentMonthData.schoolYear);
+    if (!currentSy) return sections;
+    const exact = sections.filter(sec => {
+      const secSy = normalizeSchoolYear(sec?.schoolYear);
+      return !secSy || secSy === currentSy;
+    });
+    return exact;
+  }, [sections, currentMonthData]);
 
   const reportData = useMemo(() => {
     if (!currentMonthData) return [];
 
-    const monthKey = `${currentMonthData.month}_${currentMonthData.term}`;
-    const reportMonthIndex = monthIndices[currentMonthData.month];
+    const reportMonthIndex = MONTH_INDICES[currentMonthData.month];
+    if (reportMonthIndex === undefined) return [];
     const reportYear = currentMonthData.year;
+    const currentSy = normalizeSchoolYear(currentMonthData.schoolYear);
 
-    const summaries: MonthlySummary[] = sections
-      .filter(sec => sec.schoolYear === currentMonthData.schoolYear)
-      .map(section => {
-      const students = sectionStudents[section.id] || [];
-      
+    const syMonths = monthsList.filter(m => normalizeSchoolYear(m.schoolYear) === currentSy);
+    const firstMonth = syMonths.length > 0 ? syMonths[0].month : 'June';
+    const firstMonthData = monthsList.find(m => m.month === firstMonth && normalizeSchoolYear(m.schoolYear) === currentSy);
+
+    const summaries: MonthlySummary[] = matchingSections.map(section => {
+      const students = Array.isArray(sectionStudents[section.id]) ? sectionStudents[section.id] : [];
+      const sectionSy = normalizeSchoolYear(section.schoolYear);
+
       // Filter students who were enrolled in or before this month
-      // And were NOT yet dropped/transferred in PREVIOUS months
+      // and were NOT yet dropped/transferred in PREVIOUS months.
+      // If no first-attendance date is recorded, assume enrolled from start of school year.
       const activeOrLaterStudents = students.filter(s => {
-        // If dateOfFirstAttendance is missing, assume they started at the beginning of the school year
-        let joinedBeforeOrIn = Boolean(s.dateOfFirstAttendance);
-        if (s.dateOfFirstAttendance) {
-          const parts = s.dateOfFirstAttendance.split('-');
-          if (parts.length >= 2) {
-            const foaYear = parseInt(parts[0]);
-            const foaMonth = parseInt(parts[1]);
-            const foaMonthIndex = foaMonth - 1;
-            joinedBeforeOrIn = foaYear < reportYear || (foaYear === reportYear && foaMonthIndex <= reportMonthIndex);
+        if (!s) return false;
+        const foaRaw = getFirstAttendanceValue(s);
+        let joinedBeforeOrIn = true;
+        if (foaRaw) {
+          const foa = parseYearMonth(foaRaw);
+          if (foa) {
+            joinedBeforeOrIn = foa.year < reportYear || (foa.year === reportYear && foa.monthIndex <= reportMonthIndex);
           }
         }
-        
         if (!joinedBeforeOrIn) return false;
 
-        // If dropped/transferred, check WHEN
-        const isCurrentlyInactive = s.status === 'Dropped Out' || s.status === 'Transferred Out';
-        if (isCurrentlyInactive) {
-           const statusDate = s.dropoutDate || s.updatedAt;
-           if (statusDate) {
-              const datePart = statusDate.split('T')[0];
-              const parts = datePart.split('-');
-              if (parts.length >= 2) {
-                const statusYear = parseInt(parts[0]);
-                const statusMonth = parseInt(parts[1]);
-                const statusMonthIndex = statusMonth - 1;
-                // If they dropped in PREVIOUS months, they are not counted as enrollment for THIS month
-                const droppedBefore = statusYear < reportYear || (statusYear === reportYear && statusMonthIndex < reportMonthIndex);
-                if (droppedBefore) return false;
-              }
-           }
+        const status = getStudentStatus(s);
+        if (status === 'dropped' || status === 'transOut') {
+          const parsedStatus = parseYearMonth(getExitDateValue(s));
+          if (parsedStatus) {
+            const droppedBefore = parsedStatus.year < reportYear || (parsedStatus.year === reportYear && parsedStatus.monthIndex < reportMonthIndex);
+            if (droppedBefore) return false;
+          }
         }
         return true;
       });
 
-      const maleS = activeOrLaterStudents.filter(s => {
-        const sx = s.sex?.toLowerCase();
-        return sx === 'male' || sx === 'm';
-      });
-      const femaleS = activeOrLaterStudents.filter(s => {
-        const sx = s.sex?.toLowerCase();
-        return sx === 'female' || sx === 'f';
-      });
+      const maleS = activeOrLaterStudents.filter(s => normalizeSex(s.sex) === 'male');
+      const femaleS = activeOrLaterStudents.filter(s => normalizeSex(s.sex) === 'female');
 
       // Movement for THIS month vs PREVIOUS months
-      const getStatusCount = (gender: 'Male' | 'Female', status: string, period: 'prev' | 'month') => {
+      const getStatusCount = (gender: 'male' | 'female', targetStatus: 'dropped' | 'transOut', period: 'prev' | 'month') => {
         return students.filter(s => {
-          const sSex = s.sex?.toLowerCase();
-          const targetSex = gender.toLowerCase();
-          const sexMatch = (targetSex === 'male' && (sSex === 'male' || sSex === 'm')) ||
-                           (targetSex === 'female' && (sSex === 'female' || sSex === 'f'));
-          
-          if (!sexMatch || s.status !== status) return false;
-          
-          const statusDate = s.dropoutDate || s.updatedAt;
-          if (!statusDate) return false;
-          
-          const datePart = statusDate.split('T')[0];
-          const parts = datePart.split('-');
-          if (parts.length < 2) return false;
-          
-          const sYear = parseInt(parts[0]);
-          const sMonth = parseInt(parts[1]);
-          const sMonthIndex = sMonth - 1;
+          if (!s) return false;
+          if (normalizeSex(s.sex) !== gender) return false;
+          if (getStudentStatus(s) !== targetStatus) return false;
+
+          const parsedStatus = parseYearMonth(getExitDateValue(s));
+          if (!parsedStatus) return false;
 
           if (period === 'month') {
-            return sYear === reportYear && sMonthIndex === reportMonthIndex;
-          } else {
-            // Previous months in same school year
-            return sYear < reportYear || (sYear === reportYear && sMonthIndex < reportMonthIndex);
+            return parsedStatus.year === reportYear && parsedStatus.monthIndex === reportMonthIndex;
           }
+          return parsedStatus.year < reportYear || (parsedStatus.year === reportYear && parsedStatus.monthIndex < reportMonthIndex);
         }).length;
       };
 
-      const transInCount = (gender: 'Male' | 'Female', period: 'prev' | 'month') => {
+      const transInCount = (gender: 'male' | 'female', period: 'prev' | 'month') => {
         return students.filter(s => {
-          const sSex = s.sex?.toLowerCase();
-          const targetSex = gender.toLowerCase();
-          if (!((targetSex === 'male' && (sSex === 'male' || sSex === 'm')) || (targetSex === 'female' && (sSex === 'female' || sSex === 'f'))) ) return false;
-          
+          if (!s) return false;
+          if (normalizeSex(s.sex) !== gender) return false;
           if (s.isTransferredIn !== true) return false;
-          
-          if (!s.dateOfFirstAttendance) return false;
-          
-          const parts = s.dateOfFirstAttendance.split('-');
-          if (parts.length < 2) return false;
-          const foaYear = parseInt(parts[0]);
-          const foaMonthIndex = parseInt(parts[1]) - 1;
-          
-          const joinedThisMonth = foaYear === reportYear && foaMonthIndex === reportMonthIndex;
-          const joinedPrev = foaYear < reportYear || (foaYear === reportYear && foaMonthIndex < reportMonthIndex);
-          
-          if (period === 'month') {
-             return joinedThisMonth;
-          } else {
-             return joinedPrev;
-          }
+
+          const foa = parseYearMonth(getFirstAttendanceValue(s));
+          if (!foa) return false;
+
+          const joinedThisMonth = foa.year === reportYear && foa.monthIndex === reportMonthIndex;
+          const joinedPrev = foa.year < reportYear || (foa.year === reportYear && foa.monthIndex < reportMonthIndex);
+
+          return period === 'month' ? joinedThisMonth : joinedPrev;
         }).length;
       };
 
-      const lateEnrolleeCount = (gender: 'Male' | 'Female', period: 'prev' | 'month') => {
+      const lateEnrolleeCount = (gender: 'male' | 'female', period: 'prev' | 'month') => {
         return students.filter(s => {
-          const sSex = s.sex?.toLowerCase();
-          const targetSex = gender.toLowerCase();
-          if (!((targetSex === 'male' && (sSex === 'male' || sSex === 'm')) || (targetSex === 'female' && (sSex === 'female' || sSex === 'f'))) ) return false;
-          
+          if (!s) return false;
+          if (normalizeSex(s.sex) !== gender) return false;
           if (s.isTransferredIn === true) return false;
-          
-          if (!s.dateOfFirstAttendance) return false;
-          
-          const parts = s.dateOfFirstAttendance.split('-');
-          if (parts.length < 2) return false;
-          const foaYear = parseInt(parts[0]);
-          const foaMonthIndex = parseInt(parts[1]) - 1;
-          
-          const joinedThisMonth = foaYear === reportYear && foaMonthIndex === reportMonthIndex;
-          const joinedPrev = foaYear < reportYear || (foaYear === reportYear && foaMonthIndex < reportMonthIndex);
-          
-          const syMonths = monthsList.filter(m => m.schoolYear === currentMonthData.schoolYear);
-          const firstMonth = syMonths.length > 0 ? syMonths[0].month : 'June';
-          const firstMonthData = monthsList.find(m => m.month === firstMonth && m.schoolYear === currentMonthData.schoolYear);
+
+          const foa = parseYearMonth(getFirstAttendanceValue(s));
+          if (!foa) return false;
+
+          const joinedThisMonth = foa.year === reportYear && foa.monthIndex === reportMonthIndex;
+          const joinedPrev = foa.year < reportYear || (foa.year === reportYear && foa.monthIndex < reportMonthIndex);
 
           if (period === 'month') {
-             return joinedThisMonth && currentMonthData.month !== firstMonth;
-          } else {
-             if (!firstMonthData) return false;
-             return joinedPrev && (foaYear > firstMonthData.year || (foaYear === firstMonthData.year && foaMonthIndex > monthIndices[firstMonth]));
+            return joinedThisMonth && currentMonthData.month !== firstMonth;
           }
+          if (!firstMonthData) return false;
+          const firstMonthIdx = MONTH_INDICES[firstMonth] ?? 5;
+          return joinedPrev && (foa.year > firstMonthData.year || (foa.year === firstMonthData.year && foa.monthIndex > firstMonthIdx));
         }).length;
       };
 
       // Attendance Calculation — keep SF4 aligned with SF2.
-      // SF2 treats a calendar month as one report (not one report per term),
-      // merges dailyAttendance[Month], dailyAttendance[Month_term], and the
-      // selected month key, and counts actual present school-day cells.
-      const monthEntries = calendar
-        .filter(c => c.month === currentMonthData.month && c.schoolYear === section.schoolYear)
-        .sort((a, b) => (parseInt(a.term, 10) || 1) - (parseInt(b.term, 10) || 1));
+      const monthEntries = safeCalendar
+        .filter(c => {
+          if (normalizeMonthName(c?.month) !== currentMonthData.month) return false;
+          const cSy = normalizeSchoolYear(c?.schoolYear);
+          return !cSy || !sectionSy || cSy === sectionSy || cSy === currentSy;
+        })
+        .sort((a, b) => (parseInt(String(a?.term ?? '1'), 10) || 1) - (parseInt(String(b?.term ?? '1'), 10) || 1));
       const configuredSchoolDays = monthEntries.reduce(
-        (sum, entry) => sum + Math.max(0, Number.parseInt(String(entry.days ?? '0'), 10) || 0), 0
+        (sum, entry) => sum + Math.max(0, Number.parseInt(String(entry?.days ?? '0'), 10) || 0), 0
       );
       const daysInMonth = new Date(reportYear, reportMonthIndex + 1, 0).getDate();
       const openingDate = monthEntries.length
-        ? Math.max(1, Math.min(...monthEntries.map(c => parseInt(c.openingDate || '1', 10) || 1)))
+        ? Math.max(1, Math.min(...monthEntries.map(c => parseInt(String(c?.openingDate || '1'), 10) || 1)))
         : 1;
       const closingDate = monthEntries.length
-        ? Math.min(daysInMonth, Math.max(...monthEntries.map(c => parseInt(c.closingDate || String(daysInMonth), 10) || daysInMonth)))
-        : 0;
+        ? Math.min(daysInMonth, Math.max(...monthEntries.map(c => parseInt(String(c?.closingDate || String(daysInMonth)), 10) || daysInMonth)))
+        : daysInMonth;
       const localHolidays = new Set<number>();
       monthEntries.forEach(entry => {
-        (Array.isArray(entry.localHolidays) ? entry.localHolidays : []).forEach((day: any) => {
+        (Array.isArray(entry?.localHolidays) ? entry.localHolidays : []).forEach((day: any) => {
           const value = Number(day);
           if (Number.isFinite(value)) localHolidays.add(value);
         });
@@ -376,33 +655,27 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
         if (configuredSchoolDays > 0 && validSchoolDates.length >= configuredSchoolDays) break;
       }
       const schoolDays = validSchoolDates.length;
-      const normalizeDateKey = (value: any): string | null => {
-        if (!value) return null;
-        if (typeof value === 'string') {
-          const match = value.trim().match(/^(\d{4})[-/](\d{1,2})[-/](\d{1,2})/);
-          if (match) return `${match[1]}-${String(Number(match[2])).padStart(2, '0')}-${String(Number(match[3])).padStart(2, '0')}`;
-          const parsed = new Date(value);
-          if (!Number.isNaN(parsed.getTime())) return `${parsed.getFullYear()}-${String(parsed.getMonth()+1).padStart(2,'0')}-${String(parsed.getDate()).padStart(2,'0')}`;
-        }
-        if (typeof value?.toDate === 'function') return normalizeDateKey(value.toDate().toISOString());
-        if (value?.seconds != null) return normalizeDateKey(new Date(value.seconds * 1000).toISOString());
-        return null;
-      };
       const monthDailyAttendance = (student: Student): Record<string, any> => {
         const raw: any = (student as any).dailyAttendance || {};
         const merged: Record<string, any> = {};
-        if (raw[currentMonthData.month] && typeof raw[currentMonthData.month] === 'object') Object.assign(merged, raw[currentMonthData.month]);
+        const monthLower = currentMonthData.month.toLowerCase();
         Object.keys(raw).forEach(key => {
-          if (key.startsWith(`${currentMonthData.month}_`) && raw[key] && typeof raw[key] === 'object') Object.assign(merged, raw[key]);
+          const keyLower = key.toLowerCase();
+          if (
+            (keyLower === monthLower || keyLower.startsWith(`${monthLower}_`) || key === selectedMonthKey) &&
+            raw[key] &&
+            typeof raw[key] === 'object'
+          ) {
+            Object.assign(merged, raw[key]);
+          }
         });
-        if (raw[selectedMonthKey] && typeof raw[selectedMonthKey] === 'object') Object.assign(merged, raw[selectedMonthKey]);
         return merged;
       };
       const isPresentValue = (value: any) => value === true || value === 1 || value === '1' || value === 'present' || value === 'P';
       const isRegisteredAtMonthEnd = (student: Student) => {
-        const status = String((student as any).status || '').trim();
-        if (status !== 'Dropped Out' && status !== 'Transferred Out') return true;
-        const exitDate = normalizeDateKey((student as any).dropoutDate);
+        const status = getStudentStatus(student);
+        if (status === 'active') return true;
+        const exitDate = toIsoDateString(getExitDateValue(student));
         if (!exitDate) return true;
         return exitDate.slice(0, 7) > `${reportYear}-${String(reportMonthIndex + 1).padStart(2, '0')}`;
       };
@@ -411,18 +684,18 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
         let totalPresent = 0;
         genderStudents.forEach(student => {
           if (!isRegisteredAtMonthEnd(student)) return;
-          const firstAttendance = normalizeDateKey((student as any).dateOfFirstAttendance);
-          const exitDate = normalizeDateKey((student as any).dropoutDate);
+          const firstAttendance = toIsoDateString(getFirstAttendanceValue(student));
+          const exitDate = toIsoDateString(getExitDateValue(student));
+          const status = getStudentStatus(student);
           const daily = monthDailyAttendance(student);
           Object.entries(daily).forEach(([dayKey, value]) => {
             if (!isPresentValue(value)) return;
             const day = Number(dayKey);
-            if (!Number.isInteger(day) || day < 1 || day > new Date(reportYear, reportMonthIndex + 1, 0).getDate()) return;
+            if (!Number.isInteger(day) || day < 1 || day > daysInMonth) return;
             const dateKey = `${reportYear}-${String(reportMonthIndex + 1).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
             if (!validSchoolDates.includes(dateKey)) return;
             if (firstAttendance && dateKey < firstAttendance) return;
-            // SF2 does not count attendance after a learner's exit date.
-            if (exitDate && (student.status === 'Dropped Out' || student.status === 'Transferred Out') && dateKey > exitDate) return;
+            if (exitDate && (status === 'dropped' || status === 'transOut') && dateKey > exitDate) return;
             totalPresent++;
           });
         });
@@ -433,97 +706,90 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
 
       return {
         sectionId: section.id,
-        sectionName: section.name,
-        gradeLevel: section.gradeLevel.toString(),
+        sectionName: String(section.name ?? 'Unnamed Section'),
+        gradeLevel: String(section.gradeLevel ?? ''),
         maleEnrolment: maleS.length,
         femaleEnrolment: femaleS.length,
         maleAvgAttendance: mAvg,
         femaleAvgAttendance: fAvg,
         maleAttendancePercentage: maleS.length > 0 ? Math.round(((mAvg / maleS.length) * 100) * 100) / 100 : 0,
         femaleAttendancePercentage: femaleS.length > 0 ? Math.round(((fAvg / femaleS.length) * 100) * 100) / 100 : 0,
-        maleDroppedPrev: getStatusCount('Male', 'Dropped Out', 'prev'),
-        femaleDroppedPrev: getStatusCount('Female', 'Dropped Out', 'prev'),
-        maleDroppedMonth: getStatusCount('Male', 'Dropped Out', 'month'),
-        femaleDroppedMonth: getStatusCount('Female', 'Dropped Out', 'month'),
-        maleTransOutPrev: getStatusCount('Male', 'Transferred Out', 'prev'),
-        femaleTransOutPrev: getStatusCount('Female', 'Transferred Out', 'prev'),
-        maleTransOutMonth: getStatusCount('Male', 'Transferred Out', 'month'),
-        femaleTransOutMonth: getStatusCount('Female', 'Transferred Out', 'month'),
-        maleTransInPrev: transInCount('Male', 'prev'),
-        femaleTransInPrev: transInCount('Female', 'prev'),
-        maleTransInMonth: transInCount('Male', 'month'),
-        femaleTransInMonth: transInCount('Female', 'month'),
-        maleLatePrev: lateEnrolleeCount('Male', 'prev'),
-        femaleLatePrev: lateEnrolleeCount('Female', 'prev'),
-        maleLateMonth: lateEnrolleeCount('Male', 'month'),
-        femaleLateMonth: lateEnrolleeCount('Female', 'month'),
+        maleDroppedPrev: getStatusCount('male', 'dropped', 'prev'),
+        femaleDroppedPrev: getStatusCount('female', 'dropped', 'prev'),
+        maleDroppedMonth: getStatusCount('male', 'dropped', 'month'),
+        femaleDroppedMonth: getStatusCount('female', 'dropped', 'month'),
+        maleTransOutPrev: getStatusCount('male', 'transOut', 'prev'),
+        femaleTransOutPrev: getStatusCount('female', 'transOut', 'prev'),
+        maleTransOutMonth: getStatusCount('male', 'transOut', 'month'),
+        femaleTransOutMonth: getStatusCount('female', 'transOut', 'month'),
+        maleTransInPrev: transInCount('male', 'prev'),
+        femaleTransInPrev: transInCount('female', 'prev'),
+        maleTransInMonth: transInCount('male', 'month'),
+        femaleTransInMonth: transInCount('female', 'month'),
+        maleLatePrev: lateEnrolleeCount('male', 'prev'),
+        femaleLatePrev: lateEnrolleeCount('female', 'prev'),
+        maleLateMonth: lateEnrolleeCount('male', 'month'),
+        femaleLateMonth: lateEnrolleeCount('female', 'month'),
       };
     }).sort((a, b) => {
-       if (a.gradeLevel !== b.gradeLevel) return parseInt(a.gradeLevel) - parseInt(b.gradeLevel);
-       return a.sectionName.localeCompare(b.sectionName);
+       if (a.gradeLevel !== b.gradeLevel) {
+         const ga = parseInt(a.gradeLevel, 10);
+         const gb = parseInt(b.gradeLevel, 10);
+         if (!Number.isNaN(ga) && !Number.isNaN(gb)) return ga - gb;
+         return a.gradeLevel.localeCompare(b.gradeLevel);
+       }
+       return String(a.sectionName ?? '').localeCompare(String(b.sectionName ?? ''));
     });
 
     return summaries;
-  }, [currentMonthData, sections, sectionStudents, calendar, selectedMonthKey]);
+  }, [currentMonthData, matchingSections, sectionStudents, safeCalendar, selectedMonthKey, monthsList]);
 
   const categoryStudents = useMemo(() => {
     if (!currentMonthData || !selectedCategory) return [];
-    
-    const reportMonthIndex = monthIndices[currentMonthData.month];
+
+    const reportMonthIndex = MONTH_INDICES[currentMonthData.month];
+    if (reportMonthIndex === undefined) return [];
     const reportYear = currentMonthData.year;
+    const currentSy = normalizeSchoolYear(currentMonthData.schoolYear);
     const results: { student: Student, sectionName: string, gradeLevel: string }[] = [];
-  
-    const syMonths = monthsList.filter(m => m.schoolYear === currentMonthData.schoolYear);
+
+    const syMonths = monthsList.filter(m => normalizeSchoolYear(m.schoolYear) === currentSy);
     const firstMonth = syMonths.length > 0 ? syMonths[0].month : 'June';
-    
-    sections.filter(sec => sec.schoolYear === currentMonthData.schoolYear).forEach(section => {
-      const students = sectionStudents[section.id] || [];
-      
+
+    matchingSections.forEach(section => {
+      const students = Array.isArray(sectionStudents[section.id]) ? sectionStudents[section.id] : [];
+      const secName = String(section.name ?? 'Unnamed Section');
+      const secGrade = String(section.gradeLevel ?? '');
+
       students.forEach(s => {
-        // dropped / transOut logic
-        const isDropped = s.status === 'Dropped Out';
-        const isTransOut = s.status === 'Transferred Out';
-        const statusDate = s.dropoutDate || s.updatedAt;
-        let sYear = -1, sMonthIndex = -1;
-        if (statusDate) {
-          const parts = statusDate.split('T')[0].split('-');
-          if (parts.length >= 2) {
-            sYear = parseInt(parts[0]);
-            sMonthIndex = parseInt(parts[1]) - 1;
-          }
-        }
-        const statusThisMonth = sYear === reportYear && sMonthIndex === reportMonthIndex;
-  
-        // transIn / late logic
+        if (!s) return;
+        const status = getStudentStatus(s);
+        const parsedStatus = parseYearMonth(getExitDateValue(s));
+        const statusThisMonth = Boolean(parsedStatus && parsedStatus.year === reportYear && parsedStatus.monthIndex === reportMonthIndex);
+
         const explicitTransIn = s.isTransferredIn === true;
-        let foaYear = -1, foaMonthIndex = -1;
-        if (s.dateOfFirstAttendance) {
-          const parts = s.dateOfFirstAttendance.split('-');
-          if (parts.length >= 2) {
-            foaYear = parseInt(parts[0]);
-            foaMonthIndex = parseInt(parts[1]) - 1;
-          }
-        }
-        const joinedThisMonth = foaYear === reportYear && foaMonthIndex === reportMonthIndex;
-  
-        if (selectedCategory === 'dropped' && isDropped && statusThisMonth) {
-          results.push({ student: s, sectionName: section.name, gradeLevel: section.gradeLevel.toString() });
-        } else if (selectedCategory === 'transOut' && isTransOut && statusThisMonth) {
-          results.push({ student: s, sectionName: section.name, gradeLevel: section.gradeLevel.toString() });
+        const foaVal = getFirstAttendanceValue(s);
+        const parsedFoa = parseYearMonth(foaVal);
+        const joinedThisMonth = Boolean(parsedFoa && parsedFoa.year === reportYear && parsedFoa.monthIndex === reportMonthIndex);
+
+        if (selectedCategory === 'dropped' && status === 'dropped' && statusThisMonth) {
+          results.push({ student: s, sectionName: secName, gradeLevel: secGrade });
+        } else if (selectedCategory === 'transOut' && status === 'transOut' && statusThisMonth) {
+          results.push({ student: s, sectionName: secName, gradeLevel: secGrade });
         } else if (selectedCategory === 'transIn' && explicitTransIn && joinedThisMonth) {
-          results.push({ student: s, sectionName: section.name, gradeLevel: section.gradeLevel.toString() });
-        } else if (selectedCategory === 'late' && !explicitTransIn && joinedThisMonth && currentMonthData.month !== firstMonth && s.dateOfFirstAttendance) {
-          results.push({ student: s, sectionName: section.name, gradeLevel: section.gradeLevel.toString() });
+          results.push({ student: s, sectionName: secName, gradeLevel: secGrade });
+        } else if (selectedCategory === 'late' && !explicitTransIn && joinedThisMonth && currentMonthData.month !== firstMonth && foaVal) {
+          results.push({ student: s, sectionName: secName, gradeLevel: secGrade });
         }
       });
     });
-    
-    return results.sort((a,b) => {
-       const aName = (a.student.lastName || a.student.name || '');
-       const bName = (b.student.lastName || b.student.name || '');
+
+    return results.sort((a, b) => {
+       const aName = String(a.student.lastName || a.student.name || '');
+       const bName = String(b.student.lastName || b.student.name || '');
        return aName.localeCompare(bName);
     });
-  }, [selectedCategory, currentMonthData, sections, sectionStudents, monthsList]);
+  }, [selectedCategory, currentMonthData, matchingSections, sectionStudents, monthsList]);
 
   const handlePrintNewWindow = () => {
     const printCard = document.getElementById('sf4-print-card');
@@ -791,112 +1057,149 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
 
   if (loading) {
     return (
-      <div className="flex flex-col items-center justify-center p-20 bg-white rounded-3xl shadow-sm border border-slate-100">
-        <Loader2 className="animate-spin text-indigo-600 mb-4" size={40} />
-        <p className="text-slate-500 font-bold uppercase tracking-widest text-xs">Generating School Form 4 Report...</p>
+      <div className="flex flex-col items-center justify-center p-16 bg-white rounded-xl border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800">
+        <Loader2 className="animate-spin text-indigo-600 mb-3" size={32} />
+        <p className="text-slate-500 dark:text-slate-400 font-medium text-xs">Generating School Form 4 report...</p>
       </div>
     );
   }
 
   return (
-    <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden flex flex-col">
-      <div className="p-8 border-b border-slate-100 bg-slate-50/50 flex flex-col md:flex-row md:items-center justify-between gap-6 print:hidden">
-        <div className="flex items-center gap-5">
-           <div className="w-12 h-12 bg-indigo-600 text-white rounded-2xl flex items-center justify-center shadow-lg shadow-indigo-200 border border-indigo-500">
-              <FileText size={24} />
-           </div>
-           <div>
-              <h2 className="text-2xl font-bold text-slate-800 tracking-tight">SF4 Summary Report</h2>
-              <p className="text-slate-500 text-xs font-medium uppercase tracking-widest mt-0.5">Monthly Learner Movement and Attendance Report (Form 4)</p>
-           </div>
+    <div className="bg-white rounded-xl border border-slate-200/90 overflow-hidden flex flex-col dark:bg-slate-900 dark:border-slate-800">
+      <div className="px-5 py-4 sm:px-6 border-b border-slate-200/90 bg-white flex flex-col lg:flex-row lg:items-center justify-between gap-4 dark:bg-slate-900 dark:border-slate-800 print:hidden">
+        <div className="flex items-center gap-3 min-w-0">
+          <div className="w-9 h-9 bg-indigo-50 text-indigo-600 rounded-lg flex items-center justify-center border border-indigo-200/80 shrink-0 dark:bg-indigo-950/60 dark:border-indigo-900 dark:text-indigo-400">
+            <FileText size={18} />
+          </div>
+          <div className="min-w-0">
+            <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">DepEd School Forms</p>
+            <h2 className="text-lg font-semibold text-slate-900 dark:text-white tracking-tight leading-tight truncate">SF4 Summary Report</h2>
+            <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">Monthly learner movement and attendance report (Form 4)</p>
+          </div>
         </div>
 
-        <div className="flex items-center gap-3">
+        <div className="flex items-center gap-2 flex-wrap shrink-0">
           <button 
-            onClick={() => {
-               // Re-trigger fetch
-               setLoading(true);
-               setSectionStudents({});
-               // The fetchData useEffect will run again if we toggle schoolId or similar, 
-               // but simpler to just reload the page or add a proper refresh logic.
-               // For now, let's just use the effect dependency.
-               const sid = schoolId;
-               // We'll just re-fetch manually here for immediate feedback
-               const reFetch = async () => {
-                  try {
-                    const sectionsQ = query(collection(db, 'sections'), where('schoolId', '==', schoolId));
-                    const sectionsSnap = await getDocs(sectionsQ);
-                    const fetchedSections = sectionsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Section));
-                    setSections(fetchedSections);
-                    const studentsRef: {[sectionId: string]: Student[]} = {};
-                    for (const section of fetchedSections) {
-                      const studentsQ = query(collection(db, `sections/${section.id}/students`));
-                      const studentsSnap = await getDocs(studentsQ);
-                      studentsRef[section.id] = studentsSnap.docs.map(doc => ({ id: doc.id, ...doc.data() } as Student));
-                    }
-                    setSectionStudents(studentsRef);
-                  } catch (e) {
-                    console.error("Manual refresh failed", e);
-                  } finally {
-                    setLoading(false);
-                  }
-               };
-               reFetch();
-            }}
-            className="flex items-center gap-2 px-6 h-12 bg-white border border-slate-200 text-slate-600 rounded-xl font-black text-[10px] uppercase tracking-widest hover:bg-slate-50 transition-all active:scale-95"
+            type="button"
+            onClick={() => loadReportData()}
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 bg-white border border-slate-200 text-slate-700 rounded-lg font-semibold text-xs hover:bg-slate-50 transition-colors whitespace-nowrap shrink-0 cursor-pointer dark:bg-slate-800 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-700"
           >
-            <RefreshCw size={16} />
+            <RefreshCw size={14} />
             Refresh Data
           </button>
           <button 
+            type="button"
             onClick={() => setIsPrintModalOpen(true)}
-            className="flex items-center gap-2 px-6 h-12 bg-slate-950 hover:bg-slate-900 border border-slate-800 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-indigo-100 hover:scale-105 transition-all active:scale-95"
+            disabled={!currentMonthData || reportData.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 bg-indigo-600 hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Printer size={16} />
-            View & Print Form
+            <Printer size={14} />
+            View &amp; Print Form
           </button>
           <button 
+            type="button"
             onClick={handleExportExcel}
-            className="flex items-center gap-2 px-6 h-12 bg-emerald-600 text-white rounded-xl font-black text-[10px] uppercase tracking-widest shadow-lg shadow-emerald-100 hover:scale-105 transition-all active:scale-95"
+            disabled={!currentMonthData || reportData.length === 0}
+            className="inline-flex items-center gap-1.5 px-3.5 h-9 bg-emerald-600 hover:bg-emerald-700 disabled:opacity-50 disabled:cursor-not-allowed text-white rounded-lg font-semibold text-xs transition-colors whitespace-nowrap shrink-0 cursor-pointer"
           >
-            <Download size={16} />
+            <Download size={14} />
             Excel Export
           </button>
-
-
         </div>
       </div>
 
-      <div className="p-6 border-b border-slate-100 print:hidden bg-slate-50/50">
-        <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-3">Select Report Period</h3>
-        <div className="flex flex-wrap gap-2">
-          {monthsList.map(m => (
-            <button
-              key={m.key}
-              onClick={() => setSelectedMonthKey(m.key)}
-              className={`flex flex-col items-start px-3 py-2 rounded-md border text-left transition-all duration-200 min-w-[100px] ${
-                selectedMonthKey === m.key 
-                  ? 'bg-slate-900 border-slate-900 shadow-sm' 
-                  : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50'
-              }`}
-            >
-              <span className={`text-[11px] font-bold tracking-tight ${selectedMonthKey === m.key ? 'text-white' : 'text-slate-700'}`}>
-                {m.month}
-              </span>
-              <span className={`text-[9px] uppercase tracking-wider ${selectedMonthKey === m.key ? 'text-slate-400' : 'text-slate-400'}`}>
-                SY {m.schoolYear}
-              </span>
-            </button>
-          ))}
+      {(monthsList.length > 0 || availableSchoolYears.length > 1) && (
+        <div className="px-5 py-3.5 sm:px-6 border-b border-slate-200/90 print:hidden bg-slate-50/70 dark:bg-slate-950/40 dark:border-slate-800 space-y-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Report period</p>
+            {availableSchoolYears.length > 1 && (
+              <div className="flex items-center gap-2">
+                <label htmlFor="sf4-sy-select" className="text-xs font-medium text-slate-500 dark:text-slate-400">School Year</label>
+                <select
+                  id="sf4-sy-select"
+                  value={selectedSchoolYear}
+                  onChange={(e) => {
+                    setSelectedSchoolYear(e.target.value);
+                    setSelectedMonthKey('');
+                  }}
+                  className="h-8 px-2.5 rounded-lg border border-slate-200 bg-white text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200"
+                >
+                  {availableSchoolYears.map(sy => (
+                    <option key={sy} value={sy}>
+                      SY {sy}{sectionSchoolYears.has(sy) ? '' : ' (no sections)'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            )}
+          </div>
+          {usingFallbackCalendar && (
+            <div className="flex items-center gap-2 px-3 py-2 rounded-lg bg-amber-50 border border-amber-200/80 text-amber-800 text-xs dark:bg-amber-950/40 dark:border-amber-900 dark:text-amber-300">
+              <AlertCircle size={14} className="shrink-0" />
+              <span>Using default calendar month for learner counts. Configure months in the School Calendar for official attendance school days.</span>
+            </div>
+          )}
+          <div className="flex flex-wrap gap-1.5">
+            {monthsList.map((m, idx) => (
+              <button
+                type="button"
+                key={`sf4-month-${m.key}-${idx}`}
+                onClick={() => setSelectedMonthKey(m.key)}
+                className={`flex flex-col items-start px-3 py-1.5 rounded-lg border text-left transition-colors min-w-[96px] cursor-pointer whitespace-nowrap shrink-0 ${
+                  currentMonthData?.key === m.key 
+                    ? 'bg-indigo-600 border-indigo-600 text-white' 
+                    : 'bg-white border-slate-200 hover:border-slate-300 hover:bg-slate-50 text-slate-700 dark:bg-slate-900 dark:border-slate-700 dark:text-slate-200 dark:hover:bg-slate-800'
+                }`}
+              >
+                <span className="text-xs font-semibold leading-tight">
+                  {m.month}
+                </span>
+                <span className={`text-[10px] tabular-nums mt-0.5 ${currentMonthData?.key === m.key ? 'text-indigo-100' : 'text-slate-500 dark:text-slate-400'}`}>
+                  {m.schoolYear ? `SY ${m.schoolYear}` : String(m.year)}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
-      </div>
+      )}
 
-      {reportData.length === 0 ? (
-        <div className="p-20 text-center text-slate-400 font-bold uppercase tracking-widest text-xs">
-          No data available for the selected month.
+      {!normalizedSchoolId && sections.length === 0 ? (
+        <div className="p-16 text-center">
+          <AlertCircle className="mx-auto mb-3 text-amber-500" size={28} />
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">School ID is not configured</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Assign a school to your account or select a school section to view School Form 4.</p>
+        </div>
+      ) : fetchError ? (
+        <div className="p-16 text-center">
+          <AlertCircle className="mx-auto mb-3 text-rose-500" size={28} />
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">Unable to load School Form 4</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1 max-w-md mx-auto">{fetchError}</p>
+          <button
+            type="button"
+            onClick={() => loadReportData()}
+            className="mt-4 inline-flex items-center gap-1.5 px-4 h-9 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-xs transition-colors cursor-pointer"
+          >
+            <RefreshCw size={14} />
+            Retry
+          </button>
+        </div>
+      ) : monthsList.length === 0 ? (
+        <div className="p-16 text-center">
+          <AlertCircle className="mx-auto mb-3 text-slate-400" size={28} />
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">No school calendar entries found</p>
+          <p className="text-xs text-slate-500 dark:text-slate-400 mt-1">Configure months in the School Calendar to generate monthly SF4 reports.</p>
+        </div>
+      ) : reportData.length === 0 ? (
+        <div className="p-16 text-center text-slate-500 dark:text-slate-400">
+          <p className="text-sm font-semibold text-slate-800 dark:text-slate-100">No section data available for {currentMonthData?.month} {currentMonthData?.year}</p>
+          <p className="text-xs mt-1">
+            {sections.length > 0 && currentMonthData
+              ? `Found ${sections.length} section(s) for other school years (${Array.from(new Set(sections.map(s => String(s.schoolYear ?? '').trim()).filter(Boolean))).join(', ')}), none matching SY ${currentMonthData.schoolYear}.`
+              : 'No sections were found for this school.'}
+          </p>
         </div>
       ) : (
-        <div className="p-8 overflow-x-auto text-black print:p-0 print:overflow-visible">
+        <div className="p-5 sm:p-6 overflow-x-auto text-black print:p-0 print:overflow-visible">
           <style dangerouslySetInnerHTML={{ __html: `
             @media print {
               @page { size: A4 landscape; margin: 5mm; }
@@ -904,87 +1207,79 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
               .print-hidden { display: none !important; }
             }
           `}} />
+
+          {/* Interactive Flat KPI Strip above the printable paper sheet */}
+          <div className="mb-5 rounded-xl border border-slate-200/90 bg-white overflow-hidden grid grid-cols-2 md:grid-cols-4 divide-y md:divide-y-0 md:divide-x divide-slate-200/90 dark:bg-slate-900 dark:border-slate-800 dark:divide-slate-800 print:hidden">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('dropped')}
+              className="p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+            >
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Dropped (Month)</p>
+              <p className="text-2xl font-semibold text-rose-600 dark:text-rose-400 tabular-nums mt-1">
+                {reportData.reduce((acc, row) => acc + row.maleDroppedMonth + row.femaleDroppedMonth, 0)}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                M: {reportData.reduce((acc, row) => acc + row.maleDroppedMonth, 0)} · F: {reportData.reduce((acc, row) => acc + row.femaleDroppedMonth, 0)}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('transOut')}
+              className="p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+            >
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Trans. Out (Month)</p>
+              <p className="text-2xl font-semibold text-orange-600 dark:text-orange-400 tabular-nums mt-1">
+                {reportData.reduce((acc, row) => acc + row.maleTransOutMonth + row.femaleTransOutMonth, 0)}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                M: {reportData.reduce((acc, row) => acc + row.maleTransOutMonth, 0)} · F: {reportData.reduce((acc, row) => acc + row.femaleTransOutMonth, 0)}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('transIn')}
+              className="p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+            >
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Trans. In (Month)</p>
+              <p className="text-2xl font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums mt-1">
+                {reportData.reduce((acc, row) => acc + row.maleTransInMonth + row.femaleTransInMonth, 0)}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                M: {reportData.reduce((acc, row) => acc + row.maleTransInMonth, 0)} · F: {reportData.reduce((acc, row) => acc + row.femaleTransInMonth, 0)}
+              </p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => setSelectedCategory('late')}
+              className="p-4 text-left hover:bg-slate-50 dark:hover:bg-slate-800/60 transition-colors cursor-pointer"
+            >
+              <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Late Enrollees</p>
+              <p className="text-2xl font-semibold text-teal-600 dark:text-teal-400 tabular-nums mt-1">
+                {reportData.reduce((acc, row) => acc + row.maleLateMonth + row.femaleLateMonth, 0)}
+              </p>
+              <p className="text-[11px] text-slate-500 dark:text-slate-400 tabular-nums mt-0.5">
+                M: {reportData.reduce((acc, row) => acc + row.maleLateMonth, 0)} · F: {reportData.reduce((acc, row) => acc + row.femaleLateMonth, 0)}
+              </p>
+            </button>
+          </div>
           
-          <div id="sf4-print-area" className="w-full max-w-none mx-0 bg-white p-8 border border-slate-100 rounded-3xl print:w-full print:max-w-none print:mx-0 print:border-none print:p-0 print:rounded-none">
-            <div className="text-center mb-8">
-              <h1 className="text-xl font-black uppercase">School Form 4 (SF4)</h1>
-              <p className="text-xs font-bold text-slate-500 uppercase tracking-widest">Monthly Learner Movement and Attendance Report</p>
+          <div id="sf4-print-area" className="w-full max-w-none mx-0 bg-white p-6 sm:p-8 border border-slate-200 dark:border-slate-700 rounded-xl print:w-full print:max-w-none print:mx-0 print:border-none print:p-0 print:rounded-none">
+            <div className="text-center mb-6">
+              <h1 className="text-lg font-bold uppercase">School Form 4 (SF4)</h1>
+              <p className="text-xs font-semibold text-slate-500 uppercase tracking-wider">Monthly Learner Movement and Attendance Report</p>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-8">
-              <div className="bg-slate-50 p-6 rounded-2xl border border-slate-200">
-                <h3 className="text-[10px] font-black text-slate-400 uppercase tracking-widest mb-4">Transfer & Dropout Summary</h3>
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div 
-                    className="flex flex-col text-center p-3 sm:p-4 bg-white rounded-xl border border-slate-100 shadow-sm cursor-pointer hover:border-rose-300 hover:shadow-md transition-all active:scale-95"
-                    onClick={() => setSelectedCategory('dropped')}
-                  >
-                    <span className="text-2xl font-black text-rose-600">
-                      {reportData.reduce((acc, row) => acc + row.maleDroppedMonth + row.femaleDroppedMonth, 0)}
-                    </span>
-                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">Dropped (Month)</span>
-                    <div className="flex justify-center gap-2 text-[8px] font-bold text-slate-400 mt-1">
-                      <span>M: {reportData.reduce((acc, row) => acc + row.maleDroppedMonth, 0)}</span>
-                      <span>•</span>
-                      <span>F: {reportData.reduce((acc, row) => acc + row.femaleDroppedMonth, 0)}</span>
-                    </div>
-                  </div>
-
-                  <div 
-                    className="flex flex-col text-center p-3 sm:p-4 bg-white rounded-xl border border-slate-100 shadow-sm cursor-pointer hover:border-orange-300 hover:shadow-md transition-all active:scale-95"
-                    onClick={() => setSelectedCategory('transOut')}
-                  >
-                    <span className="text-2xl font-black text-orange-600">
-                      {reportData.reduce((acc, row) => acc + row.maleTransOutMonth + row.femaleTransOutMonth, 0)}
-                    </span>
-                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">Trans. Out (Month)</span>
-                    <div className="flex justify-center gap-2 text-[8px] font-bold text-slate-400 mt-1">
-                      <span>M: {reportData.reduce((acc, row) => acc + row.maleTransOutMonth, 0)}</span>
-                      <span>•</span>
-                      <span>F: {reportData.reduce((acc, row) => acc + row.femaleTransOutMonth, 0)}</span>
-                    </div>
-                  </div>
-
-                  <div 
-                    className="flex flex-col text-center p-3 sm:p-4 bg-white rounded-xl border border-slate-100 shadow-sm cursor-pointer hover:border-emerald-300 hover:shadow-md transition-all active:scale-95"
-                    onClick={() => setSelectedCategory('transIn')}
-                  >
-                    <span className="text-2xl font-black text-emerald-600">
-                      {reportData.reduce((acc, row) => acc + row.maleTransInMonth + row.femaleTransInMonth, 0)}
-                    </span>
-                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">Trans. In</span>
-                    <div className="flex justify-center gap-2 text-[8px] font-bold text-slate-400 mt-1">
-                      <span>M: {reportData.reduce((acc, row) => acc + row.maleTransInMonth, 0)}</span>
-                      <span>•</span>
-                      <span>F: {reportData.reduce((acc, row) => acc + row.femaleTransInMonth, 0)}</span>
-                    </div>
-                  </div>
-
-                  <div 
-                    className="flex flex-col text-center p-3 sm:p-4 bg-white rounded-xl border border-slate-100 shadow-sm cursor-pointer hover:border-teal-300 hover:shadow-md transition-all active:scale-95"
-                    onClick={() => setSelectedCategory('late')}
-                  >
-                    <span className="text-2xl font-black text-teal-600">
-                      {reportData.reduce((acc, row) => acc + row.maleLateMonth + row.femaleLateMonth, 0)}
-                    </span>
-                    <span className="text-[9px] font-bold text-slate-500 uppercase tracking-tight">Late Enrollees</span>
-                    <div className="flex justify-center gap-2 text-[8px] font-bold text-slate-400 mt-1">
-                      <span>M: {reportData.reduce((acc, row) => acc + row.maleLateMonth, 0)}</span>
-                      <span>•</span>
-                      <span>F: {reportData.reduce((acc, row) => acc + row.femaleLateMonth, 0)}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 md:grid-cols-2 gap-4 text-[11px] font-bold uppercase tracking-tight content-center px-4">
-                <div><span className="text-slate-400 mr-2">School Name:</span> {school?.name}</div>
-                <div><span className="text-slate-400 mr-2">School ID:</span> {schoolId}</div>
-                <div><span className="text-slate-400 mr-2">District:</span> {school?.district}</div>
-                <div><span className="text-slate-400 mr-2">Division:</span> {school?.division}</div>
-                <div><span className="text-slate-400 mr-2">Month:</span> {currentMonthData?.month} {currentMonthData?.year}</div>
-                <div><span className="text-slate-400 mr-2">School Year:</span> {currentMonthData?.schoolYear}</div>
-              </div>
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-x-6 gap-y-2 text-[11px] font-semibold uppercase tracking-tight mb-6 border border-slate-200 rounded-lg p-3.5 bg-slate-50/60">
+              <div><span className="text-slate-500 mr-2">School Name:</span> {school?.name}</div>
+              <div><span className="text-slate-500 mr-2">School ID:</span> <span className="tabular-nums">{schoolId}</span></div>
+              <div><span className="text-slate-500 mr-2">District:</span> {school?.district}</div>
+              <div><span className="text-slate-500 mr-2">Division:</span> {school?.division}</div>
+              <div><span className="text-slate-500 mr-2">Month:</span> {currentMonthData?.month} {currentMonthData?.year}</div>
+              <div><span className="text-slate-500 mr-2">School Year:</span> <span className="tabular-nums">{currentMonthData?.schoolYear}</span></div>
             </div>
 
             <table className="w-full border-collapse border border-slate-900 text-[9px] print:text-[8px]">
@@ -1159,52 +1454,52 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
 
       {selectedCategory && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/50 backdrop-blur-sm print:hidden">
-          <div className="bg-white rounded-3xl shadow-xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden border border-slate-200">
-            <div className="flex items-center justify-between p-6 border-b border-slate-100 bg-slate-50/50">
+          <div className="bg-white rounded-xl w-full max-w-2xl max-h-[80vh] flex flex-col overflow-hidden border border-slate-200/90 dark:bg-slate-900 dark:border-slate-800">
+            <div className="flex items-center justify-between px-5 py-4 border-b border-slate-200/90 bg-white dark:bg-slate-900 dark:border-slate-800">
               <div>
-                <h3 className="text-xl font-bold text-slate-800">
+                <h3 className="text-base font-semibold text-slate-900 dark:text-white">
                   {selectedCategory === 'dropped' ? 'Dropped Out Learners' :
                    selectedCategory === 'transOut' ? 'Transferred Out Learners' :
                    selectedCategory === 'transIn' ? 'Transferred In Learners' :
                    'Late Enrollees'}
                 </h3>
-                <p className="text-xs font-bold text-slate-500 uppercase tracking-widest mt-1">
-                  {currentMonthData?.month} {currentMonthData?.year} • SY {currentMonthData?.schoolYear}
+                <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                  {currentMonthData?.month} {currentMonthData?.year} · SY {currentMonthData?.schoolYear}
                 </p>
               </div>
-              <button onClick={() => setSelectedCategory(null)} className="p-2 text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-full transition-colors">
-                <X size={20} />
+              <button onClick={() => setSelectedCategory(null)} className="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 dark:hover:bg-slate-800 dark:hover:text-slate-200 rounded-lg transition-colors cursor-pointer">
+                <X size={18} />
               </button>
             </div>
-            <div className="p-6 overflow-y-auto bg-white flex-1">
+            <div className="p-5 overflow-y-auto bg-white dark:bg-slate-900 flex-1">
               {categoryStudents.length === 0 ? (
-                <div className="text-center py-12 text-slate-400">
-                  <p className="font-bold">No learners found</p>
-                  <p className="text-sm">There are no records for this category in the selected month.</p>
+                <div className="text-center py-12 text-slate-500 dark:text-slate-400">
+                  <p className="text-sm font-medium">No learners found</p>
+                  <p className="text-xs mt-1">There are no records for this category in the selected month.</p>
                 </div>
               ) : (
-                <div className="space-y-3">
+                <div className="divide-y divide-slate-100 dark:divide-slate-800 border border-slate-200/90 dark:border-slate-800 rounded-lg overflow-hidden">
                    {categoryStudents.map((item, idx) => (
-                      <div key={`cat-stu-${item.student.id || idx}-${idx}`} className="flex items-center justify-between p-4 rounded-2xl border border-slate-100 bg-slate-50 hover:bg-white hover:shadow-md transition-all">
-                        <div className="flex items-center gap-4">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-slate-600 ${
+                      <div key={`cat-stu-${item.student.id || idx}-${idx}`} className="flex items-center justify-between px-4 py-3 bg-white hover:bg-slate-50 dark:bg-slate-900 dark:hover:bg-slate-800/60 transition-colors">
+                        <div className="flex items-center gap-3">
+                          <div className={`w-9 h-9 rounded-lg flex items-center justify-center font-semibold text-xs shrink-0 ${
                             item.student.sex?.toLowerCase() === 'female' || item.student.sex?.toLowerCase() === 'f' 
-                              ? 'bg-rose-100 text-rose-700' 
-                              : 'bg-blue-100 text-blue-700'
+                              ? 'bg-rose-50 text-rose-700 border border-rose-200/80 dark:bg-rose-950/40 dark:text-rose-300 dark:border-rose-900' 
+                              : 'bg-blue-50 text-blue-700 border border-blue-200/80 dark:bg-blue-950/40 dark:text-blue-300 dark:border-blue-900'
                           }`}>
                              {((item.student.lastName || item.student.name || '?')[0]).toUpperCase()}
                           </div>
                           <div>
-                            <p className="font-bold text-slate-800">
+                            <p className="text-sm font-semibold text-slate-900 dark:text-white">
                                {item.student.lastName ? `${item.student.lastName}, ${item.student.firstName} ${item.student.middleName || ''}` : item.student.name}
                             </p>
-                            <p className="text-[10px] uppercase font-bold tracking-widest text-slate-500 mt-0.5">
-                              Grade {item.gradeLevel} - {item.sectionName} • {item.student.sex || 'Unknown'}
+                            <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5 tabular-nums">
+                              Grade {item.gradeLevel} - {item.sectionName} · {item.student.sex || 'Unknown'}
                               {item.student.dropoutDate && (item.student.status === 'Dropped Out' || item.student.status === 'Transferred Out') && (
-                                <span className="ml-2 text-indigo-600">• {((d) => { try { const dt = new Date(d?.seconds ? d.seconds * 1000 : (typeof d?.toDate === "function" ? d.toDate() : d)); return isNaN(dt.getTime()) ? (() => "Unknown Date") : dt.toLocaleDateString.bind(dt); } catch(e) { return () => "Unknown Date"; } })(item.student.dropoutDate)(undefined, { month: 'short', day: 'numeric' })}{item.student.dropoutReason ? ` - ${item.student.dropoutReason}` : ''}</span>
+                                <span className="ml-1.5 text-indigo-600 dark:text-indigo-400">· {formatShortDate(item.student.dropoutDate)}{item.student.dropoutReason ? ` - ${item.student.dropoutReason}` : ''}</span>
                               )}
                               {item.student.dateOfFirstAttendance && (selectedCategory === 'transIn' || selectedCategory === 'late') && (
-                                <span className="ml-2 text-emerald-600">• FOA: {((d) => { try { const dt = new Date(d?.seconds ? d.seconds * 1000 : (typeof d?.toDate === "function" ? d.toDate() : d)); return isNaN(dt.getTime()) ? (() => "Unknown Date") : dt.toLocaleDateString.bind(dt); } catch(e) { return () => "Unknown Date"; } })(item.student.dateOfFirstAttendance)(undefined, { month: 'short', day: 'numeric' })}</span>
+                                <span className="ml-1.5 text-emerald-600 dark:text-emerald-400">· FOA: {formatShortDate(item.student.dateOfFirstAttendance)}</span>
                               )}
                             </p>
                           </div>
@@ -1247,18 +1542,18 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
             `}} />
 
             {/* STICKY TOP BAR */}
-            <div className="sticky top-0 z-[210] bg-slate-900 text-white shadow-xl px-8 py-4 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4 border-b border-white/10 print:hidden shrink-0">
-              <div className="flex flex-col">
-                <h2 className="text-sm font-black uppercase tracking-widest text-indigo-400">School Form 4 (SF4) - Monthly Learner Movement and Attendance</h2>
-                <p className="text-xs text-slate-400 font-bold mt-0.5">
-                  School Name: <span className="text-white uppercase font-black">{school?.name || ''}</span> • Month: <span className="text-white uppercase font-black">{currentMonthData.month} {currentMonthData.year}</span>
+            <div className="sticky top-0 z-[210] bg-slate-900 text-white px-5 py-3.5 sm:px-8 flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3 border-b border-slate-800 print:hidden shrink-0">
+              <div className="flex flex-col min-w-0">
+                <h2 className="text-sm font-semibold text-white truncate">School Form 4 (SF4) — Monthly Learner Movement and Attendance</h2>
+                <p className="text-xs text-slate-400 mt-0.5 truncate tabular-nums">
+                  School: <span className="text-slate-200 font-medium">{school?.name || ''}</span> · Month: <span className="text-slate-200 font-medium">{currentMonthData.month} {currentMonthData.year}</span>
                 </p>
               </div>
 
-              <div className="flex items-center gap-4 flex-wrap">
+              <div className="flex items-center gap-2 flex-wrap shrink-0">
                 <button 
                   onClick={handlePrintNewWindow}
-                  className="px-4 py-2 bg-indigo-600 hover:bg-indigo-700 text-white rounded-xl font-bold text-[10px] uppercase tracking-wider shadow flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                  className="h-9 px-3.5 bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Printer size={14} />
                   Print Now
@@ -1266,14 +1561,14 @@ export const SF4ReportView: React.FC<SF4ReportViewProps> = ({ schoolId, calendar
                 <button
                   onClick={handlePrintNewWindow}
                   title="Open the browser print dialog, then choose Save as PDF"
-                  className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl font-bold text-[10px] uppercase tracking-wider shadow flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                  className="h-9 px-3.5 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <Download size={14} />
                   Save as PDF
                 </button>
                 <button 
                   onClick={() => setIsPrintModalOpen(false)}
-                  className="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-bold text-[10px] uppercase tracking-wider shadow flex items-center gap-1.5 transition-all active:scale-95 cursor-pointer"
+                  className="h-9 px-3.5 bg-slate-800 hover:bg-slate-700 border border-slate-700 text-white rounded-lg font-semibold text-xs flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0 cursor-pointer"
                 >
                   <X size={14} />
                   Close Page

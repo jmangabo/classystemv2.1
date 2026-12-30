@@ -282,26 +282,26 @@ const PRINT_SLIP_CSS = `
 .print-slip {
   display: block; width: 100%; margin: 0; padding: 0;
   font-family: Arial, Helvetica, sans-serif; color: #000;
-  font-size: 7pt; line-height: 1.2;
+  font-size: 6.8pt; line-height: 1.15;
 }
 .print-slip .print-slip-copy { display: none !important; }
-.print-slip .ps-form-no { margin: 0; text-align: center; font-size: 7.5pt; line-height: 1.25; }
-.print-slip .ps-title { margin: 0.6mm 0 0; text-align: center; font-size: 10pt; font-weight: 700; letter-spacing: 1.4px; }
-.print-slip .ps-ornament { margin: 0.6mm 0 1.6mm; text-align: center; font-size: 7pt; }
+.print-slip .ps-form-no { margin: 0; text-align: center; font-size: 7.2pt; line-height: 1.2; }
+.print-slip .ps-title { margin: 0.4mm 0 0; text-align: center; font-size: 9.5pt; font-weight: 700; letter-spacing: 1.4px; }
+.print-slip .ps-ornament { margin: 0.4mm 0 1mm; text-align: center; font-size: 6.5pt; line-height: 1.1; }
 .print-slip .ps-name-row { text-align: center; }
 .print-slip .ps-name-line {
-  display: block; width: 82%; margin: 0 auto; padding: 0 2mm 0.8mm;
+  display: block; width: 82%; margin: 0 auto; padding: 0 2mm 0.5mm;
   border-bottom: 0.6pt solid #000;
-  font-size: 8.5pt; font-weight: 700; text-transform: uppercase;
+  font-size: 8.2pt; font-weight: 700; text-transform: uppercase;
 }
-.print-slip .ps-caption { margin: 0.5mm 0 0; text-align: center; font-size: 6.3pt; font-style: italic; }
-.print-slip .ps-period { margin: 1.8mm 0 1.2mm; text-align: center; font-size: 7.5pt; font-weight: 700; }
-.print-slip .ps-hours-note { margin: 0.4mm 0; font-size: 6pt; line-height: 1.35; text-align: left; }
+.print-slip .ps-caption { margin: 0.3mm 0 0; text-align: center; font-size: 6pt; font-style: italic; }
+.print-slip .ps-period { margin: 1.2mm 0 0.8mm; text-align: center; font-size: 7.2pt; font-weight: 700; }
+.print-slip .ps-hours-note { margin: 0.25mm 0; font-size: 5.8pt; line-height: 1.25; text-align: left; }
 .print-slip table {
   display: table !important; width: 100% !important; max-width: 100%;
-  margin: 1.6mm 0 0; border-collapse: collapse !important;
+  margin: 1.2mm 0 0; border-collapse: collapse !important;
   border-spacing: 0 !important; table-layout: fixed !important;
-  font-size: 7.2pt; line-height: 1.1;
+  font-size: 6.8pt; line-height: 1.05;
 }
 .print-slip table col { display: table-column; }
 .print-slip table thead { display: table-header-group; }
@@ -309,27 +309,27 @@ const PRINT_SLIP_CSS = `
 .print-slip table tr { display: table-row; }
 .print-slip table th, .print-slip table td { box-sizing: border-box; }
 .print-slip th, .print-slip td {
-  border: 0.5pt solid #000; padding: 0.4mm 0.6mm;
+  border: 0.5pt solid #000; padding: 0.25mm 0.5mm;
   text-align: center; vertical-align: middle; overflow: hidden;
 }
-.print-slip thead th { font-weight: 700; font-size: 6.6pt; }
-.print-slip thead tr { height: 4.5mm; }
-.print-slip tbody tr { height: 4.0mm; }
-.print-slip .ps-day-num { font-weight: 700; font-size: 7pt; line-height: 1.1; }
-.print-slip .ps-day-sub { font-weight: 400; font-size: 5.8pt; line-height: 1.05; white-space: nowrap; }
-.print-slip .ps-holiday { font-style: italic; font-size: 6.3pt; }
-.print-slip .ps-total-label { font-weight: 700; font-size: 7pt; }
-.print-slip .ps-certify { margin: 2mm 0 0; font-size: 6.5pt; line-height: 1.35; text-align: left; }
+.print-slip thead th { font-weight: 700; font-size: 6.4pt; }
+.print-slip thead tr { height: 4.0mm; }
+.print-slip tbody tr { height: 3.6mm; }
+.print-slip .ps-day-num { font-weight: 700; font-size: 6.5pt; line-height: 1.0; }
+.print-slip .ps-day-sub { font-weight: 400; font-size: 5.1pt; line-height: 1.0; white-space: nowrap; }
+.print-slip .ps-holiday { font-style: italic; font-size: 6pt; }
+.print-slip .ps-total-label { font-weight: 700; font-size: 6.8pt; }
+.print-slip .ps-certify { margin: 1.4mm 0 0; font-size: 6.2pt; line-height: 1.25; text-align: left; }
 .print-slip .ps-certify-next { margin-top: 0; }
-.print-slip .ps-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 5mm; }
+.print-slip .ps-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3.5mm; }
 .print-slip .ps-sign-col { text-align: center; }
-.print-slip .ps-sign-verified { margin: 0 0 1mm; min-height: 2.8mm; font-size: 6.3pt; font-style: italic; }
+.print-slip .ps-sign-verified { margin: 0 0 0.8mm; min-height: 2.5mm; font-size: 6pt; font-style: italic; }
 .print-slip .ps-sign-line {
-  display: block; width: 88%; min-height: 3.6mm; margin: 0 auto;
-  padding: 0 2mm 0.8mm; border-bottom: 0.6pt solid #000;
-  font-size: 7.5pt; font-weight: 700; text-transform: uppercase;
+  display: block; width: 88%; min-height: 3.2mm; margin: 0 auto;
+  padding: 0 2mm 0.5mm; border-bottom: 0.6pt solid #000;
+  font-size: 7.2pt; font-weight: 700; text-transform: uppercase;
 }
-.print-slip .ps-sign-caption { margin: 0.9mm 0 0; font-size: 6.3pt; }
+.print-slip .ps-sign-caption { margin: 0.6mm 0 0; font-size: 6pt; }
 `;
 
 // ==========================================
@@ -1386,6 +1386,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   const [isSavingDtr, setIsSavingDtr] = useState(false);
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
+  const [activeDtrTab, setActiveDtrTab] = useState<"records" | "import" | "settings">("records");
   const [biometricYears, setBiometricYears] = useState<Array<{ year: number; employeeCount: number; monthCount: number }>>([]);
   const [yearToDelete, setYearToDelete] = useState<number | null>(null);
   const [isDeletingYear, setIsDeletingYear] = useState(false);
@@ -2819,71 +2820,103 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
       return;
     }
 
-    const printNode = document.getElementById("dtr-print-content");
+    const previewNode = document.getElementById("dtr-print-preview");
+    const printNode = previewNode || document.getElementById("dtr-print-content");
     const slips = printNode ? Array.from(printNode.querySelectorAll<HTMLElement>(".print-slip")) : [];
     if (slips.length !== 2) {
-      // Fallback: the always-mounted print source could not be read; open the
-      // preview modal instead of attempting to print an empty document.
       setShowPrintPreview(true);
       setMessage("Print preview opened. Review the two side-by-side copies, then choose Print / Save PDF.");
       return;
     }
 
-    // Open synchronously from the click event so popup blockers do not block printing.
-    const printWindow = window.open("", "_blank", "width=1000,height=900");
-    if (!printWindow) {
-      setError("Your browser blocked the print window. Allow pop-ups for this site and try again.");
-      return;
-    }
-
     const safeName = employee.employeeName.trim().replace(/[^\w-]+/g, "_");
-    const copies = slips.map(slip => `<div class="print-copy">${slip.innerHTML}</div>`).join("");
+    // Preserve outer .print-slip wrapper so every PRINT_SLIP_CSS selector matches identically to the modal preview.
+    const copies = slips.map(slip => `<div class="print-copy">${slip.outerHTML}</div>`).join("");
     const printCss = `
       @page { size: A4 landscape; margin: 5mm; }
       * { box-sizing: border-box; }
       html, body { margin: 0 !important; padding: 0 !important; width: 100%; background: #fff; color: #000; }
       body { font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .print-sheet {
+        display: flex; flex-direction: row; align-items: flex-start; gap: 2mm;
         width: 287mm; max-width: 287mm; margin: 0 auto;
-        display: grid; grid-template-columns: 142.5mm 142.5mm; column-gap: 2mm;
-        align-items: start; break-inside: avoid; page-break-inside: avoid;
+        background: #fff; break-inside: avoid; page-break-inside: avoid;
       }
       .print-copy {
-        display: block; width: 142.5mm; min-width: 142.5mm; max-width: 142.5mm;
-        padding: .6mm; margin: 0; overflow: visible;
+        box-sizing: border-box; flex: 0 0 142.5mm; width: 142.5mm; min-width: 142.5mm; max-width: 142.5mm;
+        padding: 1mm; margin: 0; background: #fff; overflow: visible;
         break-inside: avoid; page-break-inside: avoid;
       }
       ${PRINT_SLIP_CSS}
       .print-slip tr { break-inside: avoid; page-break-inside: avoid; }
       @media screen {
         body { background: #e5e7eb; padding: 8mm 0 !important; }
-        .print-sheet { background: #fff; padding: 3mm; box-shadow: 0 1px 8px #999; }
+        .print-sheet { padding: 5mm; width: 297mm; max-width: 297mm; box-shadow: 0 1px 8px rgba(15,23,42,.2); }
       }
       @media print {
-        html, body { width: 287mm; margin: 0 !important; padding: 0 !important; }
-        .print-sheet { margin: 0 auto; }
-        .print-copy { overflow: visible; }
+        html, body { width: 287mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
+        .print-sheet { width: 287mm; max-width: 287mm; margin: 0 auto; padding: 0; box-shadow: none; }
+        .print-copy { overflow: visible; border: 0; box-shadow: none; }
       }
     `;
-
-    printWindow.document.open();
-    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8" />
+    const htmlDoc = `<!doctype html><html><head><meta charset="utf-8" />
       <meta name="viewport" content="width=device-width, initial-scale=1" />
       <title>DTR_${safeName}_${employee.year}_${pad(employee.month + 1)}</title>
-      <style>${printCss}</style></head><body><main class="print-sheet">${copies}</main></body></html>`);
-    printWindow.document.close();
+      <style>${printCss}</style></head><body><main class="print-sheet">${copies}</main></body></html>`;
+
+    // Print via hidden iframe so the printed page matches the modal preview 1:1 without popup blockers.
+    const existingFrame = document.getElementById("dtr-print-iframe");
+    if (existingFrame && existingFrame.parentNode) {
+      existingFrame.parentNode.removeChild(existingFrame);
+    }
+
+    const iframe = document.createElement("iframe");
+    iframe.id = "dtr-print-iframe";
+    iframe.setAttribute("aria-hidden", "true");
+    iframe.style.position = "fixed";
+    iframe.style.right = "0";
+    iframe.style.bottom = "0";
+    iframe.style.width = "0";
+    iframe.style.height = "0";
+    iframe.style.border = "0";
+    iframe.style.visibility = "hidden";
+    document.body.appendChild(iframe);
+
+    const frameDoc = iframe.contentDocument || iframe.contentWindow?.document;
+    const frameWin = iframe.contentWindow;
+    if (!frameDoc || !frameWin) {
+      if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      setError("Unable to prepare the print layout in this browser. Try using Generate Report instead.");
+      return;
+    }
+
+    frameDoc.open();
+    frameDoc.write(htmlDoc);
+    frameDoc.close();
     setError("");
-    setMessage("DTR prepared in A4 Landscape with two identical copies side-by-side on one page.");
+    setMessage("DTR prepared in A4 Landscape matching the modal preview (two identical copies side-by-side).");
 
     let printed = false;
     const doPrint = () => {
-      if (printed || printWindow.closed) return;
+      if (printed) return;
       printed = true;
-      printWindow.focus();
-      printWindow.print();
+      if ("onafterprint" in frameWin) {
+        frameWin.onafterprint = () => {
+          if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+        };
+      }
+      try {
+        frameWin.focus();
+        frameWin.print();
+      } catch (printErr) {
+        console.error("DTR iframe print failed:", printErr);
+        setError("Unable to open the print dialog in this browser.");
+        if (iframe.parentNode) iframe.parentNode.removeChild(iframe);
+      }
     };
-    printWindow.onload = () => printWindow.requestAnimationFrame(() => printWindow.setTimeout(doPrint, 300));
-    printWindow.setTimeout(doPrint, 1200);
+
+    iframe.onload = () => window.setTimeout(doPrint, 250);
+    window.setTimeout(doPrint, 800);
   };
 
   // Detect recorded AM/PM clock-outs earlier than the saved official schedule.
@@ -3043,23 +3076,23 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   );
 
   return (
-    <div className="w-full min-h-screen bg-slate-100">
+    <div className="min-h-screen w-full bg-slate-50 text-slate-800 dark:bg-slate-950 dark:text-slate-100">
       {/* Unified Page Header */}
       <header className="sticky top-0 z-30 w-full shrink-0 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/95 sm:px-8 lg:px-10 print:hidden">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="mx-auto flex max-w-[1600px] flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             {onBack && (
               <button
                 type="button"
                 onClick={onBack}
-                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
+                className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700"
                 title="Back to Sections"
                 aria-label="Back to Sections"
               >
                 <ArrowLeft size={16} />
               </button>
             )}
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/60 dark:text-indigo-400">
               <Clock size={18} />
             </div>
             <div className="min-w-0">
@@ -3070,69 +3103,158 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
                 Daily Time Record
               </h1>
               <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                DTR Workspace{school?.name ? ` · ${school.name}` : ""}
+                CS Form No. 48{school?.name ? ` · ${school.name}` : ""}
               </p>
             </div>
           </div>
 
           <div className="flex w-full shrink-0 flex-wrap items-center justify-end gap-2 sm:w-auto">
-          {isSystemAdmin && (
-            <>
-              <button
-                onClick={downloadBlankCSCForm48Template}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 cursor-pointer"
-                title="Download clean official DepEd Form 48 Excel template (System Admin)"
-              >
-                <FileCheck2 size={16} />
-                <span>Form 48 Template</span>
-              </button>
-              <button
-                onClick={generateReport}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 cursor-pointer"
-                title="Generate and download filled DTR report (System Admin)"
-              >
-                <Download size={16} />
-                <span>Generate Report</span>
-              </button>
-            </>
-          )}
+            {isSystemAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={downloadBlankCSCForm48Template}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  title="Download clean official DepEd Form 48 Excel template (System Admin)"
+                >
+                  <FileCheck2 size={14} />
+                  <span>Form 48 Template</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setShowPrintPreview(true)}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  title="Preview two side-by-side CS Form 48 slips before printing"
+                >
+                  <Printer size={14} />
+                  <span>Print Preview</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={generateReport}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                  title="Generate and download filled DTR report (System Admin)"
+                >
+                  <Download size={14} />
+                  <span>Generate Report</span>
+                </button>
+              </>
+            )}
 
-          {!isSystemAdmin && (
-            <>
-              <button
-                onClick={handleUpdateDtr}
-                disabled={isSavingDtr || !selectedImportedStaff || !employee.employeeName.trim() || !employee.employeeId.trim()}
-                className="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-600 px-4 py-2 text-xs font-bold text-white shadow-sm transition hover:bg-emerald-700 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                title="Save your current DTR attendance entries to Firestore"
-              >
-                <CheckCircle2 size={16} className={isSavingDtr ? "animate-pulse" : ""} />
-                <span>{isSavingDtr ? "Updating…" : "Update"}</span>
-              </button>
-              <button
-                onClick={generateReport}
-                disabled={!selectedImportedStaff || !employee.employeeName.trim()}
-                className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 transition hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 cursor-pointer"
-                title="Generate and download your own filled DTR report"
-              >
-                <Download size={16} />
-                <span>Generate Report</span>
-              </button>
-            </>
-          )}
-        </div>
+            {!isSystemAdmin && (
+              <>
+                <button
+                  type="button"
+                  onClick={() => setShowPrintPreview(true)}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  title="Preview two side-by-side CS Form 48 slips before printing"
+                >
+                  <Printer size={14} />
+                  <span>Print Preview</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={generateReport}
+                  disabled={!selectedImportedStaff || !employee.employeeName.trim()}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  title="Generate and download your own filled DTR report"
+                >
+                  <Download size={14} />
+                  <span>Generate Report</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleUpdateDtr}
+                  disabled={isSavingDtr || !selectedImportedStaff || !employee.employeeName.trim() || !employee.employeeId.trim()}
+                  className="inline-flex shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  title="Save your current DTR attendance entries to Firestore"
+                >
+                  <CheckCircle2 size={14} className={isSavingDtr ? "animate-pulse" : ""} />
+                  <span>{isSavingDtr ? "Updating…" : "Update"}</span>
+                </button>
+              </>
+            )}
+          </div>
         </div>
       </header>
 
-      <div className="w-full space-y-6 px-6 md:px-10 py-6 pb-8 print:hidden">
+      <div className="mx-auto w-full min-w-0 max-w-[1600px] space-y-5 px-5 py-6 sm:px-8 lg:px-10 lg:py-8 print:hidden">
+        {/* ADMIN WORKSPACE SEGMENTED TABS */}
+        {isSystemAdmin && (
+          <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between">
+            <nav
+              aria-label="DTR Workspace Sections"
+              className="flex shrink-0 items-center gap-1 overflow-x-auto rounded-lg border border-slate-200/80 bg-slate-100/90 p-1 dark:border-slate-700/80 dark:bg-slate-800/80"
+            >
+              <button
+                type="button"
+                onClick={() => setActiveDtrTab("records")}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  activeDtrTab === "records"
+                    ? "border border-slate-200/80 bg-white text-indigo-700 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
+                    : "border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                }`}
+              >
+                <Clock size={14} />
+                DTR Form 48
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveDtrTab("import")}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  activeDtrTab === "import"
+                    ? "border border-slate-200/80 bg-white text-indigo-700 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
+                    : "border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                }`}
+              >
+                <FileSpreadsheet size={14} />
+                Import &amp; Biometrics
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setActiveDtrTab("settings")}
+                className={`inline-flex shrink-0 cursor-pointer items-center gap-2 whitespace-nowrap rounded-md px-3.5 py-2 text-xs font-semibold transition-colors ${
+                  activeDtrTab === "settings"
+                    ? "border border-slate-200/80 bg-white text-indigo-700 shadow-xs dark:border-slate-700 dark:bg-slate-900 dark:text-indigo-400"
+                    : "border border-transparent text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-100"
+                }`}
+              >
+                <CalendarCheck size={14} />
+                Calendar &amp; Hours
+                {(scheduleDirty || schoolMonthStatusesDirty) && (
+                  <span className="h-1.5 w-1.5 rounded-full bg-amber-500" aria-label="Unsaved changes" />
+                )}
+              </button>
+            </nav>
+
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span className="tabular-nums">
+                {importedStaff.length} teacher{importedStaff.length === 1 ? "" : "s"} stored
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="tabular-nums">
+                {biometricYears.length} biometric year{biometricYears.length === 1 ? "" : "s"}
+              </span>
+              <span aria-hidden="true">·</span>
+              <span className="font-medium text-slate-700 dark:text-slate-200 tabular-nums">
+                {officialScheduleText(savedOfficialSchedule)}
+              </span>
+            </div>
+          </div>
+        )}
 
         {/* NOTIFICATIONS */}
         {message && (
-          <div className="flex items-center gap-3 rounded-2xl bg-emerald-50 border border-emerald-200 p-4 text-xs md:text-sm text-emerald-800 shadow-xs print:hidden animate-in fade-in">
-            <CheckCircle2 size={18} className="text-emerald-600 shrink-0" />
-            <span className="flex-1 font-semibold">{message}</span>
+          <div className="flex items-center gap-3 rounded-xl border border-emerald-200 bg-emerald-50/80 px-4 py-3 text-xs text-emerald-800 dark:border-emerald-900/60 dark:bg-emerald-950/30 dark:text-emerald-300">
+            <CheckCircle2 size={16} className="shrink-0 text-emerald-600 dark:text-emerald-400" />
+            <span className="flex-1 font-medium">{message}</span>
             <button
-              className="text-emerald-600 hover:text-emerald-900 font-bold p-1 cursor-pointer"
+              type="button"
+              className="cursor-pointer rounded-md p-1 text-emerald-700 transition-colors hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/40"
               onClick={() => setMessage("")}
+              aria-label="Dismiss message"
             >
               ×
             </button>
@@ -3140,1119 +3262,1111 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         )}
 
         {earlyClockOutAlerts.length > 0 && (
-          <div role="alert" className="flex items-start gap-3 rounded-2xl bg-red-50 border border-red-300 p-4 text-xs md:text-sm text-red-900 shadow-xs print:hidden animate-in fade-in">
-            <AlertCircle size={18} className="text-red-600 shrink-0 mt-0.5" />
+          <div role="alert" className="flex items-start gap-3 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3.5 text-xs text-rose-900 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-200">
+            <AlertCircle size={16} className="mt-0.5 shrink-0 text-rose-600 dark:text-rose-400" />
             <div className="flex-1">
-              <p className="font-bold">Early clock-out detected ({earlyClockOutAlerts.length})</p>
-              <p className="mt-1">The recorded Time Out is earlier than the official schedule saved in the database:</p>
-              <ul className="mt-2 list-disc pl-5 space-y-1">
+              <p className="font-semibold">Early clock-out detected ({earlyClockOutAlerts.length})</p>
+              <p className="mt-0.5 text-rose-800/90 dark:text-rose-300">The recorded Time Out is earlier than the official schedule saved in the database:</p>
+              <ul className="mt-2 list-disc space-y-1 pl-5 tabular-nums">
                 {earlyClockOutAlerts.slice(0, 8).map((alert, i) => (
                   <li key={`${alert.date}-${alert.period}-${i}`}>
                     {new Date(`${alert.date}T12:00:00`).toLocaleDateString("en-PH", { month: "short", day: "numeric", year: "numeric" })} — {alert.period} Time Out {formatDisplayTime(alert.actual)} (official: {formatDisplayTime(alert.expected)})
                   </li>
                 ))}
               </ul>
-              {earlyClockOutAlerts.length > 8 && <p className="mt-1">And {earlyClockOutAlerts.length - 8} more early clock-out record(s).</p>}
+              {earlyClockOutAlerts.length > 8 && <p className="mt-1.5 font-medium">And {earlyClockOutAlerts.length - 8} more early clock-out record(s).</p>}
             </div>
           </div>
         )}
 
         {error && (
-          <div className="flex items-center gap-3 rounded-2xl bg-rose-50 border border-rose-200 p-4 text-xs md:text-sm text-rose-800 shadow-xs print:hidden animate-in fade-in">
-            <AlertCircle size={18} className="text-rose-600 shrink-0" />
-            <span className="flex-1 font-semibold">{error}</span>
+          <div className="flex items-center gap-3 rounded-xl border border-rose-200 bg-rose-50/80 px-4 py-3 text-xs text-rose-800 dark:border-rose-900/60 dark:bg-rose-950/30 dark:text-rose-300">
+            <AlertCircle size={16} className="shrink-0 text-rose-600 dark:text-rose-400" />
+            <span className="flex-1 font-medium">{error}</span>
             <button
-              className="text-rose-600 hover:text-rose-900 font-bold p-1 cursor-pointer"
+              type="button"
+              className="cursor-pointer rounded-md p-1 text-rose-700 transition-colors hover:bg-rose-100 dark:text-rose-300 dark:hover:bg-rose-900/40"
               onClick={() => setError("")}
+              aria-label="Dismiss error"
             >
               ×
             </button>
           </div>
         )}
 
-        {/* UPLOAD TEMPLATE / ATTENDANCE FILE — SYSTEM ADMIN ONLY */}
-        {isSystemAdmin && (
-          <section className="rounded-2xl border border-slate-200/80 bg-white p-5 md:p-6 shadow-sm print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-4">
-              <div>
-                <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
-                  <FileSpreadsheet className="text-emerald-600" size={20} />
-                  Excel DTR Template & Standard Report
-                  <span className="ml-2 rounded-full bg-indigo-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-indigo-700">
-                    Admin only
-                  </span>
-                </h2>
-                <p className="mt-1 text-xs md:text-sm text-slate-500">
-                  Upload the DepEd CS Form 48 template or Biometric Standard Report to auto-fill and generate reports.
-                </p>
-                {importedStaff.length > 0 && (
-                  <p className="mt-1 text-[11px] font-semibold text-emerald-700">
-                    {importedStaff.length} teacher{importedStaff.length === 1 ? "" : "s"} stored in Firestore — teachers can search their records using their DTR ID.
+        {/* ================================================================
+            TAB 2: IMPORT & BIOMETRICS (SYSTEM ADMIN ONLY)
+            ================================================================ */}
+        {isSystemAdmin && activeDtrTab === "import" && (
+          <div className="space-y-5">
+            {/* UPLOAD TEMPLATE / ATTENDANCE FILE */}
+            <section className="rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+              <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+                <div className="min-w-0 space-y-1">
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                    <FileSpreadsheet className="shrink-0 text-indigo-600 dark:text-indigo-400" size={18} />
+                    Excel DTR Template &amp; Standard Report
+                  </h2>
+                  <p className="text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                    Upload the DepEd CS Form 48 template or Biometric Standard Report to auto-fill and generate reports.
                   </p>
-                )}
-              </div>
-
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  onClick={() => setShowUpload(!showUpload)}
-                  className="flex items-center gap-2 rounded-xl border border-indigo-600/80 bg-indigo-50/50 px-3.5 py-2 text-xs md:text-sm font-bold text-indigo-700 hover:bg-indigo-100/70 cursor-pointer transition-all"
-                >
-                  <Upload size={16} />
-                  <span>{templateInfo ? "Replace Uploaded File" : "Upload Excel File"}</span>
-                </button>
-
-                <button
-                  onClick={generateReport}
-                  className="flex items-center gap-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 px-4 py-2 text-xs md:text-sm font-bold text-white shadow-xs cursor-pointer transition-all"
-                >
-                  <Download size={16} />
-                  <span>Generate Filled Report</span>
-                </button>
-
-              </div>
-            </div>
-
-            {showUpload && (
-              <div className="mt-5 rounded-2xl border-2 border-dashed border-indigo-300 bg-indigo-50/40 p-6 md:p-8 text-center transition-all">
-                <Upload size={36} className="mx-auto mb-3 text-indigo-600" />
-                <h3 className="font-bold text-slate-800 text-sm md:text-base">
-                  Upload DTR Excel Template or Standard Report
-                </h3>
-                <p className="mb-4 text-xs md:text-sm text-slate-500">
-                  Select your .xls or .xlsx template. Both blank forms and pre-filled biometric logs are supported.
-                </p>
-                <label className="inline-flex cursor-pointer items-center gap-2 rounded-xl bg-indigo-600 px-5 py-2.5 text-xs md:text-sm font-bold text-white hover:bg-indigo-700 shadow-sm transition-all active:scale-95">
-                  <Upload size={16} />
-                  Browse File
-                  <input
-                    type="file"
-                    accept=".xls,.xlsx"
-                    onChange={handleUpload}
-                    className="hidden"
-                  />
-                </label>
-              </div>
-            )}
-
-            {templateInfo && (
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 p-3.5">
-                <div className="flex items-center gap-3">
-                  <div className="p-2 bg-emerald-600 text-white rounded-xl">
-                    <FileSpreadsheet size={20} />
-                  </div>
-                  <div>
-                    <p className="font-bold text-xs md:text-sm text-emerald-900">
-                      {templateInfo.fileName}
+                  {importedStaff.length > 0 && (
+                    <p className="pt-0.5 text-xs font-medium text-emerald-700 tabular-nums dark:text-emerald-400">
+                      {importedStaff.length} teacher{importedStaff.length === 1 ? "" : "s"} stored in Firestore — teachers can search their records using their DTR ID.
                     </p>
-                    <p className="text-[11px] text-emerald-700">
-                      {templateInfo.sheetNames.length} sheet(s) detected
-                      {templateInfo.extractedRecordsCount ? ` • ${templateInfo.extractedRecordsCount} records parsed from file` : " • Ready for generation"}
-                    </p>
-                  </div>
+                  )}
                 </div>
 
-                <div className="flex items-center gap-2">
-                  {isStandardAttendanceReport ? (
-                    <span className="text-xs font-semibold text-emerald-800">
-                      Source worksheet: Att.log report
-                    </span>
-                  ) : (
-                    <>
-                      <span className="text-xs font-semibold text-slate-600">Worksheet:</span>
-                      <select
-                        className="rounded-lg border border-slate-300 bg-white p-1.5 text-xs font-semibold"
-                        value={selectedSheet}
-                        onChange={e => setSelectedSheet(e.target.value)}
-                      >
-                        {templateInfo.sheetNames.map(sheet => (
-                          <option key={sheet} value={sheet}>
-                            {sheet}
-                          </option>
-                        ))}
-                      </select>
-                    </>
-                  )}
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowUpload(!showUpload)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-indigo-200 bg-indigo-50/70 px-3.5 py-2 text-xs font-semibold text-indigo-700 transition-colors hover:bg-indigo-100 dark:border-indigo-800/70 dark:bg-indigo-950/40 dark:text-indigo-300 dark:hover:bg-indigo-950/70"
+                  >
+                    <Upload size={14} />
+                    <span>{templateInfo ? "Replace Uploaded File" : "Upload Excel File"}</span>
+                  </button>
 
                   <button
-                    onClick={() => {
-                      setTemplate(null);
-                      setTemplateInfo(null);
-                      setSelectedSheet("");
-                      setIsStandardAttendanceReport(false);
-                      setMessage("Removed the uploaded file binding. Stored teachers remain available in the selector.");
-                    }}
-                    className="rounded-lg p-2 text-rose-600 hover:bg-rose-100/70 transition-colors cursor-pointer"
-                    title="Remove template"
+                    type="button"
+                    onClick={generateReport}
+                    className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
                   >
-                    <Trash2 size={16} />
+                    <Download size={14} />
+                    <span>Generate Filled Report</span>
                   </button>
                 </div>
               </div>
-            )}
-          </section>
-        )}
 
-        {/* UPLOADED BIOMETRIC DATA BY YEAR — SYSTEM ADMIN ONLY */}
-        {isSystemAdmin && (
-          <section className="rounded-2xl border border-indigo-200 bg-white p-5 md:p-6 shadow-sm print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-              <div>
-                <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
-                  <CalendarDays className="text-indigo-600" size={20} />
-                  Uploaded Biometric Records by Year
-                </h2>
-                <p className="mt-1 text-xs text-slate-500">
-                  View the years with biometric attendance data stored in this school's Firestore database.
-                </p>
-              </div>
-              <button
-                type="button"
-                onClick={() => setShowUpload(true)}
-                className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-indigo-700"
-              >
-                <Upload size={15} /> Add Biometric
-              </button>
-            </div>
-
-            {biometricYears.length > 0 ? (
-              <div className="overflow-x-auto rounded-xl border border-slate-200">
-                <table className="w-full min-w-[520px] text-left text-xs">
-                  <thead className="bg-slate-50 text-slate-600">
-                    <tr>
-                      <th className="px-4 py-3 font-bold">Year</th>
-                      <th className="px-4 py-3 font-bold">Employees</th>
-                      <th className="px-4 py-3 font-bold">Months with Records</th>
-                      <th className="px-4 py-3 text-right font-bold">Action</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {biometricYears.map(item => (
-                      <tr key={item.year} className="border-t border-slate-100">
-                        <td className="px-4 py-3 font-extrabold text-slate-800">{item.year}</td>
-                        <td className="px-4 py-3 text-slate-600">{item.employeeCount}</td>
-                        <td className="px-4 py-3 text-slate-600">{item.monthCount || "—"}</td>
-                        <td className="px-4 py-3 text-right">
-                          <button
-                            type="button"
-                            onClick={() => setYearToDelete(item.year)}
-                            className="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 font-bold text-rose-700 hover:bg-rose-100"
-                          >
-                            <Trash2 size={14} /> Delete {item.year}
-                          </button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-4 py-8 text-center text-xs text-slate-500">
-                No uploaded biometric year records were found in Firestore for this school.
-              </div>
-            )}
-
-            {yearToDelete !== null && (
-              <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4">
-                <div className="w-full max-w-md rounded-2xl bg-white p-6 shadow-2xl">
-                  <div className="mb-3 flex items-center gap-2 text-rose-700">
-                    <AlertCircle size={22} />
-                    <h3 className="text-base font-extrabold">Delete entire biometric year?</h3>
-                  </div>
-                  <p className="text-sm leading-6 text-slate-600">
-                    This will permanently delete all imported biometric staff records and monthly DTR records for <strong>{yearToDelete}</strong> from this school's Firestore database. This action cannot be undone.
+              {showUpload && (
+                <div className="mt-5 rounded-xl border border-dashed border-indigo-300 bg-indigo-50/40 p-6 text-center dark:border-indigo-800 dark:bg-indigo-950/20 sm:p-8">
+                  <Upload size={28} className="mx-auto mb-3 text-indigo-600 dark:text-indigo-400" />
+                  <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    Upload DTR Excel Template or Standard Report
+                  </h3>
+                  <p className="mx-auto mt-1 mb-4 max-w-md text-xs text-slate-500 dark:text-slate-400">
+                    Select your .xls or .xlsx template. Both blank forms and pre-filled biometric logs are supported.
                   </p>
-                  <div className="mt-6 flex justify-end gap-2">
+                  <label className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700">
+                    <Upload size={14} />
+                    Browse File
+                    <input
+                      type="file"
+                      accept=".xls,.xlsx"
+                      onChange={handleUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              )}
+
+              {templateInfo && (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-3.5 dark:border-emerald-800/60 dark:bg-emerald-950/25">
+                  <div className="flex min-w-0 items-center gap-3">
+                    <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-emerald-600 text-white">
+                      <FileSpreadsheet size={18} />
+                    </div>
+                    <div className="min-w-0">
+                      <p className="truncate text-xs font-semibold text-emerald-950 dark:text-emerald-200">
+                        {templateInfo.fileName}
+                      </p>
+                      <p className="text-[11px] text-emerald-700 tabular-nums dark:text-emerald-400">
+                        {templateInfo.sheetNames.length} sheet(s) detected
+                        {templateInfo.extractedRecordsCount ? ` · ${templateInfo.extractedRecordsCount} records parsed from file` : " · Ready for generation"}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center gap-2">
+                    {isStandardAttendanceReport ? (
+                      <span className="text-xs font-medium text-emerald-800 dark:text-emerald-300">
+                        Source worksheet: Att.log report
+                      </span>
+                    ) : (
+                      <>
+                        <span className="text-xs text-slate-600 dark:text-slate-400">Worksheet:</span>
+                        <select
+                          className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                          value={selectedSheet}
+                          onChange={e => setSelectedSheet(e.target.value)}
+                        >
+                          {templateInfo.sheetNames.map(sheet => (
+                            <option key={sheet} value={sheet}>
+                              {sheet}
+                            </option>
+                          ))}
+                        </select>
+                      </>
+                    )}
+
                     <button
                       type="button"
-                      disabled={isDeletingYear}
-                      onClick={() => setYearToDelete(null)}
-                      className="rounded-xl border border-slate-200 px-4 py-2.5 text-xs font-bold text-slate-600 hover:bg-slate-50 disabled:opacity-50"
+                      onClick={() => {
+                        setTemplate(null);
+                        setTemplateInfo(null);
+                        setSelectedSheet("");
+                        setIsStandardAttendanceReport(false);
+                        setMessage("Removed the uploaded file binding. Stored teachers remain available in the selector.");
+                      }}
+                      className="cursor-pointer rounded-lg p-1.5 text-rose-600 transition-colors hover:bg-rose-100 dark:text-rose-400 dark:hover:bg-rose-950/40"
+                      title="Remove template"
                     >
-                      Cancel
-                    </button>
-                    <button
-                      type="button"
-                      disabled={isDeletingYear}
-                      onClick={() => deleteBiometricYear(yearToDelete)}
-                      className="inline-flex items-center gap-2 rounded-xl bg-rose-600 px-4 py-2.5 text-xs font-bold text-white hover:bg-rose-700 disabled:opacity-50"
-                    >
-                      <Trash2 size={14} />
-                      {isDeletingYear ? "Deleting..." : `Delete ${yearToDelete} Data`}
+                      <Trash2 size={15} />
                     </button>
                   </div>
                 </div>
-              </div>
-            )}
-          </section>
-        )}
+              )}
+            </section>
 
-        {/* SCHOOL CALENDAR — database calendar plus DTR-specific overrides */}
-        {isSystemAdmin && (
-          <section className="rounded-2xl border border-amber-200/70 bg-amber-50/40 p-5 md:p-6 shadow-sm print:hidden">
-            <div className="mb-4">
-              <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
-                <CalendarCheck className="text-amber-600" size={20} />
-                School Calendar & Holidays
-                <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
-                  Admin only
-                </span>
-              </h2>
-              <p className="mt-1 text-xs md:text-sm text-slate-500">
-                Holidays and non-working events are automatically loaded from the school calendar database for this school. Saturdays, Sundays and built-in Philippine holidays are also disabled. You can add a DTR-specific holiday below; all calendar entries disable time inputs and appear on the printed DTR.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                Date
-                <input
-                  type="date"
-                  value={holidayForm.date}
-                  onChange={e => setHolidayForm(prev => ({ ...prev, date: e.target.value }))}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden"
-                />
-              </label>
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                Holiday Name
-                <input
-                  value={holidayForm.name}
-                  onChange={e => setHolidayForm(prev => ({ ...prev, name: e.target.value }))}
-                  placeholder="e.g. Foundation Day / INSET Day"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden"
-                />
-              </label>
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                Holiday Type
-                <select
-                  value={holidayForm.kind}
-                  onChange={e => setHolidayForm(prev => ({ ...prev, kind: e.target.value as "regular" | "special" }))}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden bg-white"
-                >
-                  <option value="regular">Regular Holiday</option>
-                  <option value="special">Special / Custom Non-Working</option>
-                </select>
-              </label>
-              <button
-                onClick={addCustomHoliday}
-                className="flex items-center justify-center gap-2 rounded-xl bg-amber-600 px-4 py-2.5 text-xs md:text-sm font-bold text-white hover:bg-amber-700 shadow-xs cursor-pointer transition-all"
-              >
-                <CalendarCheck size={16} />
-                Add to Calendar
-              </button>
-            </div>
-
-            {effectiveHolidays.length > 0 ? (
-              <div className="mt-4 overflow-hidden rounded-xl border border-amber-200">
-                <table className="w-full text-xs">
-                  <thead>
-                    <tr className="bg-amber-100/70 text-left text-slate-700">
-                      <th className="p-2 font-bold">Date</th>
-                      <th className="p-2 font-bold">Holiday</th>
-                      <th className="p-2 font-bold">Type</th>
-                      <th className="p-2 font-bold">Source</th>
-                      <th className="p-2 w-10" />
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {effectiveHolidays.map(h => (
-                      <tr key={h.date} className="border-t border-amber-100">
-                        <td className="p-2 font-semibold text-slate-700">{h.date}</td>
-                        <td className="p-2 text-slate-700">{h.name}</td>
-                        <td className="p-2">
-                          <span className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                            h.kind === "regular"
-                              ? "bg-rose-100 text-rose-700"
-                              : "bg-sky-100 text-sky-700"
-                          }`}>
-                            {h.kind === "regular" ? "Regular Holiday" : "Special Non-Working"}
-                          </span>
-                        </td>
-                        <td className="p-2 text-slate-600">
-                          {schoolCalendarHolidays.some(source => source.date === h.date && source.name === h.name)
-                            ? "School Calendar DB"
-                            : "DTR entry"}
-                        </td>
-                        <td className="p-2 text-right">
-                          {!schoolCalendarHolidays.some(source => source.date === h.date && source.name === h.name) && (
-                            <button
-                              onClick={() => removeCustomHoliday(h.date)}
-                              className="rounded-lg p-1.5 text-rose-600 hover:bg-rose-100 transition-colors cursor-pointer"
-                              title="Remove DTR holiday"
-                            >
-                              <Trash2 size={14} />
-                            </button>
-                          )}
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            ) : (
-              <p className="mt-3 text-[11px] italic text-slate-500">
-No calendar holidays were found for this school. Built-in Philippine Regular Holidays, Lenten dates and weekends are still applied automatically.
-              </p>
-            )}
-
-            {/* SCHOOL-WIDE MONTH CLASSIFICATIONS (VACATION / BREAKS) */}
-            <div className="mt-6 border-t border-amber-200/80 pt-5">
-              <div className="flex flex-wrap items-center justify-between gap-3 mb-3">
+            {/* UPLOADED BIOMETRIC DATA BY YEAR */}
+            <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
-                  <h3 className="text-sm font-extrabold text-slate-800">
-                    Month Classifications for {employee.year} (School Calendar Days & Vacation Months)
-                  </h3>
-                  <p className="text-[11px] text-slate-500 mt-0.5">
-                    Assign vacation, summer break, Christmas break, or other labels per month for all teachers in this school. School Calendar Days are read directly from the database.
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                    <CalendarDays className="shrink-0 text-indigo-600 dark:text-indigo-400" size={18} />
+                    Uploaded Biometric Records by Year
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    View the years with biometric attendance data stored in this school&apos;s Firestore database.
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={handleSaveSchoolMonthStatuses}
-                  disabled={!schoolMonthStatusesDirty || isSavingMonthStatuses}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-amber-600 px-3.5 py-2 text-xs font-bold text-white hover:bg-amber-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
+                  onClick={() => setShowUpload(true)}
+                  className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
                 >
-                  <Save size={14} />
-                  <span>{isSavingMonthStatuses ? "Saving…" : "Save Month Settings"}</span>
+                  <Upload size={14} /> Add Biometric
                 </button>
               </div>
 
-              <div className="overflow-x-auto rounded-xl border border-amber-200 bg-white">
-                <table className="w-full min-w-[640px] text-xs">
-                  <thead>
-                    <tr className="bg-amber-100/70 text-left text-slate-700">
-                      <th className="p-2.5 font-bold">Month</th>
-                      <th className="p-2.5 font-bold">DB School Days</th>
-                      <th className="p-2.5 font-bold">Coverage</th>
-                      <th className="p-2.5 font-bold">Month Status / Vacation</th>
-                      <th className="p-2.5 font-bold">Applies To</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {MONTHS.map((mName, mIdx) => {
-                      const summary = yearMonthCalendarMap[mIdx];
-                      const key = monthPeriodKey(employee.year, mIdx);
-                      const cfg = schoolMonthStatuses[key];
-                      const selectedType = cfg?.type || "auto";
-                      const opt = MONTH_STATUS_OPTIONS.find(o => o.value === selectedType);
-                      return (
-                        <tr key={key} className="border-t border-amber-100 hover:bg-amber-50/40">
-                          <td className="p-2.5 font-bold text-slate-800">{mName}</td>
-                          <td className="p-2.5">
-                            {summary ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-indigo-50 px-2 py-0.5 text-[11px] font-bold text-indigo-700">
-                                {summary.schoolDays} school day{summary.schoolDays === 1 ? "" : "s"}
-                                {summary.terms.length > 0 && <span className="text-indigo-400 font-semibold">• T{summary.terms.join("&")}</span>}
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                                No Calendar Entry
-                              </span>
-                            )}
+              {biometricYears.length > 0 ? (
+                <div className="overflow-x-auto">
+                  <table className="w-full min-w-[520px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                        <th className="px-5 py-3">Year</th>
+                        <th className="px-4 py-3 text-right">Employees</th>
+                        <th className="px-4 py-3 text-right">Months with Records</th>
+                        <th className="px-5 py-3 text-right">Action</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                      {biometricYears.map(item => (
+                        <tr key={item.year} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                          <td className="px-5 py-3 font-semibold text-slate-900 tabular-nums dark:text-white">{item.year}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">{item.employeeCount}</td>
+                          <td className="px-4 py-3 text-right tabular-nums">{item.monthCount || "—"}</td>
+                          <td className="px-5 py-3 text-right">
+                            <button
+                              type="button"
+                              onClick={() => setYearToDelete(item.year)}
+                              className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-600 transition-colors hover:bg-rose-50 dark:border-rose-900/60 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                            >
+                              <Trash2 size={13} /> Delete {item.year}
+                            </button>
                           </td>
-                          <td className="p-2.5 text-slate-600">
-                            {summary ? `${summary.openingDate} – ${summary.closingDate}` : "—"}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <div className="p-6">
+                  <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50/60 px-4 py-10 text-center text-xs text-slate-500 dark:border-slate-700 dark:bg-slate-800/30 dark:text-slate-400">
+                    No uploaded biometric year records were found in Firestore for this school.
+                  </div>
+                </div>
+              )}
+
+              {yearToDelete !== null && (
+                <div className="fixed inset-0 z-[100] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-[2px]">
+                  <div className="w-full max-w-md rounded-xl border border-slate-200 bg-white p-6 shadow-xl dark:border-slate-800 dark:bg-slate-900">
+                    <div className="mb-3 flex items-center gap-2.5 text-rose-600 dark:text-rose-400">
+                      <AlertCircle size={20} />
+                      <h3 className="text-sm font-semibold text-slate-900 dark:text-white">Delete entire biometric year?</h3>
+                    </div>
+                    <p className="text-xs leading-relaxed text-slate-600 dark:text-slate-300">
+                      This will permanently delete all imported biometric staff records and monthly DTR records for <strong className="font-semibold text-slate-900 dark:text-white">{yearToDelete}</strong> from this school&apos;s Firestore database. This action cannot be undone.
+                    </p>
+                    <div className="mt-6 flex justify-end gap-2">
+                      <button
+                        type="button"
+                        disabled={isDeletingYear}
+                        onClick={() => setYearToDelete(null)}
+                        className="cursor-pointer rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                      >
+                        Cancel
+                      </button>
+                      <button
+                        type="button"
+                        disabled={isDeletingYear}
+                        onClick={() => deleteBiometricYear(yearToDelete)}
+                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-rose-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-rose-700 disabled:opacity-50"
+                      >
+                        <Trash2 size={13} />
+                        {isDeletingYear ? "Deleting..." : `Delete ${yearToDelete} Data`}
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
+        )}
+
+        {/* ================================================================
+            TAB 3: CALENDAR & OFFICIAL HOURS (SYSTEM ADMIN ONLY)
+            ================================================================ */}
+        {isSystemAdmin && activeDtrTab === "settings" && (
+          <div className="space-y-5">
+            {/* OFFICIAL OFFICE HOURS (UNDERTIME BASIS) */}
+            <section className="rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+              <div className="mb-4 space-y-1">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <Clock className="shrink-0 text-indigo-600 dark:text-indigo-400" size={18} />
+                  Official Office Hours (Undertime Basis)
+                </h2>
+                <p className="max-w-4xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  These prescribed hours are the basis for late-arrival and early-departure undertime. Arrival after an official <strong className="font-semibold text-slate-700 dark:text-slate-200">Time In (Start)</strong> and departure before an official <strong className="font-semibold text-slate-700 dark:text-slate-200">Time Out (End)</strong> are counted as undertime. If either punch is blank in an AM or PM segment, the entire segment is counted as undertime. Click <strong className="font-semibold text-slate-700 dark:text-slate-200">Save Official Hours</strong> to apply changes to the table, print preview, and Excel report.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  AM Time In — Start
+                  <input
+                    type="time"
+                    value={officialSchedule.amIn}
+                    onChange={e => updateScheduleField("amIn", e.target.value)}
+                    title="Official morning arrival (time in)"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  AM Time Out — End
+                  <input
+                    type="time"
+                    value={officialSchedule.amOut}
+                    onChange={e => updateScheduleField("amOut", e.target.value)}
+                    title="Official morning departure (time out)"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  PM Time In — Start
+                  <input
+                    type="time"
+                    value={officialSchedule.pmIn}
+                    onChange={e => updateScheduleField("pmIn", e.target.value)}
+                    title="Official afternoon arrival (time in)"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  PM Time Out — End
+                  <input
+                    type="time"
+                    value={officialSchedule.pmOut}
+                    onChange={e => updateScheduleField("pmOut", e.target.value)}
+                    title="Official afternoon departure (time out)"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+              </div>
+
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-slate-200/80 pt-4 dark:border-slate-800">
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  Required service per working day: <span className="font-semibold text-slate-900 tabular-nums dark:text-white">{requiredScheduleLabel}</span>
+                  <span className="mx-2" aria-hidden="true">·</span>
+                  Official schedule: <span className="font-semibold text-indigo-600 tabular-nums dark:text-indigo-400">{officialScheduleText(officialSchedule)}</span>
+                  {scheduleDirty && (
+                    <span className="ml-2 font-semibold text-amber-600 dark:text-amber-400">
+                      · Unsaved changes
+                    </span>
+                  )}
+                </p>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setOfficialSchedule(DEFAULT_OFFICIAL_SCHEDULE)}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                    title="Restore the standard DepEd schedule: 8:00 AM–12:00 NN / 1:00 PM–5:00 PM"
+                  >
+                    <RefreshCw size={13} />
+                    <span>Reset to Standard (8 hrs)</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleSaveOfficialSchedule}
+                    disabled={!scheduleDirty || isSavingSchedule || scheduleSegmentInvalid}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                    title="Save the official office hours to Firestore (dtrSchoolSettings)"
+                  >
+                    <Save size={13} />
+                    <span>{isSavingSchedule ? "Saving…" : "Save Official Hours"}</span>
+                  </button>
+                </div>
+              </div>
+
+              {scheduleSegmentInvalid && (
+                <p className="mt-3 text-xs font-medium text-amber-700 dark:text-amber-400">
+                  Warning: each Time Out should be later than its Time In. Undertime may be computed incorrectly until this is corrected.
+                </p>
+              )}
+            </section>
+
+            {/* SCHOOL CALENDAR & HOLIDAYS */}
+            <section className="rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+              <div className="mb-4 space-y-1">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <CalendarCheck className="shrink-0 text-indigo-600 dark:text-indigo-400" size={18} />
+                  School Calendar &amp; Holidays
+                </h2>
+                <p className="max-w-4xl text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+                  Holidays and non-working events are automatically loaded from the school calendar database. Saturdays, Sundays, and built-in Philippine holidays are also disabled. Add any DTR-specific holiday below; all entries disable time inputs and appear on the printed DTR.
+                </p>
+              </div>
+
+              <div className="grid grid-cols-1 items-end gap-3 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Date
+                  <input
+                    type="date"
+                    value={holidayForm.date}
+                    onChange={e => setHolidayForm(prev => ({ ...prev, date: e.target.value }))}
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Holiday Name
+                  <input
+                    value={holidayForm.name}
+                    onChange={e => setHolidayForm(prev => ({ ...prev, name: e.target.value }))}
+                    placeholder="e.g. Foundation Day / INSET Day"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Holiday Type
+                  <select
+                    value={holidayForm.kind}
+                    onChange={e => setHolidayForm(prev => ({ ...prev, kind: e.target.value as "regular" | "special" }))}
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    <option value="regular">Regular Holiday</option>
+                    <option value="special">Special / Custom Non-Working</option>
+                  </select>
+                </label>
+                <button
+                  type="button"
+                  onClick={addCustomHoliday}
+                  className="inline-flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <CalendarCheck size={14} />
+                  Add to Calendar
+                </button>
+              </div>
+
+              {effectiveHolidays.length > 0 ? (
+                <div className="mt-4 overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800">
+                  <table className="w-full border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                        <th className="px-4 py-3">Date</th>
+                        <th className="px-4 py-3">Holiday</th>
+                        <th className="px-4 py-3">Type</th>
+                        <th className="px-4 py-3">Source</th>
+                        <th className="w-12 px-4 py-3" />
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                      {effectiveHolidays.map((h, i) => (
+                        <tr key={`${h.date}-${h.name}-${i}`} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                          <td className="px-4 py-2.5 font-medium text-slate-900 tabular-nums whitespace-nowrap dark:text-white">{h.date}</td>
+                          <td className="px-4 py-2.5">{h.name}</td>
+                          <td className="px-4 py-2.5 whitespace-nowrap">
+                            <span className={`font-medium ${
+                              h.kind === "regular"
+                                ? "text-rose-600 dark:text-rose-400"
+                                : "text-sky-600 dark:text-sky-400"
+                            }`}>
+                              {h.kind === "regular" ? "Regular Holiday" : "Special Non-Working"}
+                            </span>
                           </td>
-                          <td className="p-2.5">
-                            <div className="flex flex-col gap-1.5">
-                              <select
-                                value={selectedType}
-                                onChange={e => handleSchoolMonthStatusChange(employee.year, mIdx, e.target.value)}
-                                className="rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-semibold text-slate-800 focus:border-amber-500 focus:outline-hidden"
+                          <td className="px-4 py-2.5 text-slate-500 whitespace-nowrap dark:text-slate-400">
+                            {schoolCalendarHolidays.some(source => source.date === h.date && source.name === h.name)
+                              ? "School Calendar DB"
+                              : "DTR entry"}
+                          </td>
+                          <td className="px-4 py-2.5 text-right">
+                            {!schoolCalendarHolidays.some(source => source.date === h.date && source.name === h.name) && (
+                              <button
+                                type="button"
+                                onClick={() => removeCustomHoliday(h.date)}
+                                className="cursor-pointer rounded-lg p-1.5 text-rose-600 transition-colors hover:bg-rose-50 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                                title="Remove DTR holiday"
                               >
-                                {MONTH_STATUS_OPTIONS.map(option => (
-                                  <option key={option.value} value={option.value}>{option.label}</option>
-                                ))}
-                              </select>
-                              {selectedType.startsWith("custom_") && (
-                                <input
-                                  type="text"
-                                  value={cfg?.customLabel || ""}
-                                  onChange={e => setSchoolMonthStatuses(prev => ({
-                                    ...prev,
-                                    [key]: { ...(prev[key] || { type: selectedType, scope: "all" }), customLabel: e.target.value }
-                                  }))}
-                                  placeholder="Enter custom label…"
-                                  className="rounded-lg border border-slate-300 px-2 py-1 text-[11px] font-medium text-slate-700"
-                                />
-                              )}
-                            </div>
-                          </td>
-                          <td className="p-2.5">
-                            {opt && opt.isNonWorking && summary ? (
-                              <select
-                                value={cfg?.scope || opt.defaultScope}
-                                onChange={e => setSchoolMonthStatuses(prev => ({
-                                  ...prev,
-                                  [key]: {
-                                    ...(prev[key] || { type: selectedType, scope: opt.defaultScope }),
-                                    scope: e.target.value as "all" | "outside_calendar"
-                                  }
-                                }))}
-                                className="rounded-lg border border-slate-300 bg-white px-2 py-1.5 text-[11px] font-semibold text-slate-700"
-                              >
-                                <option value="all">Whole Month</option>
-                                <option value="outside_calendar">Outside Class Days Only</option>
-                              </select>
-                            ) : (
-                              <span className="text-[11px] text-slate-400">
-                                {selectedType === "auto" ? (summary ? "School calendar" : "Default") : "Whole month"}
-                              </span>
+                                <Trash2 size={14} />
+                              </button>
                             )}
                           </td>
                         </tr>
-                      );
-                    })}
-                  </tbody>
-                </table>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              ) : (
+                <p className="mt-4 text-xs italic text-slate-500 dark:text-slate-400">
+                  No calendar holidays were found for this school. Built-in Philippine Regular Holidays, Lenten dates, and weekends are still applied automatically.
+                </p>
+              )}
+
+              {/* SCHOOL-WIDE MONTH CLASSIFICATIONS */}
+              <div className="mt-6 border-t border-slate-200/80 pt-5 dark:border-slate-800">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+                  <div>
+                    <h3 className="text-sm font-semibold text-slate-900 dark:text-white">
+                      Month Classifications for {employee.year}
+                    </h3>
+                    <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                      Assign vacation, summer break, Christmas break, or other labels per month for all teachers. School calendar days are loaded from the database.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={handleSaveSchoolMonthStatuses}
+                    disabled={!schoolMonthStatusesDirty || isSavingMonthStatuses}
+                    className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-indigo-600 px-3.5 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
+                  >
+                    <Save size={13} />
+                    <span>{isSavingMonthStatuses ? "Saving…" : "Save Month Settings"}</span>
+                  </button>
+                </div>
+
+                <div className="overflow-x-auto rounded-xl border border-slate-200/90 dark:border-slate-800">
+                  <table className="w-full min-w-[660px] border-collapse text-left text-xs">
+                    <thead>
+                      <tr className="border-b border-slate-200/90 bg-slate-50/80 text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-800/50 dark:text-slate-400">
+                        <th className="px-4 py-3">Month</th>
+                        <th className="px-4 py-3">DB School Days</th>
+                        <th className="px-4 py-3">Coverage</th>
+                        <th className="px-4 py-3">Month Status / Vacation</th>
+                        <th className="px-4 py-3">Applies To</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-100 text-slate-700 dark:divide-slate-800 dark:text-slate-300">
+                      {MONTHS.map((mName, mIdx) => {
+                        const summary = yearMonthCalendarMap[mIdx];
+                        const key = monthPeriodKey(employee.year, mIdx);
+                        const cfg = schoolMonthStatuses[key];
+                        const selectedType = cfg?.type || "auto";
+                        const opt = MONTH_STATUS_OPTIONS.find(o => o.value === selectedType);
+                        return (
+                          <tr key={key} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <td className="px-4 py-2.5 font-semibold text-slate-900 dark:text-white">{mName}</td>
+                            <td className="px-4 py-2.5 whitespace-nowrap">
+                              {summary ? (
+                                <span className="font-medium text-indigo-600 tabular-nums dark:text-indigo-400">
+                                  {summary.schoolDays} day{summary.schoolDays === 1 ? "" : "s"}
+                                  {summary.terms.length > 0 && <span className="ml-1.5 text-slate-400">· T{summary.terms.join("&")}</span>}
+                                </span>
+                              ) : (
+                                <span className="text-amber-600 dark:text-amber-400">
+                                  No calendar entry
+                                </span>
+                              )}
+                            </td>
+                            <td className="px-4 py-2.5 text-slate-500 tabular-nums whitespace-nowrap dark:text-slate-400">
+                              {summary ? `${summary.openingDate} – ${summary.closingDate}` : "—"}
+                            </td>
+                            <td className="px-4 py-2.5">
+                              <div className="flex flex-col gap-1.5">
+                                <select
+                                  value={selectedType}
+                                  onChange={e => handleSchoolMonthStatusChange(employee.year, mIdx, e.target.value)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                                >
+                                  {MONTH_STATUS_OPTIONS.map(option => (
+                                    <option key={option.value} value={option.value}>{option.label}</option>
+                                  ))}
+                                </select>
+                                {selectedType.startsWith("custom_") && (
+                                  <input
+                                    type="text"
+                                    value={cfg?.customLabel || ""}
+                                    onChange={e => setSchoolMonthStatuses(prev => ({
+                                      ...prev,
+                                      [key]: { ...(prev[key] || { type: selectedType, scope: "all" }), customLabel: e.target.value }
+                                    }))}
+                                    placeholder="Enter custom label…"
+                                    className="rounded-lg border border-slate-200 bg-white px-2.5 py-1 text-[11px] text-slate-700 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                  />
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-4 py-2.5">
+                              {opt && opt.isNonWorking && summary ? (
+                                <select
+                                  value={cfg?.scope || opt.defaultScope}
+                                  onChange={e => setSchoolMonthStatuses(prev => ({
+                                    ...prev,
+                                    [key]: {
+                                      ...(prev[key] || { type: selectedType, scope: opt.defaultScope }),
+                                      scope: e.target.value as "all" | "outside_calendar"
+                                    }
+                                  }))}
+                                  className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs text-slate-700 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200"
+                                >
+                                  <option value="all">Whole Month</option>
+                                  <option value="outside_calendar">Outside Class Days Only</option>
+                                </select>
+                              ) : (
+                                <span className="text-[11px] text-slate-500 dark:text-slate-400">
+                                  {selectedType === "auto" ? (summary ? "School calendar" : "Default") : "Whole month"}
+                                </span>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
               </div>
-            </div>
-          </section>
+            </section>
+          </div>
         )}
 
-        {/* OFFICIAL OFFICE HOURS (UNDERTIME BASIS) — SYSTEM ADMIN ONLY */}
-        {isSystemAdmin && (
-          <section className="rounded-2xl border border-sky-200/80 bg-sky-50/40 p-5 md:p-6 shadow-sm print:hidden">
-            <div className="mb-4">
-              <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
-                <Clock className="text-sky-600" size={20} />
-                Official Office Hours (Undertime Basis)
-                <span className="ml-2 rounded-full bg-sky-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-sky-700">
-                  Admin only
-                </span>
-              </h2>
-              <p className="mt-1 text-xs md:text-sm text-slate-500">
-                These prescribed hours are the basis for late-arrival and early-departure undertime.
-                Arrival after an official <strong>Time In (Start)</strong> and departure before an official{" "}
-                <strong>Time Out (End)</strong> are counted as undertime. If either the arrival or departure
-                punch is blank in an AM or PM segment, the entire segment is counted as undertime—even when
-                the other punch is entered. Days whose complete punches meet the official schedule show no undertime.
-                Edit the four times, then click <strong>Save Official Hours</strong> to store them in Firestore;
-                changes are applied to the table, print preview and Excel report only after saving.
-              </p>
-            </div>
-
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4 items-end">
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                AM Time In — Start
-                <input
-                  type="time"
-                  value={officialSchedule.amIn}
-                  onChange={e => updateScheduleField("amIn", e.target.value)}
-                  title="Official morning arrival (time in)"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
-                />
-              </label>
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                AM Time Out — End
-                <input
-                  type="time"
-                  value={officialSchedule.amOut}
-                  onChange={e => updateScheduleField("amOut", e.target.value)}
-                  title="Official morning departure (time out)"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
-                />
-              </label>
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                PM Time In — Start
-                <input
-                  type="time"
-                  value={officialSchedule.pmIn}
-                  onChange={e => updateScheduleField("pmIn", e.target.value)}
-                  title="Official afternoon arrival (time in)"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
-                />
-              </label>
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                PM Time Out — End
-                <input
-                  type="time"
-                  value={officialSchedule.pmOut}
-                  onChange={e => updateScheduleField("pmOut", e.target.value)}
-                  title="Official afternoon departure (time out)"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-sky-500 focus:outline-hidden"
-                />
-              </label>
-            </div>
-
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-              <p className="text-xs font-semibold text-slate-600">
-                Required service per working day: <span className="text-sky-700">{requiredScheduleLabel}</span>
-                <span className="mx-2 text-slate-300">•</span>
-                Official schedule: <span className="text-sky-700">{officialScheduleText(officialSchedule)}</span>
-                {scheduleDirty && (
-                  <span className="ml-2 rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-700">
-                    Unsaved changes
-                  </span>
-                )}
-              </p>
-              <div className="flex flex-wrap items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleSaveOfficialSchedule}
-                  disabled={!scheduleDirty || isSavingSchedule || scheduleSegmentInvalid}
-                  className="inline-flex items-center gap-1.5 rounded-xl bg-sky-600 px-4 py-2 text-xs font-bold text-white hover:bg-sky-700 transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                  title="Save the official office hours to Firestore (dtrSchoolSettings)"
-                >
-                  <Save size={14} />
-                  <span>{isSavingSchedule ? "Saving…" : "Save Official Hours"}</span>
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setOfficialSchedule(DEFAULT_OFFICIAL_SCHEDULE)}
-                  className="inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-white px-3.5 py-2 text-xs font-bold text-sky-700 hover:bg-sky-100 transition-colors"
-                  title="Restore the standard DepEd schedule: 8:00 AM–12:00 NN / 1:00 PM–5:00 PM"
-                >
-                  <RefreshCw size={14} />
-                  <span>Reset to Standard (8 hrs)</span>
-                </button>
-              </div>
-            </div>
-
-            {scheduleSegmentInvalid && (
-              <p className="mt-2 text-xs font-semibold text-amber-700">
-                Warning: each Time Out should be later than its Time In. Undertime may be computed incorrectly until this is corrected.
-              </p>
+        {/* ================================================================
+            TAB 1: DTR FORM 48 (DEFAULT FOR ADMIN & TEACHERS)
+            ================================================================ */}
+        {(!isSystemAdmin || activeDtrTab === "records") && (
+          <div className="space-y-5">
+            {/* TEACHER NOTICE */}
+            {!isSystemAdmin && (
+              <section className="flex items-start gap-3 rounded-xl border border-indigo-200/80 bg-indigo-50/50 px-4 py-3.5 text-xs text-indigo-950 dark:border-indigo-900/60 dark:bg-indigo-950/25 dark:text-indigo-200 print:hidden">
+                <User size={16} className="mt-0.5 shrink-0 text-indigo-600 dark:text-indigo-400" />
+                <div>
+                  <p className="font-semibold">Teacher access</p>
+                  <p className="mt-0.5 leading-relaxed text-indigo-900/80 dark:text-indigo-300/90">
+                    Verify and edit your daily morning and afternoon time entries below, then click <strong className="font-semibold">Update</strong> to save your changes. Use <strong className="font-semibold">Generate Report</strong> for Excel or <strong className="font-semibold">Print Preview</strong> for two side-by-side copies on A4.
+                  </p>
+                </div>
+              </section>
             )}
-          </section>
-        )}
 
-        {/* TEACHER NOTICE */}
-        {!isSystemAdmin && (
-          <section className="rounded-2xl border border-indigo-100 bg-indigo-50/60 p-4 md:p-5 print:hidden">
-            <div className="flex items-start gap-3">
-              <User size={18} className="mt-0.5 text-indigo-500 shrink-0" />
-              <div className="text-xs md:text-sm text-indigo-900">
-                <p className="font-bold">Teacher access</p>
-                <p className="mt-0.5 text-indigo-800/80">
-                  Verify and edit your daily morning and afternoon time entries below, then click
-                  <strong> Update </strong> to save your changes to Firestore. Use <strong> Generate Report </strong> to download your own filled DTR in Excel format, or <strong> Print Form </strong> to produce two copies side-by-side on A4. Excel upload and template management remain restricted to the System Admin.
+            {/* EMPLOYEE INFORMATION */}
+            <section className="rounded-xl border border-slate-200/90 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 sm:p-6">
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+                <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                  <User size={17} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
+                  Employee Information &amp; Reporting Period
+                </h2>
+
+                <div className="flex flex-wrap items-center gap-2.5">
+                  {isSystemAdmin && importedStaff.length > 0 && (
+                    <div className="flex items-center gap-2">
+                      <span className="whitespace-nowrap text-xs font-medium text-slate-500 dark:text-slate-400">
+                        Stored Teachers ({importedStaff.length})
+                      </span>
+                      <select
+                        value={selectedImportedStaff}
+                        onChange={e => handleImportedStaffChange(e.target.value)}
+                        className="max-w-[260px] rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                      >
+                        {importedStaff.map((item, i) => {
+                          const value = `${item.employee.employeeId}|${item.employee.employeeName}`;
+                          return (
+                            <option key={`${value}-${i}`} value={value}>
+                              {item.employee.employeeName} ({item.employee.employeeId || "No ID"})
+                            </option>
+                          );
+                        })}
+                      </select>
+                    </div>
+                  )}
+
+                  {(students.length > 0 || scanLogs.length > 0) && (
+                    <div className="flex items-center gap-2">
+                      <span className="whitespace-nowrap text-xs font-medium text-slate-500 dark:text-slate-400">Quick Select</span>
+                      <select
+                        onChange={(e) => {
+                          const selectedVal = e.target.value;
+                          if (!selectedVal) return;
+                          if (selectedVal === "CURRENT_USER" && currentUser) {
+                            updateEmployee("employeeName", currentUser.displayName || currentUser.name || "");
+                            updateEmployee("employeeId", currentUser.dtrId || currentUser.employeeId || currentUser.employeeNo || "");
+                            return;
+                          }
+                          const foundStudent = students.find(s => s.id === selectedVal || s.lrn === selectedVal);
+                          if (foundStudent) {
+                            updateEmployee("employeeName", foundStudent.name);
+                            updateEmployee("employeeId", foundStudent.lrn || foundStudent.id);
+                            updateEmployee("position", "LEARNER / STUDENT");
+                            return;
+                          }
+                          const foundLog = scanLogs.find(l => l.studentId === selectedVal || l.lrn === selectedVal || l.studentName === selectedVal);
+                          if (foundLog) {
+                            updateEmployee("employeeName", foundLog.studentName);
+                            updateEmployee("employeeId", foundLog.lrn || foundLog.studentId);
+                          }
+                        }}
+                        className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                      >
+                        <option value="">Select person…</option>
+                        {currentUser?.displayName && (
+                          <option value="CURRENT_USER">Current User ({currentUser.displayName})</option>
+                        )}
+                        {students.map((s, i) => (
+                          <option key={`stu-${s.id}-${i}`} value={s.id}>
+                            {s.name} ({s.lrn || "No LRN"})
+                          </option>
+                        ))}
+                        {Array.from(new Set(scanLogs.map(l => l.studentName))).filter(Boolean).map((name, i) => (
+                          <option key={`scan-${name}-${i}`} value={name}>
+                            Scan Log: {name}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Employee Name
+                  <input
+                    value={employee.employeeName}
+                    onChange={e => updateEmployee("employeeName", e.target.value)}
+                    placeholder="e.g. JUAN DELA CRUZ"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  DTR ID
+                  <input
+                    value={employee.employeeId}
+                    onChange={e => updateEmployee("employeeId", e.target.value)}
+                    onKeyDown={handleLookupByDtrId}
+                    placeholder="e.g. 1029384"
+                    title="Enter your DTR ID and press Enter to search Firestore attendance records"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 font-mono text-xs font-semibold text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                  <span className="mt-1 block text-[11px] font-normal text-slate-400 dark:text-slate-500">
+                    Press Enter to search saved records by DTR ID.
+                  </span>
+                </label>
+
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Position / Designation
+                  <input
+                    value={employee.position}
+                    onChange={e => updateEmployee("position", e.target.value)}
+                    placeholder="e.g. Teacher I / Master Teacher"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Office / School Station
+                  <input
+                    value={employee.office}
+                    onChange={e => updateEmployee("office", e.target.value)}
+                    placeholder="e.g. Central Elementary School"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Month
+                  <select
+                    value={employee.month}
+                    onChange={e => changePeriod(Number(e.target.value), employee.year)}
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {MONTHS.some((_, idx) => Boolean(yearMonthCalendarMap[idx])) ? (
+                      <>
+                        <optgroup label={`School Calendar Months${activeSchoolYear ? ` (SY ${activeSchoolYear})` : ""}`}>
+                          {MONTHS.map((month, index) => {
+                            const cal = yearMonthCalendarMap[index];
+                            if (!cal) return null;
+                            const sCfg = schoolMonthStatuses[monthPeriodKey(employee.year, index)];
+                            const sOpt = sCfg?.type && sCfg.type !== "auto" ? MONTH_STATUS_OPTIONS.find(o => o.value === sCfg.type) : null;
+                            const tag = sOpt ? ` · ${sOpt.value.startsWith("custom_") ? (sCfg?.customLabel || sOpt.defaultRemark) : sOpt.defaultRemark}` : "";
+                            return (
+                              <option key={month} value={index}>
+                                {month} — {cal.schoolDays} school day{cal.schoolDays === 1 ? "" : "s"}{tag}
+                              </option>
+                            );
+                          })}
+                        </optgroup>
+                        <optgroup label="Vacation / Break / Other Months">
+                          {MONTHS.map((month, index) => {
+                            const cal = yearMonthCalendarMap[index];
+                            if (cal) return null;
+                            const sCfg = schoolMonthStatuses[monthPeriodKey(employee.year, index)];
+                            const sOpt = sCfg?.type && sCfg.type !== "auto" ? MONTH_STATUS_OPTIONS.find(o => o.value === sCfg.type) : null;
+                            const tag = sOpt
+                              ? (sOpt.value.startsWith("custom_") ? (sCfg?.customLabel || sOpt.defaultRemark) : sOpt.defaultRemark)
+                              : "Vacation / No Calendar";
+                            return (
+                              <option key={month} value={index}>
+                                {month} — {tag}
+                              </option>
+                            );
+                          })}
+                        </optgroup>
+                      </>
+                    ) : (
+                      MONTHS.map((month, index) => (
+                        <option key={month} value={index}>
+                          {month}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </label>
+
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Year
+                  <input
+                    type="number"
+                    value={employee.year}
+                    onChange={e => changePeriod(employee.month, Number(e.target.value))}
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 tabular-nums outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  />
+                </label>
+
+                <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                  Month Type / Vacation
+                  <select
+                    value={effectiveMonthStatus.type}
+                    onChange={e => handleMonthStatusChange(e.target.value)}
+                    title="Classify this month (e.g. Summer Vacation, Christmas Break, Semestral Break) or follow the database School Calendar"
+                    className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                  >
+                    {MONTH_STATUS_OPTIONS.map(opt => (
+                      <option key={opt.value} value={opt.value}>
+                        {opt.label}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                {effectiveMonthStatus.type.startsWith("custom_") ? (
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Custom Label
+                    <input
+                      type="text"
+                      value={effectiveMonthStatus.customLabel || ""}
+                      onChange={e => setRecordMonthStatusOverride({
+                        type: effectiveMonthStatus.type,
+                        scope: effectiveMonthStatus.scope,
+                        customLabel: e.target.value
+                      })}
+                      placeholder="e.g. Foundation Break / Leave"
+                      className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    />
+                  </label>
+                ) : effectiveMonthStatusOption.isNonWorking && activeMonthCalendar ? (
+                  <label className="block text-xs font-medium text-slate-600 dark:text-slate-400">
+                    Apply Break To
+                    <select
+                      value={effectiveMonthStatus.scope}
+                      onChange={e => setRecordMonthStatusOverride({
+                        type: effectiveMonthStatus.type,
+                        customLabel: effectiveMonthStatus.customLabel,
+                        scope: e.target.value as "all" | "outside_calendar"
+                      })}
+                      className="mt-1.5 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-800 outline-none focus:border-indigo-500 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                    >
+                      <option value="outside_calendar">Outside class days only</option>
+                      <option value="all">Whole month (weekdays)</option>
+                    </select>
+                  </label>
+                ) : null}
+              </div>
+
+              {/* DATABASE SCHOOL CALENDAR STATUS STRIP */}
+              {activeMonthCalendar ? (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/90 bg-slate-50/70 px-4 py-2.5 text-xs dark:border-slate-800 dark:bg-slate-800/40">
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-slate-600 dark:text-slate-300">
+                    <span className="inline-flex items-center gap-1.5 font-semibold text-indigo-700 dark:text-indigo-400">
+                      <CalendarCheck size={14} />
+                      School Calendar DB
+                    </span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">SY <strong className="font-semibold text-slate-900 dark:text-white">{activeMonthCalendar.schoolYear}</strong></span>
+                    {activeMonthCalendar.terms.length > 0 && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="tabular-nums">Term <strong className="font-semibold text-slate-900 dark:text-white">{activeMonthCalendar.terms.join(" & ")}</strong></span>
+                      </>
+                    )}
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">School Days: <strong className="font-semibold text-indigo-600 dark:text-indigo-400">{activeMonthCalendar.schoolDays}</strong></span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">{MONTHS[employee.month]} {activeMonthCalendar.openingDate}–{activeMonthCalendar.closingDate}</span>
+                    <span aria-hidden="true">·</span>
+                    <span className="tabular-nums">{activeMonthCalendar.localHolidays.length} special holiday{activeMonthCalendar.localHolidays.length === 1 ? "" : "s"}</span>
+                    {effectiveMonthStatusLabel && (
+                      <>
+                        <span aria-hidden="true">·</span>
+                        <span className="font-semibold text-amber-700 dark:text-amber-400">
+                          {effectiveMonthStatusLabel}
+                        </span>
+                      </>
+                    )}
+                  </div>
+                  {activeMonthCalendar.hasPartialCoverage && (
+                    <label className="inline-flex cursor-pointer select-none items-center gap-2 font-medium text-slate-700 dark:text-slate-200">
+                      <input
+                        type="checkbox"
+                        checked={useCalendarCoverage}
+                        onChange={e => setUseCalendarCoverage(e.target.checked)}
+                        className="rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                      />
+                      <span>Lock days outside {MONTHS[employee.month]} {activeMonthCalendar.openingDate}–{activeMonthCalendar.closingDate}</span>
+                    </label>
+                  )}
+                </div>
+              ) : (
+                <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-lg border border-amber-200/80 bg-amber-50/70 px-4 py-2.5 text-xs text-amber-900 dark:border-amber-900/50 dark:bg-amber-950/25 dark:text-amber-200">
+                  <div className="flex items-center gap-2">
+                    <CalendarDays size={14} className="shrink-0 text-amber-600 dark:text-amber-400" />
+                    <span>
+                      <strong className="font-semibold">No School Calendar Entry</strong> for {MONTHS[employee.month]} {employee.year}
+                      {activeSchoolYear ? ` (SY ${activeSchoolYear})` : ""}.{" "}
+                      {effectiveMonthStatusLabel
+                        ? <>Marked as <strong className="font-semibold">{effectiveMonthStatusLabel}</strong>.</>
+                        : "Choose a vacation or break label above if classes are not in session."}
+                    </span>
+                  </div>
+                  {effectiveMonthStatus.type === "auto" && (
+                    <button
+                      type="button"
+                      onClick={() => handleMonthStatusChange("summer_vacation")}
+                      className="cursor-pointer whitespace-nowrap rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-semibold text-amber-800 transition-colors hover:bg-amber-100 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-300 dark:hover:bg-amber-950/40"
+                    >
+                      Mark as Summer Vacation
+                    </button>
+                  )}
+                </div>
+              )}
+            </section>
+
+            {/* SUMMARY STATS */}
+            <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
+              <div className="rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Days Present</p>
+                <h3 className="mt-1.5 text-2xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">{totals.daysPresent}</h3>
+                <p className="mt-0.5 text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
+                  {activeMonthCalendar
+                    ? `Out of ${activeMonthCalendar.schoolDays} school day${activeMonthCalendar.schoolDays === 1 ? "" : "s"} (${records.length} cal.)`
+                    : effectiveMonthStatusOption.isNonWorking && effectiveMonthStatus.scope === "all"
+                      ? `${effectiveMonthStatusLabel || "Vacation / Break"}`
+                      : `Out of ${totals.workingDaysInMonth} working days`}
                 </p>
               </div>
-            </div>
-          </section>
-        )}
 
-        {/* EMPLOYEE INFORMATION */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-5 md:p-6 shadow-sm">
-          <div className="flex flex-wrap items-center justify-between gap-4 mb-4">
-            <h2 className="flex items-center gap-2 text-base md:text-lg font-bold text-slate-800">
-              <User size={20} className="text-indigo-600" />
-              Employee Information & Reporting Period
-            </h2>
-
-            {isSystemAdmin && importedStaff.length > 0 && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-emerald-700">
-                  Stored Teachers ({importedStaff.length}):
-                </span>
-                <select
-                  value={selectedImportedStaff}
-                  onChange={e => handleImportedStaffChange(e.target.value)}
-                  className="max-w-[260px] text-xs border border-emerald-300 rounded-lg p-1.5 font-semibold bg-emerald-50"
-                >
-                  {importedStaff.map(item => {
-                    const value = `${item.employee.employeeId}|${item.employee.employeeName}`;
-                    return (
-                      <option key={value} value={value}>
-                        {item.employee.employeeName} ({item.employee.employeeId || "No ID"})
-                      </option>
-                    );
-                  })}
-                </select>
+              <div className="rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Hours</p>
+                <h3 className="mt-1.5 text-2xl font-semibold tracking-tight text-indigo-600 tabular-nums dark:text-indigo-400">{totals.formatted}</h3>
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Calculated working time</p>
               </div>
-            )}
 
-            {(students.length > 0 || scanLogs.length > 0) && (
-              <div className="flex items-center gap-2">
-                <span className="text-xs font-semibold text-slate-500">Quick Select:</span>
-                <select
-                  onChange={(e) => {
-                    const selectedVal = e.target.value;
-                    if (!selectedVal) return;
-                    if (selectedVal === "CURRENT_USER" && currentUser) {
-                      updateEmployee("employeeName", currentUser.displayName || currentUser.name || "");
-                      updateEmployee("employeeId", currentUser.dtrId || currentUser.employeeId || currentUser.employeeNo || "");
-                      return;
-                    }
-                    const foundStudent = students.find(s => s.id === selectedVal || s.lrn === selectedVal);
-                    if (foundStudent) {
-                      updateEmployee("employeeName", foundStudent.name);
-                      updateEmployee("employeeId", foundStudent.lrn || foundStudent.id);
-                      updateEmployee("position", "LEARNER / STUDENT");
-                      return;
-                    }
-                    const foundLog = scanLogs.find(l => l.studentId === selectedVal || l.lrn === selectedVal || l.studentName === selectedVal);
-                    if (foundLog) {
-                      updateEmployee("employeeName", foundLog.studentName);
-                      updateEmployee("employeeId", foundLog.lrn || foundLog.studentId);
-                    }
-                  }}
-                  className="text-xs border border-slate-300 rounded-lg p-1.5 font-semibold bg-white"
-                >
-                  <option value="">-- Select Person --</option>
-                  {currentUser?.displayName && (
-                    <option value="CURRENT_USER">Current User ({currentUser.displayName})</option>
-                  )}
-                  {students.map(s => (
-                    <option key={s.id} value={s.id}>
-                      {s.name} ({s.lrn || "No LRN"})
-                    </option>
-                  ))}
-                  {Array.from(new Set(scanLogs.map(l => l.studentName))).filter(Boolean).map(name => (
-                    <option key={name} value={name}>
-                      Scan Log: {name}
-                    </option>
-                  ))}
-                </select>
+              <div className="rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Total Undertime</p>
+                <h3 className={`mt-1.5 text-2xl font-semibold tracking-tight tabular-nums ${totals.totalUndertimeMinutes > 0 ? "text-amber-600 dark:text-amber-400" : "text-slate-900 dark:text-white"}`}>
+                  {Math.floor(totals.totalUndertimeMinutes / 60)}h {totals.totalUndertimeMinutes % 60}m
+                </h3>
+                <p className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400">Late / early departures</p>
               </div>
-            )}
-          </div>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Employee Name
-              <input
-                value={employee.employeeName}
-                onChange={e => updateEmployee("employeeName", e.target.value)}
-                placeholder="e.g. JUAN DELA CRUZ"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
-              />
-            </label>
-
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              DTR ID
-              <input
-                value={employee.employeeId}
-                onChange={e => updateEmployee("employeeId", e.target.value)}
-                onKeyDown={handleLookupByDtrId}
-                placeholder="e.g. 1029384"
-                title="Enter your DTR ID and press Enter to search Firestore attendance records"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
-              />
-              <span className="mt-1 block text-[10px] font-medium normal-case tracking-normal text-slate-400">
-                Press Enter to search Firestore by your DTR ID and load your saved attendance.
-              </span>
-            </label>
-
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Position / Designation
-              <input
-                value={employee.position}
-                onChange={e => updateEmployee("position", e.target.value)}
-                placeholder="e.g. Teacher I / Master Teacher"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
-              />
-            </label>
-
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Office / School Station
-              <input
-                value={employee.office}
-                onChange={e => updateEmployee("office", e.target.value)}
-                placeholder="e.g. Central Elementary School"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
-              />
-            </label>
-
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Month
-              <select
-                value={employee.month}
-                onChange={e => changePeriod(Number(e.target.value), employee.year)}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden bg-white"
-              >
-                {MONTHS.some((_, idx) => Boolean(yearMonthCalendarMap[idx])) ? (
-                  <>
-                    <optgroup label={`School Calendar Months${activeSchoolYear ? ` (SY ${activeSchoolYear})` : ""}`}>
-                      {MONTHS.map((month, index) => {
-                        const cal = yearMonthCalendarMap[index];
-                        if (!cal) return null;
-                        const sCfg = schoolMonthStatuses[monthPeriodKey(employee.year, index)];
-                        const sOpt = sCfg?.type && sCfg.type !== "auto" ? MONTH_STATUS_OPTIONS.find(o => o.value === sCfg.type) : null;
-                        const tag = sOpt ? ` • ${sOpt.value.startsWith("custom_") ? (sCfg?.customLabel || sOpt.defaultRemark) : sOpt.defaultRemark}` : "";
-                        return (
-                          <option key={month} value={index}>
-                            {month} — {cal.schoolDays} school day{cal.schoolDays === 1 ? "" : "s"}{tag}
-                          </option>
-                        );
-                      })}
-                    </optgroup>
-                    <optgroup label="Vacation / Break / Other Months">
-                      {MONTHS.map((month, index) => {
-                        const cal = yearMonthCalendarMap[index];
-                        if (cal) return null;
-                        const sCfg = schoolMonthStatuses[monthPeriodKey(employee.year, index)];
-                        const sOpt = sCfg?.type && sCfg.type !== "auto" ? MONTH_STATUS_OPTIONS.find(o => o.value === sCfg.type) : null;
-                        const tag = sOpt
-                          ? (sOpt.value.startsWith("custom_") ? (sCfg?.customLabel || sOpt.defaultRemark) : sOpt.defaultRemark)
-                          : "Vacation / No Calendar";
-                        return (
-                          <option key={month} value={index}>
-                            {month} — {tag}
-                          </option>
-                        );
-                      })}
-                    </optgroup>
-                  </>
-                ) : (
-                  MONTHS.map((month, index) => (
-                    <option key={month} value={index}>
-                      {month}
-                    </option>
-                  ))
-                )}
-              </select>
-            </label>
-
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Year
-              <input
-                type="number"
-                value={employee.year}
-                onChange={e => changePeriod(employee.month, Number(e.target.value))}
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
-              />
-            </label>
-
-            <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-              Month Type / Vacation
-              <select
-                value={effectiveMonthStatus.type}
-                onChange={e => handleMonthStatusChange(e.target.value)}
-                title="Classify this month (e.g. Summer Vacation, Christmas Break, Semestral Break) or follow the database School Calendar"
-                className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden bg-white"
-              >
-                {MONTH_STATUS_OPTIONS.map(opt => (
-                  <option key={opt.value} value={opt.value}>
-                    {opt.label}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            {effectiveMonthStatus.type.startsWith("custom_") ? (
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                Custom Label
-                <input
-                  type="text"
-                  value={effectiveMonthStatus.customLabel || ""}
-                  onChange={e => setRecordMonthStatusOverride({
-                    type: effectiveMonthStatus.type,
-                    scope: effectiveMonthStatus.scope,
-                    customLabel: e.target.value
-                  })}
-                  placeholder="e.g. Foundation Break / Leave"
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden"
-                />
-              </label>
-            ) : effectiveMonthStatusOption.isNonWorking && activeMonthCalendar ? (
-              <label className="text-xs font-bold text-slate-600 uppercase tracking-wider">
-                Apply Break To
-                <select
-                  value={effectiveMonthStatus.scope}
-                  onChange={e => setRecordMonthStatusOverride({
-                    type: effectiveMonthStatus.type,
-                    customLabel: effectiveMonthStatus.customLabel,
-                    scope: e.target.value as "all" | "outside_calendar"
-                  })}
-                  className="mt-1.5 w-full rounded-xl border border-slate-300 p-2.5 text-sm font-semibold text-slate-800 focus:border-indigo-500 focus:outline-hidden bg-white"
-                >
-                  <option value="outside_calendar">Outside class days only</option>
-                  <option value="all">Whole month (weekdays)</option>
-                </select>
-              </label>
-            ) : null}
-          </div>
-
-          {/* DATABASE SCHOOL CALENDAR STATUS STRIP */}
-          {activeMonthCalendar ? (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/60 px-4 py-3 text-xs">
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-slate-700">
-                <span className="inline-flex items-center gap-1.5 font-extrabold text-indigo-800">
-                  <CalendarCheck size={15} className="text-indigo-600" />
-                  School Calendar DB
-                </span>
-                <span>SY <strong>{activeMonthCalendar.schoolYear}</strong></span>
-                {activeMonthCalendar.terms.length > 0 && (
-                  <span>Term <strong>{activeMonthCalendar.terms.join(" & ")}</strong></span>
-                )}
-                <span>School Days: <strong className="text-indigo-700">{activeMonthCalendar.schoolDays}</strong></span>
-                <span>Coverage: <strong>{MONTHS[employee.month]} {activeMonthCalendar.openingDate}–{activeMonthCalendar.closingDate}</strong></span>
-                <span>Special Holidays: <strong>{activeMonthCalendar.localHolidays.length}</strong></span>
-                {effectiveMonthStatusLabel && (
-                  <span className="rounded-full bg-amber-100 px-2.5 py-0.5 text-[10px] font-bold text-amber-800">
-                    {effectiveMonthStatusLabel}
-                  </span>
-                )}
-              </div>
-              {activeMonthCalendar.hasPartialCoverage && (
-                <label className="inline-flex items-center gap-2 font-semibold text-indigo-900 cursor-pointer select-none">
-                  <input
-                    type="checkbox"
-                    checked={useCalendarCoverage}
-                    onChange={e => setUseCalendarCoverage(e.target.checked)}
-                    className="rounded border-indigo-300 text-indigo-600 focus:ring-indigo-500"
-                  />
-                  <span>Lock days outside {MONTHS[employee.month]} {activeMonthCalendar.openingDate}–{activeMonthCalendar.closingDate}</span>
-                </label>
-              )}
-            </div>
-          ) : (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-amber-200 bg-amber-50/70 px-4 py-3 text-xs text-amber-900">
-              <div className="flex items-center gap-2">
-                <CalendarDays size={15} className="text-amber-600 shrink-0" />
-                <span>
-                  <strong>No School Calendar Entry</strong> for {MONTHS[employee.month]} {employee.year}
-                  {activeSchoolYear ? ` (SY ${activeSchoolYear})` : ""}.{" "}
+              <div className="rounded-xl border border-slate-200/90 bg-white p-4 dark:border-slate-800 dark:bg-slate-900">
+                <p className="text-xs font-medium text-slate-500 dark:text-slate-400">Reporting Period</p>
+                <h3 className="mt-1.5 truncate text-xl font-semibold tracking-tight text-slate-900 tabular-nums dark:text-white">
+                  {MONTHS[employee.month]} {employee.year}
+                </h3>
+                <p className="mt-0.5 truncate text-[11px] text-slate-500 tabular-nums dark:text-slate-400">
                   {effectiveMonthStatusLabel
-                    ? <>Marked as <strong>{effectiveMonthStatusLabel}</strong>.</>
-                    : "Choose a vacation or break label above (e.g. Summer Vacation, Vacation, or Christmas Break) if classes are not in session."}
-                </span>
+                    ? effectiveMonthStatusLabel
+                    : activeMonthCalendar
+                      ? `SY ${activeMonthCalendar.schoolYear}${activeMonthCalendar.terms.length ? ` · T${activeMonthCalendar.terms.join("&")}` : ""} · ${activeMonthCalendar.schoolDays} days`
+                      : "Form 48 Calendar"}
+                </p>
               </div>
-              {effectiveMonthStatus.type === "auto" && (
-                <button
-                  type="button"
-                  onClick={() => handleMonthStatusChange("summer_vacation")}
-                  className="rounded-lg border border-amber-300 bg-white px-3 py-1.5 text-[11px] font-bold text-amber-800 hover:bg-amber-100 transition-colors cursor-pointer"
-                >
-                  Mark as Summer Vacation
-                </button>
-              )}
-            </div>
-          )}
-        </section>
+            </section>
 
-        {/* SUMMARY STATS */}
-        <section className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Days Present</p>
-            <h3 className="mt-1 text-2xl font-black text-slate-800">{totals.daysPresent}</h3>
-            <p className="text-[11px] text-slate-400">
-              {activeMonthCalendar
-                ? `Out of ${activeMonthCalendar.schoolDays} school day${activeMonthCalendar.schoolDays === 1 ? "" : "s"} (${records.length} cal.)`
-                : effectiveMonthStatusOption.isNonWorking && effectiveMonthStatus.scope === "all"
-                  ? `${effectiveMonthStatusLabel || "Vacation / Break"}`
-                  : `Out of ${totals.workingDaysInMonth} working days`}
-            </p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Hours</p>
-            <h3 className="mt-1 text-2xl font-black text-indigo-600">{totals.formatted}</h3>
-            <p className="text-[11px] text-slate-400">Calculated working time</p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Total Undertime</p>
-            <h3 className={`mt-1 text-2xl font-black ${totals.totalUndertimeMinutes > 0 ? "text-amber-600" : "text-slate-800"}`}>
-              {Math.floor(totals.totalUndertimeMinutes / 60)}h {totals.totalUndertimeMinutes % 60}m
-            </h3>
-            <p className="text-[11px] text-slate-400">Late / early departures</p>
-          </div>
-
-          <div className="rounded-2xl border border-slate-200/80 bg-white p-4 shadow-xs">
-            <p className="text-xs font-bold uppercase tracking-wider text-slate-400">Reporting Period</p>
-            <h3 className="mt-1 text-lg font-black text-slate-800 truncate">
-              {MONTHS[employee.month]} {employee.year}
-            </h3>
-            <p className="text-[11px] text-slate-400 truncate">
-              {effectiveMonthStatusLabel
-                ? effectiveMonthStatusLabel
-                : activeMonthCalendar
-                  ? `SY ${activeMonthCalendar.schoolYear}${activeMonthCalendar.terms.length ? ` • T${activeMonthCalendar.terms.join("&")}` : ""} • ${activeMonthCalendar.schoolDays} days`
-                  : "Form 48 Calendar"}
-            </p>
-          </div>
-        </section>
-
-        {/* ATTENDANCE TABLE */}
-        <section className="overflow-hidden rounded-2xl border border-rose-300 bg-white shadow-sm">
-          <div className="flex flex-wrap items-center justify-between border-b border-rose-200 bg-rose-600 p-4 md:p-5 gap-3">
-            <div>
-              <h2 className="flex items-center gap-2 text-base md:text-lg font-extrabold text-white">
-                <CalendarDays size={20} className="text-white" />
-                Daily Attendance Records
-              </h2>
-              <p className="text-xs text-rose-50">
-                Verify and edit your daily morning and afternoon punch times.
-              </p>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
-
-              {isSystemAdmin && (
-                <button
-                  onClick={handleAutoFillOfficialWorkingHours}
-                  disabled={isSavingDtr}
-                  className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-emerald-200 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 text-xs font-bold cursor-pointer transition-all disabled:opacity-50"
-                  title="System Admin only: fill the configured official hours on working days and save the generated DTR to Firestore"
-                >
-                  <CalendarCheck size={14} className="text-emerald-600" />
-                  <span>{isSavingDtr ? "Saving…" : "Auto-Fill Official Hours"}</span>
-                </button>
-              )}
-
-              <button
-                onClick={handleClearAllTimes}
-                className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-rose-200 bg-rose-50/50 hover:bg-rose-100 text-rose-700 text-xs font-bold cursor-pointer transition-all"
-                title="Clear all time inputs"
-              >
-                <Trash2 size={14} />
-                <span>Clear</span>
-              </button>
-            </div>
-          </div>
-
-          {/* SCHOOL CONFIGURED SCHEDULE — visible to every teacher and admin */}
-          <div className="mx-4 mt-4 mb-2 rounded-xl border border-sky-200 bg-sky-50 px-4 py-3 md:mx-5 print:hidden">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Clock size={18} className="shrink-0 text-sky-700" />
+            {/* ATTENDANCE TABLE */}
+            <section className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900">
+              <div className="flex flex-col gap-3 border-b border-slate-200/80 px-5 py-4 dark:border-slate-800 sm:flex-row sm:items-center sm:justify-between sm:px-6">
                 <div>
-                  <p className="text-[10px] font-extrabold uppercase tracking-wider text-sky-800">Configured Time Schedule</p>
-                  <p className="mt-0.5 text-sm font-bold text-slate-800">
-                    AM: {formatOfficialTime(savedOfficialSchedule.amIn)} – {formatOfficialTime(savedOfficialSchedule.amOut)}
-                    <span className="mx-2 text-sky-400">|</span>
-                    PM: {formatOfficialTime(savedOfficialSchedule.pmIn)} – {formatOfficialTime(savedOfficialSchedule.pmOut)}
+                  <h2 className="flex items-center gap-2 text-sm font-semibold text-slate-900 dark:text-white">
+                    <CalendarDays size={17} className="shrink-0 text-indigo-600 dark:text-indigo-400" />
+                    Daily Attendance Records
+                  </h2>
+                  <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
+                    Schedule:{" "}
+                    <span className="font-medium text-slate-700 tabular-nums dark:text-slate-200">
+                      AM {formatOfficialTime(savedOfficialSchedule.amIn)}–{formatOfficialTime(savedOfficialSchedule.amOut)} · PM {formatOfficialTime(savedOfficialSchedule.pmIn)}–{formatOfficialTime(savedOfficialSchedule.pmOut)}
+                    </span>
+                  </p>
+                </div>
+
+                <div className="flex flex-wrap items-center gap-2 print:hidden">
+                  {isSystemAdmin && (
+                    <button
+                      type="button"
+                      onClick={handleAutoFillOfficialWorkingHours}
+                      disabled={isSavingDtr}
+                      className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-semibold text-emerald-700 transition-colors hover:bg-emerald-100 disabled:opacity-50 dark:border-emerald-800/70 dark:bg-emerald-950/35 dark:text-emerald-300 dark:hover:bg-emerald-950/60"
+                      title="System Admin only: fill the configured official hours on working days and save the generated DTR to Firestore"
+                    >
+                      <CalendarCheck size={13} />
+                      <span>{isSavingDtr ? "Saving…" : "Auto-Fill Official Hours"}</span>
+                    </button>
+                  )}
+
+                  <button
+                    type="button"
+                    onClick={handleClearAllTimes}
+                    className="inline-flex cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-semibold text-rose-600 transition-colors hover:bg-rose-50 dark:border-slate-700 dark:bg-slate-900 dark:text-rose-400 dark:hover:bg-rose-950/30"
+                    title="Clear all time inputs"
+                  >
+                    <Trash2 size={13} />
+                    <span>Clear Times</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="bg-slate-50/60 p-4 dark:bg-slate-950/40 sm:p-6">
+                <div className="dtr-view-paper overflow-x-auto">
+                  <div className="dtr-view-heading">
+                    <div className="dtr-form-caption">Civil Service Form No. 48</div>
+                    <div className="dtr-form-title">DAILY TIME RECORD</div>
+                    <div className="dtr-form-ornament">-----o0o-----</div>
+                    <div className="dtr-employee-name">{employee.employeeName?.trim() || '________________________________'}</div>
+                    <div className="dtr-form-note">(Name)</div>
+                    <div className="dtr-employee-position">{employee.position?.trim() || '________________________________'}</div>
+                    <div className="dtr-form-note">(Position / Designation)</div>
+                    <div className="dtr-period">For the month of {MONTHS[employee.month] || ''} {employee.year}</div>
+                    <div className="dtr-office-hours">Official hours for arrival and departure — Regular days: {officialScheduleText(savedOfficialSchedule)}</div>
+                    <div className="dtr-office-hours">Saturdays, Sundays and Holidays: No office hours.</div>
+                  </div>
+                  <table className="dtr-view-table">
+                    <colgroup>
+                      <col style={{ width: '9%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} />
+                      <col style={{ width: '13%' }} /><col style={{ width: '13%' }} /><col style={{ width: '19.5%' }} /><col style={{ width: '19.5%' }} />
+                    </colgroup>
+                    <thead>
+                      <tr>
+                        <th rowSpan={2}>Day</th>
+                        <th colSpan={2}>A. M.</th>
+                        <th colSpan={2}>P. M.</th>
+                        <th colSpan={2}>UNDERTIME</th>
+                      </tr>
+                      <tr>
+                        <th>Arrival</th><th>Departure</th><th>Arrival</th><th>Departure</th><th>Hours</th><th>Minutes</th>
+                      </tr>
+                    </thead>
+
+                    <tbody className="divide-y divide-slate-100">
+                      {records.map((record, index) => {
+                        const status = statusFor(record.date);
+                        const amClockedOutEarly = !status.isNonWorking && !!record.morningOut &&
+                          (getMinutes(record.morningOut) ?? Infinity) < (getMinutes(savedOfficialSchedule.amOut) ?? -Infinity);
+                        const pmClockedOutEarly = !status.isNonWorking && !!record.afternoonOut &&
+                          (getMinutes(record.afternoonOut) ?? Infinity) < (getMinutes(savedOfficialSchedule.pmOut) ?? -Infinity);
+                        const undertime = calculateDailyUndertime(record, savedOfficialSchedule);
+
+                        return (
+                          <tr
+                            key={record.date}
+                            className={`transition-colors ${status.isNonWorking ? "bg-slate-100/80" : "hover:bg-slate-50/50"}`}
+                          >
+                            <td className="dtr-view-day">
+                              <div className="dtr-day-number">{index + 1}</div>
+                              <div className="dtr-day-name">{status.isNonWorking ? status.label : new Date(record.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}</div>
+                              <button type="button" onClick={() => clearRecord(index)} disabled={status.isNonWorking} className="dtr-clear-day print:hidden" title="Clear day">×</button>
+                            </td>
+
+                            {status.isNonWorking ? (
+                              <td colSpan={4} className="dtr-view-holiday">
+                                {status.holidayKind === "special" ? "" : status.holidayKind === "regular" ? "Holiday: " : ""}
+                                {record.remarks || status.label}
+                              </td>
+                            ) : (
+                              <>
+                                <td className="dtr-view-cell">
+                                  <input type="time" value={record.morningIn} onChange={e => updateRecord(index, "morningIn", e.target.value)} />
+                                </td>
+                                <td className={`dtr-view-cell ${amClockedOutEarly ? "bg-red-50" : ""}`}>
+                                  <input type="time" value={record.morningOut} onChange={e => updateRecord(index, "morningOut", e.target.value)}
+                                    className={amClockedOutEarly ? "!border-red-500 !bg-red-50 !text-red-700 !font-bold ring-1 ring-red-300" : ""}
+                                    title={amClockedOutEarly ? `Early AM clock-out. Official time: ${formatDisplayTime(savedOfficialSchedule.amOut)}` : "AM Time Out"} />
+                                  {amClockedOutEarly && <span className="block text-[9px] font-bold text-red-600">EARLY OUT</span>}
+                                </td>
+                                <td className="dtr-view-cell">
+                                  <input type="time" value={record.afternoonIn} onChange={e => updateRecord(index, "afternoonIn", e.target.value)} />
+                                </td>
+                                <td className={`dtr-view-cell ${pmClockedOutEarly ? "bg-red-50" : ""}`}>
+                                  <input type="time" value={record.afternoonOut} onChange={e => updateRecord(index, "afternoonOut", e.target.value)}
+                                    className={pmClockedOutEarly ? "!border-red-500 !bg-red-50 !text-red-700 !font-bold ring-1 ring-red-300" : ""}
+                                    title={pmClockedOutEarly ? `Early PM clock-out. Official time: ${formatDisplayTime(savedOfficialSchedule.pmOut)}` : "PM Time Out"} />
+                                  {pmClockedOutEarly && <span className="block text-[9px] font-bold text-red-600">EARLY OUT</span>}
+                                </td>
+                              </>
+                            )}
+
+                            <td className={`dtr-view-cell dtr-view-value ${!status.isNonWorking && undertime.totalMinutes > 0 ? "!text-red-700 !font-bold bg-red-50" : ""}`}>{status.isNonWorking || undertime.totalMinutes === 0 ? "" : undertime.hours}</td>
+                            <td className={`dtr-view-cell dtr-view-value ${!status.isNonWorking && undertime.totalMinutes > 0 ? "!text-red-700 !font-bold bg-red-50" : ""}`}>{status.isNonWorking || undertime.totalMinutes === 0 ? "" : undertime.minutes}</td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            </section>
+
+            {/* ON-SCREEN SIGNATURE FOOTER */}
+            <section className="rounded-xl border border-slate-200/90 bg-white p-6 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+              <p className="mx-auto mb-8 max-w-2xl text-center text-xs italic leading-relaxed text-slate-600 dark:text-slate-400">
+                I certify on my honor that the above is a true and correct report of the hours of work performed,
+                record of which was made daily at the time of arrival and departure from office.
+              </p>
+
+              <div className="grid grid-cols-1 gap-8 pt-2 text-center md:grid-cols-2">
+                <div>
+                  <div className="mx-auto max-w-xs border-b border-slate-900 pb-1 text-xs font-semibold uppercase text-slate-900 dark:border-slate-400 dark:text-white">
+                    {employee.employeeName || "______________________________"}
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    Employee Signature
+                  </p>
+                </div>
+
+                <div>
+                  <div className="mx-auto max-w-xs border-b border-slate-900 pb-1 text-xs font-semibold uppercase text-slate-900 dark:border-slate-400 dark:text-white">
+                    {resolvedSchoolHeadName || "______________________________"}
+                  </div>
+                  <p className="mt-1.5 text-xs text-slate-500 dark:text-slate-400">
+                    {resolvedSchoolHeadTitle || "In Charge / School Head"}
                   </p>
                 </div>
               </div>
-              <span className="rounded-full bg-sky-100 px-3 py-1 text-[10px] font-bold uppercase tracking-wide text-sky-800">
-                School Official Hours
-              </span>
-            </div>
-            <p className="mt-1.5 pl-6 text-[11px] text-slate-600">This schedule applies to all teachers in this school and is used as the basis for daily undertime calculations.</p>
+            </section>
           </div>
-
-          <div className="dtr-view-paper overflow-x-auto">
-            <div className="dtr-view-heading">
-              <div className="dtr-form-caption">Civil Service Form No. 48</div>
-              <div className="dtr-form-title">DAILY TIME RECORD</div>
-              <div className="dtr-form-ornament">-----o0o-----</div>
-              <div className="dtr-employee-name">{employee.employeeName?.trim() || '________________________________'}</div>
-              <div className="dtr-form-note">(Name)</div>
-              <div className="dtr-employee-position">{employee.position?.trim() || '________________________________'}</div>
-              <div className="dtr-form-note">(Position / Designation)</div>
-              <div className="dtr-period">For the month of {MONTHS[employee.month] || ''} {employee.year}</div>
-              <div className="dtr-office-hours">Official hours for arrival and departure — Regular days: {officialScheduleText(savedOfficialSchedule)}</div>
-              <div className="dtr-office-hours">Saturdays, Sundays and Holidays: No office hours.</div>
-            </div>
-            <table className="dtr-view-table">
-              <colgroup>
-                <col style={{ width: '9%' }} /><col style={{ width: '13%' }} /><col style={{ width: '13%' }} />
-                <col style={{ width: '13%' }} /><col style={{ width: '13%' }} /><col style={{ width: '19.5%' }} /><col style={{ width: '19.5%' }} />
-              </colgroup>
-              <thead>
-                <tr>
-                  <th rowSpan={2}>Day</th>
-                  <th colSpan={2}>A. M.</th>
-                  <th colSpan={2}>P. M.</th>
-                  <th colSpan={2}>UNDERTIME</th>
-                </tr>
-                <tr>
-                  <th>Arrival</th><th>Departure</th><th>Arrival</th><th>Departure</th><th>Hours</th><th>Minutes</th>
-                </tr>
-              </thead>
-
-              <tbody className="divide-y divide-slate-100">
-                {records.map((record, index) => {
-                  const status = statusFor(record.date);
-                  const amClockedOutEarly = !status.isNonWorking && !!record.morningOut &&
-                    (getMinutes(record.morningOut) ?? Infinity) < (getMinutes(savedOfficialSchedule.amOut) ?? -Infinity);
-                  const pmClockedOutEarly = !status.isNonWorking && !!record.afternoonOut &&
-                    (getMinutes(record.afternoonOut) ?? Infinity) < (getMinutes(savedOfficialSchedule.pmOut) ?? -Infinity);
-                  // Calculate undertime from each configured AM/PM time segment.
-                  // Do not suppress early-out undertime merely because total daily
-                  // hours reach eight through extra time in another segment.
-                  const undertime = calculateDailyUndertime(record, savedOfficialSchedule);
-                  const disabledInputClass = status.isNonWorking
-                    ? "disabled:bg-slate-100 disabled:text-slate-400 disabled:cursor-not-allowed disabled:italic"
-                    : "";
-
-                  return (
-                    <tr
-                      key={record.date}
-                      className={`transition-colors ${status.isNonWorking ? "bg-slate-100/80" : "hover:bg-slate-50/50"}`}
-                    >
-                      <td className="dtr-view-day">
-                        <div className="dtr-day-number">{index + 1}</div>
-                        <div className="dtr-day-name">{status.isNonWorking ? status.label : new Date(record.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" })}</div>
-                        <button onClick={() => clearRecord(index)} disabled={status.isNonWorking} className="dtr-clear-day print:hidden" title="Clear day">×</button>
-                      </td>
-
-                      {status.isNonWorking ? (
-                        <td colSpan={4} className="dtr-view-holiday">
-                          {status.holidayKind === "special" ? "" : status.holidayKind === "regular" ? "Holiday: " : ""}
-                          {record.remarks || status.label}
-                        </td>
-                      ) : (
-                        <>
-                          <td className="dtr-view-cell">
-                            <input type="time" value={record.morningIn} onChange={e => updateRecord(index, "morningIn", e.target.value)} />
-                          </td>
-                          <td className={`dtr-view-cell ${amClockedOutEarly ? "bg-red-50" : ""}`}>
-                            <input type="time" value={record.morningOut} onChange={e => updateRecord(index, "morningOut", e.target.value)}
-                              className={amClockedOutEarly ? "!border-red-500 !bg-red-50 !text-red-700 !font-bold ring-1 ring-red-300" : ""}
-                              title={amClockedOutEarly ? `Early AM clock-out. Official time: ${formatDisplayTime(savedOfficialSchedule.amOut)}` : "AM Time Out"} />
-                            {amClockedOutEarly && <span className="block text-[9px] font-bold text-red-600">EARLY OUT</span>}
-                          </td>
-                          <td className="dtr-view-cell">
-                            <input type="time" value={record.afternoonIn} onChange={e => updateRecord(index, "afternoonIn", e.target.value)} />
-                          </td>
-                          <td className={`dtr-view-cell ${pmClockedOutEarly ? "bg-red-50" : ""}`}>
-                            <input type="time" value={record.afternoonOut} onChange={e => updateRecord(index, "afternoonOut", e.target.value)}
-                              className={pmClockedOutEarly ? "!border-red-500 !bg-red-50 !text-red-700 !font-bold ring-1 ring-red-300" : ""}
-                              title={pmClockedOutEarly ? `Early PM clock-out. Official time: ${formatDisplayTime(savedOfficialSchedule.pmOut)}` : "PM Time Out"} />
-                            {pmClockedOutEarly && <span className="block text-[9px] font-bold text-red-600">EARLY OUT</span>}
-                          </td>
-                        </>
-                      )}
-
-                      {/* Official Form 48 undertime columns */}
-                      <td className={`dtr-view-cell dtr-view-value ${!status.isNonWorking && undertime.totalMinutes > 0 ? "!text-red-700 !font-bold bg-red-50" : ""}`}>{status.isNonWorking || undertime.totalMinutes === 0 ? "" : undertime.hours}</td>
-                      <td className={`dtr-view-cell dtr-view-value ${!status.isNonWorking && undertime.totalMinutes > 0 ? "!text-red-700 !font-bold bg-red-50" : ""}`}>{status.isNonWorking || undertime.totalMinutes === 0 ? "" : undertime.minutes}</td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        {/* ON-SCREEN SIGNATURE FOOTER */}
-        <section className="rounded-2xl border border-slate-200/80 bg-white p-6 shadow-sm print:hidden">
-          <p className="text-xs text-slate-600 leading-relaxed text-center italic mb-8">
-            I certify on my honor that the above is a true and correct report of the hours of work performed,
-            record of which was made daily at the time of arrival and departure from office.
-          </p>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-8 text-center pt-4">
-            <div>
-              <div className="border-b border-slate-900 pb-1 mx-auto max-w-xs font-bold text-slate-900 uppercase">
-                {employee.employeeName || "______________________________"}
-              </div>
-              <p className="mt-1 text-xs text-slate-500 font-medium">
-                Employee Signature
-              </p>
-            </div>
-
-            <div>
-              <div className="border-b border-slate-900 pb-1 mx-auto max-w-xs font-bold text-slate-900 uppercase">
-                {resolvedSchoolHeadName || "______________________________"}
-              </div>
-              <p className="mt-1 text-xs text-slate-500 font-medium">
-                In Charge / School Head
-              </p>
-            </div>
-          </div>
-        </section>
-
+        )}
       </div>
 
       {/* PRINT PREVIEW MODAL */}
       {showPrintPreview && (
         <div
-          className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/70 p-3 md:p-6"
+          className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-[2px] md:p-6"
           role="dialog"
           aria-modal="true"
           aria-label="Daily Time Record print preview"
@@ -4260,19 +4374,25 @@ No calendar holidays were found for this school. Built-in Philippine Regular Hol
             if (event.target === event.currentTarget) setShowPrintPreview(false);
           }}
         >
-          <div className="flex max-h-[95vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-2xl bg-slate-100 shadow-2xl">
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4">
+          <div className="flex max-h-[95vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xl dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
               <div>
-                <h2 className="text-base font-extrabold text-slate-800">Daily Time Record — Print Preview</h2>
-                <p className="text-xs text-slate-500">A4 Landscape • Two identical copies side-by-side on one page</p>
+                <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Daily Time Record — Print Preview</h2>
+                <p className="text-xs text-slate-500 dark:text-slate-400">A4 Landscape · Two identical copies side-by-side on one page</p>
               </div>
               <div className="flex items-center gap-2">
-                <button onClick={handlePrintDTR}
-                  className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-sm font-bold text-white hover:bg-indigo-700">
-                  <Printer size={16} /> Print / Save PDF
+                <button
+                  type="button"
+                  onClick={handlePrintDTR}
+                  className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                >
+                  <Printer size={14} /> Print / Save PDF
                 </button>
-                <button onClick={() => setShowPrintPreview(false)}
-                  className="rounded-xl border border-slate-300 bg-white px-4 py-2 text-sm font-bold text-slate-700 hover:bg-slate-50">
+                <button
+                  type="button"
+                  onClick={() => setShowPrintPreview(false)}
+                  className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                >
                   Close
                 </button>
               </div>
@@ -4308,7 +4428,7 @@ No calendar holidays were found for this school. Built-in Philippine Regular Hol
 
       {/* DTR VIEW + PRINT PREVIEW STYLES */}
       <style>{`
-        .dtr-view-paper { background:#fff; border:1px solid #cbd5e1; padding:18px; color:#000; }
+        .dtr-view-paper { background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:20px; color:#000; }
         .dtr-view-heading { max-width:760px; margin:0 auto 14px; text-align:center; font-family:Arial,Helvetica,sans-serif; color:#000; }
         .dtr-form-caption { font-size:12px; line-height:1.3; }
         .dtr-form-title { margin-top:3px; font-size:17px; font-weight:800; letter-spacing:1.3px; }
@@ -4347,7 +4467,7 @@ No calendar holidays were found for this school. Built-in Philippine Regular Hol
           border:1px solid #cbd5e1; box-shadow:0 1px 4px rgba(15,23,42,.12);
         }
         #dtr-print-preview .preview-copy-label { display:none; }
-        ${PRINT_SLIP_CSS.replace(/\.print-slip/g, "#dtr-print-preview .print-slip")}
+        ${PRINT_SLIP_CSS.replace(/\.print-slip(?!-)/g, "#dtr-print-preview .print-slip")}
         #dtr-print-preview .print-slip tr { break-inside: avoid; page-break-inside: avoid; }
         @media (max-width:700px) { #dtr-print-preview { margin-left:0; margin-right:0; } }
       `}</style>

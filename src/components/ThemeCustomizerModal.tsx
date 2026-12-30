@@ -1,20 +1,16 @@
 import React from 'react';
-import { motion, AnimatePresence } from 'framer-motion';
-import { 
-  Palette, 
-  Sun, 
-  Moon, 
-  Monitor, 
-  X, 
-  RotateCcw, 
-  Check, 
-  Sparkles, 
-  Layers, 
-  Type, 
-  Maximize2,
+import { motion } from 'framer-motion';
+import {
+  Palette,
+  Sun,
+  Moon,
+  Monitor,
+  X,
+  RotateCcw,
+  Check,
+  Layers,
+  Type,
   Sliders,
-  CheckCircle,
-  ShieldCheck,
   Search
 } from 'lucide-react';
 
@@ -60,61 +56,61 @@ const COLOR_OPTIONS: { id: ThemeColor; name: string; bg: string; border: string;
   { id: 'midnight', name: 'Cyber Neon', bg: 'bg-indigo-500', border: 'border-indigo-500', ring: 'ring-indigo-400' },
 ];
 
-const PRESETS: { id: string; name: string; desc: string; icon: string; settings: SystemThemeSettings }[] = [
+const PRESETS: { id: string; name: string; desc: string; swatch: string; settings: SystemThemeSettings }[] = [
   {
     id: 'classic',
     name: 'Classic Enterprise',
-    desc: 'Professional Indigo theme with crisp light surfaces.',
-    icon: '🏢',
+    desc: 'Indigo accent with crisp light surfaces.',
+    swatch: 'bg-indigo-600',
     settings: { color: 'indigo', mode: 'light', density: 'comfortable', radius: 'modern', font: 'sans' }
   },
   {
     id: 'cyber',
     name: 'Cyber Midnight',
-    desc: 'High-contrast dark mode for night grading and reduced strain.',
-    icon: '🌙',
+    desc: 'Compact dark mode for night grading.',
+    swatch: 'bg-indigo-500',
     settings: { color: 'midnight', mode: 'dark', density: 'compact', radius: 'sharp', font: 'mono' }
   },
   {
     id: 'emerald',
     name: 'Eco Emerald',
-    desc: 'Clean organic green theme with modern rounded cards.',
-    icon: '🌿',
+    desc: 'Clean green palette with balanced spacing.',
+    swatch: 'bg-emerald-600',
     settings: { color: 'emerald', mode: 'light', density: 'comfortable', radius: 'modern', font: 'sans' }
   },
   {
     id: 'amethyst',
     name: 'Royal Amethyst',
-    desc: 'Deep luxury violet dark mode with elegant serif typography.',
-    icon: '🍇',
+    desc: 'Violet dark mode with serif typography.',
+    swatch: 'bg-violet-600',
     settings: { color: 'violet', mode: 'dark', density: 'comfortable', radius: 'pill', font: 'serif' }
   },
   {
     id: 'sunset',
     name: 'Warm Sunset',
-    desc: 'Spacious amber theme with soft corners and warm highlights.',
-    icon: '🌅',
+    desc: 'Spacious amber layout with soft corners.',
+    swatch: 'bg-amber-600',
     settings: { color: 'amber', mode: 'light', density: 'spacious', radius: 'pill', font: 'sans' }
   },
   {
     id: 'ocean',
     name: 'Ocean Breeze',
-    desc: 'Refreshing teal theme with balanced spacing and modern curves.',
-    icon: '🌊',
+    desc: 'Balanced teal palette with modern radius.',
+    swatch: 'bg-teal-600',
     settings: { color: 'teal', mode: 'light', density: 'comfortable', radius: 'modern', font: 'sans' }
   },
   {
     id: 'rose',
     name: 'Crimson Luxe',
-    desc: 'Vibrant crimson theme with sharp technical typography.',
-    icon: '🌹',
+    desc: 'Compact rose accent with sharp edges.',
+    swatch: 'bg-rose-600',
     settings: { color: 'rose', mode: 'light', density: 'compact', radius: 'sharp', font: 'sans' }
   },
   {
     id: 'gold',
     name: 'Imperial Gold',
-    desc: 'Prestige gold theme with spacious luxury layout.',
-    icon: '👑',
+    desc: 'Spacious gold accent with serif type.',
+    swatch: 'bg-amber-700',
     settings: { color: 'gold', mode: 'light', density: 'spacious', radius: 'modern', font: 'serif' }
   }
 ];
@@ -133,66 +129,63 @@ export function ThemeCustomizerModal({
   };
 
   return (
-    <div className="fixed inset-0 z-[150] flex items-center justify-center p-4 bg-slate-950/70 backdrop-blur-md overflow-y-auto custom-scrollbar">
+    <div className="fixed inset-0 z-[150] flex items-center justify-center overflow-y-auto bg-slate-950/60 p-4 backdrop-blur-sm custom-scrollbar">
       <motion.div
-        initial={{ opacity: 0, scale: 0.94, y: 15 }}
+        initial={{ opacity: 0, scale: 0.97, y: 8 }}
         animate={{ opacity: 1, scale: 1, y: 0 }}
-        exit={{ opacity: 0, scale: 0.94, y: 15 }}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl shadow-2xl w-full max-w-3xl overflow-hidden my-auto flex flex-col max-h-[90vh]"
+        exit={{ opacity: 0, scale: 0.97, y: 8 }}
+        transition={{ duration: 0.16 }}
+        className="my-auto flex max-h-[90vh] w-full max-w-3xl flex-col overflow-hidden rounded-xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
       >
         {/* Header */}
-        <div className="p-5 md:p-6 bg-slate-50/80 dark:bg-slate-800/80 border-b border-slate-200/80 dark:border-slate-800 flex items-center justify-between shrink-0">
-          <div className="flex items-center gap-3">
-            <div className="p-2.5 bg-indigo-600 text-white rounded-2xl shadow-lg shadow-indigo-600/30">
-              <Palette size={22} />
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex min-w-0 items-center gap-3">
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+              <Palette size={18} />
             </div>
-            <div>
-              <h2 className="text-lg md:text-xl font-black text-slate-900 dark:text-white tracking-tight flex items-center gap-2">
+            <div className="min-w-0">
+              <h2 className="truncate text-base font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-lg">
                 System Appearance & Themes
-                <span className="text-[10px] bg-indigo-100 dark:bg-indigo-950 text-indigo-700 dark:text-indigo-300 px-2 py-0.5 rounded-full font-black uppercase tracking-wider">
-                  v2.5 Live Engine
-                </span>
               </h2>
-              <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-                Personalize layout colors, dark/light modes, density, and typography across the portal.
+              <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
+                Personalize colors, light/dark mode, density, corner radius, and typography
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={onResetSettings}
-              className="px-3 py-2 text-xs font-extrabold text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-all flex items-center gap-1.5 shadow-xs"
+              className="inline-flex h-8 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3 text-xs font-medium text-slate-600 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 dark:hover:text-white"
               title="Reset to default theme"
             >
-              <RotateCcw size={14} />
+              <RotateCcw size={13} />
               <span className="hidden sm:inline">Reset Defaults</span>
             </button>
 
             <button
               type="button"
               onClick={onClose}
-              className="p-2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl transition-all"
+              aria-label="Close theme customizer"
+              className="inline-flex h-8 w-8 shrink-0 cursor-pointer items-center justify-center rounded-lg border border-slate-200 bg-white text-slate-500 transition hover:bg-slate-50 hover:text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400 dark:hover:bg-slate-700 dark:hover:text-white"
             >
-              <X size={18} />
+              <X size={16} />
             </button>
           </div>
         </div>
 
-        {/* Modal Scrollable Body */}
-        <div className="p-6 overflow-y-auto space-y-6 custom-scrollbar">
-          
-          {/* Quick Preset Themes Carousel */}
-          <div>
-            <div className="flex items-center justify-between mb-3">
-              <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5">
-                <Sparkles size={14} className="text-amber-500" /> Quick Theme Presets
-              </span>
-            </div>
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+        {/* Scrollable Body */}
+        <div className="divide-y divide-slate-200 overflow-y-auto dark:divide-slate-800 custom-scrollbar">
+
+          {/* Quick Theme Presets */}
+          <div className="px-5 py-5">
+            <p className="mb-3 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              Quick Theme Presets
+            </p>
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
               {PRESETS.map((preset) => {
-                const isActive = 
+                const isActive =
                   settings.color === preset.settings.color &&
                   settings.mode === preset.settings.mode &&
                   settings.font === preset.settings.font &&
@@ -204,35 +197,41 @@ export function ThemeCustomizerModal({
                     key={preset.id}
                     type="button"
                     onClick={() => onUpdateSettings(preset.settings)}
-                    className={`p-3 rounded-2xl border text-left transition-all relative cursor-pointer flex flex-col justify-between h-24 ${
+                    className={`flex cursor-pointer flex-col justify-between rounded-lg border p-3 text-left transition ${
                       isActive
-                        ? 'bg-indigo-50/90 dark:bg-indigo-950/50 border-indigo-500 shadow-md ring-2 ring-indigo-500/20'
-                        : 'bg-slate-50/50 dark:bg-slate-800/40 border-slate-200 dark:border-slate-800 hover:bg-white dark:hover:bg-slate-800'
+                        ? 'border-indigo-500 bg-indigo-50/70 dark:border-indigo-500 dark:bg-indigo-950/40'
+                        : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70 dark:border-slate-800 dark:bg-slate-900 dark:hover:border-slate-700 dark:hover:bg-slate-800/50'
                     }`}
                   >
                     <div>
-                      <div className="text-lg leading-none mb-1">{preset.icon}</div>
-                      <p className="text-xs font-extrabold text-slate-900 dark:text-white leading-tight line-clamp-1">{preset.name}</p>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span className={`h-3 w-3 shrink-0 rounded-full ${preset.swatch}`} />
+                        {isActive && (
+                          <span className="text-[11px] font-medium text-indigo-600 dark:text-indigo-400">
+                            Active
+                          </span>
+                        )}
+                      </div>
+                      <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                        {preset.name}
+                      </p>
+                      <p className="mt-0.5 line-clamp-2 text-[11px] leading-snug text-slate-500 dark:text-slate-400">
+                        {preset.desc}
+                      </p>
                     </div>
-                    {isActive && (
-                      <span className="self-end text-[9px] bg-indigo-600 text-white font-black px-1.5 py-0.5 rounded-md uppercase tracking-wider">
-                        Active
-                      </span>
-                    )}
                   </button>
                 );
               })}
             </div>
           </div>
 
-          <hr className="border-slate-150 dark:border-slate-800" />
-
-          {/* Color Palette Selector */}
-          <div>
-            <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mb-3">
-              <Palette size={14} className="text-indigo-500" /> Accent Color Palette
-            </span>
-            <div className="grid grid-cols-3 sm:grid-cols-9 gap-2">
+          {/* Accent Color Palette */}
+          <div className="px-5 py-5">
+            <p className="mb-3 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+              <Palette size={13} className="text-slate-400" />
+              Accent Color Palette
+            </p>
+            <div className="grid grid-cols-3 gap-2 sm:grid-cols-9">
               {COLOR_OPTIONS.map((c) => {
                 const isSelected = settings.color === c.id;
                 return (
@@ -240,35 +239,37 @@ export function ThemeCustomizerModal({
                     key={c.id}
                     type="button"
                     onClick={() => update({ color: c.id })}
-                    className={`p-2.5 rounded-2xl border flex flex-col items-center gap-1.5 transition-all cursor-pointer ${
+                    className={`flex cursor-pointer flex-col items-center gap-1.5 rounded-lg border px-2 py-2.5 transition ${
                       isSelected
-                        ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-900 dark:border-white shadow-md'
-                        : 'bg-slate-50 dark:bg-slate-800 border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-300 hover:border-slate-400'
+                        ? 'border-slate-900 bg-slate-900 text-white dark:border-white dark:bg-white dark:text-slate-900'
+                        : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800/70 dark:text-slate-300 dark:hover:border-slate-600 dark:hover:bg-slate-800'
                     }`}
                   >
-                    <div className={`w-6 h-6 rounded-full ${c.bg} shadow-sm flex items-center justify-center`}>
-                      {isSelected && <Check size={13} className="text-white" />}
+                    <div className={`flex h-5 w-5 items-center justify-center rounded-full ${c.bg}`}>
+                      {isSelected && <Check size={12} className="text-white" />}
                     </div>
-                    <span className="text-[10px] font-bold text-center truncate w-full">{c.name.split(' ')[1] || c.name}</span>
+                    <span className="w-full truncate text-center text-[11px] font-medium">
+                      {c.name.split(' ')[1] || c.name}
+                    </span>
                   </button>
                 );
               })}
             </div>
           </div>
 
-          {/* Mode & Density Row */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
+          {/* Mode, Typography, Density & Radius */}
+          <div className="grid grid-cols-1 gap-5 px-5 py-5 md:grid-cols-2">
             {/* Appearance Mode */}
             <div>
-              <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mb-3">
-                <Sun size={14} className="text-amber-500" /> Appearance Mode
-              </span>
-              <div className="grid grid-cols-3 gap-2">
+              <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <Sun size={13} className="text-slate-400" />
+                Appearance Mode
+              </p>
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                 {[
-                  { id: 'light', label: 'Light', icon: <Sun size={16} /> },
-                  { id: 'dark', label: 'Dark', icon: <Moon size={16} /> },
-                  { id: 'system', label: 'Auto', icon: <Monitor size={16} /> }
+                  { id: 'light', label: 'Light', icon: <Sun size={13} /> },
+                  { id: 'dark', label: 'Dark', icon: <Moon size={13} /> },
+                  { id: 'system', label: 'Auto', icon: <Monitor size={13} /> }
                 ].map((m) => {
                   const isSelected = settings.mode === m.id;
                   return (
@@ -276,10 +277,10 @@ export function ThemeCustomizerModal({
                       key={m.id}
                       type="button"
                       onClick={() => update({ mode: m.id as ThemeMode })}
-                      className={`py-3 px-3 rounded-2xl border flex items-center justify-center gap-2 text-xs font-extrabold transition-all cursor-pointer ${
+                      className={`flex cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-md px-2 py-2 text-xs font-medium transition ${
                         isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                       }`}
                     >
                       {m.icon}
@@ -290,12 +291,13 @@ export function ThemeCustomizerModal({
               </div>
             </div>
 
-            {/* Typography Font Preset */}
+            {/* Typography Family */}
             <div>
-              <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mb-3">
-                <Type size={14} className="text-indigo-500" /> Typography Family
-              </span>
-              <div className="grid grid-cols-3 gap-2">
+              <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <Type size={13} className="text-slate-400" />
+                Typography Family
+              </p>
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                 {[
                   { id: 'sans', label: 'Modern Sans', style: 'font-sans' },
                   { id: 'mono', label: 'Tech Mono', style: 'font-mono' },
@@ -307,10 +309,10 @@ export function ThemeCustomizerModal({
                       key={f.id}
                       type="button"
                       onClick={() => update({ font: f.id as ThemeFont })}
-                      className={`py-3 px-2 rounded-2xl border text-center text-xs font-bold transition-all cursor-pointer ${f.style} ${
+                      className={`cursor-pointer whitespace-nowrap rounded-md px-2 py-2 text-center text-xs font-medium transition ${f.style} ${
                         isSelected
-                          ? 'bg-indigo-600 text-white border-indigo-600 shadow-md'
-                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                          ? 'bg-indigo-600 text-white'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                       }`}
                     >
                       {f.label}
@@ -320,17 +322,13 @@ export function ThemeCustomizerModal({
               </div>
             </div>
 
-          </div>
-
-          {/* Radius & Density Controls */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            
-            {/* UI Density */}
+            {/* Display Density */}
             <div>
-              <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mb-3">
-                <Sliders size={14} className="text-indigo-500" /> Display Density
-              </span>
-              <div className="grid grid-cols-3 gap-2">
+              <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <Sliders size={13} className="text-slate-400" />
+                Display Density
+              </p>
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                 {[
                   { id: 'compact', label: 'Compact' },
                   { id: 'comfortable', label: 'Balanced' },
@@ -342,10 +340,10 @@ export function ThemeCustomizerModal({
                       key={d.id}
                       type="button"
                       onClick={() => update({ density: d.id as ThemeDensity })}
-                      className={`py-2.5 px-2 rounded-2xl border text-center text-xs font-extrabold transition-all cursor-pointer ${
+                      className={`cursor-pointer whitespace-nowrap rounded-md px-2 py-2 text-center text-xs font-medium transition ${
                         isSelected
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-900 dark:border-white shadow-sm'
-                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                       }`}
                     >
                       {d.label}
@@ -357,13 +355,14 @@ export function ThemeCustomizerModal({
 
             {/* Corner Radius */}
             <div>
-              <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 flex items-center gap-1.5 mb-3">
-                <Layers size={14} className="text-indigo-500" /> Corner Radius
-              </span>
-              <div className="grid grid-cols-3 gap-2">
+              <p className="mb-2.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
+                <Layers size={13} className="text-slate-400" />
+                Corner Radius
+              </p>
+              <div className="grid grid-cols-3 gap-1 rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
                 {[
-                  { id: 'sharp', label: 'Sharp 4px', class: 'rounded-md' },
-                  { id: 'modern', label: 'Modern 16px', class: 'rounded-2xl' },
+                  { id: 'sharp', label: 'Sharp 4px', class: 'rounded-sm' },
+                  { id: 'modern', label: 'Modern 16px', class: 'rounded-md' },
                   { id: 'pill', label: 'Curved 28px', class: 'rounded-full' }
                 ].map((r) => {
                   const isSelected = settings.radius === r.id;
@@ -372,10 +371,10 @@ export function ThemeCustomizerModal({
                       key={r.id}
                       type="button"
                       onClick={() => update({ radius: r.id as ThemeRadius })}
-                      className={`py-2.5 px-2 border text-center text-xs font-extrabold transition-all cursor-pointer ${r.class} ${
+                      className={`cursor-pointer whitespace-nowrap px-2 py-2 text-center text-xs font-medium transition ${r.class} ${
                         isSelected
-                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900 border-slate-900 dark:border-white shadow-sm'
-                          : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700 hover:bg-slate-100'
+                          ? 'bg-slate-900 text-white dark:bg-white dark:text-slate-900'
+                          : 'text-slate-600 hover:text-slate-900 dark:text-slate-300 dark:hover:text-white'
                       }`}
                     >
                       {r.label}
@@ -384,61 +383,63 @@ export function ThemeCustomizerModal({
                 })}
               </div>
             </div>
-
           </div>
 
-          {/* Real-time Live Interactive Preview Box */}
-          <div className="pt-2">
-            <span className="text-xs font-black uppercase tracking-widest text-slate-400 dark:text-slate-500 block mb-2">
+          {/* Live Theme Preview */}
+          <div className="px-5 py-5">
+            <p className="mb-2.5 text-xs font-semibold text-slate-700 dark:text-slate-200">
               Live Theme Preview
-            </span>
-            <div className="p-4 rounded-3xl bg-slate-100 dark:bg-slate-950 border border-slate-200 dark:border-slate-800 space-y-3">
-              <div className="flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <div className="w-8 h-8 rounded-xl theme-primary-bg text-white flex items-center justify-center font-black text-xs shadow-md">
+            </p>
+            <div className="space-y-3 rounded-lg border border-slate-200 bg-slate-50 p-4 dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg theme-primary-bg text-xs font-semibold text-white">
                     CL
                   </div>
-                  <div>
-                    <p className="text-xs font-extrabold text-slate-900 dark:text-white">Sample Class Record</p>
-                    <p className="text-[10px] text-slate-500 dark:text-slate-400 font-bold uppercase tracking-wider">Grade 10 - Diamond &bull; SY 2025-2026</p>
+                  <div className="min-w-0">
+                    <p className="truncate text-xs font-semibold text-slate-900 dark:text-white">
+                      Sample Class Record
+                    </p>
+                    <p className="truncate text-[11px] text-slate-500 dark:text-slate-400">
+                      Grade 10 - Diamond · SY 2025-2026
+                    </p>
                   </div>
                 </div>
-                <span className="text-[10px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full theme-primary-light-bg theme-primary-text">
-                  Enrolled Active
+                <span className="shrink-0 whitespace-nowrap rounded-md px-2 py-1 text-[11px] font-medium theme-primary-light-bg theme-primary-text">
+                  Enrolled active
                 </span>
               </div>
 
               <div className="flex items-center gap-2">
                 <div className="relative flex-1">
-                  <Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                  <Search size={13} className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
                   <input
                     type="text"
                     disabled
                     placeholder="Search learners or LRN..."
-                    className="w-full pl-8 pr-3 py-1.5 text-xs bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-xl"
+                    className="h-8 w-full rounded-lg border border-slate-200 bg-white pl-8 pr-3 text-xs text-slate-700 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200"
                   />
                 </div>
                 <button
                   type="button"
-                  className="px-4 py-1.5 text-xs font-black text-white theme-primary-bg rounded-xl shadow-sm"
+                  className="h-8 shrink-0 whitespace-nowrap rounded-lg theme-primary-bg px-3.5 text-xs font-medium text-white"
                 >
                   Action
                 </button>
               </div>
             </div>
           </div>
-
         </div>
 
-        {/* Modal Footer */}
-        <div className="p-4 md:p-5 bg-slate-50 dark:bg-slate-950 border-t border-slate-200 dark:border-slate-800 flex items-center justify-between shrink-0">
-          <p className="text-xs text-slate-500 dark:text-slate-400 font-medium">
-            Settings automatically persist to your browser session.
+        {/* Footer */}
+        <div className="flex shrink-0 items-center justify-between gap-3 border-t border-slate-200 bg-slate-50/70 px-5 py-3.5 dark:border-slate-800 dark:bg-slate-950/60">
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Settings automatically save to your browser.
           </p>
           <button
             type="button"
             onClick={onClose}
-            className="px-6 py-2.5 text-xs font-black uppercase tracking-wider text-white theme-primary-bg rounded-xl hover:opacity-90 active:scale-95 transition-all shadow-md cursor-pointer"
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center whitespace-nowrap rounded-lg theme-primary-bg px-5 text-xs font-medium text-white transition hover:opacity-90"
           >
             Apply & Close
           </button>

@@ -1811,6 +1811,16 @@ export function PTAFeesManagementView({
   const [repFeeId, setRepFeeId] = useState('all');
   const [repLearnerId, setRepLearnerId] = useState('');
   const [repReportType, setRepReportType] = useState<'individual' | 'section' | 'school'>('individual');
+  const [showFinancialPrintPreview, setShowFinancialPrintPreview] = useState(false);
+
+  useEffect(() => {
+    if (!showFinancialPrintPreview) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setShowFinancialPrintPreview(false);
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [showFinancialPrintPreview]);
 
   // Advisers are locked to their own section(s); default the section filter there
   // instead of exposing an "All Sections" view of other classes.
@@ -2086,31 +2096,82 @@ export function PTAFeesManagementView({
     pdf.save(`PTA_${repReportType}_Financial_Standing_${repSchoolYear}.pdf`);
   };
 
-  const handlePrintFinancialReport = () => {
+  const getFinancialReportPrintCss = (isLandscape: boolean) => `
+    .fin-report-sheet { font-family: Arial, Helvetica, sans-serif; color: #111; line-height: 1.35; }
+    .fin-report-sheet h1 { text-align: center; font-size: 19px; font-weight: 800; margin: 0 0 4px; letter-spacing: 0.4px; color: #0f172a; }
+    .fin-report-sheet h2 { text-align: center; font-size: 14px; font-weight: 700; margin: 0 0 4px; color: #1e293b; }
+    .fin-report-sheet .fin-meta { text-align: center; font-size: 11px; color: #334155; margin: 0 0 14px; }
+    .fin-report-sheet .fin-section-heading { text-align: center; font-size: 12.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; margin: 18px 0 8px; padding: 0; border: 0; color: #0f172a; }
+    .fin-report-sheet .fin-breakdown-heading { margin-top: 26px; }
+    .fin-report-sheet table { width: 100%; border-collapse: collapse; table-layout: auto; font-size: ${isLandscape ? '10px' : '10.5px'}; margin: 0 0 12px; }
+    .fin-report-sheet th, .fin-report-sheet td { border: 1px solid #64748b; padding: 6px 6px; vertical-align: middle; color: #0f172a; }
+    .fin-report-sheet th { background: #dce6f1; font-weight: 700; text-align: center; }
+    .fin-report-sheet td:first-child { text-align: left; }
+    .fin-report-sheet td:not(:first-child) { text-align: center; }
+    .fin-report-sheet .fin-breakdown-table { font-size: 9px; }
+    .fin-report-sheet .fin-breakdown-table th, .fin-report-sheet .fin-breakdown-table td { padding: 5px 4px; overflow-wrap: anywhere; }
+    .fin-report-sheet .fin-kv-table { margin-bottom: 16px; }
+    .fin-report-sheet .fin-kv-table td:first-child { width: 34%; font-weight: 700; background: #f1f5f9; }
+    .fin-report-sheet .fin-kv-table td:not(:first-child) { text-align: left; }
+    .fin-report-sheet .fin-notice { text-align: center; font-size: 10px; margin-top: 18px; font-style: italic; color: #475569; }
+    .fin-report-sheet tr { break-inside: avoid; page-break-inside: avoid; }
+    .fin-report-sheet thead { display: table-header-group; }
+  `;
+
+  const renderFinancialReportSheetData = () => {
     const rows = buildReportRows();
-    const escapeHtml = (value: any) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
-    const makeTable = (tableRows: any[][], className = '') => `<table class="${className}"><thead><tr>${(tableRows[0] || []).map(cell => `<th>${escapeHtml(cell)}</th>`).join('')}</tr></thead><tbody>${tableRows.slice(1).map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
-    let reportBody = '';
     if (repReportType === 'section') {
       const summaryHeadingIndex = rows.findIndex(row => row[0] === 'SECTION SUMMARY');
       const breakdownHeadingIndex = rows.findIndex(row => String(row[0] || '').startsWith('PTA FEES BREAKDOWN PER SECTION'));
       const summaryHeaderIndex = summaryHeadingIndex + 1;
       const breakdownHeaderIndex = breakdownHeadingIndex + 1;
-      const summaryTableRows = [rows[summaryHeaderIndex], ...rows.slice(summaryHeaderIndex + 1, breakdownHeadingIndex)];
-      const breakdownTableRows = [rows[breakdownHeaderIndex], ...rows.slice(breakdownHeaderIndex + 1)];
-      reportBody = `<h3 class="section-heading">SECTION SUMMARY</h3>${makeTable(summaryTableRows, 'summary-table')}<h3 class="section-heading breakdown-heading">PTA FEES BREAKDOWN PER SECTION</h3>${makeTable(breakdownTableRows, 'breakdown-table')}`;
-    } else {
-      reportBody = makeTable(rows, 'general-table');
+      const summaryTableRows = [
+        rows[summaryHeaderIndex] || [],
+        ...rows.slice(summaryHeaderIndex + 1, breakdownHeadingIndex).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''))
+      ];
+      const breakdownTableRows = [
+        rows[breakdownHeaderIndex] || [],
+        ...rows.slice(breakdownHeaderIndex + 1).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''))
+      ];
+      return { mode: 'section' as const, summaryTableRows, breakdownTableRows };
     }
-    const win = window.open('', '_blank', 'width=1200,height=850');
-    if (!win) { alert('Please allow pop-ups to print the report.'); return; }
-    win.document.write(`<!doctype html><html><head><title>${escapeHtml(reportTitle)}</title><style>
-      *{box-sizing:border-box}body{font-family:Arial,sans-serif;padding:24px;color:#111;margin:0}h1,h2,p{text-align:center;margin:5px 0}h1{font-size:19px}h2{font-size:15px}.section-heading{text-align:center;font-size:14px;font-weight:700;border:0!important;margin:22px 0 8px;padding:0}.breakdown-heading{margin-top:34px}
-      table{width:100%;border-collapse:collapse;table-layout:auto;font-size:10px;margin:0 0 12px}th,td{border:1px solid #777;padding:6px 5px;vertical-align:middle}th{background:#dce6f1;font-weight:700;text-align:center}td:first-child{text-align:left}td:not(:first-child){text-align:center}.notice{font-size:10px;margin-top:18px;font-style:italic}
-      .breakdown-table{font-size:9px}.breakdown-table th,.breakdown-table td{padding:5px 3px;overflow-wrap:anywhere}.summary-table tr{break-inside:avoid}.breakdown-table tr{break-inside:avoid}
-      @page{size:${repReportType === 'section' ? 'landscape' : 'portrait'};margin:12mm}@media print{body{padding:0}table{break-inside:auto}thead{display:table-header-group}tr{break-inside:avoid;break-after:auto}}
-    </style></head><body><h1>PTA FEES & CONTRIBUTIONS</h1><h2>${escapeHtml(reportTitle)}</h2><p>School Year: ${escapeHtml(repSchoolYear)} | Generated: ${escapeHtml(new Date().toLocaleDateString())}</p>${reportBody}<p class="notice">PTA contributions are voluntary. This report is for financial transparency and recordkeeping.</p><script>window.onload=function(){window.focus();setTimeout(function(){window.print();},350);};</script></body></html>`);
-    win.document.close();
+    if (repReportType === 'individual') {
+      const emptyIdx = rows.findIndex(r => !Array.isArray(r) || r.length === 0);
+      if (emptyIdx > 0) {
+        const metaRows = rows.slice(0, emptyIdx).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
+        const detailRows = rows.slice(emptyIdx + 1).filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== ''));
+        return { mode: 'individual' as const, metaRows, detailRows };
+      }
+      return { mode: 'general' as const, tableRows: rows.filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== '')) };
+    }
+    return { mode: 'general' as const, tableRows: rows.filter(r => Array.isArray(r) && r.some(c => String(c ?? '').trim() !== '')) };
+  };
+
+  const handlePrintFinancialReport = () => {
+    const escapeHtml = (value: any) => String(value ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c] as string));
+    const isLandscape = repReportType === 'section';
+    const previewNode = document.getElementById('financial-report-print-preview');
+    const previewInnerHtml = previewNode?.innerHTML || '';
+
+    const html = `<!doctype html><html><head><title>${escapeHtml(reportTitle)}</title><style>
+      @page { size: A4 ${isLandscape ? 'landscape' : 'portrait'}; margin: 10mm; }
+      * { box-sizing: border-box; }
+      html, body { margin: 0 !important; padding: 0 !important; background: #fff; color: #111; }
+      body { font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+      .print-sheet { width: 100%; background: #fff; padding: 0; margin: 0 auto; }
+      ${getFinancialReportPrintCss(isLandscape)}
+      @media screen {
+        body { background: #e5e7eb; padding: 8mm 0 !important; }
+        .print-sheet { max-width: ${isLandscape ? '297mm' : '210mm'}; padding: 10mm; box-shadow: 0 1px 8px rgba(15, 23, 42, 0.16); }
+      }
+      @media print {
+        body { padding: 0 !important; background: #fff !important; }
+        .print-sheet { max-width: none; padding: 0; box-shadow: none; }
+        table { break-inside: auto; }
+      }
+    </style></head><body><div class="print-sheet">${previewInnerHtml}</div><script>window.onload=function(){window.focus();setTimeout(function(){window.print();},350);};</script></body></html>`;
+
+    printHTMLContent(html);
   };
 
   // Grouped payments by fee
@@ -4131,7 +4192,7 @@ export function PTAFeesManagementView({
           <div className="space-y-6">
             <section className="bg-white border border-slate-200 rounded-2xl p-5 shadow-sm space-y-4">
               <div className="flex flex-wrap items-start justify-between gap-3"><div><h2 className="text-sm font-black uppercase tracking-wider text-slate-900">Financial Reports Generator</h2><p className="text-xs text-slate-500 mt-1">Generate learner, section, and school-wide PTA financial standing reports.</p></div>
-                <div className="flex flex-wrap gap-2"><button onClick={handlePrintFinancialReport} className="px-3 py-2 rounded-lg bg-slate-800 text-white text-xs font-bold flex items-center gap-2"><Printer size={14}/> Print</button><button onClick={handleExportFinancialExcel} className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold flex items-center gap-2"><FileSpreadsheet size={14}/> Export XLSX</button><button onClick={handleExportFinancialPDF} className="px-3 py-2 rounded-lg bg-indigo-700 text-white text-xs font-bold flex items-center gap-2"><Download size={14}/> Export PDF</button></div>
+                <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setShowFinancialPrintPreview(true)} className="px-3 py-2 rounded-lg bg-slate-800 hover:bg-slate-900 cursor-pointer text-white text-xs font-bold flex items-center gap-2 transition-colors"><Printer size={14}/> Print</button><button onClick={handleExportFinancialExcel} className="px-3 py-2 rounded-lg bg-emerald-700 text-white text-xs font-bold flex items-center gap-2"><FileSpreadsheet size={14}/> Export XLSX</button><button onClick={handleExportFinancialPDF} className="px-3 py-2 rounded-lg bg-indigo-700 text-white text-xs font-bold flex items-center gap-2"><Download size={14}/> Export PDF</button></div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <label className="text-[11px] font-bold text-slate-600">Report Type<select value={repReportType} onChange={e => setRepReportType(e.target.value as any)} className="mt-1 w-full rounded-lg border border-slate-200 p-2 text-xs"><option value="individual">Individual Learner</option><option value="section">Per-Section</option><option value="school">School-Wide Summary</option></select></label>
@@ -6290,8 +6351,185 @@ export function PTAFeesManagementView({
         )}
       </AnimatePresence>
 
+      {/* SCHOOL FINANCIAL STATEMENT PRINT PREVIEW MODAL (matches DTR print preview modal) */}
+      {showFinancialPrintPreview && (() => {
+        const isLandscape = repReportType === 'section';
+        const sheetData = renderFinancialReportSheetData();
+        const generatedDate = new Date().toLocaleDateString();
+
+        return (
+          <div
+            className="fixed inset-0 z-[9999] flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-[2px] md:p-6"
+            role="dialog"
+            aria-modal="true"
+            aria-label={`${reportTitle} print preview`}
+            onMouseDown={event => {
+              if (event.target === event.currentTarget) setShowFinancialPrintPreview(false);
+            }}
+          >
+            <div className="flex max-h-[95vh] w-full max-w-[1060px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xl dark:border-slate-800 dark:bg-slate-950">
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+                <div>
+                  <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+                    {reportTitle} — Print Preview
+                  </h2>
+                  <p className="text-xs text-slate-500 dark:text-slate-400">
+                    {isLandscape ? 'A4 Landscape' : 'A4 Portrait'} &middot; School Year {repSchoolYear}
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={handlePrintFinancialReport}
+                    className="inline-flex cursor-pointer items-center gap-1.5 rounded-lg bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition-colors hover:bg-indigo-700"
+                  >
+                    <Printer size={14} /> Print / Save PDF
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setShowFinancialPrintPreview(false)}
+                    className="cursor-pointer rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800"
+                  >
+                    Close
+                  </button>
+                </div>
+              </div>
+              <div className="flex-1 overflow-auto p-3 md:p-5">
+                <section
+                  id="financial-report-print-preview"
+                  className={`mx-auto bg-white text-black shadow-sm ${isLandscape ? 'fin-print-landscape' : 'fin-print-portrait'}`}
+                >
+                  <div className="fin-report-sheet">
+                    <h1>PTA FEES &amp; CONTRIBUTIONS</h1>
+                    <h2>{reportTitle}</h2>
+                    <p className="fin-meta">School Year: {repSchoolYear} | Generated: {generatedDate}</p>
+
+                    {sheetData.mode === 'section' && (
+                      <>
+                        <h3 className="fin-section-heading">SECTION SUMMARY</h3>
+                        <table className="fin-summary-table">
+                          <thead>
+                            <tr>
+                              {(sheetData.summaryTableRows[0] || []).map((cell, cIdx) => (
+                                <th key={`sum-h-${cIdx}`}>{String(cell ?? '')}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sheetData.summaryTableRows.slice(1).map((row, rIdx) => (
+                              <tr key={`sum-r-${rIdx}`}>
+                                {row.map((cell, cIdx) => (
+                                  <td key={`sum-c-${rIdx}-${cIdx}`}>{String(cell ?? '')}</td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+
+                        <h3 className="fin-section-heading fin-breakdown-heading">PTA FEES BREAKDOWN PER SECTION</h3>
+                        <table className="fin-breakdown-table">
+                          <thead>
+                            <tr>
+                              {(sheetData.breakdownTableRows[0] || []).map((cell, cIdx) => (
+                                <th key={`brk-h-${cIdx}`}>{String(cell ?? '')}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                          <tbody>
+                            {sheetData.breakdownTableRows.slice(1).map((row, rIdx) => (
+                              <tr key={`brk-r-${rIdx}`}>
+                                {row.map((cell, cIdx) => (
+                                  <td key={`brk-c-${rIdx}-${cIdx}`}>{String(cell ?? '')}</td>
+                                ))}
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                      </>
+                    )}
+
+                    {sheetData.mode === 'individual' && (
+                      <>
+                        <table className="fin-kv-table">
+                          <tbody>
+                            {sheetData.metaRows.map((row, rIdx) => (
+                              <tr key={`ind-m-${rIdx}`}>
+                                <td>{String(row[0] ?? '')}</td>
+                                <td>{String(row[1] ?? '')}</td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+
+                        {sheetData.detailRows.length > 0 && (
+                          <table>
+                            <thead>
+                              <tr>
+                                {(sheetData.detailRows[0] || []).map((cell, cIdx) => (
+                                  <th key={`ind-h-${cIdx}`}>{String(cell ?? '')}</th>
+                                ))}
+                              </tr>
+                            </thead>
+                            <tbody>
+                              {sheetData.detailRows.slice(1).map((row, rIdx) => (
+                                <tr key={`ind-r-${rIdx}`}>
+                                  {row.map((cell, cIdx) => (
+                                    <td key={`ind-c-${rIdx}-${cIdx}`}>{String(cell ?? '')}</td>
+                                  ))}
+                                </tr>
+                              ))}
+                            </tbody>
+                          </table>
+                        )}
+                      </>
+                    )}
+
+                    {sheetData.mode === 'general' && (
+                      <table className={repReportType === 'school' ? 'fin-kv-table' : ''}>
+                        {repReportType !== 'school' && sheetData.tableRows.length > 0 && (
+                          <thead>
+                            <tr>
+                              {(sheetData.tableRows[0] || []).map((cell, cIdx) => (
+                                <th key={`gen-h-${cIdx}`}>{String(cell ?? '')}</th>
+                              ))}
+                            </tr>
+                          </thead>
+                        )}
+                        <tbody>
+                          {(repReportType === 'school' ? sheetData.tableRows : sheetData.tableRows.slice(1)).map((row, rIdx) => (
+                            <tr key={`gen-r-${rIdx}`}>
+                              {row.map((cell, cIdx) => (
+                                <td key={`gen-c-${rIdx}-${cIdx}`}>{String(cell ?? '')}</td>
+                              ))}
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    )}
+
+                    <p className="fin-notice">
+                      PTA contributions are voluntary. This report is for financial transparency and recordkeeping.
+                    </p>
+                  </div>
+                </section>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
       {/* Styled Printable Styles Layer Injector */}
       <style>{`
+        #financial-report-print-preview.fin-print-landscape {
+          display: block; box-sizing: border-box; width: 297mm; min-width: 297mm; max-width: 297mm;
+          margin: 0 auto; padding: 10mm; background: #fff; border: 1px solid #cbd5e1;
+        }
+        #financial-report-print-preview.fin-print-portrait {
+          display: block; box-sizing: border-box; width: 210mm; min-width: 210mm; max-width: 210mm;
+          margin: 0 auto; padding: 12mm; background: #fff; border: 1px solid #cbd5e1;
+        }
+        ${getFinancialReportPrintCss(repReportType === 'section').replace(/\.fin-report-sheet/g, '#financial-report-print-preview .fin-report-sheet')}
+        @media (max-width:700px) { #financial-report-print-preview { margin-left: 0; margin-right: 0; } }
         @media print {
           body * {
             visibility: hidden;

@@ -413,151 +413,278 @@ export function SF8View({ section, students, userProfile, activeSchoolYear }: SF
 
   if (!section && !isAdmin) {
     return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] text-center p-8">
-        <div className="w-20 h-20 bg-rose-50 rounded-3xl flex items-center justify-center text-rose-400 mb-6 shadow-sm border border-rose-100">
-           <Activity size={40} />
+      <div className="flex min-h-[60vh] flex-col items-center justify-center p-6">
+        <div className="w-full max-w-md rounded-xl border border-slate-200/90 bg-white px-6 py-12 text-center dark:border-slate-800 dark:bg-slate-900">
+          <div className="mx-auto mb-4 flex h-12 w-12 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
+            <Activity size={22} />
+          </div>
+          <h2 className="text-base font-semibold text-slate-900 dark:text-white">
+            School Form 8 (Nutritional Status)
+          </h2>
+          <p className="mt-1.5 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
+            Please select a class section to view nutritional records or generate consolidated reports.
+          </p>
         </div>
-        <h2 className="text-2xl font-black text-slate-800 uppercase italic tracking-tighter">School Form 8 (Nutritional Status)</h2>
-        <p className="text-slate-500 max-w-md mx-auto mt-3 leading-relaxed font-medium">Please select a class section to view nutritional records or generate consolidated reports.</p>
       </div>
     );
   }
 
   return (
-    <div className="space-y-8 animate-in fade-in duration-500 pb-20">
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-xl overflow-hidden flex flex-col gap-0">
-        {/* Unified Page Header */}
-        <div className="sticky top-0 z-30 flex flex-col justify-between gap-3 border-b border-slate-200/90 bg-white/95 px-5 py-4 backdrop-blur-sm md:flex-row md:items-center sm:px-8 lg:px-10 dark:border-slate-800 dark:bg-slate-900/95 print:hidden">
+    <div className="space-y-5 pb-16 animate-in fade-in duration-300">
+      {/* Unified Workspace Header */}
+      <div className="rounded-xl border border-slate-200/90 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900 print:hidden">
+        <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
           <div className="flex min-w-0 items-center gap-3">
             <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border border-indigo-200/80 bg-indigo-50 text-indigo-600 dark:border-indigo-900 dark:bg-indigo-950/60 dark:text-indigo-400">
               <Activity size={18} />
             </div>
             <div className="min-w-0">
-              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-indigo-600 dark:text-indigo-400">
+              <p className="text-xs font-medium text-indigo-600 dark:text-indigo-400">
                 DepEd School Forms
               </p>
               <h2 className="truncate text-lg font-semibold leading-tight tracking-tight text-slate-900 dark:text-white sm:text-xl">
                 School Form 8 (Nutritional Status)
               </h2>
               <p className="mt-0.5 truncate text-xs text-slate-500 dark:text-slate-400">
-                Record and monitoring of Learner&apos;s Height, Weight, and BMI
+                Record and monitoring of Learner&apos;s Height, Weight, BMI-for-Age, and Height-for-Age
               </p>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
+          <div className="flex shrink-0 flex-wrap items-center gap-2">
             {isAdmin && (
-              <div className="flex rounded-xl border border-slate-200/70 bg-slate-100 p-1 dark:border-slate-700 dark:bg-slate-800">
-                 <button 
-                   onClick={() => setViewType('section')}
-                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${viewType === 'section' ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}`}
-                 >
-                   Adviser
-                 </button>
-                 <button 
-                   onClick={() => setViewType('consolidated')}
-                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-all cursor-pointer ${viewType === 'consolidated' ? 'bg-white text-indigo-700 shadow-sm dark:bg-slate-900 dark:text-indigo-400' : 'text-slate-500 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'}`}
-                 >
-                   School
-                 </button>
+              <div className="flex items-center rounded-lg border border-slate-200 bg-slate-100 p-0.5 dark:border-slate-700 dark:bg-slate-800">
+                <button
+                  type="button"
+                  onClick={() => setViewType('section')}
+                  className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                    viewType === 'section'
+                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-400'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  Adviser
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setViewType('consolidated')}
+                  className={`cursor-pointer whitespace-nowrap rounded-md px-3 py-1.5 text-xs font-medium transition ${
+                    viewType === 'consolidated'
+                      ? 'bg-white text-indigo-700 shadow-xs dark:bg-slate-900 dark:text-indigo-400'
+                      : 'text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-slate-200'
+                  }`}
+                >
+                  School
+                </button>
               </div>
             )}
-            <button 
+            <button
+              type="button"
               onClick={handleExportPDF}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg border border-slate-200 bg-white px-3.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
             >
-              <FileText size={15} />
+              <FileText size={14} />
               PDF
             </button>
-            <button 
+            <button
+              type="button"
               onClick={handleExportExcel}
-              className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 text-xs font-semibold text-white transition hover:bg-emerald-700"
+              className="inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 whitespace-nowrap rounded-lg bg-emerald-600 px-3.5 text-xs font-medium text-white transition hover:bg-emerald-700"
             >
-              <Download size={15} />
+              <Download size={14} />
               Excel
             </button>
           </div>
         </div>
+      </div>
 
-        {/* Filters/Summary Area */}
-        <div className="p-6 border-b border-slate-100 bg-white flex flex-col md:flex-row justify-between items-center gap-4 print:hidden text-black">
-            <h4 className="font-bold text-slate-700 text-sm italic">
-                {viewType === 'consolidated' ? `School Summary (${consolidatedStatsBySection.length} Sections)` : `Class Section: ${section?.name || 'N/A'}`}
-                {loadingConsolidated && <Loader2 size={14} className="inline ml-2 animate-spin text-rose-600" />}
-            </h4>
-            
-            {viewType === 'section' && (
-              <div className="relative w-full md:w-80">
-                <Search className="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
-                <input 
-                  type="text"
-                  placeholder="Find learner..."
-                  value={searchTerm}
-                  onChange={e => setSearchTerm(e.target.value)}
-                  className="w-full bg-slate-50 border border-slate-200 rounded-xl pl-10 pr-4 py-2.5 text-xs font-bold focus:ring-4 focus:ring-rose-500/10 focus:border-rose-500 outline-none transition-all"
-                />
+      {/* 4-Column Flat Hairline KPI Strip */}
+      {viewType === 'consolidated' ? (
+        <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-4 md:divide-y-0 print:hidden">
+          <div className="px-5 py-4">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="h-2 w-2 rounded-full bg-emerald-500" />
+              Normal Rate
+            </div>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+              {totalConsolidatedStats.total > 0
+                ? (((totalConsolidatedStats.male.Normal + totalConsolidatedStats.female.Normal) / totalConsolidatedStats.total) * 100).toFixed(1)
+                : '0.0'}%
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="h-2 w-2 rounded-full bg-amber-500" />
+              Wasted Rate
+            </div>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+              {totalConsolidatedStats.total > 0
+                ? (((totalConsolidatedStats.male.Wasted + totalConsolidatedStats.male.SeverelyWasted + totalConsolidatedStats.female.Wasted + totalConsolidatedStats.female.SeverelyWasted) / totalConsolidatedStats.total) * 100).toFixed(1)
+                : '0.0'}%
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="h-2 w-2 rounded-full bg-rose-500" />
+              High Risk Rate
+            </div>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+              {totalConsolidatedStats.total > 0
+                ? (((totalConsolidatedStats.male.Overweight + totalConsolidatedStats.female.Overweight + totalConsolidatedStats.male.Obese + totalConsolidatedStats.female.Obese) / totalConsolidatedStats.total) * 100).toFixed(1)
+                : '0.0'}%
+            </p>
+          </div>
+          <div className="px-5 py-4">
+            <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+              <span className="h-2 w-2 rounded-full bg-indigo-500" />
+              Normal HFA Rate
+            </div>
+            <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+              {totalConsolidatedStats.total > 0
+                ? (((totalConsolidatedStats.male.NormalHFA + totalConsolidatedStats.female.NormalHFA) / totalConsolidatedStats.total) * 100).toFixed(1)
+                : '0.0'}%
+            </p>
+          </div>
+        </div>
+      ) : (
+        stats && (
+          <div className="grid grid-cols-2 divide-x divide-y divide-slate-200 overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:divide-slate-800 dark:border-slate-800 dark:bg-slate-900 md:grid-cols-4 md:divide-y-0 print:hidden">
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="h-2 w-2 rounded-full bg-indigo-500" />
+                Screened Learners
               </div>
-            )}
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                {stats.total}
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="h-2 w-2 rounded-full bg-emerald-500" />
+                Normal (BMI)
+              </div>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                {stats.overall.Normal}
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="h-2 w-2 rounded-full bg-amber-500" />
+                Wasted / Sev. Wasted
+              </div>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                {stats.overall.Wasted + stats.overall.SeverelyWasted}
+              </p>
+            </div>
+            <div className="px-5 py-4">
+              <div className="flex items-center gap-1.5 text-xs font-medium text-slate-500 dark:text-slate-400">
+                <span className="h-2 w-2 rounded-full bg-rose-500" />
+                Overweight / Obese
+              </div>
+              <p className="mt-1 text-2xl font-semibold tracking-tight text-slate-900 dark:text-white tabular-nums">
+                {stats.overall.Overweight + stats.overall.Obese}
+              </p>
+            </div>
+          </div>
+        )
+      )}
+
+      {/* Filters / Summary Toolbar */}
+      <div className="flex flex-col gap-3 rounded-xl border border-slate-200/90 bg-white px-4 py-3 dark:border-slate-800 dark:bg-slate-900 sm:flex-row sm:items-center sm:justify-between print:hidden">
+        <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-300">
+          <span className="font-semibold text-slate-900 dark:text-white">
+            {viewType === 'consolidated'
+              ? 'School Summary'
+              : `Section: ${section?.name || 'N/A'}`}
+          </span>
+          <span aria-hidden="true" className="text-slate-300 dark:text-slate-600">·</span>
+          <span className="text-slate-500 dark:text-slate-400 tabular-nums">
+            {viewType === 'consolidated'
+              ? `${consolidatedStatsBySection.length} sections`
+              : `${filteredData.length} learners`}
+          </span>
+          {loadingConsolidated && <Loader2 size={14} className="ml-1 animate-spin text-indigo-600 dark:text-indigo-400" />}
         </div>
 
-        {/* Main Content Area - This is what gets exported to PDF */}
-        <div ref={reportRef} className="p-8 bg-white print:p-0">
-           {/* Report Header for Paper/PDF */}
-           <div className="text-center mb-10 hidden print:block border-b-2 border-black pb-6">
-              <h1 className="font-black text-2xl uppercase text-black">School Form 8 (Nutritional Status)</h1>
-              <p className="text-xs tracking-widest font-bold text-slate-500 mt-1 uppercase italic text-black">(Consolidated Record of Learner's Height and Weight)</p>
-              
-              <div className="flex flex-wrap justify-between mt-8 text-[10px] font-bold uppercase gap-y-4 px-2 text-black">
-                 <div className="flex gap-2"><span>School:</span> <span className="border-b border-black min-w-[200px]">{schoolInfo?.schoolName || section?.schoolName || 'N/A'}</span></div>
-                 <div className="flex gap-2"><span>District:</span> <span className="border-b border-black min-w-[150px]">{section?.district || 'N/A'}</span></div>
-                 <div className="flex gap-2"><span>Division:</span> <span className="border-b border-black min-w-[150px]">{section?.division || 'N/A'}</span></div>
-                 <div className="flex gap-2"><span>School Year:</span> <span className="border-b border-black min-w-[100px]">{section?.schoolYear || 'N/A'}</span></div>
-              </div>
-           </div>
+        {viewType === 'section' && (
+          <div className="relative w-full sm:w-72">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={14} />
+            <input
+              type="text"
+              placeholder="Find learner..."
+              value={searchTerm}
+              onChange={e => setSearchTerm(e.target.value)}
+              className="h-9 w-full rounded-lg border border-slate-200 bg-slate-50 pl-9 pr-3 text-xs font-medium text-slate-800 outline-none transition focus:border-indigo-500 focus:bg-white focus:ring-2 focus:ring-indigo-500/15 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:placeholder:text-slate-400 dark:focus:border-indigo-400 dark:focus:bg-slate-900"
+            />
+          </div>
+        )}
+      </div>
 
-           {/* Official DepEd Header (Print Only) */}
-           <div className="hidden print:flex flex-col items-center text-center mb-12 border-b-2 border-black pb-12 text-black">
-              <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Department_of_Education.svg/1200px-Department_of_Education.svg.png" className="w-20 mb-4 opacity-80" alt="DepEd Logo" referrerPolicy="no-referrer" />
-              <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-slate-400">Republic of the Philippines</p>
-              <p className="text-base font-black uppercase text-slate-900 mt-1">Department of Education</p>
-              <h1 className="text-2xl font-black text-rose-600 uppercase italic tracking-tighter mt-4 leading-none">School Form 8 (SF8)</h1>
-              <p className="text-[10px] font-bold text-slate-400 uppercase tracking-[0.2em] mt-2">(Nutritional Status Record)</p>
-              
-              <div className="grid grid-cols-3 w-full mt-8 text-[10px] font-black uppercase gap-y-4 px-2">
-                 <div className="text-left">
-                   <p>Region: {section?.region}</p>
-                   <p>Division: {section?.division}</p>
-                   <p>District: {section?.district}</p>
-                 </div>
-                 <div className="text-center">
-                   <p>Grade Level: {section?.gradeLevel}</p>
-                   <p>Section: {section?.name}</p>
-                 </div>
-                 <div className="text-right">
-                   <p>School Name: {section?.schoolName}</p>
-                   <p>School ID: {section?.schoolId}</p>
-                   <p>School Year: {section?.schoolYear}</p>
-                 </div>
-              </div>
-           </div>
+      {/* Main Content Area - Exported to PDF */}
+      <div
+        ref={reportRef}
+        className="overflow-hidden rounded-xl border border-slate-200/90 bg-white dark:border-slate-800 dark:bg-slate-900 print:rounded-none print:border-0 print:bg-white print:text-black"
+      >
+        <div className="p-5 sm:p-6 print:p-0">
+          {/* Report Header for Paper/PDF */}
+          <div className="mb-10 hidden border-b-2 border-black pb-6 text-center print:block">
+            <h1 className="text-2xl font-black uppercase text-black">School Form 8 (Nutritional Status)</h1>
+            <p className="mt-1 text-xs font-bold uppercase italic tracking-widest text-black">(Consolidated Record of Learner&apos;s Height and Weight)</p>
 
-           {/* Nutritional Status Summary Table - Official DepEd Style */}
-           {viewType === 'section' && stats && (
-              <div className="mb-10 text-black">
-                <h3 className="text-sm font-black uppercase mb-4 text-center border-y border-black py-2">Summary of Nutritional Status</h3>
-                <table className="w-full border-collapse text-[10px] text-black">
+            <div className="mt-8 flex flex-wrap justify-between gap-y-4 px-2 text-[10px] font-bold uppercase text-black">
+              <div className="flex gap-2"><span>School:</span> <span className="min-w-[200px] border-b border-black">{schoolInfo?.schoolName || section?.schoolName || 'N/A'}</span></div>
+              <div className="flex gap-2"><span>District:</span> <span className="min-w-[150px] border-b border-black">{section?.district || 'N/A'}</span></div>
+              <div className="flex gap-2"><span>Division:</span> <span className="min-w-[150px] border-b border-black">{section?.division || 'N/A'}</span></div>
+              <div className="flex gap-2"><span>School Year:</span> <span className="min-w-[100px] border-b border-black">{section?.schoolYear || 'N/A'}</span></div>
+            </div>
+          </div>
+
+          {/* Official DepEd Header (Print Only) */}
+          <div className="mb-12 hidden flex-col items-center border-b-2 border-black pb-12 text-center text-black print:flex">
+            <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/f/f2/Department_of_Education.svg/1200px-Department_of_Education.svg.png" className="mb-4 w-20 opacity-80" alt="DepEd Logo" referrerPolicy="no-referrer" />
+            <p className="text-[10px] font-medium uppercase tracking-[0.3em] text-slate-400">Republic of the Philippines</p>
+            <p className="mt-1 text-base font-black uppercase text-slate-900">Department of Education</p>
+            <h1 className="mt-4 text-2xl font-black uppercase italic leading-none tracking-tighter text-rose-600">School Form 8 (SF8)</h1>
+            <p className="mt-2 text-[10px] font-bold uppercase tracking-[0.2em] text-slate-400">(Nutritional Status Record)</p>
+
+            <div className="mt-8 grid w-full grid-cols-3 gap-y-4 px-2 text-[10px] font-black uppercase">
+              <div className="text-left">
+                <p>Region: {section?.region}</p>
+                <p>Division: {section?.division}</p>
+                <p>District: {section?.district}</p>
+              </div>
+              <div className="text-center">
+                <p>Grade Level: {section?.gradeLevel}</p>
+                <p>Section: {section?.name}</p>
+              </div>
+              <div className="text-right">
+                <p>School Name: {section?.schoolName}</p>
+                <p>School ID: {section?.schoolId}</p>
+                <p>School Year: {section?.schoolYear}</p>
+              </div>
+            </div>
+          </div>
+
+          {/* Nutritional Status Summary Table - Section View */}
+          {viewType === 'section' && stats && (
+            <div className="mb-6 print:mb-10 print:text-black">
+              <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white print:mb-4 print:border-y print:border-black print:py-2 print:text-center print:font-black print:uppercase print:text-black">
+                Summary of Nutritional Status
+              </h3>
+              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 print:rounded-none print:border-0">
+                <table className="w-full border-collapse text-xs text-slate-700 dark:text-slate-200 print:text-[10px] print:text-black">
                   <thead>
-                    <tr className="bg-slate-50">
-                      <th rowSpan={2} className="border border-black p-2 text-center uppercase">Nutritional Status</th>
-                      <th colSpan={3} className="border border-black p-2 text-center uppercase">BMI-for-Age</th>
+                    <tr className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-slate-50">
+                      <th rowSpan={2} className="border-b border-r border-slate-200 px-3 py-2 text-left font-medium text-slate-600 dark:border-slate-800 dark:text-slate-300 print:border print:border-black print:p-2 print:text-center print:uppercase print:text-black">Nutritional Status</th>
+                      <th colSpan={3} className="border-b border-slate-200 px-3 py-2 text-center font-medium text-slate-600 dark:border-slate-800 dark:text-slate-300 print:border print:border-black print:p-2 print:uppercase print:text-black">BMI-for-Age</th>
                     </tr>
-                    <tr className="bg-slate-50">
-                      <th className="border border-black p-2 text-center uppercase w-20">Male</th>
-                      <th className="border border-black p-2 text-center uppercase w-20">Female</th>
-                      <th className="border border-black p-2 text-center uppercase w-20">Total</th>
+                    <tr className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-slate-50">
+                      <th className="w-24 border-b border-r border-slate-200 px-3 py-1.5 text-center font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:w-20 print:border print:border-black print:p-2 print:uppercase print:text-black">Male</th>
+                      <th className="w-24 border-b border-r border-slate-200 px-3 py-1.5 text-center font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:w-20 print:border print:border-black print:p-2 print:uppercase print:text-black">Female</th>
+                      <th className="w-24 border-b border-slate-200 px-3 py-1.5 text-center font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:w-20 print:border print:border-black print:p-2 print:uppercase print:text-black">Total</th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 print:divide-black">
                     {[
                       { label: 'Severely Wasted', key: 'SeverelyWasted' },
                       { label: 'Wasted', key: 'Wasted' },
@@ -565,15 +692,15 @@ export function SF8View({ section, students, userProfile, activeSchoolYear }: SF
                       { label: 'Overweight', key: 'Overweight' },
                       { label: 'Obese', key: 'Obese' }
                     ].map(row => (
-                      <tr key={row.key}>
-                        <td className="border border-black p-2 font-bold">{row.label}</td>
-                        <td className="border border-black p-2 text-center">{(stats.male as any)[row.key]}</td>
-                        <td className="border border-black p-2 text-center">{(stats.female as any)[row.key]}</td>
-                        <td className="border border-black p-2 text-center font-black">{(stats.overall as any)[row.key]}</td>
+                      <tr key={`sec-bmi-${row.key}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                        <td className="border-r border-slate-200 px-3 py-2 font-medium text-slate-800 dark:border-slate-800 dark:text-slate-100 print:border print:border-black print:p-2 print:font-bold print:text-black">{row.label}</td>
+                        <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(stats.male as any)[row.key]}</td>
+                        <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(stats.female as any)[row.key]}</td>
+                        <td className="px-3 py-2 text-center font-semibold text-slate-900 tabular-nums dark:text-white print:border print:border-black print:p-2 print:font-black print:text-black">{(stats.overall as any)[row.key]}</td>
                       </tr>
                     ))}
-                    <tr className="bg-slate-50">
-                      <th colSpan={4} className="border border-black p-1 text-left uppercase pl-2 text-[8px]">Height-for-Age (HFA)</th>
+                    <tr className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-slate-50">
+                      <th colSpan={4} className="px-3 py-1.5 text-left text-[11px] font-semibold text-slate-600 dark:text-slate-300 print:border print:border-black print:p-1 print:pl-2 print:text-[8px] print:uppercase print:text-black">Height-for-Age (HFA)</th>
                     </tr>
                     {[
                       { label: 'Severely Stunted', key: 'SevStunted' },
@@ -581,271 +708,267 @@ export function SF8View({ section, students, userProfile, activeSchoolYear }: SF
                       { label: 'Normal', key: 'NormalHFA' },
                       { label: 'Tall', key: 'Tall' }
                     ].map(row => (
-                      <tr key={row.key}>
-                        <td className="border border-black p-2 font-bold">{row.label}</td>
-                        <td className="border border-black p-2 text-center">{(stats.male as any)[row.key]}</td>
-                        <td className="border border-black p-2 text-center">{(stats.female as any)[row.key]}</td>
-                        <td className="border border-black p-2 text-center font-black">{(stats.overall as any)[row.key]}</td>
+                      <tr key={`sec-hfa-${row.key}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                        <td className="border-r border-slate-200 px-3 py-2 font-medium text-slate-800 dark:border-slate-800 dark:text-slate-100 print:border print:border-black print:p-2 print:font-bold print:text-black">{row.label}</td>
+                        <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(stats.male as any)[row.key]}</td>
+                        <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(stats.female as any)[row.key]}</td>
+                        <td className="px-3 py-2 text-center font-semibold text-slate-900 tabular-nums dark:text-white print:border print:border-black print:p-2 print:font-black print:text-black">{(stats.overall as any)[row.key]}</td>
                       </tr>
                     ))}
-                    <tr className="bg-slate-100 font-black">
-                      <td className="border border-black p-2 uppercase">Total Screened</td>
-                      <td className="border border-black p-2 text-center">{stats.male.count}</td>
-                      <td className="border border-black p-2 text-center">{stats.female.count}</td>
-                      <td className="border border-black p-2 text-center">{stats.total}</td>
+                    <tr className="bg-slate-100/90 font-semibold text-slate-900 dark:bg-slate-800 dark:text-white print:bg-slate-100 print:font-black print:text-black">
+                      <td className="border-r border-slate-200 px-3 py-2 dark:border-slate-700 print:border print:border-black print:p-2 print:uppercase">Total Screened</td>
+                      <td className="border-r border-slate-200 px-3 py-2 text-center tabular-nums dark:border-slate-700 print:border print:border-black print:p-2">{stats.male.count}</td>
+                      <td className="border-r border-slate-200 px-3 py-2 text-center tabular-nums dark:border-slate-700 print:border print:border-black print:p-2">{stats.female.count}</td>
+                      <td className="px-3 py-2 text-center tabular-nums print:border print:border-black print:p-2">{stats.total}</td>
                     </tr>
                   </tbody>
                 </table>
               </div>
-           )}
+            </div>
+          )}
 
-           {viewType === 'consolidated' ? (
-             <div className="space-y-8">
-               <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm print:border-black">
-                 <table className="w-full text-left border-collapse text-[10px] text-black">
-                   <thead className="bg-slate-50 print:bg-white text-black">
-                     <tr className="border-b border-slate-200">
-                       <th rowSpan={2} className="px-4 py-4 font-black text-slate-400 uppercase tracking-widest print:border print:border-black">Section</th>
-                       <th rowSpan={2} className="px-4 py-4 font-black text-slate-400 uppercase tracking-widest print:border print:border-black">Sex</th>
-                       <th colSpan={5} className="px-2 py-2 text-center font-black text-slate-400 uppercase tracking-widest print:border print:border-black border-l">BMI-for-Age</th>
-                       <th colSpan={4} className="px-2 py-2 text-center font-black text-slate-400 uppercase tracking-widest print:border print:border-black border-l">HFA</th>
-                       <th rowSpan={2} className="px-4 py-4 text-center font-black text-slate-400 uppercase tracking-widest print:border print:border-black border-l">Total</th>
-                     </tr>
-                     <tr className="border-b border-slate-200">
-                       <th className="px-1 py-1 text-center text-[7px] uppercase border-l">Normal</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase">Wasted</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase">Sev.W</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase">Over.</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase">Obese</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase border-l">Normal</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase">Stunted</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase">Sev.S</th>
-                       <th className="px-1 py-1 text-center text-[7px] uppercase">Tall</th>
-                     </tr>
-                   </thead>
-                   <tbody className="divide-y divide-slate-100 print:divide-black text-black">
-                     {consolidatedStatsBySection.map((row) => (
-                       <React.Fragment key={row.sectionName}>
-                         <tr className="hover:bg-slate-50/30 transition-colors">
-                           <td rowSpan={2} className="px-4 py-3 text-xs font-black text-slate-900 uppercase tracking-tight print:border print:border-black">{row.sectionName}</td>
-                           <td className="px-4 py-2 font-black text-blue-600 print:border print:border-black">M</td>
-                           <td className="px-1 py-2 text-center border-l print:border print:border-black">{row.male.Normal}</td>
-                           <td className="px-1 py-2 text-center print:border print:border-black">{row.male.Wasted}</td>
-                           <td className="px-1 py-2 text-center print:border print:border-black">{row.male.SeverelyWasted}</td>
-                           <td className="px-1 py-2 text-center print:border print:border-black">{row.male.Overweight}</td>
-                           <td className="px-1 py-2 text-center print:border print:border-black">{row.male.Obese}</td>
-                           <td className="px-1 py-2 text-center border-l print:border print:border-black">{row.male.NormalHFA}</td>
-                           <td className="px-1 py-2 text-center print:border print:border-black">{row.male.Stunted}</td>
-                           <td className="px-1 py-2 text-center print:border print:border-black">{row.male.SevStunted}</td>
-                           <td className="px-1 py-2 text-center print:border print:border-black">{row.male.Tall}</td>
-                           <td className="px-4 py-2 text-center border-l font-black print:border print:border-black">{row.male.total}</td>
-                         </tr>
-                         <tr className="hover:bg-slate-50/30 transition-colors bg-slate-50/10">
-                           <td className="px-4 py-2 font-black text-rose-600 print:border print:border-black border-t">F</td>
-                           <td className="px-1 py-2 text-center border-l border-t print:border print:border-black">{row.female.Normal}</td>
-                           <td className="px-1 py-2 text-center border-t print:border print:border-black">{row.female.Wasted}</td>
-                           <td className="px-1 py-2 text-center border-t print:border print:border-black">{row.female.SeverelyWasted}</td>
-                           <td className="px-1 py-2 text-center border-t print:border print:border-black">{row.female.Overweight}</td>
-                           <td className="px-1 py-2 text-center border-t print:border print:border-black">{row.female.Obese}</td>
-                           <td className="px-1 py-2 text-center border-l border-t print:border print:border-black">{row.female.NormalHFA}</td>
-                           <td className="px-1 py-2 text-center border-t print:border print:border-black">{row.female.Stunted}</td>
-                           <td className="px-1 py-2 text-center border-t print:border print:border-black">{row.female.SevStunted}</td>
-                           <td className="px-1 py-2 text-center border-t print:border print:border-black">{row.female.Tall}</td>
-                           <td className="px-4 py-2 text-center border-l border-t font-black print:border print:border-black">{row.female.total}</td>
-                         </tr>
-                       </React.Fragment>
-                     ))}
-                     <tr className="bg-slate-900 text-white font-black print:bg-white print:text-black">
-                       <td colSpan={2} className="px-4 py-3 text-[10px] uppercase tracking-widest print:border print:border-black">Grand Total</td>
-                       <td className="px-1 py-2 text-center border-l print:border print:border-black">{totalConsolidatedStats.male.Normal + totalConsolidatedStats.female.Normal}</td>
-                       <td className="px-1 py-2 text-center print:border print:border-black">{totalConsolidatedStats.male.Wasted + totalConsolidatedStats.female.Wasted}</td>
-                       <td className="px-1 py-2 text-center print:border print:border-black">{totalConsolidatedStats.male.SeverelyWasted + totalConsolidatedStats.female.SeverelyWasted}</td>
-                       <td className="px-1 py-2 text-center print:border print:border-black">{totalConsolidatedStats.male.Overweight + totalConsolidatedStats.female.Overweight}</td>
-                       <td className="px-1 py-2 text-center print:border print:border-black">{totalConsolidatedStats.male.Obese + totalConsolidatedStats.female.Obese}</td>
-                       <td className="px-1 py-2 text-center border-l print:border print:border-black">{totalConsolidatedStats.male.NormalHFA + totalConsolidatedStats.female.NormalHFA}</td>
-                       <td className="px-1 py-2 text-center print:border print:border-black">{totalConsolidatedStats.male.Stunted + totalConsolidatedStats.female.Stunted}</td>
-                       <td className="px-1 py-2 text-center print:border print:border-black">{totalConsolidatedStats.male.SevStunted + totalConsolidatedStats.female.SevStunted}</td>
-                       <td className="px-1 py-2 text-center print:border print:border-black">{totalConsolidatedStats.male.Tall + totalConsolidatedStats.female.Tall}</td>
-                       <td className="px-4 py-3 text-center border-l bg-white/10 print:border print:border-black">{totalConsolidatedStats.total}</td>
-                     </tr>
-                   </tbody>
-                 </table>
-               </div>
-               
-               <div className="grid grid-cols-2 md:grid-cols-4 gap-6 print:hidden">
-                 <div className="p-4 bg-emerald-50 rounded-2xl border border-emerald-100 flex flex-col items-center">
-                   <p className="text-[10px] font-black text-emerald-600 uppercase tracking-widest mb-1">Normal Rate</p>
-                   <p className="text-3xl font-black text-emerald-700 italic">
-                     {totalConsolidatedStats.total > 0 ? (((totalConsolidatedStats.male.Normal + totalConsolidatedStats.female.Normal) / totalConsolidatedStats.total) * 100).toFixed(1) : '0'}%
-                   </p>
-                 </div>
-                 <div className="p-4 bg-amber-50 rounded-2xl border border-amber-100 flex flex-col items-center">
-                   <p className="text-[10px] font-black text-amber-600 uppercase tracking-widest mb-1">Wasted Rate</p>
-                   <p className="text-3xl font-black text-amber-700 italic">
-                     {totalConsolidatedStats.total > 0 ? (((totalConsolidatedStats.male.Wasted + totalConsolidatedStats.male.SeverelyWasted + totalConsolidatedStats.female.Wasted + totalConsolidatedStats.female.SeverelyWasted) / totalConsolidatedStats.total) * 100).toFixed(1) : '0'}%
-                   </p>
-                 </div>
-                 <div className="p-4 bg-rose-50 rounded-2xl border border-rose-100 flex flex-col items-center">
-                   <p className="text-[10px] font-black text-rose-600 uppercase tracking-widest mb-1">High Risk Rate</p>
-                   <p className="text-3xl font-black text-rose-700 italic">
-                     {totalConsolidatedStats.total > 0 ? (((totalConsolidatedStats.male.Overweight + totalConsolidatedStats.female.Overweight + totalConsolidatedStats.male.Obese + totalConsolidatedStats.female.Obese) / totalConsolidatedStats.total) * 100).toFixed(1) : '0'}%
-                   </p>
-                 </div>
-                 <div className="p-4 bg-indigo-50 rounded-2xl border border-indigo-100 flex flex-col items-center">
-                   <p className="text-[10px] font-black text-indigo-600 uppercase tracking-widest mb-1">Normal HFA Rate</p>
-                   <p className="text-3xl font-black text-indigo-700 italic">
-                     {totalConsolidatedStats.total > 0 ? (((totalConsolidatedStats.male.NormalHFA + totalConsolidatedStats.female.NormalHFA) / totalConsolidatedStats.total) * 100).toFixed(1) : '0'}%
-                   </p>
-                 </div>
-               </div>
-
-               {schoolStats && (
-                 <div className="mb-10 text-black mt-12">
-                   <h3 className="text-sm font-black uppercase mb-4 text-center border-y border-black py-2">School-Wide Summary of Nutritional Status</h3>
-                   <table className="w-full border-collapse text-[10px] text-black">
-                     <thead>
-                       <tr className="bg-slate-50">
-                         <th rowSpan={2} className="border border-black p-2 text-center uppercase">Nutritional Status</th>
-                         <th colSpan={3} className="border border-black p-2 text-center uppercase">BMI-for-Age</th>
-                       </tr>
-                       <tr className="bg-slate-50">
-                         <th className="border border-black p-2 text-center uppercase w-20">Male</th>
-                         <th className="border border-black p-2 text-center uppercase w-20">Female</th>
-                         <th className="border border-black p-2 text-center uppercase w-20">Total</th>
-                       </tr>
-                     </thead>
-                     <tbody>
-                       {[
-                         { label: 'Severely Wasted', key: 'SeverelyWasted' },
-                         { label: 'Wasted', key: 'Wasted' },
-                         { label: 'Normal', key: 'Normal' },
-                         { label: 'Overweight', key: 'Overweight' },
-                         { label: 'Obese', key: 'Obese' }
-                       ].map(row => (
-                         <tr key={row.key}>
-                           <td className="border border-black p-2 font-bold">{row.label}</td>
-                           <td className="border border-black p-2 text-center">{(schoolStats.male as any)[row.key]}</td>
-                           <td className="border border-black p-2 text-center">{(schoolStats.female as any)[row.key]}</td>
-                           <td className="border border-black p-2 text-center font-black">{(schoolStats.overall as any)[row.key]}</td>
-                         </tr>
-                       ))}
-                       <tr className="bg-slate-50">
-                         <th colSpan={4} className="border border-black p-1 text-left uppercase pl-2 text-[8px]">Height-for-Age (HFA)</th>
-                       </tr>
-                       {[
-                         { label: 'Severely Stunted', key: 'SevStunted' },
-                         { label: 'Stunted', key: 'Stunted' },
-                         { label: 'Normal', key: 'NormalHFA' },
-                         { label: 'Tall', key: 'Tall' }
-                       ].map(row => (
-                         <tr key={row.key}>
-                           <td className="border border-black p-2 font-bold">{row.label}</td>
-                           <td className="border border-black p-2 text-center">{(schoolStats.male as any)[row.key]}</td>
-                           <td className="border border-black p-2 text-center">{(schoolStats.female as any)[row.key]}</td>
-                           <td className="border border-black p-2 text-center font-black">{(schoolStats.overall as any)[row.key]}</td>
-                         </tr>
-                       ))}
-                       <tr className="bg-slate-100 font-black">
-                         <td className="border border-black p-2 uppercase">Total Screened</td>
-                         <td className="border border-black p-2 text-center">{schoolStats.male.count}</td>
-                         <td className="border border-black p-2 text-center">{schoolStats.female.count}</td>
-                         <td className="border border-black p-2 text-center">{schoolStats.total}</td>
-                       </tr>
-                     </tbody>
-                   </table>
-                 </div>
-               )}
-
-               <div className="hidden print:block mt-20 pt-10 border-t border-slate-100">
-                  <div className="grid grid-cols-2 gap-24 text-black text-center">
-                    <div>
-                      <div className="border-b-2 border-black mb-1 mx-12"></div>
-                      <p className="text-[10px] font-black uppercase tracking-widest">School Nurse / Health Provider</p>
-                    </div>
-                    <div>
-                      <div className="border-b-2 border-black mb-1 mx-12"></div>
-                      <p className="text-[10px] font-black uppercase tracking-widest">School Head / Principal</p>
-                    </div>
-                  </div>
-               </div>
-             </div>
-           ) : (
-             <div className="space-y-6">
-                <div className="overflow-x-auto rounded-xl border border-slate-100 shadow-sm print:border-black">
-                  <table className="w-full text-left border-collapse">
-                    <thead className="bg-slate-50 print:bg-white text-black">
-                       <tr>
-                        <th className="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">No.</th>
-                        <th className="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">LRN</th>
-                        <th className="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">Learner Name</th>
-                        <th className="px-4 py-3 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">Sex</th>
-                        <th className="px-4 py-3 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">Age</th>
-                        <th className="px-4 py-3 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">W (kg)</th>
-                        <th className="px-4 py-3 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">H (cm)</th>
-                         <th className="px-4 py-3 text-center text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">BMI</th>
-                         <th className="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">BMI-for-Age Status</th>
-                         <th className="px-4 py-3 text-[10px] font-black text-slate-400 uppercase tracking-widest print:border print:border-black print:text-black">HFA Status</th>
+          {viewType === 'consolidated' ? (
+            <div className="space-y-6">
+              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 print:rounded-none print:border print:border-black">
+                <table className="w-full min-w-[780px] border-collapse text-left text-xs text-slate-700 dark:text-slate-200 print:min-w-0 print:text-[10px] print:text-black">
+                  <thead className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-white print:text-black">
+                    <tr className="border-b border-slate-200 dark:border-slate-800">
+                      <th rowSpan={2} className="px-4 py-2.5 font-medium text-slate-600 dark:text-slate-300 print:border print:border-black print:font-black print:uppercase print:text-black">Section</th>
+                      <th rowSpan={2} className="px-3 py-2.5 text-center font-medium text-slate-600 dark:text-slate-300 print:border print:border-black print:font-black print:uppercase print:text-black">Sex</th>
+                      <th colSpan={5} className="border-l border-slate-200 px-2 py-2 text-center font-medium text-slate-600 dark:border-slate-800 dark:text-slate-300 print:border print:border-black print:font-black print:uppercase print:text-black">BMI-for-Age</th>
+                      <th colSpan={4} className="border-l border-slate-200 px-2 py-2 text-center font-medium text-slate-600 dark:border-slate-800 dark:text-slate-300 print:border print:border-black print:font-black print:uppercase print:text-black">HFA</th>
+                      <th rowSpan={2} className="border-l border-slate-200 px-4 py-2.5 text-center font-medium text-slate-600 dark:border-slate-800 dark:text-slate-300 print:border print:border-black print:font-black print:uppercase print:text-black">Total</th>
+                    </tr>
+                    <tr className="border-b border-slate-200 dark:border-slate-800">
+                      <th className="border-l border-slate-200 px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Normal</th>
+                      <th className="px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Wasted</th>
+                      <th className="px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Sev.W</th>
+                      <th className="px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Over.</th>
+                      <th className="px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Obese</th>
+                      <th className="border-l border-slate-200 px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Normal</th>
+                      <th className="px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Stunted</th>
+                      <th className="px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Sev.S</th>
+                      <th className="px-2 py-1.5 text-center text-[11px] font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[7px] print:uppercase print:text-black">Tall</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 print:divide-black print:text-black">
+                    {consolidatedStatsBySection.length === 0 ? (
+                      <tr>
+                        <td colSpan={12} className="px-4 py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                          {loadingConsolidated ? 'Loading school nutritional summary...' : 'No section nutritional records found.'}
+                        </td>
                       </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100 print:divide-black text-black">
-                      {filteredData.map((item, idx) => {
+                    ) : (
+                      consolidatedStatsBySection.map((row, idx) => (
+                        <React.Fragment key={`${row.sectionName}-${idx}`}>
+                          <tr className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <td rowSpan={2} className="px-4 py-2.5 text-xs font-semibold text-slate-900 dark:text-white print:border print:border-black print:font-black print:uppercase print:text-black">{row.sectionName}</td>
+                            <td className="px-3 py-2 text-center text-xs font-semibold text-blue-600 dark:text-blue-400 print:border print:border-black print:text-black">M</td>
+                            <td className="border-l border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.male.Normal}</td>
+                            <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{row.male.Wasted}</td>
+                            <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{row.male.SeverelyWasted}</td>
+                            <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{row.male.Overweight}</td>
+                            <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{row.male.Obese}</td>
+                            <td className="border-l border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.male.NormalHFA}</td>
+                            <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{row.male.Stunted}</td>
+                            <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{row.male.SevStunted}</td>
+                            <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{row.male.Tall}</td>
+                            <td className="border-l border-slate-100 px-4 py-2 text-center font-semibold text-slate-900 tabular-nums dark:border-slate-800 dark:text-white print:border print:border-black print:font-black print:text-black">{row.male.total}</td>
+                          </tr>
+                          <tr className="bg-slate-50/40 transition-colors hover:bg-slate-50/80 dark:bg-slate-800/20 dark:hover:bg-slate-800/40">
+                            <td className="border-t border-slate-100 px-3 py-2 text-center text-xs font-semibold text-rose-600 dark:border-slate-800 dark:text-rose-400 print:border print:border-black print:text-black">F</td>
+                            <td className="border-l border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.Normal}</td>
+                            <td className="border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.Wasted}</td>
+                            <td className="border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.SeverelyWasted}</td>
+                            <td className="border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.Overweight}</td>
+                            <td className="border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.Obese}</td>
+                            <td className="border-l border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.NormalHFA}</td>
+                            <td className="border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.Stunted}</td>
+                            <td className="border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.SevStunted}</td>
+                            <td className="border-t border-slate-100 px-2 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black">{row.female.Tall}</td>
+                            <td className="border-l border-t border-slate-100 px-4 py-2 text-center font-semibold text-slate-900 tabular-nums dark:border-slate-800 dark:text-white print:border print:border-black print:font-black print:text-black">{row.female.total}</td>
+                          </tr>
+                        </React.Fragment>
+                      ))
+                    )}
+                    <tr className="bg-slate-100 font-semibold text-slate-900 dark:bg-slate-800 dark:text-white print:bg-white print:font-black print:text-black">
+                      <td colSpan={2} className="px-4 py-2.5 text-xs print:border print:border-black print:text-[10px] print:uppercase">Grand Total</td>
+                      <td className="border-l border-slate-200 px-2 py-2 text-center tabular-nums dark:border-slate-700 print:border print:border-black">{totalConsolidatedStats.male.Normal + totalConsolidatedStats.female.Normal}</td>
+                      <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{totalConsolidatedStats.male.Wasted + totalConsolidatedStats.female.Wasted}</td>
+                      <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{totalConsolidatedStats.male.SeverelyWasted + totalConsolidatedStats.female.SeverelyWasted}</td>
+                      <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{totalConsolidatedStats.male.Overweight + totalConsolidatedStats.female.Overweight}</td>
+                      <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{totalConsolidatedStats.male.Obese + totalConsolidatedStats.female.Obese}</td>
+                      <td className="border-l border-slate-200 px-2 py-2 text-center tabular-nums dark:border-slate-700 print:border print:border-black">{totalConsolidatedStats.male.NormalHFA + totalConsolidatedStats.female.NormalHFA}</td>
+                      <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{totalConsolidatedStats.male.Stunted + totalConsolidatedStats.female.Stunted}</td>
+                      <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{totalConsolidatedStats.male.SevStunted + totalConsolidatedStats.female.SevStunted}</td>
+                      <td className="px-2 py-2 text-center tabular-nums print:border print:border-black">{totalConsolidatedStats.male.Tall + totalConsolidatedStats.female.Tall}</td>
+                      <td className="border-l border-slate-200 px-4 py-2.5 text-center tabular-nums dark:border-slate-700 print:border print:border-black">{totalConsolidatedStats.total}</td>
+                    </tr>
+                  </tbody>
+                </table>
+              </div>
+
+              {schoolStats && (
+                <div className="print:mb-10 print:mt-12 print:text-black">
+                  <h3 className="mb-3 text-sm font-semibold text-slate-900 dark:text-white print:mb-4 print:border-y print:border-black print:py-2 print:text-center print:font-black print:uppercase print:text-black">
+                    School-Wide Summary of Nutritional Status
+                  </h3>
+                  <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 print:rounded-none print:border-0">
+                    <table className="w-full border-collapse text-xs text-slate-700 dark:text-slate-200 print:text-[10px] print:text-black">
+                      <thead>
+                        <tr className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-slate-50">
+                          <th rowSpan={2} className="border-b border-r border-slate-200 px-3 py-2 text-left font-medium text-slate-600 dark:border-slate-800 dark:text-slate-300 print:border print:border-black print:p-2 print:text-center print:uppercase print:text-black">Nutritional Status</th>
+                          <th colSpan={3} className="border-b border-slate-200 px-3 py-2 text-center font-medium text-slate-600 dark:border-slate-800 dark:text-slate-300 print:border print:border-black print:p-2 print:uppercase print:text-black">BMI-for-Age</th>
+                        </tr>
+                        <tr className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-slate-50">
+                          <th className="w-24 border-b border-r border-slate-200 px-3 py-1.5 text-center font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:w-20 print:border print:border-black print:p-2 print:uppercase print:text-black">Male</th>
+                          <th className="w-24 border-b border-r border-slate-200 px-3 py-1.5 text-center font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:w-20 print:border print:border-black print:p-2 print:uppercase print:text-black">Female</th>
+                          <th className="w-24 border-b border-slate-200 px-3 py-1.5 text-center font-medium text-slate-500 dark:border-slate-800 dark:text-slate-400 print:w-20 print:border print:border-black print:p-2 print:uppercase print:text-black">Total</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100 dark:divide-slate-800 print:divide-black">
+                        {[
+                          { label: 'Severely Wasted', key: 'SeverelyWasted' },
+                          { label: 'Wasted', key: 'Wasted' },
+                          { label: 'Normal', key: 'Normal' },
+                          { label: 'Overweight', key: 'Overweight' },
+                          { label: 'Obese', key: 'Obese' }
+                        ].map(row => (
+                          <tr key={`sch-bmi-${row.key}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                            <td className="border-r border-slate-200 px-3 py-2 font-medium text-slate-800 dark:border-slate-800 dark:text-slate-100 print:border print:border-black print:p-2 print:font-bold print:text-black">{row.label}</td>
+                            <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(schoolStats.male as any)[row.key]}</td>
+                            <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(schoolStats.female as any)[row.key]}</td>
+                            <td className="px-3 py-2 text-center font-semibold text-slate-900 tabular-nums dark:text-white print:border print:border-black print:p-2 print:font-black print:text-black">{(schoolStats.overall as any)[row.key]}</td>
+                          </tr>
+                        ))}
+                        <tr className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-slate-50">
+                          <th colSpan={4} className="px-3 py-1.5 text-left text-[11px] font-semibold text-slate-600 dark:text-slate-300 print:border print:border-black print:p-1 print:pl-2 print:text-[8px] print:uppercase print:text-black">Height-for-Age (HFA)</th>
+                        </tr>
+                        {[
+                          { label: 'Severely Stunted', key: 'SevStunted' },
+                          { label: 'Stunted', key: 'Stunted' },
+                          { label: 'Normal', key: 'NormalHFA' },
+                          { label: 'Tall', key: 'Tall' }
+                        ].map(row => (
+                          <tr key={`sch-hfa-${row.key}`} className="hover:bg-slate-50/60 dark:hover:bg-slate-800/30">
+                            <td className="border-r border-slate-200 px-3 py-2 font-medium text-slate-800 dark:border-slate-800 dark:text-slate-100 print:border print:border-black print:p-2 print:font-bold print:text-black">{row.label}</td>
+                            <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(schoolStats.male as any)[row.key]}</td>
+                            <td className="border-r border-slate-100 px-3 py-2 text-center tabular-nums dark:border-slate-800 print:border print:border-black print:p-2">{(schoolStats.female as any)[row.key]}</td>
+                            <td className="px-3 py-2 text-center font-semibold text-slate-900 tabular-nums dark:text-white print:border print:border-black print:p-2 print:font-black print:text-black">{(schoolStats.overall as any)[row.key]}</td>
+                          </tr>
+                        ))}
+                        <tr className="bg-slate-100/90 font-semibold text-slate-900 dark:bg-slate-800 dark:text-white print:bg-slate-100 print:font-black print:text-black">
+                          <td className="border-r border-slate-200 px-3 py-2 dark:border-slate-700 print:border print:border-black print:p-2 print:uppercase">Total Screened</td>
+                          <td className="border-r border-slate-200 px-3 py-2 text-center tabular-nums dark:border-slate-700 print:border print:border-black print:p-2">{schoolStats.male.count}</td>
+                          <td className="border-r border-slate-200 px-3 py-2 text-center tabular-nums dark:border-slate-700 print:border print:border-black print:p-2">{schoolStats.female.count}</td>
+                          <td className="px-3 py-2 text-center tabular-nums print:border print:border-black print:p-2">{schoolStats.total}</td>
+                        </tr>
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
+
+              <div className="mt-20 hidden border-t border-slate-100 pt-10 print:block">
+                <div className="grid grid-cols-2 gap-24 text-center text-black">
+                  <div>
+                    <div className="mx-12 mb-1 border-b-2 border-black"></div>
+                    <p className="text-[10px] font-black uppercase tracking-widest">School Nurse / Health Provider</p>
+                  </div>
+                  <div>
+                    <div className="mx-12 mb-1 border-b-2 border-black"></div>
+                    <p className="text-[10px] font-black uppercase tracking-widest">School Head / Principal</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : (
+            <div className="space-y-6">
+              <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800 print:rounded-none print:border print:border-black">
+                <table className="w-full min-w-[820px] border-collapse text-left print:min-w-0">
+                  <thead className="bg-slate-50/80 dark:bg-slate-800/60 print:bg-white print:text-black">
+                    <tr className="border-b border-slate-200 dark:border-slate-800">
+                      <th className="w-12 px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">No.</th>
+                      <th className="px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">LRN</th>
+                      <th className="px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">Learner Name</th>
+                      <th className="px-3 py-2.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">Sex</th>
+                      <th className="px-3 py-2.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">Age</th>
+                      <th className="px-3 py-2.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">W (kg)</th>
+                      <th className="px-3 py-2.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">H (cm)</th>
+                      <th className="px-3 py-2.5 text-center text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">BMI</th>
+                      <th className="px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">BMI-for-Age Status</th>
+                      <th className="px-3.5 py-2.5 text-xs font-medium text-slate-500 dark:text-slate-400 print:border print:border-black print:text-[10px] print:font-black print:uppercase print:text-black">HFA Status</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100 dark:divide-slate-800 print:divide-black print:text-black">
+                    {filteredData.length === 0 ? (
+                      <tr>
+                        <td colSpan={10} className="px-4 py-10 text-center text-xs text-slate-500 dark:text-slate-400">
+                          No learners match the current search filter.
+                        </td>
+                      </tr>
+                    ) : (
+                      filteredData.map((item, idx) => {
                         const { bmi, category } = computeBMI(item.student.weight || 0, item.student.height || 0);
                         const hfaCategory = computeHFA(item.student.age, item.student.height || 0).hfaCategory;
                         return (
-                          <tr key={item.student.id} className="hover:bg-slate-50/50 transition-colors group">
-                            <td className="px-4 py-3 text-xs font-black text-slate-400 italic print:border print:border-black print:text-black">{idx + 1}</td>
-                            <td className="px-4 py-3 text-[10px] font-bold text-slate-400 tracking-widest print:border print:border-black print:text-black">{item.student.lrn}</td>
-                            <td className="px-4 py-3 print:border print:border-black">
-                               <div className="flex flex-col">
-                                 <p className="text-sm font-black text-slate-900 uppercase tracking-tight print:text-black">{formatStudentName(item.student)}</p>
-                                 {item.student.status === 'Dropped Out' && (
-                                   <span className="text-[8px] bg-orange-100 text-orange-600 px-1.5 py-0.5 rounded-full font-black uppercase tracking-widest w-fit mt-1">
-                                     Dropped {item.student.dropoutDate ? `(${((d) => { try { const dt = new Date(d?.seconds ? d.seconds * 1000 : (typeof d?.toDate === "function" ? d.toDate() : d)); return isNaN(dt.getTime()) ? (() => "Unknown Date") : dt.toLocaleDateString.bind(dt); } catch(e) { return () => "Unknown Date"; } })(item.student.dropoutDate)(undefined, { month: 'short' })})` : ''}{item.student.dropoutReason ? ` - ${item.student.dropoutReason}` : ''}
-                                   </span>
-                                 )}
-                                 {item.student.status === 'Transferred Out' && (
-                                   <span className="text-[8px] bg-rose-100 text-rose-600 px-1.5 py-0.5 rounded-full font-black uppercase tracking-widest w-fit mt-1">
-                                     Transferred {item.student.dropoutDate ? `(${((d) => { try { const dt = new Date(d?.seconds ? d.seconds * 1000 : (typeof d?.toDate === "function" ? d.toDate() : d)); return isNaN(dt.getTime()) ? (() => "Unknown Date") : dt.toLocaleDateString.bind(dt); } catch(e) { return () => "Unknown Date"; } })(item.student.dropoutDate)(undefined, { month: 'short' })})` : ''}{item.student.dropoutReason ? ` - ${item.student.dropoutReason}` : ''}
-                                   </span>
-                                 )}
-                               </div>
+                          <tr key={`${item.student.id}-${idx}`} className="transition-colors hover:bg-slate-50/70 dark:hover:bg-slate-800/30">
+                            <td className="px-3.5 py-2.5 text-xs font-medium text-slate-400 tabular-nums dark:text-slate-500 print:border print:border-black print:text-black">{idx + 1}</td>
+                            <td className="px-3.5 py-2.5 text-xs text-slate-500 tabular-nums dark:text-slate-400 print:border print:border-black print:text-[10px] print:text-black">{item.student.lrn}</td>
+                            <td className="px-3.5 py-2.5 print:border print:border-black">
+                              <div className="flex flex-col">
+                                <p className="text-sm font-medium text-slate-900 dark:text-white print:font-black print:uppercase print:text-black">
+                                  {formatStudentName(item.student)}
+                                </p>
+                                {item.student.status === 'Dropped Out' && (
+                                  <span className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-400 print:text-[8px] print:text-black">
+                                    Dropped {item.student.dropoutDate ? `(${((d) => { try { const dt = new Date(d?.seconds ? d.seconds * 1000 : (typeof d?.toDate === 'function' ? d.toDate() : d)); return isNaN(dt.getTime()) ? (() => 'Unknown Date') : dt.toLocaleDateString.bind(dt); } catch { return () => 'Unknown Date'; } })(item.student.dropoutDate)(undefined, { month: 'short' })})` : ''}{item.student.dropoutReason ? ` · ${item.student.dropoutReason}` : ''}
+                                  </span>
+                                )}
+                                {item.student.status === 'Transferred Out' && (
+                                  <span className="mt-0.5 text-[11px] font-medium text-rose-700 dark:text-rose-400 print:text-[8px] print:text-black">
+                                    Transferred {item.student.dropoutDate ? `(${((d) => { try { const dt = new Date(d?.seconds ? d.seconds * 1000 : (typeof d?.toDate === 'function' ? d.toDate() : d)); return isNaN(dt.getTime()) ? (() => 'Unknown Date') : dt.toLocaleDateString.bind(dt); } catch { return () => 'Unknown Date'; } })(item.student.dropoutDate)(undefined, { month: 'short' })})` : ''}{item.student.dropoutReason ? ` · ${item.student.dropoutReason}` : ''}
+                                  </span>
+                                )}
+                              </div>
                             </td>
-                            <td className="px-4 py-3 text-center print:border print:border-black">
-                               <span className={`text-[10px] font-black px-2 py-0.5 rounded-full ${item.student.sex === 'Male' ? 'bg-blue-50 text-blue-600' : 'bg-rose-50 text-rose-600'} print:bg-white print:text-black`}>
-                                  {item.student.sex === 'Male' ? 'M' : 'F'}
-                               </span>
+                            <td className="px-3 py-2.5 text-center text-xs font-semibold print:border print:border-black print:text-black">
+                              <span className={item.student.sex === 'Male' ? 'text-blue-600 dark:text-blue-400 print:text-black' : 'text-rose-600 dark:text-rose-400 print:text-black'}>
+                                {item.student.sex === 'Male' ? 'M' : 'F'}
+                              </span>
                             </td>
-                            <td className="px-4 py-3 text-center text-xs font-bold text-slate-700 print:border print:border-black print:text-black">{item.student.age || '-'}</td>
-                            <td className="px-4 py-3 text-center text-xs font-black text-slate-700 print:border print:border-black print:text-black">{item.student.weight || '-'}</td>
-                            <td className="px-4 py-3 text-center text-xs font-black text-slate-700 print:border print:border-black print:text-black">{item.student.height || '-'}</td>
-                            <td className="px-4 py-3 text-center text-xs font-black text-rose-600 italic print:border print:border-black print:text-black">{bmi || '-'}</td>
-                            <td className="px-4 py-3 print:border print:border-black text-[8px] font-black uppercase tracking-widest whitespace-nowrap">
-                               {category}
+                            <td className="px-3 py-2.5 text-center text-xs text-slate-700 tabular-nums dark:text-slate-300 print:border print:border-black print:text-black">{item.student.age || '-'}</td>
+                            <td className="px-3 py-2.5 text-center text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200 print:border print:border-black print:text-black">{item.student.weight || '-'}</td>
+                            <td className="px-3 py-2.5 text-center text-xs font-medium text-slate-700 tabular-nums dark:text-slate-200 print:border print:border-black print:text-black">{item.student.height || '-'}</td>
+                            <td className="px-3 py-2.5 text-center text-xs font-semibold text-indigo-600 tabular-nums dark:text-indigo-400 print:border print:border-black print:text-black">{bmi || '-'}</td>
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 print:border print:border-black print:text-[8px] print:font-black print:uppercase print:text-black">
+                              {category}
                             </td>
-                            <td className="px-4 py-3 print:border print:border-black text-[8px] font-black uppercase tracking-widest">
-                               {hfaCategory}
+                            <td className="whitespace-nowrap px-3.5 py-2.5 text-xs font-medium text-slate-700 dark:text-slate-200 print:border print:border-black print:text-[8px] print:font-black print:uppercase print:text-black">
+                              {hfaCategory}
                             </td>
                           </tr>
                         );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
 
-                <div className="hidden print:block mt-20 pt-10 border-t border-slate-100 text-black">
-                  <div className="grid grid-cols-2 gap-24">
-                    <div className="text-center">
-                      <p className="text-[11px] font-bold mb-1 uppercase underline decoration-2 underline-offset-4">{(userProfile?.email && section?.adviserEmail && userProfile.email.trim().toLowerCase() === section.adviserEmail.trim().toLowerCase() && userProfile.displayName) ? userProfile.displayName : (userProfile?.displayName || section?.adviserName || 'Adviser Name')}</p>
-                      <p className="text-[10px] font-black uppercase tracking-widest">Class Adviser</p>
-                    </div>
-                    <div className="text-center">
-                      <p className="text-[11px] font-bold mb-1 uppercase underline decoration-2 underline-offset-4">{schoolInfo?.headOfSchool || 'School Head Name'}</p>
-                      <p className="text-[10px] font-black uppercase tracking-widest">School Head / Principal</p>
-                    </div>
+              <div className="mt-20 hidden border-t border-slate-100 pt-10 text-black print:block">
+                <div className="grid grid-cols-2 gap-24">
+                  <div className="text-center">
+                    <p className="mb-1 text-[11px] font-bold uppercase underline decoration-2 underline-offset-4">{(userProfile?.email && section?.adviserEmail && userProfile.email.trim().toLowerCase() === section.adviserEmail.trim().toLowerCase() && userProfile.displayName) ? userProfile.displayName : (userProfile?.displayName || section?.adviserName || 'Adviser Name')}</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest">Class Adviser</p>
+                  </div>
+                  <div className="text-center">
+                    <p className="mb-1 text-[11px] font-bold uppercase underline decoration-2 underline-offset-4">{schoolInfo?.headOfSchool || 'School Head Name'}</p>
+                    <p className="text-[10px] font-black uppercase tracking-widest">School Head / Principal</p>
                   </div>
                 </div>
-             </div>
-           )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
     </div>
