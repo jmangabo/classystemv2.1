@@ -280,28 +280,34 @@ function formatDisplayTime(time: string): string {
 
 const PRINT_SLIP_CSS = `
 .print-slip {
-  display: block; width: 100%; margin: 0; padding: 0;
+  display: flex; flex-direction: column; width: 100%; height: 100%;
+  margin: 0; padding: 0;
   font-family: Arial, Helvetica, sans-serif; color: #000;
-  font-size: 6.8pt; line-height: 1.15;
+  font-size: 6.5pt; line-height: 1.15;
 }
 .print-slip .print-slip-copy { display: none !important; }
-.print-slip .ps-form-no { margin: 0; text-align: center; font-size: 7.2pt; line-height: 1.2; }
-.print-slip .ps-title { margin: 0.4mm 0 0; text-align: center; font-size: 9.5pt; font-weight: 700; letter-spacing: 1.4px; }
-.print-slip .ps-ornament { margin: 0.4mm 0 1mm; text-align: center; font-size: 6.5pt; line-height: 1.1; }
+.print-slip .ps-header { flex: 0 0 auto; }
+.print-slip .ps-form-no { margin: 0; text-align: center; font-size: 6.8pt; line-height: 1.15; }
+.print-slip .ps-title { margin: 0.5mm 0 0; text-align: center; font-size: 11pt; font-weight: 700; letter-spacing: 1.2px; line-height: 1.15; }
+.print-slip .ps-ornament { margin: 0.4mm 0 1.2mm; text-align: center; font-size: 6.2pt; line-height: 1.1; }
 .print-slip .ps-name-row { text-align: center; }
 .print-slip .ps-name-line {
-  display: block; width: 82%; margin: 0 auto; padding: 0 2mm 0.5mm;
+  display: block; width: 88%; margin: 0 auto; padding: 0 1.5mm 0.5mm;
   border-bottom: 0.6pt solid #000;
-  font-size: 8.2pt; font-weight: 700; text-transform: uppercase;
+  font-size: 8.2pt; font-weight: 700; text-transform: uppercase; line-height: 1.15;
 }
-.print-slip .ps-caption { margin: 0.3mm 0 0; text-align: center; font-size: 6pt; font-style: italic; }
-.print-slip .ps-period { margin: 1.2mm 0 0.8mm; text-align: center; font-size: 7.2pt; font-weight: 700; }
-.print-slip .ps-hours-note { margin: 0.25mm 0; font-size: 5.8pt; line-height: 1.25; text-align: left; }
+.print-slip .ps-caption { margin: 0.4mm 0 0; text-align: center; font-size: 5.8pt; font-style: italic; line-height: 1.1; }
+.print-slip .ps-period { margin: 1.4mm 0 0.8mm; text-align: center; font-size: 7.2pt; font-weight: 700; line-height: 1.15; }
+.print-slip .ps-hours-note { margin: 0.25mm 0; font-size: 5.6pt; line-height: 1.22; text-align: left; }
+.print-slip .ps-table-wrap {
+  flex: 1 1 auto; display: flex; flex-direction: column;
+  min-height: 0; margin: 1.5mm 0 1.5mm;
+}
 .print-slip table {
-  display: table !important; width: 100% !important; max-width: 100%;
-  margin: 1.2mm 0 0; border-collapse: collapse !important;
+  display: table !important; width: 100% !important; max-width: 100%; height: 100%;
+  margin: 0; border-collapse: collapse !important;
   border-spacing: 0 !important; table-layout: fixed !important;
-  font-size: 6.8pt; line-height: 1.05;
+  font-size: 6.4pt; line-height: 1.05;
 }
 .print-slip table col { display: table-column; }
 .print-slip table thead { display: table-header-group; }
@@ -309,27 +315,37 @@ const PRINT_SLIP_CSS = `
 .print-slip table tr { display: table-row; }
 .print-slip table th, .print-slip table td { box-sizing: border-box; }
 .print-slip th, .print-slip td {
-  border: 0.5pt solid #000; padding: 0.25mm 0.5mm;
-  text-align: center; vertical-align: middle; overflow: hidden;
+  border: 0.5pt solid #000; padding: 0.25mm 0.3mm;
+  text-align: center; vertical-align: middle; overflow: hidden; white-space: nowrap;
 }
-.print-slip thead th { font-weight: 700; font-size: 6.4pt; }
-.print-slip thead tr { height: 4.0mm; }
-.print-slip tbody tr { height: 3.6mm; }
-.print-slip .ps-day-num { font-weight: 700; font-size: 6.5pt; line-height: 1.0; }
-.print-slip .ps-day-sub { font-weight: 400; font-size: 5.1pt; line-height: 1.0; white-space: nowrap; }
-.print-slip .ps-holiday { font-style: italic; font-size: 6pt; }
-.print-slip .ps-total-label { font-weight: 700; font-size: 6.8pt; }
-.print-slip .ps-certify { margin: 1.4mm 0 0; font-size: 6.2pt; line-height: 1.25; text-align: left; }
+.print-slip thead th { font-weight: 700; font-size: 5.8pt; letter-spacing: -0.1px; }
+.print-slip thead tr { height: 5.4mm; }
+.print-slip tbody tr { height: auto; }
+.print-slip tbody tr.ps-total-row { height: 5.6mm; }
+.print-slip .ps-day-cell {
+  display: flex; flex-direction: column; align-items: center; justify-content: center;
+  line-height: 1.02; white-space: nowrap;
+}
+.print-slip .ps-day-num { font-weight: 700; font-size: 7pt; line-height: 1.02; }
+.print-slip .ps-day-sub { font-weight: 400; font-size: 4.8pt; line-height: 1; white-space: nowrap; color: #222; }
+.print-slip .ps-holiday { font-style: italic; font-size: 5.8pt; white-space: normal; line-height: 1.05; }
+.print-slip .ps-total-label { font-weight: 700; font-size: 6.6pt; }
+.print-slip .ps-footer { flex: 0 0 auto; }
+.print-slip .ps-certify { margin: 0.5mm 0 0; font-size: 5.8pt; line-height: 1.3; text-align: left; white-space: normal; }
 .print-slip .ps-certify-next { margin-top: 0; }
-.print-slip .ps-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 4mm; margin-top: 3.5mm; }
+.print-slip .ps-sign-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 3mm; margin-top: 7.5mm; align-items: end; }
 .print-slip .ps-sign-col { text-align: center; }
-.print-slip .ps-sign-verified { margin: 0 0 0.8mm; min-height: 2.5mm; font-size: 6pt; font-style: italic; }
-.print-slip .ps-sign-line {
-  display: block; width: 88%; min-height: 3.2mm; margin: 0 auto;
-  padding: 0 2mm 0.5mm; border-bottom: 0.6pt solid #000;
-  font-size: 7.2pt; font-weight: 700; text-transform: uppercase;
+.print-slip .ps-sign-verified {
+  margin: 0 0 1.2mm; min-height: 4.6mm; font-size: 5.2pt; font-style: italic; line-height: 1.15;
+  display: flex; align-items: flex-end; justify-content: center; white-space: normal;
 }
-.print-slip .ps-sign-caption { margin: 0.6mm 0 0; font-size: 6pt; }
+.print-slip .ps-sign-line {
+  display: block; width: 92%; min-height: 3.6mm; margin: 0 auto;
+  padding: 0 1mm 0.5mm; border-bottom: 0.6pt solid #000;
+  font-size: 6.4pt; font-weight: 700; text-transform: uppercase; line-height: 1.12;
+  white-space: normal; word-break: break-word;
+}
+.print-slip .ps-sign-caption { margin: 0.7mm 0 0; font-size: 5.5pt; line-height: 1.1; }
 `;
 
 // ==========================================
@@ -679,6 +695,136 @@ function matchStaffByIdentity(
 // OFFICIAL DEPED CS FORM 48 BUILDER
 // ==========================================
 
+// Helper to write an XLSX workbook with strict OOXML A4 Portrait print setup
+// (paperSize=9, orientation=portrait, fitToWidth=1, fitToHeight=1, margins,
+// centering, optional gridline hiding and Print_Area).
+function writeWorkbookWithA4PortraitPrintSetup(
+  wb: XLSX.WorkBook,
+  fileName: string,
+  options?: {
+    centerHorizontally?: boolean;
+    centerVertically?: boolean;
+    hideGridlines?: boolean;
+    printAreaRef?: string;
+    sheetName?: string;
+  }
+) {
+  const raw = XLSX.write(wb, { type: "array", bookType: "xlsx" }) as ArrayBuffer;
+  const cfbApi = (XLSX as unknown as { CFB?: typeof XLSX.CFB }).CFB;
+
+  let outBytes: Uint8Array | null = null;
+  if (cfbApi) {
+    const cfb = cfbApi.read(new Uint8Array(raw), { type: "array" });
+    const targetSheetIndex = options?.sheetName
+      ? Math.max(0, wb.SheetNames.indexOf(options.sheetName))
+      : 0;
+    const sheetPathSuffix = `xl/worksheets/sheet${targetSheetIndex + 1}.xml`;
+    const sheetIdx = cfb.FullPaths.findIndex(p => p.endsWith(sheetPathSuffix));
+
+    if (sheetIdx >= 0 && cfb.FileIndex[sheetIdx]?.content) {
+      const decoder = new TextDecoder();
+      const encoder = new TextEncoder();
+      let xml = decoder.decode(cfb.FileIndex[sheetIdx].content as Uint8Array);
+
+      // 1. Enable fitToPage inside <sheetPr> (required by Excel/LibreOffice for fitToWidth/fitToHeight)
+      if (/<sheetPr\b[^>]*\/>/.test(xml)) {
+        xml = xml.replace(/<sheetPr([^>]*)\/>/, `<sheetPr$1><pageSetUpPr fitToPage="1"/></sheetPr>`);
+      } else if (/<sheetPr\b[^>]*>/.test(xml)) {
+        if (/<pageSetUpPr\b[^>]*\/>/.test(xml)) {
+          xml = xml.replace(/<pageSetUpPr[^>]*\/>/, `<pageSetUpPr fitToPage="1"/>`);
+        } else {
+          xml = xml.replace(/<sheetPr([^>]*)>/, `<sheetPr$1><pageSetUpPr fitToPage="1"/>`);
+        }
+      } else {
+        xml = xml.replace(/<dimension /, `<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><dimension `);
+      }
+
+      // 2. Optionally hide worksheet gridlines so the form opens cleanly like Print Preview
+      if (options?.hideGridlines) {
+        if (/<sheetView\b[^>]*\/>/.test(xml)) {
+          xml = xml.replace(/<sheetView([^>]*)\/>/, (m, attrs) =>
+            /showGridLines=/.test(attrs) ? m : `<sheetView${attrs} showGridLines="0"/>`
+          );
+        } else if (/<sheetView\b[^>]*>/.test(xml)) {
+          xml = xml.replace(/<sheetView([^>]*)>/, (m, attrs) =>
+            /showGridLines=/.test(attrs) ? m : `<sheetView${attrs} showGridLines="0">`
+          );
+        }
+      }
+
+      // 3. Emit <printOptions>, <pageMargins>, and <pageSetup> in strict OOXML CT_Worksheet order
+      const hCenter = options?.centerHorizontally === false ? "0" : "1";
+      const vCenter = options?.centerVertically === false ? "0" : "1";
+      const printOptsXml = `<printOptions horizontalCentered="${hCenter}" verticalCentered="${vCenter}"/>`;
+      const marginsXml = `<pageMargins left="0.16" right="0.16" top="0.16" bottom="0.16" header="0" footer="0"/>`;
+      const pageSetupXml = `<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>`;
+
+      xml = xml.replace(/<printOptions[^>]*\/>/g, "");
+      xml = xml.replace(/<pageSetup[^>]*\/>/g, "");
+      if (/<pageMargins[^>]*\/>/.test(xml)) {
+        xml = xml.replace(/<pageMargins[^>]*\/>/, `${printOptsXml}${marginsXml}${pageSetupXml}`);
+      } else if (/<ignoredErrors\b/.test(xml)) {
+        xml = xml.replace(/<ignoredErrors\b/, `${printOptsXml}${marginsXml}${pageSetupXml}<ignoredErrors`);
+      } else {
+        xml = xml.replace(/<\/worksheet>/, `${printOptsXml}${marginsXml}${pageSetupXml}</worksheet>`);
+      }
+
+      const bytes = encoder.encode(xml);
+      cfb.FileIndex[sheetIdx].content = bytes;
+      cfb.FileIndex[sheetIdx].size = bytes.length;
+    }
+
+    // 4. Optional Print_Area in workbook.xml so Excel prints the exact A4 two-column range
+    if (options?.printAreaRef) {
+      const wbIdx = cfb.FullPaths.findIndex(p => p.endsWith("xl/workbook.xml"));
+      if (wbIdx >= 0 && cfb.FileIndex[wbIdx]?.content) {
+        const decoder = new TextDecoder();
+        const encoder = new TextEncoder();
+        let wbXml = decoder.decode(cfb.FileIndex[wbIdx].content as Uint8Array);
+        const safeRef = options.printAreaRef
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;");
+        const defEntry = `<definedName name="_xlnm.Print_Area" localSheetId="${targetSheetIndex}">${safeRef}</definedName>`;
+        if (/<definedNames\b/.test(wbXml)) {
+          const existingPattern = new RegExp(
+            `<definedName[^>]*name="_xlnm\\.Print_Area"[^>]*localSheetId="${targetSheetIndex}"[^>]*>[\\s\\S]*?<\\/definedName>`
+          );
+          if (existingPattern.test(wbXml)) {
+            wbXml = wbXml.replace(existingPattern, defEntry);
+          } else {
+            wbXml = wbXml.replace(/<\/definedNames>/, `${defEntry}</definedNames>`);
+          }
+        } else if (/<calcPr\b/.test(wbXml)) {
+          wbXml = wbXml.replace(/<calcPr\b/, `<definedNames>${defEntry}</definedNames><calcPr`);
+        } else {
+          wbXml = wbXml.replace(/<\/workbook>/, `<definedNames>${defEntry}</definedNames></workbook>`);
+        }
+        const bytes = encoder.encode(wbXml);
+        cfb.FileIndex[wbIdx].content = bytes;
+        cfb.FileIndex[wbIdx].size = bytes.length;
+      }
+    }
+
+    const written = cfbApi.write(cfb, { type: "array", fileType: "zip", compression: true }) as ArrayBuffer | Uint8Array;
+    outBytes = written instanceof Uint8Array ? written : new Uint8Array(written);
+  } else {
+    outBytes = new Uint8Array(raw);
+  }
+
+  const blob = new Blob([outBytes.buffer.slice(outBytes.byteOffset, outBytes.byteOffset + outBytes.byteLength) as ArrayBuffer], {
+    type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = fileName;
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
 function createOfficialDepEdCSCForm48(
   employee: Employee,
   records: DTRRecord[],
@@ -687,24 +833,34 @@ function createOfficialDepEdCSCForm48(
   schedule: OfficialSchedule = DEFAULT_OFFICIAL_SCHEDULE,
   schoolHeadName: string = "",
   schoolHeadTitle: string = "In Charge / School Head",
-  statusResolver?: (dateStr: string) => DayStatus
+  statusResolver?: (dateStr: string) => DayStatus,
+  options?: { isBlankTemplate?: boolean }
 ): XLSX.WorkBook {
   const wb = XLSX.utils.book_new();
   const ws: XLSX.WorkSheet = {};
 
-  const periodText = `${MONTHS[employee.month]} 1-${records.length}, ${employee.year}`;
+  const isBlankTemplate = Boolean(options?.isBlankTemplate);
+  const dayCount = Math.max(records.length, 1);
+  const periodText = `${MONTHS[employee.month] || ""} 1\u2013${dayCount}, ${employee.year}`;
   const totalUndertimeHours = Math.floor(totals.totalUndertimeMinutes / 60);
   const totalUndertimeMins = totals.totalUndertimeMinutes % 60;
 
-  const fontRegular = { name: "Arial", sz: 8.5 };
-  const fontBold = { name: "Arial", sz: 8.5, bold: true };
-  const fontTitle = { name: "Arial", sz: 11, bold: true };
-  const fontHeader = { name: "Arial", sz: 9, bold: true };
+  const fontRegular = { name: "Arial", sz: 7.5 };
+  const fontBold = { name: "Arial", sz: 7.5, bold: true };
+  const fontTitle = { name: "Arial", sz: 11.5, bold: true };
+  const fontHeader = { name: "Arial", sz: 7.5, bold: true };
+  const thinBlack = { style: "thin", color: { rgb: "000000" } };
   const borderThin = {
-    top: { style: "thin", color: { rgb: "000000" } },
-    bottom: { style: "thin", color: { rgb: "000000" } },
-    left: { style: "thin", color: { rgb: "000000" } },
-    right: { style: "thin", color: { rgb: "000000" } }
+    top: thinBlack,
+    bottom: thinBlack,
+    left: thinBlack,
+    right: thinBlack
+  };
+  const borderBottomOnly = {
+    bottom: thinBlack
+  };
+  const borderCutRight = {
+    right: { style: "dashed", color: { rgb: "94A3B8" } }
   };
 
   const setC = (addr: string, val: any, style?: any) => {
@@ -715,58 +871,178 @@ function createOfficialDepEdCSCForm48(
     };
   };
 
-  const nonWorkingRowMerges: XLSX.Range[] = [];
-  const slipOffsets = [0, 8];
+  const setMergedBottomBorder = (baseCol: number, row1Based: number, startOffset: number, endOffset: number) => {
+    for (let c = startOffset; c <= endOffset; c++) {
+      const addr = `${XLSX.utils.encode_col(baseCol + c)}${row1Based}`;
+      if (!ws[addr]) {
+        setC(addr, "", { border: borderBottomOnly });
+      } else {
+        ws[addr].s = { ...(ws[addr].s || {}), border: { ...(ws[addr].s?.border || {}), ...borderBottomOnly } };
+      }
+    }
+  };
+
+  // Dynamic row indices (1-based) so 28-, 29-, 30-, and 31-day months all match
+  // the Print Preview modal and evenly fill the full A4 Portrait sheet height.
+  const rowTableHeader1 = 11;
+  const rowTableHeader2 = 12;
+  const rowFirstDay = 13;
+  const rowLastDay = rowFirstDay + dayCount - 1;
+  const rowTotal = rowLastDay + 1;
+  const rowSpacerAfterTable = rowTotal + 1;
+  const rowCertify1 = rowSpacerAfterTable + 1;
+  const rowCertify2 = rowCertify1 + 1;
+  const rowSignGapTop = rowCertify2 + 1;
+  const rowVerified = rowSignGapTop + 1;
+  const rowSignInkSpace = rowVerified + 1;
+  const rowSignName = rowSignInkSpace + 1;
+  const rowSignCaption = rowSignName + 1;
+  const lastRow = rowSignCaption;
+
+  const merges: XLSX.Range[] = [];
+  // Two equal slips: Slip 1 = cols 0..6 (A..G), center cut spacer = cols 7 (H, dashed right border) & 8 (I), Slip 2 = cols 9..15 (J..P)
+  const slipOffsets = [0, 9];
+
+  // Draw dashed vertical cut line straight down the center of the A4 Portrait sheet
+  for (let r = 1; r <= lastRow; r++) {
+    setC(`H${r}`, "", { border: borderCutRight });
+  }
 
   slipOffsets.forEach(baseCol => {
     const colLetter = (c: number) => XLSX.utils.encode_col(baseCol + c);
 
-    setC(`${colLetter(0)}1`, "Civil Service Form No. 48", { font: fontRegular, alignment: { horizontal: "center" } });
-    setC(`${colLetter(0)}2`, "DAILY TIME RECORD", { font: fontTitle, alignment: { horizontal: "center" } });
-    setC(`${colLetter(0)}3`, "-----o0o-----", { font: fontRegular, alignment: { horizontal: "center" } });
-
-    setC(`${colLetter(0)}4`, employee.employeeName.toUpperCase(), {
-      font: { name: "Arial", sz: 10, bold: true, underline: true },
-      alignment: { horizontal: "center" }
+    // Header block (mirrors .ps-header in Print Preview modal)
+    setC(`${colLetter(0)}1`, "Civil Service Form No. 48", {
+      font: { name: "Arial", sz: 7.5 },
+      alignment: { horizontal: "center", vertical: "center" }
     });
-    setC(`${colLetter(0)}5`, "(Name)", { font: { name: "Arial", sz: 8, italic: true }, alignment: { horizontal: "center" } });
+    setC(`${colLetter(0)}2`, "DAILY TIME RECORD", {
+      font: fontTitle,
+      alignment: { horizontal: "center", vertical: "center" }
+    });
+    setC(`${colLetter(0)}3`, "-----o0o-----", {
+      font: { name: "Arial", sz: 7 },
+      alignment: { horizontal: "center", vertical: "center" }
+    });
 
-    setC(`${colLetter(0)}6`, `For the month of ${periodText}`, { font: fontBold, alignment: { horizontal: "center" } });
-    setC(`${colLetter(0)}7`, `Official hours for arrival and departure — Regular days: ${officialScheduleText(schedule)}`, { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
-    setC(`${colLetter(0)}8`, "Saturdays, Sundays & Holidays: No office hours (entries disabled)", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
+    setC(`${colLetter(0)}4`, employee.employeeName.trim().toUpperCase(), {
+      font: { name: "Arial", sz: 9, bold: true },
+      alignment: { horizontal: "center", vertical: "bottom" }
+    });
+    setMergedBottomBorder(baseCol, 4, 0, 6);
 
-    setC(`${colLetter(0)}9`, "Day", { font: fontHeader, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
-    setC(`${colLetter(1)}9`, "A. M.", { font: fontHeader, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
-    setC(`${colLetter(2)}9`, "", { border: borderThin });
-    setC(`${colLetter(3)}9`, "P. M.", { font: fontHeader, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
-    setC(`${colLetter(4)}9`, "", { border: borderThin });
-    setC(`${colLetter(5)}9`, "UNDERTIME", { font: fontHeader, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
-    setC(`${colLetter(6)}9`, "", { border: borderThin });
+    setC(`${colLetter(0)}5`, "(Name)", {
+      font: { name: "Arial", sz: 6.5, italic: true },
+      alignment: { horizontal: "center", vertical: "top" }
+    });
 
-    setC(`${colLetter(0)}10`, "", { border: borderThin });
-    setC(`${colLetter(1)}10`, "Arrival", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
-    setC(`${colLetter(2)}10`, "Departure", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
-    setC(`${colLetter(3)}10`, "Arrival", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
-    setC(`${colLetter(4)}10`, "Departure", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
-    setC(`${colLetter(5)}10`, "Hours", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
-    setC(`${colLetter(6)}10`, "Minutes", { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
+    setC(`${colLetter(0)}6`, `For the month of ${periodText}`, {
+      font: { name: "Arial", sz: 8, bold: true },
+      alignment: { horizontal: "center", vertical: "center" }
+    });
 
-    for (let dayNum = 1; dayNum <= 31; dayNum++) {
-      const rowIdx = 10 + dayNum;
-      const rec = records[dayNum - 1];
+    setC(`${colLetter(0)}7`, "Official hours for arrival and departure:", {
+      font: { name: "Arial", sz: 6.5 },
+      alignment: { horizontal: "left", vertical: "center" }
+    });
+    setC(`${colLetter(0)}8`, `Regular days: ${officialScheduleText(schedule)}`, {
+      font: { name: "Arial", sz: 6.5 },
+      alignment: { horizontal: "left", vertical: "center" }
+    });
+    setC(`${colLetter(0)}9`, "Saturdays, Sundays and Holidays: No office hours.", {
+      font: { name: "Arial", sz: 6.5 },
+      alignment: { horizontal: "left", vertical: "center" }
+    });
 
-      setC(`${colLetter(0)}${rowIdx}`, dayNum, { font: fontBold, alignment: { horizontal: "center" }, border: borderThin });
+    // Table header rows (mirrors thead in renderPrintSlip)
+    setC(`${colLetter(0)}${rowTableHeader1}`, "Day", {
+      font: fontHeader,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(1)}${rowTableHeader1}`, "A. M.", {
+      font: fontHeader,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(2)}${rowTableHeader1}`, "", { border: borderThin });
+    setC(`${colLetter(3)}${rowTableHeader1}`, "P. M.", {
+      font: fontHeader,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(4)}${rowTableHeader1}`, "", { border: borderThin });
+    setC(`${colLetter(5)}${rowTableHeader1}`, "UNDERTIME", {
+      font: fontHeader,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(6)}${rowTableHeader1}`, "", { border: borderThin });
 
-      if (rec) {
+    setC(`${colLetter(0)}${rowTableHeader2}`, "", { border: borderThin });
+    setC(`${colLetter(1)}${rowTableHeader2}`, "Arrival", {
+      font: fontBold,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(2)}${rowTableHeader2}`, "Departure", {
+      font: fontBold,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(3)}${rowTableHeader2}`, "Arrival", {
+      font: fontBold,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(4)}${rowTableHeader2}`, "Departure", {
+      font: fontBold,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(5)}${rowTableHeader2}`, "Hours", {
+      font: fontBold,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(6)}${rowTableHeader2}`, "Minutes", {
+      font: fontBold,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+
+    // Day rows (dynamic 28/29/30/31 days matching Print Preview)
+    for (let i = 0; i < dayCount; i++) {
+      const dayNum = i + 1;
+      const rowIdx = rowFirstDay + i;
+      const rec = records[i];
+
+      if (rec && !isBlankTemplate) {
         const undertime = calculateDailyUndertime(rec, schedule);
         const status = statusResolver ? statusResolver(rec.date) : getDayStatus(rec.date, extras);
         const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
+        const weekday = new Date(rec.date + "T12:00:00").toLocaleDateString("en-US", { weekday: "short" });
+
+        // Stacked day number + weekday on working days (mirrors .ps-day-cell)
+        if (!status.isNonWorking) {
+          setC(`${colLetter(0)}${rowIdx}`, `${dayNum}\n${weekday}`, {
+            font: { name: "Arial", sz: 6.5, bold: true },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true },
+            border: borderThin
+          });
+        } else {
+          setC(`${colLetter(0)}${rowIdx}`, dayNum, {
+            font: { name: "Arial", sz: 7.5, bold: true },
+            alignment: { horizontal: "center", vertical: "center" },
+            border: borderThin
+          });
+        }
 
         if (status.isNonWorking && !hasTimes) {
-          const nonWorkingLabel = rec.remarks || status.label;
+          const nonWorkingLabel = rec.remarks || status.label || weekday;
           setC(`${colLetter(1)}${rowIdx}`, nonWorkingLabel, {
-            font: { name: "Arial", sz: 8, italic: true },
-            alignment: { horizontal: "center" },
+            font: { name: "Arial", sz: 6.8, italic: true },
+            alignment: { horizontal: "center", vertical: "center", wrapText: true },
             border: borderThin
           });
           setC(`${colLetter(2)}${rowIdx}`, "", { border: borderThin });
@@ -774,107 +1050,163 @@ function createOfficialDepEdCSCForm48(
           setC(`${colLetter(4)}${rowIdx}`, "", { border: borderThin });
           setC(`${colLetter(5)}${rowIdx}`, "", { border: borderThin });
           setC(`${colLetter(6)}${rowIdx}`, "", { border: borderThin });
-          // Merge the full attendance/undertime area so the Saturday, Sunday,
-          // Regular Holiday, or Special Holiday label is centered across the row.
-          nonWorkingRowMerges.push({
+          // Merge AM/PM area (cols 1..4) leaving Hours/Minutes separate, matching Print Preview
+          merges.push({
             s: { r: rowIdx - 1, c: baseCol + 1 },
-            e: { r: rowIdx - 1, c: baseCol + 6 }
+            e: { r: rowIdx - 1, c: baseCol + 4 }
           });
         } else {
-          setC(`${colLetter(1)}${rowIdx}`, formatDisplayTime(rec.morningIn), { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
-          setC(`${colLetter(2)}${rowIdx}`, formatDisplayTime(rec.morningOut), { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
-          setC(`${colLetter(3)}${rowIdx}`, formatDisplayTime(rec.afternoonIn), { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
-          setC(`${colLetter(4)}${rowIdx}`, formatDisplayTime(rec.afternoonOut), { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
-          setC(`${colLetter(5)}${rowIdx}`, undertime.hours > 0 ? undertime.hours : "", { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
-          setC(`${colLetter(6)}${rowIdx}`, undertime.minutes > 0 ? undertime.minutes : "", { font: fontRegular, alignment: { horizontal: "center" }, border: borderThin });
+          setC(`${colLetter(1)}${rowIdx}`, formatDisplayTime(rec.morningIn), { font: fontRegular, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
+          setC(`${colLetter(2)}${rowIdx}`, formatDisplayTime(rec.morningOut), { font: fontRegular, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
+          setC(`${colLetter(3)}${rowIdx}`, formatDisplayTime(rec.afternoonIn), { font: fontRegular, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
+          setC(`${colLetter(4)}${rowIdx}`, formatDisplayTime(rec.afternoonOut), { font: fontRegular, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
+          setC(`${colLetter(5)}${rowIdx}`, undertime.hours > 0 ? undertime.hours : "", { font: fontRegular, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
+          setC(`${colLetter(6)}${rowIdx}`, undertime.minutes > 0 ? undertime.minutes : "", { font: fontRegular, alignment: { horizontal: "center", vertical: "center" }, border: borderThin });
         }
       } else {
-        setC(`${colLetter(1)}${rowIdx}`, "", { border: borderThin });
-        setC(`${colLetter(2)}${rowIdx}`, "", { border: borderThin });
-        setC(`${colLetter(3)}${rowIdx}`, "", { border: borderThin });
-        setC(`${colLetter(4)}${rowIdx}`, "", { border: borderThin });
-        setC(`${colLetter(5)}${rowIdx}`, "", { border: borderThin });
-        setC(`${colLetter(6)}${rowIdx}`, "", { border: borderThin });
+        setC(`${colLetter(0)}${rowIdx}`, dayNum, {
+          font: { name: "Arial", sz: 7.5, bold: true },
+          alignment: { horizontal: "center", vertical: "center" },
+          border: borderThin
+        });
+        for (let c = 1; c <= 6; c++) {
+          setC(`${colLetter(c)}${rowIdx}`, "", { border: borderThin });
+        }
       }
     }
 
-    setC(`${colLetter(0)}42`, "TOTAL", { font: fontHeader, alignment: { horizontal: "center" }, border: borderThin });
-    setC(`${colLetter(1)}42`, "", { border: borderThin });
-    setC(`${colLetter(2)}42`, "", { border: borderThin });
-    setC(`${colLetter(3)}42`, "", { border: borderThin });
-    setC(`${colLetter(4)}42`, "", { border: borderThin });
-    setC(`${colLetter(5)}42`, totalUndertimeHours > 0 ? totalUndertimeHours : 0, { font: fontHeader, alignment: { horizontal: "center" }, border: borderThin });
-    setC(`${colLetter(6)}42`, totalUndertimeMins > 0 ? totalUndertimeMins : 0, { font: fontHeader, alignment: { horizontal: "center" }, border: borderThin });
-
-    setC(`${colLetter(0)}44`, "I certify on my honor that the above is a true and correct report of the hours of work", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
-    setC(`${colLetter(0)}45`, "performed, record of which was made daily at the time of arrival and departure from office.", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "left" } });
-
-    setC(`${colLetter(0)}48`, employee.employeeName.toUpperCase(), {
-      font: { name: "Arial", sz: 9, bold: true, underline: true },
-      alignment: { horizontal: "center" }
+    // TOTAL row (mirrors .ps-total-row with colSpan=5 label)
+    setC(`${colLetter(0)}${rowTotal}`, "TOTAL", {
+      font: fontHeader,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
     });
-    setC(`${colLetter(0)}49`, "Verified as to the prescribed office hours:", { font: { name: "Arial", sz: 7.5 }, alignment: { horizontal: "center" } });
+    for (let c = 1; c <= 4; c++) {
+      setC(`${colLetter(c)}${rowTotal}`, "", { border: borderThin });
+    }
+    setC(`${colLetter(5)}${rowTotal}`, totalUndertimeHours > 0 ? totalUndertimeHours : 0, {
+      font: fontHeader,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
+    setC(`${colLetter(6)}${rowTotal}`, totalUndertimeMins > 0 ? totalUndertimeMins : 0, {
+      font: fontHeader,
+      alignment: { horizontal: "center", vertical: "center" },
+      border: borderThin
+    });
 
-    setC(`${colLetter(0)}52`, schoolHeadName.trim() || "____________________________________", {
-      font: { name: "Arial", sz: 9, bold: true, underline: true },
-      alignment: { horizontal: "center" }
+    // Certification text (mirrors .ps-certify)
+    setC(`${colLetter(0)}${rowCertify1}`, "I certify on my honor that the above is a true and correct report of the hours of work", {
+      font: { name: "Arial", sz: 6.5 },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true }
     });
-    setC(`${colLetter(0)}53`, schoolHeadTitle.trim() || "In Charge / School Head", {
-      font: fontBold,
-      alignment: { horizontal: "center" }
+    setC(`${colLetter(0)}${rowCertify2}`, "performed, record of which was made daily at the time of arrival and departure from office.", {
+      font: { name: "Arial", sz: 6.5 },
+      alignment: { horizontal: "left", vertical: "center", wrapText: true }
     });
+
+    // Two-column side-by-side signature block (mirrors .ps-sign-grid)
+    // Left (cols 0..2): Employee signature | Right (cols 3..6): Verified / School Head signature
+    setC(`${colLetter(3)}${rowVerified}`, "Verified as to the prescribed office hours:", {
+      font: { name: "Arial", sz: 6.2, italic: true },
+      alignment: { horizontal: "center", vertical: "bottom", wrapText: true }
+    });
+
+    setC(`${colLetter(0)}${rowSignName}`, employee.employeeName.trim().toUpperCase(), {
+      font: { name: "Arial", sz: 7.2, bold: true },
+      alignment: { horizontal: "center", vertical: "bottom", wrapText: true }
+    });
+    setMergedBottomBorder(baseCol, rowSignName, 0, 2);
+
+    setC(`${colLetter(3)}${rowSignName}`, schoolHeadName.trim().toUpperCase(), {
+      font: { name: "Arial", sz: 7.2, bold: true },
+      alignment: { horizontal: "center", vertical: "bottom", wrapText: true }
+    });
+    setMergedBottomBorder(baseCol, rowSignName, 3, 6);
+
+    setC(`${colLetter(0)}${rowSignCaption}`, "Signature of Employee", {
+      font: { name: "Arial", sz: 6.5 },
+      alignment: { horizontal: "center", vertical: "top" }
+    });
+    setC(`${colLetter(3)}${rowSignCaption}`, schoolHeadTitle.trim() || "In Charge / School Head", {
+      font: { name: "Arial", sz: 6.5 },
+      alignment: { horizontal: "center", vertical: "top" }
+    });
+
+    // Slip merges (0-indexed)
+    merges.push(
+      { s: { r: 0, c: baseCol + 0 }, e: { r: 0, c: baseCol + 6 } },
+      { s: { r: 1, c: baseCol + 0 }, e: { r: 1, c: baseCol + 6 } },
+      { s: { r: 2, c: baseCol + 0 }, e: { r: 2, c: baseCol + 6 } },
+      { s: { r: 3, c: baseCol + 0 }, e: { r: 3, c: baseCol + 6 } },
+      { s: { r: 4, c: baseCol + 0 }, e: { r: 4, c: baseCol + 6 } },
+      { s: { r: 5, c: baseCol + 0 }, e: { r: 5, c: baseCol + 6 } },
+      { s: { r: 6, c: baseCol + 0 }, e: { r: 6, c: baseCol + 6 } },
+      { s: { r: 7, c: baseCol + 0 }, e: { r: 7, c: baseCol + 6 } },
+      { s: { r: 8, c: baseCol + 0 }, e: { r: 8, c: baseCol + 6 } },
+      // Table header merges
+      { s: { r: rowTableHeader1 - 1, c: baseCol + 0 }, e: { r: rowTableHeader2 - 1, c: baseCol + 0 } },
+      { s: { r: rowTableHeader1 - 1, c: baseCol + 1 }, e: { r: rowTableHeader1 - 1, c: baseCol + 2 } },
+      { s: { r: rowTableHeader1 - 1, c: baseCol + 3 }, e: { r: rowTableHeader1 - 1, c: baseCol + 4 } },
+      { s: { r: rowTableHeader1 - 1, c: baseCol + 5 }, e: { r: rowTableHeader1 - 1, c: baseCol + 6 } },
+      // TOTAL label merge (cols 0..4)
+      { s: { r: rowTotal - 1, c: baseCol + 0 }, e: { r: rowTotal - 1, c: baseCol + 4 } },
+      // Certification merges
+      { s: { r: rowCertify1 - 1, c: baseCol + 0 }, e: { r: rowCertify1 - 1, c: baseCol + 6 } },
+      { s: { r: rowCertify2 - 1, c: baseCol + 0 }, e: { r: rowCertify2 - 1, c: baseCol + 6 } },
+      // Two-column signature merges
+      { s: { r: rowVerified - 1, c: baseCol + 3 }, e: { r: rowVerified - 1, c: baseCol + 6 } },
+      { s: { r: rowSignName - 1, c: baseCol + 0 }, e: { r: rowSignName - 1, c: baseCol + 2 } },
+      { s: { r: rowSignName - 1, c: baseCol + 3 }, e: { r: rowSignName - 1, c: baseCol + 6 } },
+      { s: { r: rowSignCaption - 1, c: baseCol + 0 }, e: { r: rowSignCaption - 1, c: baseCol + 2 } },
+      { s: { r: rowSignCaption - 1, c: baseCol + 3 }, e: { r: rowSignCaption - 1, c: baseCol + 6 } }
+    );
   });
 
-  ws["!merges"] = [
-    ...nonWorkingRowMerges,
-    // Slip 1
-    { s: { r: 0, c: 0 }, e: { r: 0, c: 6 } },
-    { s: { r: 1, c: 0 }, e: { r: 1, c: 6 } },
-    { s: { r: 2, c: 0 }, e: { r: 2, c: 6 } },
-    { s: { r: 3, c: 0 }, e: { r: 3, c: 6 } },
-    { s: { r: 4, c: 0 }, e: { r: 4, c: 6 } },
-    { s: { r: 5, c: 0 }, e: { r: 5, c: 6 } },
-    { s: { r: 6, c: 0 }, e: { r: 6, c: 6 } },
-    { s: { r: 7, c: 0 }, e: { r: 7, c: 6 } },
-    { s: { r: 8, c: 0 }, e: { r: 9, c: 0 } },
-    { s: { r: 8, c: 1 }, e: { r: 8, c: 2 } },
-    { s: { r: 8, c: 3 }, e: { r: 8, c: 4 } },
-    { s: { r: 8, c: 5 }, e: { r: 8, c: 6 } },
-    { s: { r: 43, c: 0 }, e: { r: 43, c: 6 } },
-    { s: { r: 44, c: 0 }, e: { r: 44, c: 6 } },
-    { s: { r: 47, c: 0 }, e: { r: 47, c: 6 } },
-    { s: { r: 48, c: 0 }, e: { r: 48, c: 6 } },
-    { s: { r: 51, c: 0 }, e: { r: 51, c: 6 } },
-    { s: { r: 52, c: 0 }, e: { r: 52, c: 6 } },
+  ws["!merges"] = merges;
 
-    // Slip 2
-    { s: { r: 0, c: 8 }, e: { r: 0, c: 14 } },
-    { s: { r: 1, c: 8 }, e: { r: 1, c: 14 } },
-    { s: { r: 2, c: 8 }, e: { r: 2, c: 14 } },
-    { s: { r: 3, c: 8 }, e: { r: 3, c: 14 } },
-    { s: { r: 4, c: 8 }, e: { r: 4, c: 14 } },
-    { s: { r: 5, c: 8 }, e: { r: 5, c: 14 } },
-    { s: { r: 6, c: 8 }, e: { r: 6, c: 14 } },
-    { s: { r: 7, c: 8 }, e: { r: 7, c: 14 } },
-    { s: { r: 8, c: 8 }, e: { r: 9, c: 8 } },
-    { s: { r: 8, c: 9 }, e: { r: 8, c: 10 } },
-    { s: { r: 8, c: 11 }, e: { r: 8, c: 12 } },
-    { s: { r: 8, c: 13 }, e: { r: 8, c: 14 } },
-    { s: { r: 43, c: 8 }, e: { r: 43, c: 14 } },
-    { s: { r: 44, c: 8 }, e: { r: 44, c: 14 } },
-    { s: { r: 47, c: 8 }, e: { r: 47, c: 14 } },
-    { s: { r: 48, c: 8 }, e: { r: 48, c: 14 } },
-    { s: { r: 51, c: 8 }, e: { r: 51, c: 14 } },
-    { s: { r: 52, c: 8 }, e: { r: 52, c: 14 } }
-  ];
-
+  // Proportional column widths matching Print Preview (12% / 14.5%×4 / 15%×2 per slip)
+  // Total = 52.5 + 1.4 + 1.4 + 52.5 = 107.8 wch (~200–202mm printable A4 Portrait width)
   ws["!cols"] = [
-    { wch: 5 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 6 }, { wch: 7 },
-    { wch: 3 },
-    { wch: 5 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 6 }, { wch: 7 }
+    { wch: 6.3 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.9 }, { wch: 7.9 },
+    { wch: 1.4 },
+    { wch: 1.4 },
+    { wch: 6.3 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.9 }, { wch: 7.9 }
   ];
 
-  ws["!ref"] = "A1:O55";
+  // Explicit row heights distributing the full 289mm (~819pt) A4 Portrait printable height
+  const targetBodyHeightPt = 535;
+  const dayRowPt = Math.round((targetBodyHeightPt / dayCount) * 100) / 100;
+  const rowHeights: { hpt: number }[] = [];
+  rowHeights[0] = { hpt: 12 }; // Civil Service Form No. 48
+  rowHeights[1] = { hpt: 20 }; // DAILY TIME RECORD
+  rowHeights[2] = { hpt: 11 }; // -----o0o-----
+  rowHeights[3] = { hpt: 17 }; // Name
+  rowHeights[4] = { hpt: 11 }; // (Name)
+  rowHeights[5] = { hpt: 15 }; // For the month of...
+  rowHeights[6] = { hpt: 10.5 }; // Official hours...
+  rowHeights[7] = { hpt: 10.5 }; // Regular days...
+  rowHeights[8] = { hpt: 10.5 }; // Saturdays, Sundays...
+  rowHeights[9] = { hpt: 5 }; // Spacer
+  rowHeights[rowTableHeader1 - 1] = { hpt: 15 };
+  rowHeights[rowTableHeader2 - 1] = { hpt: 15 };
+  for (let i = 0; i < dayCount; i++) {
+    rowHeights[rowFirstDay - 1 + i] = { hpt: dayRowPt };
+  }
+  rowHeights[rowTotal - 1] = { hpt: 17 };
+  rowHeights[rowSpacerAfterTable - 1] = { hpt: 6 };
+  rowHeights[rowCertify1 - 1] = { hpt: 11 };
+  rowHeights[rowCertify2 - 1] = { hpt: 11 };
+  rowHeights[rowSignGapTop - 1] = { hpt: 16 };
+  rowHeights[rowVerified - 1] = { hpt: 16 };
+  rowHeights[rowSignInkSpace - 1] = { hpt: 16 };
+  rowHeights[rowSignName - 1] = { hpt: 15 };
+  rowHeights[rowSignCaption - 1] = { hpt: 13 };
+  ws["!rows"] = rowHeights;
+
+  // Tight ~4mm (0.16in) margins matching the A4 Portrait Print Preview
+  ws["!margins"] = { left: 0.16, right: 0.16, top: 0.16, bottom: 0.16, header: 0, footer: 0 };
+  ws["!ref"] = `A1:P${lastRow}`;
   XLSX.utils.book_append_sheet(wb, ws, "CS Form 48");
   return wb;
 }
@@ -951,12 +1283,14 @@ function fillUploadedExcelTemplate(
     }
   }
 
+  const readDayNumberText = (val: any) => String(val ?? "").trim().split(/\r?\n/)[0]?.trim() || "";
   const dayColumns: number[] = [];
   for (let c = range.s.c; c <= range.e.c; c++) {
     let matchCount = 0;
     for (let r = range.s.r; r <= range.e.r; r++) {
       const cell = ws[XLSX.utils.encode_cell({ r, c })];
-      if (cell && (cell.v === 1 || cell.v === "1" || cell.v === 2 || cell.v === "2")) {
+      const dayText = cell ? readDayNumberText(cell.v) : "";
+      if (dayText === "1" || dayText === "2") {
         matchCount++;
       }
     }
@@ -973,7 +1307,7 @@ function fillUploadedExcelTemplate(
 
         for (let r = range.s.r; r <= range.e.r; r++) {
           const cell = ws[XLSX.utils.encode_cell({ r, c: dayCol })];
-          if (cell && (cell.v === dayNum || String(cell.v).trim() === String(dayNum))) {
+          if (cell && (cell.v === dayNum || readDayNumberText(cell.v) === String(dayNum))) {
             const undertime = calculateDailyUndertime(rec, schedule);
             const status = statusResolver ? statusResolver(rec.date) : getDayStatus(rec.date, extras);
             const hasTimes = !!(rec.morningIn || rec.morningOut || rec.afternoonIn || rec.afternoonOut);
@@ -1386,6 +1720,30 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
   const [isSavingDtr, setIsSavingDtr] = useState(false);
   const [isSavingSchedule, setIsSavingSchedule] = useState(false);
   const [showPrintPreview, setShowPrintPreview] = useState(false);
+  const previewViewportRef = useRef<HTMLDivElement | null>(null);
+  const [previewScale, setPreviewScale] = useState(1);
+
+  useEffect(() => {
+    if (!showPrintPreview) return;
+    const A4_PX_W = 210 * (96 / 25.4);
+    const A4_PX_H = 297 * (96 / 25.4);
+    const computeScale = () => {
+      const el = previewViewportRef.current;
+      if (!el) return;
+      const availW = Math.max(160, el.clientWidth - 28);
+      const availH = Math.max(160, el.clientHeight - 28);
+      const next = Math.min(1, availW / A4_PX_W, availH / A4_PX_H);
+      setPreviewScale(Number(next.toFixed(4)));
+    };
+    computeScale();
+    const ro = typeof ResizeObserver !== "undefined" ? new ResizeObserver(computeScale) : null;
+    if (ro && previewViewportRef.current) ro.observe(previewViewportRef.current);
+    window.addEventListener("resize", computeScale);
+    return () => {
+      if (ro) ro.disconnect();
+      window.removeEventListener("resize", computeScale);
+    };
+  }, [showPrintPreview]);
   const [activeDtrTab, setActiveDtrTab] = useState<"records" | "import" | "settings">("records");
   const [biometricYears, setBiometricYears] = useState<Array<{ year: number; employeeCount: number; monthCount: number }>>([]);
   const [yearToDelete, setYearToDelete] = useState<number | null>(null);
@@ -2781,9 +3139,26 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
       }
 
       const fileName = `DTR_${employee.employeeName.replace(/\s+/g, "_")}_${employee.year}_${pad(employee.month + 1)}.xlsx`;
-      XLSX.writeFile(finalWorkbook, fileName);
+      if (template) {
+        const targetSheet = selectedSheet || templateInfo?.selectedSheet || finalWorkbook.SheetNames[0];
+        writeWorkbookWithA4PortraitPrintSetup(finalWorkbook, fileName, {
+          sheetName: targetSheet,
+          centerHorizontally: true,
+          centerVertically: true
+        });
+      } else {
+        const sheetRef = finalWorkbook.Sheets["CS Form 48"]?.["!ref"] || "A1:P50";
+        const [startCell, endCell] = sheetRef.split(":");
+        writeWorkbookWithA4PortraitPrintSetup(finalWorkbook, fileName, {
+          sheetName: "CS Form 48",
+          hideGridlines: true,
+          centerHorizontally: true,
+          centerVertically: true,
+          printAreaRef: `'CS Form 48'!$${startCell.replace(/(\d+)/, "$$$1")}:$${(endCell || startCell).replace(/(\d+)/, "$$$1")}`
+        });
+      }
 
-      setMessage(`DTR Excel report "${fileName}" generated and downloaded successfully based on the daily attendance records!`);
+      setMessage(`DTR Excel report "${fileName}" generated in A4 Portrait two-column layout and downloaded!`);
       setError("");
     } catch (err: any) {
       console.error(err);
@@ -2801,10 +3176,22 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         blankRecords,
         { total: 0, daysPresent: 0, formatted: "00:00", totalUndertimeMinutes: 0 },
         [],
-        savedOfficialSchedule
+        savedOfficialSchedule,
+        "",
+        "In Charge / School Head",
+        undefined,
+        { isBlankTemplate: true }
       );
-      XLSX.writeFile(blankWb, "DepEd_CS_Form_48_Template.xlsx");
-      setMessage("Downloaded blank DepEd CS Form 48 template! You can upload it anytime.");
+      const sheetRef = blankWb.Sheets["CS Form 48"]?.["!ref"] || "A1:P52";
+      const [startCell, endCell] = sheetRef.split(":");
+      writeWorkbookWithA4PortraitPrintSetup(blankWb, "DepEd_CS_Form_48_Template.xlsx", {
+        sheetName: "CS Form 48",
+        hideGridlines: true,
+        centerHorizontally: true,
+        centerVertically: true,
+        printAreaRef: `'CS Form 48'!$${startCell.replace(/(\d+)/, "$$$1")}:$${(endCell || startCell).replace(/(\d+)/, "$$$1")}`
+      });
+      setMessage("Downloaded blank DepEd CS Form 48 template in A4 Portrait two-column layout!");
     } catch (err: any) {
       console.error(err);
       setError("Failed to download CS Form 48 template.");
@@ -2833,30 +3220,38 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     // Preserve outer .print-slip wrapper so every PRINT_SLIP_CSS selector matches identically to the modal preview.
     const copies = slips.map(slip => `<div class="print-copy">${slip.outerHTML}</div>`).join("");
     const printCss = `
-      @page { size: A4 landscape; margin: 5mm; }
+      @page { size: A4 portrait; margin: 4mm; }
       * { box-sizing: border-box; }
-      html, body { margin: 0 !important; padding: 0 !important; width: 100%; background: #fff; color: #000; }
+      html, body { margin: 0 !important; padding: 0 !important; width: 100%; height: 100%; background: #fff; color: #000; }
       body { font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .print-sheet {
-        display: flex; flex-direction: row; align-items: flex-start; gap: 2mm;
-        width: 287mm; max-width: 287mm; margin: 0 auto;
-        background: #fff; break-inside: avoid; page-break-inside: avoid;
+        display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;
+        width: 202mm; height: 289mm; max-width: 202mm; max-height: 289mm;
+        margin: 0 auto; background: #fff;
+        break-inside: avoid; page-break-inside: avoid;
       }
       .print-copy {
-        box-sizing: border-box; flex: 0 0 142.5mm; width: 142.5mm; min-width: 142.5mm; max-width: 142.5mm;
-        padding: 1mm; margin: 0; background: #fff; overflow: visible;
+        box-sizing: border-box; width: 100%; height: 289mm;
+        margin: 0; padding: 0; background: #fff; overflow: hidden;
         break-inside: avoid; page-break-inside: avoid;
+      }
+      .print-copy:first-child {
+        padding-right: 2.5mm;
+        border-right: 0.5pt dashed #94a3b8;
+      }
+      .print-copy:last-child {
+        padding-left: 2.5mm;
       }
       ${PRINT_SLIP_CSS}
       .print-slip tr { break-inside: avoid; page-break-inside: avoid; }
       @media screen {
-        body { background: #e5e7eb; padding: 8mm 0 !important; }
-        .print-sheet { padding: 5mm; width: 297mm; max-width: 297mm; box-shadow: 0 1px 8px rgba(15,23,42,.2); }
+        body { background: #e5e7eb; padding: 8mm 0 !important; height: auto; }
+        .print-sheet { padding: 4mm; width: 210mm; height: 297mm; max-width: 210mm; max-height: 297mm; box-shadow: 0 1px 8px rgba(15,23,42,.2); }
       }
       @media print {
-        html, body { width: 287mm; margin: 0 !important; padding: 0 !important; background: #fff !important; }
-        .print-sheet { width: 287mm; max-width: 287mm; margin: 0 auto; padding: 0; box-shadow: none; }
-        .print-copy { overflow: visible; border: 0; box-shadow: none; }
+        html, body { width: 202mm; height: 289mm; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: hidden; }
+        .print-sheet { width: 202mm; height: 289mm; max-width: 202mm; max-height: 289mm; margin: 0 auto; padding: 0; box-shadow: none; break-after: avoid; page-break-after: avoid; }
+        .print-copy { height: 289mm; overflow: hidden; box-shadow: none; }
       }
     `;
     const htmlDoc = `<!doctype html><html><head><meta charset="utf-8" />
@@ -2894,7 +3289,7 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     frameDoc.write(htmlDoc);
     frameDoc.close();
     setError("");
-    setMessage("DTR prepared in A4 Landscape matching the modal preview (two identical copies side-by-side).");
+    setMessage("DTR prepared in A4 Portrait (210 × 297 mm) with two full-height side-by-side copies.");
 
     let printed = false;
     const doPrint = () => {
@@ -2956,120 +3351,128 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
       {/* Internal copy label — hidden in the printed PDF (shared slip CSS) */}
       <p className="print-slip-copy">Copy {copyNo} of 2</p>
 
-      <p className="ps-form-no">Civil Service Form No. 48</p>
-      <p className="ps-title">DAILY TIME RECORD</p>
-      <p className="ps-ornament">-----o0o-----</p>
+      <div className="ps-header">
+        <p className="ps-form-no">Civil Service Form No. 48</p>
+        <p className="ps-title">DAILY TIME RECORD</p>
+        <p className="ps-ornament">-----o0o-----</p>
 
-      <div className="ps-name-row">
-        <span className="ps-name-line">
-          {employee.employeeName?.trim() || "________________________________"}
-        </span>
-        <p className="ps-caption">(Name)</p>
+        <div className="ps-name-row">
+          <span className="ps-name-line">
+            {employee.employeeName?.trim() || "________________________________"}
+          </span>
+          <p className="ps-caption">(Name)</p>
+        </div>
+
+        <p className="ps-period">
+          For the month of {MONTHS[employee.month] || ""} 1–{printRows.length}, {employee.year}
+        </p>
+
+        <p className="ps-hours-note">Official hours for arrival and departure:</p>
+        <p className="ps-hours-note">
+          Regular days: {officialScheduleText(officialSchedule)}
+        </p>
+        <p className="ps-hours-note">Saturdays, Sundays and Holidays: No office hours.</p>
       </div>
 
-      <p className="ps-period">
-        For the month of {MONTHS[employee.month] || ""} 1–{printRows.length}, {employee.year}
-      </p>
+      <div className="ps-table-wrap">
+        <table>
+          <colgroup>
+            <col style={{ width: "12%" }} />
+            <col style={{ width: "14.5%" }} />
+            <col style={{ width: "14.5%" }} />
+            <col style={{ width: "14.5%" }} />
+            <col style={{ width: "14.5%" }} />
+            <col style={{ width: "15%" }} />
+            <col style={{ width: "15%" }} />
+          </colgroup>
+          <thead>
+            <tr>
+              <th rowSpan={2}>Day</th>
+              <th colSpan={2}>A. M.</th>
+              <th colSpan={2}>P. M.</th>
+              <th colSpan={2}>UNDERTIME</th>
+            </tr>
+            <tr>
+              <th>Arrival</th>
+              <th>Departure</th>
+              <th>Arrival</th>
+              <th>Departure</th>
+              <th>Hours</th>
+              <th>Minutes</th>
+            </tr>
+          </thead>
+          <tbody>
+            {printRows.map((record, index) => {
+              const status = statusFor(record.date);
+              const undertime = calculateDailyUndertime(record, savedOfficialSchedule);
+              const hasTimes = Boolean(
+                record.morningIn || record.morningOut || record.afternoonIn || record.afternoonOut
+              );
+              const weekday = new Date(record.date + "T12:00:00")
+                .toLocaleDateString("en-US", { weekday: "short" });
+              return (
+                <tr key={record.date}>
+                  <td>
+                    <div className="ps-day-cell">
+                      <span className="ps-day-num">{index + 1}</span>
+                      {!status.isNonWorking && <span className="ps-day-sub">{weekday}</span>}
+                    </div>
+                  </td>
+                  {status.isNonWorking && !hasTimes ? (
+                    <>
+                      <td colSpan={4} className="ps-holiday">
+                        {record.remarks || status.label || weekday}
+                      </td>
+                      <td />
+                      <td />
+                    </>
+                  ) : (
+                    <>
+                      <td>{formatDisplayTime(record.morningIn)}</td>
+                      <td>{formatDisplayTime(record.morningOut)}</td>
+                      <td>{formatDisplayTime(record.afternoonIn)}</td>
+                      <td>{formatDisplayTime(record.afternoonOut)}</td>
+                      <td>{undertime.hours > 0 ? undertime.hours : ""}</td>
+                      <td>{undertime.minutes > 0 ? undertime.minutes : ""}</td>
+                    </>
+                  )}
+                </tr>
+              );
+            })}
+            <tr className="ps-total-row">
+              <td colSpan={5} className="ps-total-label">TOTAL</td>
+              <td className="ps-total-label">{Math.floor(totals.totalUndertimeMinutes / 60)}</td>
+              <td className="ps-total-label">{totals.totalUndertimeMinutes % 60}</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
 
-      <p className="ps-hours-note">Official hours for arrival and departure:</p>
-      <p className="ps-hours-note">
-        Regular days: {officialScheduleText(officialSchedule)}
-      </p>
-      <p className="ps-hours-note">Saturdays, Sundays and Holidays: No office hours.</p>
+      <div className="ps-footer">
+        <p className="ps-certify">
+          I certify on my honor that the above is a true and correct report of the hours of work
+        </p>
+        <p className="ps-certify ps-certify-next">
+          performed, record of which was made daily at the time of arrival and departure from office.
+        </p>
 
-      <table>
-        <colgroup>
-          <col style={{ width: "9%" }} />
-          <col style={{ width: "15.5%" }} />
-          <col style={{ width: "15.5%" }} />
-          <col style={{ width: "15.5%" }} />
-          <col style={{ width: "15.5%" }} />
-          <col style={{ width: "14.5%" }} />
-          <col style={{ width: "14.5%" }} />
-        </colgroup>
-        <thead>
-          <tr>
-            <th rowSpan={2}>Day</th>
-            <th colSpan={2}>A. M.</th>
-            <th colSpan={2}>P. M.</th>
-            <th colSpan={2}>UNDERTIME</th>
-          </tr>
-          <tr>
-            <th>Arrival</th>
-            <th>Departure</th>
-            <th>Arrival</th>
-            <th>Departure</th>
-            <th>Hours</th>
-            <th>Minutes</th>
-          </tr>
-        </thead>
-        <tbody>
-          {printRows.map((record, index) => {
-            const status = statusFor(record.date);
-            const undertime = calculateDailyUndertime(record, savedOfficialSchedule);
-            const hasTimes = Boolean(
-              record.morningIn || record.morningOut || record.afternoonIn || record.afternoonOut
-            );
-            const weekday = new Date(record.date + "T12:00:00")
-              .toLocaleDateString("en-US", { weekday: "short" });
-            return (
-              <tr key={record.date}>
-                <td>
-                  <div className="ps-day-num">{index + 1}</div>
-                  {!status.isNonWorking && <div className="ps-day-sub">{weekday}</div>}
-                </td>
-                {status.isNonWorking && !hasTimes ? (
-                  <>
-                    <td colSpan={4} className="ps-holiday">
-                      {record.remarks || status.label || weekday}
-                    </td>
-                    <td />
-                    <td />
-                  </>
-                ) : (
-                  <>
-                    <td>{formatDisplayTime(record.morningIn)}</td>
-                    <td>{formatDisplayTime(record.morningOut)}</td>
-                    <td>{formatDisplayTime(record.afternoonIn)}</td>
-                    <td>{formatDisplayTime(record.afternoonOut)}</td>
-                    <td>{undertime.hours > 0 ? undertime.hours : ""}</td>
-                    <td>{undertime.minutes > 0 ? undertime.minutes : ""}</td>
-                  </>
-                )}
-              </tr>
-            );
-          })}
-          <tr>
-            <td colSpan={5} className="ps-total-label">TOTAL</td>
-            <td className="ps-total-label">{Math.floor(totals.totalUndertimeMinutes / 60)}</td>
-            <td className="ps-total-label">{totals.totalUndertimeMinutes % 60}</td>
-          </tr>
-        </tbody>
-      </table>
-
-      <p className="ps-certify">
-        I certify on my honor that the above is a true and correct report of the hours of work
-      </p>
-      <p className="ps-certify ps-certify-next">
-        performed, record of which was made daily at the time of arrival and departure from office.
-      </p>
-
-      <div className="ps-sign-grid">
-        <div className="ps-sign-col">
-          <p className="ps-sign-verified" style={{ visibility: "hidden" }}>
-            Verified as to the prescribed office hours:
-          </p>
-          <span className="ps-sign-line">
-            {employee.employeeName?.trim() || "____________________________"}
-          </span>
-          <p className="ps-sign-caption">Signature of Employee</p>
-        </div>
-        <div className="ps-sign-col">
-          <p className="ps-sign-verified">Verified as to the prescribed office hours:</p>
-          <span className="ps-sign-line">
-            {resolvedSchoolHeadName || "____________________________"}
-          </span>
-          <p className="ps-sign-caption">{resolvedSchoolHeadTitle}</p>
+        <div className="ps-sign-grid">
+          <div className="ps-sign-col">
+            <p className="ps-sign-verified" style={{ visibility: "hidden" }}>
+              Verified as to the prescribed office hours:
+            </p>
+            <span className="ps-sign-line">
+              {employee.employeeName?.trim() || "____________________________"}
+            </span>
+            <p className="ps-sign-caption">Signature of Employee</p>
+          </div>
+          <div className="ps-sign-col">
+            <p className="ps-sign-verified">Verified as to the prescribed office hours:</p>
+            <span className="ps-sign-line">
+              {resolvedSchoolHeadName || "____________________________"}
+            </span>
+            <p className="ps-sign-caption">{resolvedSchoolHeadTitle}</p>
+          </div>
         </div>
       </div>
     </div>
@@ -4374,11 +4777,13 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
             if (event.target === event.currentTarget) setShowPrintPreview(false);
           }}
         >
-          <div className="flex max-h-[95vh] w-full max-w-[1000px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-100 shadow-2xl dark:border-slate-800 dark:bg-slate-950">
-            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-4 dark:border-slate-800 dark:bg-slate-900">
+          <div className="flex h-[94vh] w-full max-w-[960px] flex-col overflow-hidden rounded-xl border border-slate-200 bg-slate-200/80 shadow-2xl dark:border-slate-800 dark:bg-slate-950">
+            <div className="flex shrink-0 items-center justify-between gap-3 border-b border-slate-200/80 bg-white px-5 py-3.5 dark:border-slate-800 dark:bg-slate-900">
               <div>
                 <h2 className="text-sm font-semibold text-slate-900 dark:text-white">Daily Time Record — Print Preview</h2>
-                <p className="text-xs text-slate-500 dark:text-slate-400">A4 Landscape · Two identical copies side-by-side on one page</p>
+                <p className="text-xs text-slate-500 dark:text-slate-400">
+                  A4 Portrait (210 × 297 mm) · Two full-height columns side-by-side · {Math.round(previewScale * 100)}% zoom
+                </p>
               </div>
               <div className="flex items-center gap-2">
                 <button
@@ -4397,17 +4802,36 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
                 </button>
               </div>
             </div>
-            <div className="flex-1 overflow-auto p-3 md:p-5">
-              <section id="dtr-print-preview" className="dtr-print-form mx-auto bg-white p-3 text-black shadow-sm">
-                <div className="print-slips">
-                  {[1, 2].map(copyNo => (
-                    <div key={copyNo} className="print-slip-host">
-                      <div className="preview-copy-label">COPY {copyNo} OF 2</div>
-                      {renderPrintSlip(copyNo)}
-                    </div>
-                  ))}
-                </div>
-              </section>
+            <div
+              ref={previewViewportRef}
+              className="flex flex-1 items-center justify-center overflow-auto p-3.5"
+            >
+              <div
+                style={{
+                  width: `${Math.round(210 * (96 / 25.4) * previewScale)}px`,
+                  height: `${Math.round(297 * (96 / 25.4) * previewScale)}px`,
+                  flexShrink: 0,
+                  position: "relative"
+                }}
+              >
+                <section
+                  id="dtr-print-preview"
+                  className="dtr-print-form bg-white text-black shadow-lg ring-1 ring-slate-300"
+                  style={{
+                    transform: `scale(${previewScale})`,
+                    transformOrigin: "top left"
+                  }}
+                >
+                  <div className="print-slips">
+                    {[1, 2].map(copyNo => (
+                      <div key={copyNo} className="print-slip-host">
+                        <div className="preview-copy-label">COPY {copyNo} OF 2</div>
+                        {renderPrintSlip(copyNo)}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              </div>
             </div>
           </div>
         </div>
@@ -4454,22 +4878,28 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         @media (max-width:700px) { .dtr-view-paper { padding:10px; min-width:760px; } }
 
         #dtr-print-preview {
-          display:block; box-sizing:border-box; width:297mm; min-width:297mm; max-width:297mm;
-          margin:0 auto; padding:5mm; background:#fff;
+          display:block; box-sizing:border-box; width:210mm; min-width:210mm; max-width:210mm;
+          height:297mm; min-height:297mm; max-height:297mm;
+          margin:0; padding:4mm; background:#fff; overflow:hidden;
         }
         #dtr-print-preview .print-slips {
-          display:flex; flex-direction:row; align-items:flex-start; gap:2mm;
-          width:287mm; margin:0 auto;
+          display:grid; grid-template-columns:1fr 1fr; align-items:stretch;
+          width:202mm; height:289mm; margin:0 auto;
         }
         #dtr-print-preview .print-slip-host {
-          box-sizing:border-box; flex:0 0 142.5mm; width:142.5mm; min-width:142.5mm; max-width:142.5mm;
-          padding:1mm; margin:0; background:#fff; overflow:visible;
-          border:1px solid #cbd5e1; box-shadow:0 1px 4px rgba(15,23,42,.12);
+          box-sizing:border-box; width:100%; height:289mm;
+          padding:0; margin:0; background:#fff; overflow:hidden;
+        }
+        #dtr-print-preview .print-slip-host:first-child {
+          padding-right:2.5mm;
+          border-right:0.5pt dashed #94a3b8;
+        }
+        #dtr-print-preview .print-slip-host:last-child {
+          padding-left:2.5mm;
         }
         #dtr-print-preview .preview-copy-label { display:none; }
         ${PRINT_SLIP_CSS.replace(/\.print-slip(?!-)/g, "#dtr-print-preview .print-slip")}
         #dtr-print-preview .print-slip tr { break-inside: avoid; page-break-inside: avoid; }
-        @media (max-width:700px) { #dtr-print-preview { margin-left:0; margin-right:0; } }
       `}</style>
     </div>
   );
