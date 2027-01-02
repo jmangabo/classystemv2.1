@@ -1,8 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { collection, deleteDoc, doc, getDoc, getDocs, limit, onSnapshot, query, setDoc, where, writeBatch } from "firebase/firestore";
-import { db } from "../firebase";
-import { BookOpen, Plus, Trash2, Printer, Save, ClipboardCheck, ChevronDown, ChevronUp, Send, CheckCircle2, Upload, Download, RotateCcw, HardDrive, Cloud, X, ArrowLeft, ArrowRight, Pencil, Share2 } from "lucide-react";
+import { auth, db } from "../firebase";
+import { BookOpen, Plus, Trash2, Printer, Save, ClipboardCheck, ChevronDown, ChevronUp, Send, CheckCircle2, Upload, Download, RotateCcw, HardDrive, Cloud, X, ArrowLeft, ArrowRight, Pencil, Share2, Sparkles, Loader2, Check, CreditCard, ExternalLink, RefreshCw } from "lucide-react";
 
 type Subject = { id?: string; name?: string; subjectName?: string; gradeLevel?: string | number; sectionId?: string; section_id?: string; sectionName?: string; section?: any; teacherId?: string; teacherUid?: string; teacherEmail?: string; assignedTeacherId?: string; assignedTeacherUid?: string; assignedTeacherEmail?: string; [key: string]: any };
 type Section = { id?: string; name?: string; sectionName?: string; gradeLevel?: string | number; subjectName?: string; subject?: any; subjects?: any[]; assignedSubjects?: any[]; [key: string]: any };
@@ -318,6 +318,54 @@ const FLOW_SEQUENCE_TEMPLATES: Record<string, { label: string; preLesson: string
     flow: "1. OPENING AND TOPIC INTRODUCTION (2–3 min) — The assigned learner or group states the topic, its purpose, and the key points to be discussed.\n2. REPORTING / PRESENTATION (10–15 min per learner or group) — The reporter or group explains the assigned content in a logical order, defines important terms, shares examples or demonstrations, and uses approved learning resources. Group members take part according to their assigned roles.\n3. CLASS QUESTIONS AND RESPONSES (3–5 min) — Classmates ask relevant questions or share observations. The reporter responds, and the teacher facilitates respectful discussion.\n4. TEACHER CLARIFICATION AND SYNTHESIS (3–5 min) — The teacher confirms accurate information, corrects misconceptions, highlights essential ideas, and connects the report to the learning objectives.\n5. TRANSITION — Introduce the next assigned reporter or group, or move to the assessment activity when all reports are complete.",
     assessment: "FORMATIVE CHECK — After each report or after all reports, check understanding through oral questions, a short written response, an exit ticket, or a brief quiz. Assess content accuracy, organization, clarity, use of resources, participation or individual contribution, and ability to answer questions. Provide specific feedback and identify concepts that need further explanation."
   },
+  "basic-dlp": {
+    label: "Basic DLP Format: Preliminary Activities to Assignment",
+    preLesson: "1. Preliminary Activities: Prayer, greetings, attendance check, classroom readiness, and setting of standards.\n2. Review / Recall of the previous lesson through 2–3 quick questions.\n3. Motivation: Present a short activity, image, or real-life prompt to spark interest and state the lesson objectives.",
+    flow: "1. PRELIMINARY ACTIVITIES & REVIEW (5–8 min) — Greet learners, check attendance, and briefly review prerequisite knowledge.\n2. MOTIVATION (5 min) — Engage learners with a brief hook or real-life question linked to the topic.\n3. PRESENTATION / DISCUSSION (12–15 min) — Introduce and explain the lesson content with clear examples and guided questioning.\n4. APPLICATION / PRACTICE (10–12 min) — Learners complete an individual, paired, or group activity applying the concept.\n5. GENERALIZATION (3–5 min) — Learners summarize the key takeaway from the lesson.",
+    assessment: "6. EVALUATION (5 min) — Administer a short quiz, oral check, or written task aligned with the objectives.\n7. ASSIGNMENT — Provide a brief follow-up or enrichment activity to reinforce learning at home."
+  },
+  "7e": {
+    label: "7E's Format: Elicit / Engage / Explore / Explain / Elaborate / Evaluate / Extend",
+    preLesson: "1. Elicit: Activate prior knowledge using diagnostic questions, a quick poll, or concept check.\n2. Engage: Present a hook, phenomenon, or real-life scenario to spark curiosity and state the learning targets.\n3. Prepare materials, groupings, and safety/task reminders for exploration.",
+    flow: "1. ELICIT (5 min) — Surface learners' prior knowledge and identify existing ideas or misconceptions.\n2. ENGAGE (5 min) — Present a compelling hook or question to focus attention on the lesson goal.\n3. EXPLORE (10–15 min) — Learners investigate, observe, gather data, or solve a task collaboratively.\n4. EXPLAIN (10–12 min) — Learners share findings; teacher clarifies concepts, vocabulary, and reasoning.\n5. ELABORATE (8–10 min) — Learners apply the concept to a new problem, case, or deeper task.\n6. EXTEND (3–5 min) — Connect learning to another subject, real-world issue, or enrichment challenge.",
+    assessment: "EVALUATE (5–8 min) — Assess mastery of the objectives using an exit ticket, short quiz, performance check, or rubric-based task.\nDifferentiation / support: Provide scaffolds, guided prompts, or extension challenges based on learner needs."
+  },
+  "presentation-discussion-guided": {
+    label: "Presentation–Discussion–Guided Practice Sequence",
+    preLesson: "1. Prepare lesson slides, examples, visual aids, and guided practice items.\n2. Recall prerequisite knowledge and connect it to the new lesson.\n3. State the learning objectives and expected mastery level clearly.",
+    flow: "1. PRESENTATION (8–10 min) — Introduce the new topic, key concepts, and worked examples clearly.\n2. DISCUSSION (10–12 min) — Ask open-ended and checking questions; invite learner explanations and clarify misconceptions.\n3. GUIDED PRACTICE (12–15 min) — Work through structured exercises together with scaffolding, hints, and immediate feedback.\n4. INDEPENDENT PRACTICE / SYNTHESIS (8–10 min) — Learners try a similar item independently and summarize the main idea.",
+    assessment: "CHECK FOR UNDERSTANDING (5 min) — Collect answers from a brief formative exercise, oral check, or exit ticket to gauge readiness and plan support."
+  },
+  "ilaw": {
+    label: "ILAW Format: Ihanda / Balikan / Iugnay / Linangin / Aktibong Pagsasanay",
+    preLesson: "1. IHANDA: Prepare learners, classroom routines, materials, and clear learning targets.\n2. BALIKAN: Review the previous lesson or prerequisite skills through quick oral or written recall.\n3. IUGNAY: Connect learners' experiences to the new topic using a meaningful prompt or real-life situation.",
+    flow: "1. IHANDA (3–5 min) — Set readiness, attendance, and lesson expectations in learner-friendly language.\n2. BALIKAN (5 min) — Retrieve prior knowledge linked to the current competency.\n3. IUGNAY (5–8 min) — Bridge prior experience to the new concept through a relatable hook or question.\n4. LINANGIN (15–20 min) — Develop core concepts and skills through explanation, modeling, examples, and active discussion.\n5. AKTIBONG PAGSASANAY (10–15 min) — Learners practice actively through paired, group, or independent tasks with teacher feedback.",
+    assessment: "FORMATIVE CHECK (5 min) — Verify learner understanding through an exit ticket, short activity, or oral reflection aligned with the target competency.\nSupport / enrichment: Provide guided cues or extension prompts as needed."
+  },
+  "i-do-we-do-you-do": {
+    label: "I Do–We Do–You Do Sequence",
+    preLesson: "1. Review prerequisite skills needed for the target task.\n2. State the learning objective and show what a successful output looks like.\n3. Prepare worked examples for modeling, guided practice, and independent practice.",
+    flow: "1. I DO — MODELING (8–10 min) — Teacher explicitly demonstrates the concept, strategy, or step-by-step process while thinking aloud.\n2. WE DO — GUIDED PRACTICE (12–15 min) — Teacher and learners solve examples together with prompts, checks for understanding, and immediate feedback.\n3. YOU DO — INDEPENDENT PRACTICE (12–15 min) — Learners complete a similar task independently or in pairs while teacher monitors and supports.\n4. SHARE & SYNTHESIZE (3–5 min) — Learners review strategies, explain answers, and state the key rule or step.",
+    assessment: "QUICK MASTERY CHECK (5 min) — Collect the independent practice item or exit ticket to identify learners who need reteaching, reinforcement, or enrichment."
+  },
+  "inquiry-based": {
+    label: "Inquiry-Based Learning Sequence",
+    preLesson: "1. Frame a compelling essential question or real-world problem connected to the competency.\n2. Prepare source materials, data sets, stimuli, or tools for investigation.\n3. Establish inquiry norms, roles, and guiding prompts.",
+    flow: "1. QUESTION / ORIENTATION (5–8 min) — Present a phenomenon, scenario, or essential question and invite learners to generate initial questions.\n2. INVESTIGATION / GATHERING EVIDENCE (12–15 min) — Learners explore texts, data, examples, or observations to gather evidence.\n3. ANALYSIS & SENSE-MAKING (10–12 min) — Learners compare findings, test explanations, and identify patterns with teacher facilitation.\n4. EXPLANATION & SHARING (8–10 min) — Groups present evidence-based claims; teacher clarifies concepts and addresses misconceptions.\n5. REFLECTION (3–5 min) — Learners revisit the essential question and note how their thinking changed.",
+    assessment: "FORMATIVE INQUIRY CHECK (5 min) — Evaluate learners' claim–evidence–reasoning response, participation, or exit reflection against the learning objectives."
+  },
+  "collaborative-learning": {
+    label: "Collaborative Learning Sequence",
+    preLesson: "1. Design a structured group task aligned with the learning objectives and assign clear member roles.\n2. Review prerequisite ideas and explain collaboration norms and success criteria.\n3. Prepare task cards, shared worksheets, or materials for each group.",
+    flow: "1. TASK LAUNCH & GROUPING (5 min) — Present the learning goal, form heterogeneous groups, assign roles, and explain directions and rubric.\n2. COLLABORATIVE WORK (15–20 min) — Learners discuss, solve, or co-create the assigned output while teacher circulates, listens, and coaches.\n3. GROUP SHARING / GALLERY WALK (10–12 min) — Groups present their work or give structured peer feedback.\n4. SYNTHESIS & CLARIFICATION (5–8 min) — Teacher highlights strong ideas, resolves misconceptions, and connects outputs to key concepts.",
+    assessment: "COLLABORATIVE & INDIVIDUAL CHECK (5 min) — Assess both the group product (using a simple checklist/rubric) and individual accountability through a short reflection or exit question."
+  },
+  "demonstration-return-demo": {
+    label: "Demonstration–Return Demonstration Flow",
+    preLesson: "1. Prepare tools, equipment, materials, safety reminders, and a step-by-step performance checklist.\n2. Recall prior knowledge and explain the purpose and real-world use of the skill.\n3. Review criteria for safe, accurate, and complete performance.",
+    flow: "1. ORIENTATION & SAFETY (5 min) — State the target skill, criteria, and safety procedures.\n2. TEACHER DEMONSTRATION (10–12 min) — Model the skill step by step at normal and slowed pace, highlighting critical cues and common errors.\n3. GUIDED PRACTICE (8–10 min) — Learners rehearse key steps with coaching and corrective feedback.\n4. RETURN DEMONSTRATION (15–20 min) — Learners perform the skill individually or in pairs while teacher observes using the checklist.\n5. DEBRIEFING (3–5 min) — Discuss strengths, areas to improve, and safe cleanup/wrap-up.",
+    assessment: "PERFORMANCE CHECK — Score the return demonstration using an observation checklist or rubric covering preparation, accuracy of steps, safety, and quality of output; provide targeted coaching for re-practice."
+  },
   "teacher-made": {
     label: "Teacher's made",
     preLesson: "1. Review or activate prior knowledge: [write activity].\n2. Motivate and connect to learners' experiences: [write prompt/activity].\n3. Share lesson objectives and success criteria: [write targets].",
@@ -371,6 +419,54 @@ const getFlowSequenceTemplate = (key: string, isFilipino: boolean) => {
       preLesson: "1. PAGHAHANDA NG KLASE — Batiin ang mga mag-aaral, tingnan ang pagdalo, at ihanda ang silid-aralan at mga kagamitan sa pag-uulat.\n2. BALIK-ARAL AT PAG-UUGNAY — Magtanong nang maikli tungkol sa nakaraang aralin o dating kaalamang may kaugnayan sa mga itinalagang paksa.\n3. PAGPAPALIWANAG NG GAWAIN — Ilahad ang mga layunin sa pagkatuto, pagkakasunod-sunod ng mga mag-uulat at takdang oras, at pamantayan sa pagtataya ng kawastuhan ng nilalaman, organisasyon, linaw ng pagpapaliwanag, pakikilahok, at pagsagot sa mga tanong.\n4. PAGHAHANDA NG TAGAPAG-UULAT — Bigyan ng maikling oras ang itinalagang mag-aaral o pangkat upang ayusin ang tala, biswal na kagamitan, at mga gampanin bago magsimula.",
       flow: "1. PANIMULA AT PAGPAPAKILALA NG PAKSA (2–3 minuto) — Babanggitin ng itinalagang mag-aaral o pangkat ang paksa, layunin nito, at mahahalagang puntong tatalakayin.\n2. PAG-UULAT / PRESENTASYON (10–15 minuto bawat mag-aaral o pangkat) — Ipapaliwanag ng tagapag-ulat ang paksa sa maayos na pagkakasunod-sunod, bibigyang-kahulugan ang mahahalagang termino, magbibigay ng halimbawa o demonstrasyon, at gagamit ng angkop na kagamitang pampagkatuto. Gaganap ang bawat kasapi ayon sa itinalagang tungkulin.\n3. MGA TANONG AT SAGOT NG KLASE (3–5 minuto) — Magtatanong ang mga kaklase o magbabahagi ng obserbasyon. Sasagot ang tagapag-ulat at gagabayan ng guro ang magalang na talakayan.\n4. PAGLILINAW AT PAGLALAGOM NG GURO (3–5 minuto) — Patutunayan ng guro ang wastong impormasyon, itatama ang maling pagkaunawa, bibigyang-diin ang mahahalagang ideya, at iuugnay ang ulat sa mga layunin ng pagkatuto.\n5. PAGLIPAT SA SUSUNOD NA GAWAIN — Ipakilala ang susunod na mag-uulat o pangkat, o magpatuloy sa pagtataya kapag natapos na ang lahat ng ulat.",
       assessment: "PORMATIBONG PAGSUSURI — Pagkatapos ng bawat ulat o ng lahat ng ulat, suriin ang pag-unawa sa pamamagitan ng pasalitang tanong, maikling nakasulat na sagot, exit ticket, o maikling pagsusulit. Tayahin ang kawastuhan ng nilalaman, organisasyon, linaw ng pagpapaliwanag, paggamit ng kagamitan, pakikilahok o indibidwal na ambag, at kakayahang sumagot sa mga tanong. Magbigay ng tiyak na puna at tukuyin ang mga konseptong nangangailangan pa ng paglilinaw."
+    },
+    "basic-dlp": {
+      label: "Basic DLP Format: Paunang Gawain hanggang Takdang-Aralin",
+      preLesson: "1. Paunang Gawain: Panalangin, pagbati, pagtatala ng pagdalo, paghahanda ng silid-aralan, at pagtatakda ng pamantayan.\n2. Balik-Aral sa nakaraang aralin gamit ang 2–3 maikling tanong.\n3. Pagganyak: Maglahad ng maikling gawain, larawan, o sitwasyon upang pukawin ang interes at ilahad ang layunin ng aralin.",
+      flow: "1. PAUNANG GAWAIN AT BALIK-ARAL (5–8 minuto) — Batiin ang mga mag-aaral, tingnan ang pagdalo, at balikan ang dating kaalaman.\n2. PAGGANYAK (5 minuto) — Pukawin ang interes sa pamamagitan ng maikling gawain o tanong na maiuugnay sa paksa.\n3. PAGLALAHAD / PAGTALAKAY (12–15 minuto) — Ipakilala at ipaliwanag ang aralin gamit ang malinaw na halimbawa at gabay na tanong.\n4. PAGLALAPAT / PAGSASANAY (10–12 minuto) — Magsagawa ang mga mag-aaral ng indibidwal, pares, o pangkatang gawain.\n5. PAGLALAHAT (3–5 minuto) — Ibuod ng mga mag-aaral ang mahahalagang natutuhan.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "6. PAGTATAYA (5 minuto) — Magbigay ng maikling pagsusulit, pasalitang pagsusuri, o nakasulat na gawain na nakaangkla sa mga layunin.\n7. TAKDANG-ARALIN — Magbigay ng maikling gawain upang mapagtibay ang pagkatuto sa bahay."
+    },
+    "7e": {
+      label: "7E's Format: Elicit / Engage / Explore / Explain / Elaborate / Evaluate / Extend",
+      preLesson: "1. Elicit: Tuklasin ang dating kaalaman gamit ang maikling diagnostic na tanong o pagsusuri.\n2. Engage: Magpakita ng panimula, pangyayari, o sitwasyong pupukaw sa interes at ilahad ang mga layunin.\n3. Ihanda ang mga kagamitan, pagpapangkat, at paalala bago ang paggalugad.",
+      flow: "1. ELICIT (5 minuto) — Palitawin ang dating kaalaman at tukuyin ang mga naunang ideya o maling pagkaunawa.\n2. ENGAGE (5 minuto) — Maglahad ng nakakaintrigang tanong o sitwasyon upang ituon ang pansin sa aralin.\n3. EXPLORE (10–15 minuto) — Magsiyasat, magmasid, mangalap ng datos, o lumutas ng gawain nang magkakasama.\n4. EXPLAIN (10–12 minuto) — Ibahagi ang natuklasan; linawin ng guro ang mga konsepto at mahahalagang termino.\n5. ELABORATE (8–10 minuto) — Ilapat ang konsepto sa bagong suliranin o mas malalim na gawain.\n6. EXTEND (3–5 minuto) — Iugnay ang aralin sa ibang asignatura, tunay na buhay, o gawaing pampalawak.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "EVALUATE (5–8 minuto) — Tayahin ang pag-abot sa mga layunin gamit ang exit ticket, maikling pagsusulit, o rubric-based na gawain.\nPag-aangkop / suporta: Magbigay ng gabay o gawaing pampalawak ayon sa pangangailangan ng mga mag-aaral."
+    },
+    "presentation-discussion-guided": {
+      label: "Presentation–Discussion–Guided Practice Sequence",
+      preLesson: "1. Ihanda ang mga slide, halimbawa, biswal na kagamitan, at mga pagsasanay.\n2. Balikan ang kinakailangang kaalaman at iugnay sa bagong aralin.\n3. Ilahad nang malinaw ang mga layunin at inaasahang antas ng pagkatuto.",
+      flow: "1. PRESENTASYON (8–10 minuto) — Ipakilala ang bagong paksa, pangunahing konsepto, at malinaw na halimbawa.\n2. PAGTALAKAY (10–12 minuto) — Magtanong ng mga bukas at gabay na tanong; linawin ang paliwanag at iwasto ang maling pagkaunawa.\n3. GABAY NA PAGSASANAY (12–15 minuto) — Sama-samang sagutan ang mga nakabalangkas na pagsasanay na may pahiwatig at agarang puna.\n4. INDIBIDWAL NA PAGSASANAY / PAGLALAGOM (8–10 minuto) — Subukan ng mag-aaral ang katulad na gawain at ibuod ang pangunahing ideya.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "PAGSUSURI NG PAG-UNAWA (5 minuto) — Tipunin ang sagot mula sa maikling pormatibong gawain, pasalitang tanong, o exit ticket upang matukoy ang susunod na hakbang."
+    },
+    "ilaw": {
+      label: "ILAW Format: Ihanda / Balikan / Iugnay / Linangin / Aktibong Pagsasanay",
+      preLesson: "1. IHANDA: Ihanda ang mga mag-aaral, silid-aralan, mga kagamitan, at malinaw na layunin ng pagkatuto.\n2. BALIKAN: Balikan ang nakaraang aralin o dating kasanayan gamit ang maikling pasalita o nakasulat na tanong.\n3. IUGNAY: Iugnay ang karanasan ng mga mag-aaral sa bagong paksa gamit ang makabuluhang sitwasyon o tanong.",
+      flow: "1. IHANDA (3–5 minuto) — Itakda ang kahandaan, pagdalo, at mga inaasahan sa aralin sa payak na pananalita.\n2. BALIKAN (5 minuto) — Buhayin ang dating kaalaman na may kaugnayan sa bagong kasanayan.\n3. IUGNAY (5–8 minuto) — Iugnay ang sariling karanasan ng mag-aaral sa bagong konsepto sa pamamagitan ng pampukaw na tanong.\n4. LINANGIN (15–20 minuto) — Linangin ang mahahalagang konsepto at kasanayan gamit ang pagpapaliwanag, pagmomodelo, halimbawa, at aktibong talakayan.\n5. AKTIBONG PAGSASANAY (10–15 minuto) — Magsagawa ang mga mag-aaral ng pares, pangkatan, o indibidwal na gawain na may puna mula sa guro.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "PORMATIBONG PAGSUSURI (5 minuto) — Tiyakin ang pag-unawa gamit ang exit ticket, maikling gawain, o pasalitang pagninilay na nakaangkla sa kasanayan.\nSuporta / pampalawak: Magbigay ng gabay o dagdag na hamon ayon sa pangangailangan."
+    },
+    "i-do-we-do-you-do": {
+      label: "I Do–We Do–You Do Sequence",
+      preLesson: "1. Balikan ang mga kasanayang kailangan bago ang bagong gawain.\n2. Ilahad ang layunin at ipakita ang halimbawa ng mahusay na output.\n3. Ihanda ang mga halimbawa para sa pagmomodelo, gabay na pagsasanay, at indibidwal na pagsasanay.",
+      flow: "1. I DO — PAGMOMODELO (8–10 minuto) — Malinaw na ipapakita ng guro ang konsepto o proseso nang hakbang-hakbang.\n2. WE DO — GABAY NA PAGSASANAY (12–15 minuto) — Sama-samang sasagutan ng guro at mag-aaral ang mga halimbawa na may pahiwatig at agarang puna.\n3. YOU DO — INDIBIDWAL NA PAGSASANAY (12–15 minuto) — Isasagawa nang mag-isa o pares ang katulad na gawain habang gumagabay ang guro.\n4. PAGBABAHAGI AT PAGLALAGOM (3–5 minuto) — Ibabahagi ang estratehiya, sagot, at pangunahing tuntunin.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "MAIKLING PAGSUSURI (5 minuto) — Suriin ang indibidwal na output o exit ticket upang matukoy ang mga nangangailangan ng pagpapalakas o pampalawak na gawain."
+    },
+    "inquiry-based": {
+      label: "Inquiry-Based Learning Sequence",
+      preLesson: "1. Bumuo ng mahalagang tanong o suliraning hango sa tunay na buhay na may kaugnayan sa kasanayan.\n2. Ihanda ang mga sanggunian, datos, o kagamitan para sa pagsisiyasat.\n3. Itakda ang mga alituntunin, gampanin, at gabay na tanong sa pangkat.",
+      flow: "1. PAGTATANONG / ORYENTASYON (5–8 minuto) — Ilahad ang sitwasyon o mahalagang tanong at hikayatin ang mga mag-aaral na bumuo ng sariling tanong.\n2. PAGSISIYASAT / PANGANGALAP NG EBIDENSIYA (12–15 minuto) — Magsuri ng teksto, datos, halimbawa, o obserbasyon upang makakalap ng ebidensiya.\n3. PAGSUSURI AT PAG-UNAWA (10–12 minuto) — Paghambingin ang natuklasan at tukuyin ang mga ugnayan sa gabay ng guro.\n4. PAGPAPALIWANAG AT PAGBABAHAGI (8–10 minuto) — Ilahad ng mga pangkat ang sagot na may ebidensiya; linawin ng guro ang konsepto.\n5. PAGNINILAY (3–5 minuto) — Balikan ang mahalagang tanong at pagnilayan ang bagong natutuhan.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "PORMATIBONG PAGSUSURI (5 minuto) — Tayahin ang sagot na nakabatay sa ebidensiya, pakikilahok, o maikling pagninilay ayon sa mga layunin."
+    },
+    "collaborative-learning": {
+      label: "Collaborative Learning Sequence",
+      preLesson: "1. Magdisenyo ng nakabalangkas na pangkatang gawain na nakaangkla sa mga layunin at may malinaw na gampanin.\n2. Balikan ang kinakailangang kaalaman at ipaliwanag ang pamantayan sa pagtutulungan.\n3. Ihanda ang mga task card, worksheet, o kagamitan ng bawat pangkat.",
+      flow: "1. PAGPAPAKILALA NG GAWAIN AT PAGPAPANGKAT (5 minuto) — Ilahad ang layunin, bumuo ng pangkat, italaga ang gampanin, at ipaliwanag ang panuto.\n2. PAGTUTULUNGAN (15–20 minuto) — Magtalakayan, lumutas, o bumuo ng output ang mga pangkat habang nagmamatyag at gumagabay ang guro.\n3. PAGBABAHAGI / GALLERY WALK (10–12 minuto) — Ilahad ang output at magbigay ng nakabalangkas na puna ang mga kamag-aral.\n4. PAGLALAGOM AT PAGLILINAW (5–8 minuto) — Bigyang-diin ng guro ang mahuhusay na ideya at iwasto ang maling pagkaunawa.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "PANGKATAN AT INDIBIDWAL NA PAGSUSURI (5 minuto) — Tayahin ang output ng pangkat gamit ang checklist/rubric at ang sariling pag-unawa gamit ang maikling pagninilay o exit ticket."
+    },
+    "demonstration-return-demo": {
+      label: "Demonstration–Return Demonstration Flow",
+      preLesson: "1. Ihanda ang mga kagamitan, kasangkapan, paalala sa kaligtasan, at checklist ng pagganap.\n2. Balikan ang dating kaalaman at ipaliwanag ang gamit ng kasanayan sa tunay na buhay.\n3. Talakayin ang pamantayan para sa ligtas, wasto, at kumpletong pagganap.",
+      flow: "1. ORYENTASYON AT KALIGTASAN (5 minuto) — Ilahad ang target na kasanayan, pamantayan, at mga panuntunan sa kaligtasan.\n2. DEMONSTRASYON NG GURO (10–12 minuto) — Ipakita ang kasanayan nang hakbang-hakbang habang binibigyang-diin ang mahahalagang detalye.\n3. GABAY NA PAGSASANAY (8–10 minuto) — Magsanay ang mga mag-aaral na may paggabay at agarang puna.\n4. RETURN DEMONSTRATION (15–20 minuto) — Isagawa ng mag-aaral ang kasanayan nang mag-isa o pares gamit ang observation checklist.\n5. PAGLALAGOM (3–5 minuto) — Talakayin ang kalakasan, dapat pagbutihin, at maayos na pagliligpit.\nTRANSISYON — Pumunta sa 04. PAGTATAYA at kumpletuhin ang kahong Pagtatayang Formative.",
+      assessment: "PAGSUSURI SA PAGGANAP — Markahan ang return demonstration gamit ang checklist o rubric batay sa paghahanda, katumpakan ng hakbang, kaligtasan, at kalidad ng output; magbigay ng angkop na paggabay."
     },
     "teacher-made": {
       label: "Gawang-guro",
@@ -954,6 +1050,266 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
   // React finishing a state update before the Save click handler runs.
   const flowDraftsRef = useRef<Record<string, string>>({});
   const assessmentDraftsRef = useRef<Record<string, string>>({});
+  const [showAiCreatorModal, setShowAiCreatorModal] = useState(false);
+  const [aiCompetency, setAiCompetency] = useState("");
+  const [aiLearningArea, setAiLearningArea] = useState("");
+  const [aiGradeSection, setAiGradeSection] = useState("");
+  const [aiLanguage, setAiLanguage] = useState<"fil" | "en">("en");
+  const [aiFlowSequence, setAiFlowSequence] = useState("ilaw");
+  const [aiScope, setAiScope] = useState<"active" | "all">("active");
+  const [aiSessionFocus, setAiSessionFocus] = useState("");
+  const [aiTeacherContext, setAiTeacherContext] = useState("");
+  const [aiIncludeShared, setAiIncludeShared] = useState(true);
+  const [aiIncludeReflection, setAiIncludeReflection] = useState(false);
+  const [aiGenerating, setAiGenerating] = useState(false);
+  const [aiError, setAiError] = useState("");
+  const [aiErrorCode, setAiErrorCode] = useState("");
+  const [aiBillingUrl, setAiBillingUrl] = useState("");
+  const [aiStatusStep, setAiStatusStep] = useState(0);
+
+  useEffect(() => {
+    if (!aiGenerating) {
+      setAiStatusStep(0);
+      return;
+    }
+    const timer = window.setInterval(() => {
+      setAiStatusStep(prev => (prev + 1) % 4);
+    }, 2600);
+    return () => window.clearInterval(timer);
+  }, [aiGenerating]);
+
+  useEffect(() => {
+    if (!showAiCreatorModal || aiGenerating) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setShowAiCreatorModal(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [showAiCreatorModal, aiGenerating]);
+
+  const openAiCreatorModal = () => {
+    const activeSession = plan.sessions[currentSessionIndex] || plan.sessions[0];
+    setAiCompetency(
+      String(activeSession?.competencyStandards || plan.competencyStandards || "").trim()
+    );
+    setAiLearningArea(String(plan.learningAreas || "").trim());
+    setAiGradeSection(String(plan.gradeSection || plan.gradeLevel || "").trim());
+    setAiLanguage(language);
+    setAiFlowSequence(activeSession?.flowSequence || "ilaw");
+    setAiScope("active");
+    setAiSessionFocus(String(activeSession?.title || "").trim());
+    setAiTeacherContext(String(activeSession?.learnerContext || "").trim());
+    setAiIncludeShared(true);
+    setAiIncludeReflection(false);
+    setAiError("");
+    setAiErrorCode("");
+    setAiBillingUrl("");
+    setShowAiCreatorModal(true);
+  };
+
+  const handleGenerateAiLessonPlan = async (event?: React.FormEvent) => {
+    if (event) event.preventDefault();
+    const trimmedCompetency = aiCompetency.trim();
+    if (!trimmedCompetency) {
+      setAiError(
+        aiLanguage === "fil"
+          ? "Pakilagay muna ang Kasanayang Pampagkatuto o Pamantayan ng Kurikulum."
+          : "Please enter a Learning Competency or Curriculum Standard first."
+      );
+      return;
+    }
+    setAiGenerating(true);
+    setAiError("");
+    setAiErrorCode("");
+    setAiBillingUrl("");
+    try {
+      const token = await auth.currentUser?.getIdToken();
+      if (!token) {
+        throw new Error(
+          aiLanguage === "fil"
+            ? "Mangyaring mag-sign in muna bago gumamit ng AI Lesson Plan Creator."
+            : "Please sign in first to use the AI Lesson Plan Creator."
+        );
+      }
+
+      const targetAll = aiScope === "all" && plan.sessions.length > 1;
+      const sessionCount = targetAll ? Math.max(1, Math.min(5, plan.sessions.length)) : 1;
+      const selectedTemplate = getFlowSequenceTemplate(aiFlowSequence, aiLanguage === "fil");
+      const sequenceStructure = selectedTemplate
+        ? `PRE-LESSON:\n${selectedTemplate.preLesson}\n\nFLOW:\n${selectedTemplate.flow}\n\nASSESSMENT:\n${selectedTemplate.assessment}`
+        : "";
+
+      const response = await fetch("/api/ilaw/generate-lesson-plan", {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          competencyStandards: trimmedCompetency,
+          learningArea: aiLearningArea.trim(),
+          gradeSection: aiGradeSection.trim(),
+          gradeLevel: plan.gradeLevel || "",
+          term: plan.term || "1",
+          week: plan.week || "1",
+          language: aiLanguage,
+          flowSequence: aiFlowSequence,
+          flowSequenceLabel: selectedTemplate?.label || aiFlowSequence,
+          flowSequenceStructure: sequenceStructure,
+          sessionCount,
+          targetSessionNumber: Math.max(1, currentSessionIndex + 1),
+          sessionFocus: aiSessionFocus.trim(),
+          teacherContext: aiTeacherContext.trim(),
+          includeSharedFields: aiIncludeShared,
+          includeReflection: aiIncludeReflection,
+        }),
+      });
+
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const message = String(
+          payload?.error ||
+            (aiLanguage === "fil"
+              ? "Hindi nabuo ang banghay-aralin ngayon. Pakisubukan muli."
+              : "Could not generate the lesson plan right now. Please try again.")
+        );
+        const lowerMsg = message.toLowerCase();
+        const isBillingOrQuota =
+          payload?.code === "BILLING_OR_QUOTA" ||
+          response.status === 429 ||
+          lowerMsg.includes("aistudio.google.com/projects") ||
+          lowerMsg.includes("billing") ||
+          lowerMsg.includes("adding funds") ||
+          lowerMsg.includes("add funds") ||
+          lowerMsg.includes("quota") ||
+          lowerMsg.includes("higher tier");
+        if (isBillingOrQuota) {
+          setAiErrorCode("BILLING_OR_QUOTA");
+          setAiBillingUrl(
+            String(payload?.billingUrl || "https://aistudio.google.com/projects")
+          );
+        } else if (payload?.code) {
+          setAiErrorCode(String(payload.code));
+          if (payload?.billingUrl) setAiBillingUrl(String(payload.billingUrl));
+        }
+        throw new Error(message);
+      }
+
+      const generatedSessions: any[] = Array.isArray(payload?.sessions) ? payload.sessions : [];
+      if (!generatedSessions.length) {
+        throw new Error(
+          aiLanguage === "fil"
+            ? "Walang nabuong sesyon mula sa AI. Pakisubukan muli."
+            : "No session content was returned. Please try again."
+        );
+      }
+
+      const activeIdx = Math.max(0, currentSessionIndex);
+      const updatedSessionNumbers: number[] = [];
+
+      setPlan(prev => {
+        const nextSessions = prev.sessions.map((session, index) => {
+          const gen = targetAll
+            ? generatedSessions[index]
+            : index === activeIdx
+              ? generatedSessions[0]
+              : undefined;
+          if (!gen) return session;
+          updatedSessionNumbers.push(index + 1);
+          const nextFlow = String(gen.flow || session.flow || "").trim();
+          const nextAssessment = String(gen.assessment || session.assessment || "").trim();
+          flowDraftsRef.current[session.id] = nextFlow;
+          assessmentDraftsRef.current[session.id] = nextAssessment;
+          return {
+            ...session,
+            lessonSubtitleTitle: String(gen.lessonSubtitleTitle || session.lessonSubtitleTitle || "").trim(),
+            hideLessonSubtitleTitle: false,
+            title: String(gen.title || session.title || "").trim(),
+            competencyStandards: String(gen.competencyStandards || trimmedCompetency).trim(),
+            objectives: String(gen.objectives || session.objectives || "").trim(),
+            learnerContext: String(gen.learnerContext || session.learnerContext || "").trim(),
+            preLesson: String(gen.preLesson || session.preLesson || "").trim(),
+            flowSequence: String(gen.flowSequence || aiFlowSequence).trim(),
+            flow: nextFlow,
+            assessment: nextAssessment,
+            learningResources: String(gen.learningResources || session.learningResources || "").trim(),
+            extendedLearning: String(gen.extendedLearning || session.extendedLearning || "").trim(),
+            waysForward: String(gen.waysForward || session.waysForward || "").trim(),
+            reflection: aiIncludeReflection
+              ? String(gen.reflection || session.reflection || "").trim()
+              : session.reflection,
+          };
+        });
+
+        const nextReferences =
+          aiIncludeShared && payload?.references
+            ? String(payload.references).trim()
+            : prev.references;
+        const nextIntegration =
+          aiIncludeShared && payload?.integration
+            ? String(payload.integration).trim()
+            : prev.integration;
+        const nextAiDeclaration = String(
+          payload?.aiDeclaration ||
+            prev.aiDeclaration ||
+            "AI was used to assist in drafting and organizing this ILAW lesson plan based on the teacher's learning competencies. The teacher reviewed and adapted the content in accordance with DO 3, s. 2026, Annex A."
+        ).trim();
+
+        return {
+          ...prev,
+          references: nextReferences,
+          integration: nextIntegration,
+          aiDeclaration: nextAiDeclaration,
+          aiNotUsed: false,
+          competencyStandards: String(prev.competencyStandards || "").trim()
+            ? prev.competencyStandards
+            : trimmedCompetency,
+          sessions: nextSessions,
+        };
+      });
+
+      if (aiLanguage !== language) {
+        setLanguage(aiLanguage);
+      }
+
+      const uniqueNums = Array.from(new Set(updatedSessionNumbers));
+      const sessionSummary = targetAll
+        ? (aiLanguage === "fil"
+            ? `Sesyon 1–${Math.min(plan.sessions.length, generatedSessions.length)}`
+            : `Sessions 1–${Math.min(plan.sessions.length, generatedSessions.length)}`)
+        : (aiLanguage === "fil"
+            ? `Sesyon ${uniqueNums[0] || activeIdx + 1}`
+            : `Session ${uniqueNums[0] || activeIdx + 1}`);
+
+      setSavedMessage(
+        aiLanguage === "fil"
+          ? `Handa na ang AI draft para sa ${sessionSummary}! Awtomatikong napunan ang mga bahagi ng ILAW — maaari mo nang suriin, baguhin, at i-save.`
+          : `Your AI draft is ready for ${sessionSummary}! The ILAW Lesson Plan parts have been populated — feel free to review, personalize, and save.`
+      );
+      setWorkflowMessage("");
+      setShowAiCreatorModal(false);
+
+      const willHaveLessonInfo = Boolean(
+        String(plan.learningAreas || "").trim() &&
+        String(plan.gradeSection || "").trim() &&
+        String(plan.noOfSessions || "").trim() &&
+        String((aiIncludeShared && payload?.references) || plan.references || "").trim()
+      );
+      if (activeNavigationSection === "01" && willHaveLessonInfo) {
+        setActiveNavigationSection("03");
+        window.scrollTo({ top: 0, behavior: "smooth" });
+      }
+    } catch (err: any) {
+      setAiError(
+        err?.message ||
+          (aiLanguage === "fil"
+            ? "May naganap na problema sa paggawa ng banghay-aralin. Pakisubukan muli."
+            : "Something went wrong while creating your lesson plan. Please try again.")
+      );
+    } finally {
+      setAiGenerating(false);
+    }
+  };
   const assessmentSelectionRef = useRef<Range | null>(null);
   const rememberEditorSelection = (editor: HTMLDivElement | null, savedRange: React.MutableRefObject<Range | null>) => {
     if (!editor || typeof window === "undefined") return;
@@ -5276,6 +5632,7 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                 </select>
               </label>
               <input ref={importFileRef} type="file" accept=".json,application/json" className="hidden" onChange={e => void importPlansFromJson(e.target.files?.[0])}/>
+              <button type="button" disabled={controlsLocked || approvedEditMode} onClick={openAiCreatorModal} title={isFilipino ? "Gumawa ng kumpletong ILAW Lesson Plan gamit ang AI mula sa Kasanayang Pampagkatuto" : "Auto-populate ILAW Lesson Plan parts with AI from your Learning Competencies"} className="no-print inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition hover:from-indigo-700 hover:to-violet-700 disabled:opacity-50"><Sparkles size={14}/> {isFilipino ? "AI Lesson Creator" : "AI Lesson Creator"}</button>
               <button type="button" disabled={approvedEditMode} onClick={() => { setHasStartedPlan(false); setShowTermWeekModal(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-medium text-slate-700 transition hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"><ArrowLeft size={14}/> {translate("Back to List")}</button>
               <button type="button" disabled={approvedEditMode} onClick={() => { setPlan(blankPlanForCurrentUser()); setSavedPlanSignature(""); setSelectedTerm(""); setSelectedWeek(""); setActiveNavigationSection("01"); setHasStartedPlan(false); setShowTermWeekModal(true); setActiveSessionTab("session-1"); setWorkflowMessage(""); setSavedMessage(""); setObjectivesApplyTargetsBySession({}); setIntentionApplyTargetsBySession({}); flowDraftsRef.current = {}; }} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-indigo-200 bg-indigo-50/70 px-3 py-1.5 text-xs font-semibold text-indigo-700 transition hover:bg-indigo-100 dark:border-indigo-900 dark:bg-indigo-950/50 dark:text-indigo-300"><BookOpen size={14}/> {translate("New Plan")}</button>
               <button type="button" disabled={controlsLocked || approvedEditMode} title={controlsLocked || approvedEditMode ? translate("Approved lesson plans cannot be cleared here.") : translate("Clear the selected lesson plan")} onClick={clearSelectedLesson} className="no-print inline-flex items-center gap-1.5 rounded-lg border border-rose-200 bg-white px-3 py-1.5 text-xs font-medium text-rose-700 transition hover:bg-rose-50 disabled:opacity-50 dark:border-rose-900/60 dark:bg-slate-800 dark:text-rose-400 dark:hover:bg-rose-950/30"><Trash2 size={14}/> {translate("Clear")}</button>
@@ -5525,7 +5882,10 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
                     { label: isFilipino ? "Mga Susunod na Hakbang" : "Ways Forward", target: "ilaw-ways-forward-tab" },
                   ].map(tab => <button key={tab.target} type="button" role="tab" aria-selected={activeLessonProperTab === tab.label} onClick={() => setActiveLessonProperTab(tab.label)} className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${activeLessonProperTab === tab.label ? "bg-white text-indigo-700 shadow-xs ring-1 ring-slate-200/80 dark:bg-slate-900 dark:text-indigo-300 dark:ring-slate-700" : "text-slate-600 hover:bg-white/60 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-slate-700/50"}`}>{tab.label}</button>)}
                 </div>
-                <button type="button" onClick={() => void savePlan()} disabled={approvedEditMode && !approvedEditSubmissionId} title={approvedEditMode ? "Save approved-plan edits to the existing submission" : `Save the lesson plan from Session ${currentSessionIndex + 1}`} className="no-print inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"><Save size={14}/> {approvedEditMode ? "Save Changes" : `Save Session ${currentSessionIndex + 1}`}</button>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button type="button" onClick={openAiCreatorModal} disabled={controlsLocked || approvedEditMode} title={isFilipino ? "Punan ang mga bahagi ng ILAW gamit ang AI" : "Auto-populate ILAW parts using AI"} className="no-print inline-flex items-center gap-1.5 rounded-lg bg-gradient-to-r from-indigo-600 to-violet-600 px-3 py-2 text-xs font-semibold text-white shadow-xs transition hover:from-indigo-700 hover:to-violet-700 disabled:cursor-not-allowed disabled:opacity-50"><Sparkles size={14}/> {isFilipino ? "Bumuo gamit ang AI" : "AI Populate"}</button>
+                  <button type="button" onClick={() => void savePlan()} disabled={approvedEditMode && !approvedEditSubmissionId} title={approvedEditMode ? "Save approved-plan edits to the existing submission" : `Save the lesson plan from Session ${currentSessionIndex + 1}`} className="no-print inline-flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-700 focus:outline-none focus:ring-2 focus:ring-emerald-500/40 disabled:cursor-not-allowed disabled:bg-slate-300 dark:disabled:bg-slate-700"><Save size={14}/> {approvedEditMode ? "Save Changes" : `Save Session ${currentSessionIndex + 1}`}</button>
+                </div>
               </div>
               <div className="grid gap-4 rounded-xl border border-slate-200/80 bg-slate-50/40 p-4 md:grid-cols-3 dark:border-slate-800 dark:bg-slate-800/20">
                 <label className="block"><span className="mb-1.5 block text-xs font-semibold text-slate-700 dark:text-slate-300">{isFilipino ? `Petsa ng Pagsasagawa — Sesyon ${currentSessionIndex + 1}` : `Date of Instruction — Session ${currentSessionIndex + 1}`}</span><input type="date" disabled={controlsLocked} value={plan.sessions[currentSessionIndex]?.dateOfInstruction || ""} onChange={e => updateSession(plan.sessions[currentSessionIndex]?.id || "session-1", "dateOfInstruction", e.target.value)} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"/><span className="mt-1 block text-[11px] text-slate-500 dark:text-slate-400">{isFilipino ? "Itakda ang petsa para sa sesyong ito lamang." : "Set the instruction date for this session only."}</span></label>
@@ -5535,9 +5895,12 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
               {plan.sessions[currentSessionIndex]?.carryOverFrom && <p className="rounded-lg border border-sky-200 bg-sky-50 px-3 py-2 text-xs text-sky-800 dark:border-sky-900 dark:bg-sky-950/40 dark:text-sky-200">{isFilipino ? "Carry over mula sa" : "Carried over from"} {plan.sessions[currentSessionIndex].carryOverFrom}</p>}
 
             <div id="ilaw-intentions-tab" className={`mb-4 rounded-xl border border-indigo-200 bg-indigo-50/50 p-4 ${(activeLessonProperTab === "Intensiyon" || activeLessonProperTab === "Intentions") ? "" : "hidden"}` }>
-        <div className="mb-3 border-b border-indigo-200 pb-2">
-          <h4 className="text-sm font-extrabold uppercase tracking-wide text-indigo-900">{isFilipino ? "Intensiyon" : "Intentions"}</h4>
-          <p className="mt-1 text-xs text-slate-600">{isFilipino ? "Ilagay ang kasanayang pampagkatuto at mga pamantayan ng kurikulum para sa sesyong ito. Gamitin ang mga checkbox upang ilapat ito sa mga napiling sesyon." : "Enter the learning competency and curriculum standards for this session. Use the checkboxes below to apply them to selected sessions."}</p>
+        <div className="mb-3 border-b border-indigo-200 pb-2 flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h4 className="text-sm font-extrabold uppercase tracking-wide text-indigo-900">{isFilipino ? "Intensiyon" : "Intentions"}</h4>
+            <p className="mt-1 text-xs text-slate-600">{isFilipino ? "Ilagay ang kasanayang pampagkatuto at mga pamantayan ng kurikulum para sa sesyong ito. Gamitin ang mga checkbox upang ilapat ito sa mga napiling sesyon." : "Enter the learning competency and curriculum standards for this session. Use the checkboxes below to apply them to selected sessions."}</p>
+          </div>
+          <button type="button" onClick={openAiCreatorModal} disabled={controlsLocked || approvedEditMode} className="no-print inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-violet-300 bg-white px-3 py-1.5 text-xs font-bold text-violet-700 shadow-xs transition hover:bg-violet-50 disabled:opacity-50"><Sparkles size={14}/> {isFilipino ? "Gumawa ng Banghay-Aralin mula dito" : "Create Plan from Competency"}</button>
         </div>
         <label className="mb-3 block"><span className="mb-1 block text-xs font-bold text-slate-700">{translate("Learning Competency and Curriculum Standards")} — {isFilipino ? `Sesyon ${currentSessionIndex + 1}` : `Session ${currentSessionIndex + 1}`}</span><textarea disabled={controlsLocked} rows={3} value={plan.sessions[currentSessionIndex]?.competencyStandards || ""} onChange={e => { const value = e.target.value; const sessionId = plan.sessions[currentSessionIndex]?.id || "session-1"; const linkedTargetIds = intentionApplyTargetsBySession[sessionId] || []; setPlan(prev => ({ ...prev, sessions: prev.sessions.map(session => session.id === sessionId || linkedTargetIds.includes(session.id) ? { ...session, competencyStandards: value } : session) })); }} placeholder={isFilipino ? "Ilagay ang kasanayang pampagkatuto at kaugnay na pamantayan ng kurikulum para sa sesyong ito." : "Enter the learning competency and relevant curriculum/content/performance standards for this session."} className="w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" /></label>
         {currentSessionIndex >= 0 && currentSessionIndex < plan.sessions.length - 1 && <div className="mt-3 rounded-lg border border-indigo-100 bg-white p-3">
@@ -6277,6 +6640,357 @@ export default function ILAWLessonPlan({ currentUser, currentSchoolYear, assigne
           .ilaw-deped-print { display: none; }
         }
       `}</style>
+      {showAiCreatorModal && typeof document !== "undefined" && createPortal(
+        <div
+          className="no-print fixed inset-0 z-[110] flex items-center justify-center overflow-y-auto bg-slate-950/65 p-3 backdrop-blur-sm sm:p-5"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="ilaw-ai-creator-title"
+          onClick={() => { if (!aiGenerating) setShowAiCreatorModal(false); }}
+        >
+          <div
+            className="my-auto flex max-h-[min(92vh,860px)] w-full max-w-2xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl dark:border-slate-700 dark:bg-slate-900"
+            onClick={e => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-4 border-b border-indigo-100 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-600 px-5 py-4 text-white sm:px-6">
+              <div className="flex items-start gap-3">
+                <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-white/15 ring-1 ring-white/25">
+                  <Sparkles size={20} className="text-amber-200" />
+                </div>
+                <div>
+                  <h2 id="ilaw-ai-creator-title" className="text-lg font-bold leading-tight">
+                    {aiLanguage === "fil" ? "AI Lesson Plan Creator" : "AI Lesson Plan Creator"}
+                  </h2>
+                  <p className="mt-0.5 text-xs text-indigo-100">
+                    {aiLanguage === "fil"
+                      ? "Ilagay ang iyong Kasanayang Pampagkatuto at awtomatikong pupunan ng AI ang mga bahagi ng ILAW Lesson Plan."
+                      : "Enter your Learning Competency and watch all parts of your ILAW Lesson Plan fill in automatically."}
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                disabled={aiGenerating}
+                onClick={() => setShowAiCreatorModal(false)}
+                aria-label={aiLanguage === "fil" ? "Isara" : "Close"}
+                className="rounded-lg p-1.5 text-white/80 transition hover:bg-white/15 hover:text-white disabled:opacity-40"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <form onSubmit={handleGenerateAiLessonPlan} className="flex-1 overflow-y-auto px-5 py-5 space-y-4 sm:px-6">
+              <div>
+                <label className="mb-1.5 block text-xs font-bold uppercase tracking-wide text-slate-700 dark:text-slate-200">
+                  {aiLanguage === "fil" ? "Kasanayang Pampagkatuto at Pamantayan *" : "Learning Competency & Curriculum Standards *"}
+                </label>
+                <textarea
+                  rows={4}
+                  required
+                  disabled={aiGenerating}
+                  value={aiCompetency}
+                  onChange={e => { setAiCompetency(e.target.value); if (aiError) { setAiError(""); setAiErrorCode(""); setAiBillingUrl(""); } }}
+                  placeholder={aiLanguage === "fil"
+                    ? "hal. Nakapagpapaliwanag ng mga sanhi at bunga ng pagbabago ng klima gamit ang mga halimbawa sa lokal na pamayanan."
+                    : "e.g., Describe how the water cycle moves water through the environment and explain its importance to living things."}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2.5 text-sm leading-relaxed text-slate-800 shadow-xs outline-none transition focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 disabled:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100 dark:focus:ring-indigo-900/50"
+                />
+                <p className="mt-1 text-[11px] text-slate-500 dark:text-slate-400">
+                  {aiLanguage === "fil"
+                    ? "Tip: Maaaring mag-paste ng isa o higit pang MELC / pamantayan."
+                    : "Tip: Paste a single MELC/standard or multiple competencies for the week."}
+                </p>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {aiLanguage === "fil" ? "Asignatura / Learning Area" : "Learning Area / Subject"}
+                  </span>
+                  <input
+                    type="text"
+                    disabled={aiGenerating}
+                    value={aiLearningArea}
+                    onChange={e => setAiLearningArea(e.target.value)}
+                    placeholder={aiLanguage === "fil" ? "hal. Agham, Filipino, Math" : "e.g., Science, English, Math"}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  />
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {aiLanguage === "fil" ? "Baitang at Seksyon" : "Grade Level & Section"}
+                  </span>
+                  <input
+                    type="text"
+                    disabled={aiGenerating}
+                    value={aiGradeSection}
+                    onChange={e => setAiGradeSection(e.target.value)}
+                    placeholder={aiLanguage === "fil" ? "hal. Grade 6 - Rizal" : "e.g., Grade 6 - Rizal"}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  />
+                </label>
+              </div>
+
+              <div className="grid gap-3 sm:grid-cols-2">
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {aiLanguage === "fil" ? "Wika ng Banghay-Aralin" : "Lesson Plan Language"}
+                  </span>
+                  <select
+                    disabled={aiGenerating}
+                    value={aiLanguage}
+                    onChange={e => setAiLanguage(e.target.value as "fil" | "en")}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  >
+                    <option value="en">English</option>
+                    <option value="fil">Filipino</option>
+                  </select>
+                </label>
+                <label className="block">
+                  <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {aiLanguage === "fil" ? "Pokus / Tagal ng Sesyon" : "Session Focus / Duration"}
+                  </span>
+                  <input
+                    type="text"
+                    disabled={aiGenerating}
+                    value={aiSessionFocus}
+                    onChange={e => setAiSessionFocus(e.target.value)}
+                    placeholder={aiLanguage === "fil" ? "hal. Gabay na pagsasanay — 45 minuto" : "e.g., Guided exploration — 45 minutes"}
+                    className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                  />
+                </label>
+              </div>
+
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {aiLanguage === "fil" ? "Pagkakasunod-sunod ng Aralin (Pre-Lesson at Flow)" : "Lesson Plan Sequence (Pre-Lesson & Flow)"}
+                </span>
+                <select
+                  disabled={aiGenerating}
+                  value={aiFlowSequence}
+                  onChange={e => setAiFlowSequence(e.target.value)}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                >
+                  {Object.entries(FLOW_SEQUENCE_TEMPLATES).map(([key, template]) => (
+                    <option key={key} value={key}>
+                      {getFlowSequenceTemplate(key, aiLanguage === "fil")?.label || template.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+
+              {plan.sessions.length > 1 && (
+                <div>
+                  <span className="mb-1.5 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                    {aiLanguage === "fil" ? "Aling sesyon ang pupunan?" : "Which sessions should be populated?"}
+                  </span>
+                  <div className="grid gap-2 sm:grid-cols-2">
+                    <button
+                      type="button"
+                      disabled={aiGenerating}
+                      onClick={() => setAiScope("active")}
+                      className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                        aiScope === "active"
+                          ? "border-indigo-500 bg-indigo-50/70 text-indigo-900 ring-1 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-950/40 dark:text-indigo-100"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      }`}
+                    >
+                      <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${aiScope === "active" ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300"}`}>
+                        {aiScope === "active" && <Check size={10} strokeWidth={3} />}
+                      </span>
+                      <span>
+                        <span className="block text-xs font-bold">
+                          {aiLanguage === "fil" ? `Sesyon ${currentSessionIndex + 1} lamang` : `Session ${currentSessionIndex + 1} only`}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] opacity-80">
+                          {aiLanguage === "fil" ? "Punan ang kasalukuyang aktibong sesyon" : "Keep other sessions untouched"}
+                        </span>
+                      </span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={aiGenerating}
+                      onClick={() => setAiScope("all")}
+                      className={`flex items-start gap-2.5 rounded-xl border p-3 text-left transition ${
+                        aiScope === "all"
+                          ? "border-indigo-500 bg-indigo-50/70 text-indigo-900 ring-1 ring-indigo-500/30 dark:border-indigo-400 dark:bg-indigo-950/40 dark:text-indigo-100"
+                          : "border-slate-200 bg-white text-slate-700 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
+                      }`}
+                    >
+                      <span className={`mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border ${aiScope === "all" ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300"}`}>
+                        {aiScope === "all" && <Check size={10} strokeWidth={3} />}
+                      </span>
+                      <span>
+                        <span className="block text-xs font-bold">
+                          {aiLanguage === "fil" ? `Lahat ng Sesyon (1–${Math.min(5, plan.sessions.length)})` : `All Sessions (1–${Math.min(5, plan.sessions.length)})`}
+                        </span>
+                        <span className="mt-0.5 block text-[11px] opacity-80">
+                          {aiLanguage === "fil" ? "Sunod-sunod na aralin buong linggo" : "Progressive sequence across the week"}
+                        </span>
+                      </span>
+                    </button>
+                  </div>
+                </div>
+              )}
+
+              <label className="block">
+                <span className="mb-1 block text-xs font-bold text-slate-700 dark:text-slate-200">
+                  {aiLanguage === "fil" ? "Karagdagang Konteksto / Mga Tala ng Guro (opsyonal)" : "Teacher Notes / Local Context (optional)"}
+                </span>
+                <textarea
+                  rows={2}
+                  disabled={aiGenerating}
+                  value={aiTeacherContext}
+                  onChange={e => setAiTeacherContext(e.target.value)}
+                  placeholder={aiLanguage === "fil"
+                    ? "hal. Kakayahan ng mga mag-aaral, lokal na halimbawa, available na kagamitan, o paboritong laro/gawain."
+                    : "e.g., Learner strengths/needs, local community examples, available materials, or interactive activities you enjoy."}
+                  className="w-full rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-800 outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100"
+                />
+              </label>
+
+              <div className="space-y-2 rounded-xl border border-slate-200 bg-slate-50/80 p-3.5 dark:border-slate-700 dark:bg-slate-800/50">
+                <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    disabled={aiGenerating}
+                    checked={aiIncludeShared}
+                    onChange={e => setAiIncludeShared(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>
+                    {aiLanguage === "fil"
+                      ? "Punan din ang Mga Sanggunian (References) at Opportunities for Integration"
+                      : "Also populate shared References & Opportunities for Integration"}
+                  </span>
+                </label>
+                <label className="flex cursor-pointer items-center gap-2.5 text-xs font-medium text-slate-700 dark:text-slate-200">
+                  <input
+                    type="checkbox"
+                    disabled={aiGenerating}
+                    checked={aiIncludeReflection}
+                    onChange={e => setAiIncludeReflection(e.target.checked)}
+                    className="h-4 w-4 rounded border-slate-300 text-indigo-600 focus:ring-indigo-500"
+                  />
+                  <span>
+                    {aiLanguage === "fil"
+                      ? "Maglagay ng paunang gabay na tanong para sa Pagninilay (Reflection)"
+                      : "Include starter Reflection prompts to fill in after teaching"}
+                  </span>
+                </label>
+              </div>
+
+              <div className="rounded-xl border border-emerald-200/80 bg-emerald-50/60 px-3.5 py-2.5 text-[11px] leading-relaxed text-emerald-900 dark:border-emerald-900 dark:bg-emerald-950/30 dark:text-emerald-200">
+                <strong className="font-semibold">
+                  {aiLanguage === "fil" ? "Awtomatikong pupunan: " : "Automatically populates: "}
+                </strong>
+                {aiLanguage === "fil"
+                  ? "Pamagat ng Sesyon, Mga Layunin, Konteksto ng Mag-aaral, Pre-Lesson, Daloy (Flow), Pagtatayang Formative, Kagamitang Pampagkatuto, Ways Forward, Extended Learning, at Pahayag sa Paggamit ng AI (DO 3, s. 2026)."
+                  : "Lesson Title, Learning Objectives, Learner Context, Pre-Lesson, Lesson Flow, Formative Assessment, Learning Resources, Ways Forward, Extended Learning, and your DO 3, s. 2026 AI Declaration. Your names, signatories, dates, and attachments stay untouched."}
+              </div>
+
+              {aiGenerating && (
+                <div role="status" className="flex items-center gap-3 rounded-xl border border-indigo-200 bg-indigo-50 px-4 py-3 text-xs font-semibold text-indigo-900 dark:border-indigo-900 dark:bg-indigo-950/40 dark:text-indigo-200">
+                  <Loader2 size={18} className="shrink-0 animate-spin text-indigo-600 dark:text-indigo-300" />
+                  <span>
+                    {[
+                      aiLanguage === "fil" ? "Binabasa ang iyong Kasanayang Pampagkatuto…" : "Reading your Learning Competency…",
+                      aiLanguage === "fil" ? "Nagdidisenyo ng masaya at makabuluhang gawain…" : "Designing joyful, engaging classroom activities…",
+                      aiLanguage === "fil" ? "Inihahanay ang pagtataya at suporta sa mag-aaral…" : "Aligning formative assessment and learner scaffolds…",
+                      aiLanguage === "fil" ? "Inihahanda ang mga huling detalye ng ILAW…" : "Polishing every part of your ILAW Lesson Plan…",
+                    ][aiStatusStep]}
+                  </span>
+                </div>
+              )}
+
+              {aiError && (() => {
+                const lowerErr = aiError.toLowerCase();
+                const showBillingAction =
+                  aiErrorCode === "BILLING_OR_QUOTA" ||
+                  lowerErr.includes("aistudio.google.com/projects") ||
+                  lowerErr.includes("billing") ||
+                  lowerErr.includes("adding funds") ||
+                  lowerErr.includes("add funds") ||
+                  lowerErr.includes("quota") ||
+                  lowerErr.includes("higher tier");
+                const billingHref = aiBillingUrl || "https://aistudio.google.com/projects";
+                return (
+                  <div
+                    role="alert"
+                    className={`rounded-xl border px-4 py-3.5 text-xs ${
+                      showBillingAction
+                        ? "border-amber-300 bg-amber-50 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100"
+                        : "border-rose-200 bg-rose-50 text-rose-800 dark:border-rose-900 dark:bg-rose-950/40 dark:text-rose-200"
+                    }`}
+                  >
+                    <p className="font-semibold leading-relaxed">
+                      {showBillingAction
+                        ? (aiLanguage === "fil"
+                            ? "Naabot na ang limitasyon sa paggamit o kailangan nang magdagdag ng pondo sa billing ng iyong proyekto sa Google AI Studio."
+                            : aiError)
+                        : aiError}
+                    </p>
+                    {showBillingAction && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2">
+                        <a
+                          href={billingHref}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-lg bg-amber-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition hover:bg-amber-700 focus:outline-none focus:ring-2 focus:ring-amber-500/40"
+                        >
+                          <CreditCard size={14} />
+                          {aiLanguage === "fil"
+                            ? "Pamahalaan ang Billing at Magdagdag ng Pondo"
+                            : "Manage Billing & Add Funds"}
+                          <ExternalLink size={12} />
+                        </a>
+                        <button
+                          type="button"
+                          disabled={aiGenerating || !aiCompetency.trim()}
+                          onClick={() => void handleGenerateAiLessonPlan()}
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-amber-900 transition hover:bg-amber-100/70 disabled:opacity-50 dark:border-amber-700 dark:bg-slate-900 dark:text-amber-200 dark:hover:bg-amber-950/60"
+                        >
+                          <RefreshCw size={13} />
+                          {aiLanguage === "fil" ? "Subukan Muli" : "Try Again"}
+                        </button>
+                      </div>
+                    )}
+                    {showBillingAction && (
+                      <p className="mt-2.5 text-[11px] leading-relaxed opacity-85">
+                        {aiLanguage === "fil"
+                          ? "Bubuksan nito ang Google AI Studio sa bagong tab upang makapagdagdag ng pondo o pumili ng billing plan. Maaari mo ring i-check ang iyong API key sa Settings > Secrets, o direktang i-edit ang banghay-aralin nang manu-mano."
+                          : "This opens Google AI Studio in a new tab so you can add funds or upgrade your billing tier directly. You can also switch to a billing-enabled key in Settings > Secrets, or continue editing your lesson plan manually."}
+                      </p>
+                    )}
+                  </div>
+                );
+              })()}
+
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-slate-100 pt-4 dark:border-slate-800">
+                <button
+                  type="button"
+                  disabled={aiGenerating}
+                  onClick={() => setShowAiCreatorModal(false)}
+                  className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                >
+                  {aiLanguage === "fil" ? "Kanselahin" : "Cancel"}
+                </button>
+                <button
+                  type="submit"
+                  disabled={aiGenerating || !aiCompetency.trim()}
+                  className="inline-flex items-center gap-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 px-5 py-2 text-xs font-bold text-white shadow-sm transition hover:from-indigo-700 hover:to-violet-700 disabled:cursor-not-allowed disabled:opacity-50"
+                >
+                  {aiGenerating ? <Loader2 size={15} className="animate-spin" /> : <Sparkles size={15} />}
+                  {aiGenerating
+                    ? (aiLanguage === "fil" ? "Gumagawa…" : "Creating your plan…")
+                    : (aiLanguage === "fil" ? "Bumuo at Punan ang ILAW Plan" : "Generate & Populate Plan")}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }

@@ -756,7 +756,7 @@ function writeWorkbookWithA4PortraitPrintSetup(
       const hCenter = options?.centerHorizontally === false ? "0" : "1";
       const vCenter = options?.centerVertically === false ? "0" : "1";
       const printOptsXml = `<printOptions horizontalCentered="${hCenter}" verticalCentered="${vCenter}"/>`;
-      const marginsXml = `<pageMargins left="0.16" right="0.16" top="0.16" bottom="0.16" header="0" footer="0"/>`;
+      const marginsXml = `<pageMargins left="0.25" right="0.25" top="0.25" bottom="0.25" header="0" footer="0"/>`;
       const pageSetupXml = `<pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="1"/>`;
 
       xml = xml.replace(/<printOptions[^>]*\/>/g, "");
@@ -845,10 +845,10 @@ function createOfficialDepEdCSCForm48(
   const totalUndertimeHours = Math.floor(totals.totalUndertimeMinutes / 60);
   const totalUndertimeMins = totals.totalUndertimeMinutes % 60;
 
-  const fontRegular = { name: "Arial", sz: 7.5 };
-  const fontBold = { name: "Arial", sz: 7.5, bold: true };
-  const fontTitle = { name: "Arial", sz: 11.5, bold: true };
-  const fontHeader = { name: "Arial", sz: 7.5, bold: true };
+  const fontRegular = { name: "Arial", sz: 9.5 };
+  const fontBold = { name: "Arial", sz: 9.5, bold: true };
+  const fontTitle = { name: "Arial", sz: 14.5, bold: true };
+  const fontHeader = { name: "Arial", sz: 9.5, bold: true };
   const thinBlack = { style: "thin", color: { rgb: "000000" } };
   const borderThin = {
     top: thinBlack,
@@ -913,7 +913,7 @@ function createOfficialDepEdCSCForm48(
 
     // Header block (mirrors .ps-header in Print Preview modal)
     setC(`${colLetter(0)}1`, "Civil Service Form No. 48", {
-      font: { name: "Arial", sz: 7.5 },
+      font: { name: "Arial", sz: 9.5 },
       alignment: { horizontal: "center", vertical: "center" }
     });
     setC(`${colLetter(0)}2`, "DAILY TIME RECORD", {
@@ -921,36 +921,36 @@ function createOfficialDepEdCSCForm48(
       alignment: { horizontal: "center", vertical: "center" }
     });
     setC(`${colLetter(0)}3`, "-----o0o-----", {
-      font: { name: "Arial", sz: 7 },
+      font: { name: "Arial", sz: 9 },
       alignment: { horizontal: "center", vertical: "center" }
     });
 
     setC(`${colLetter(0)}4`, employee.employeeName.trim().toUpperCase(), {
-      font: { name: "Arial", sz: 9, bold: true },
+      font: { name: "Arial", sz: 11.5, bold: true },
       alignment: { horizontal: "center", vertical: "bottom" }
     });
     setMergedBottomBorder(baseCol, 4, 0, 6);
 
     setC(`${colLetter(0)}5`, "(Name)", {
-      font: { name: "Arial", sz: 6.5, italic: true },
+      font: { name: "Arial", sz: 8.5, italic: true },
       alignment: { horizontal: "center", vertical: "top" }
     });
 
     setC(`${colLetter(0)}6`, `For the month of ${periodText}`, {
-      font: { name: "Arial", sz: 8, bold: true },
+      font: { name: "Arial", sz: 10, bold: true },
       alignment: { horizontal: "center", vertical: "center" }
     });
 
     setC(`${colLetter(0)}7`, "Official hours for arrival and departure:", {
-      font: { name: "Arial", sz: 6.5 },
+      font: { name: "Arial", sz: 8.5 },
       alignment: { horizontal: "left", vertical: "center" }
     });
     setC(`${colLetter(0)}8`, `Regular days: ${officialScheduleText(schedule)}`, {
-      font: { name: "Arial", sz: 6.5 },
+      font: { name: "Arial", sz: 8.5 },
       alignment: { horizontal: "left", vertical: "center" }
     });
     setC(`${colLetter(0)}9`, "Saturdays, Sundays and Holidays: No office hours.", {
-      font: { name: "Arial", sz: 6.5 },
+      font: { name: "Arial", sz: 8.5 },
       alignment: { horizontal: "left", vertical: "center" }
     });
 
@@ -1026,13 +1026,13 @@ function createOfficialDepEdCSCForm48(
         // Stacked day number + weekday on working days (mirrors .ps-day-cell)
         if (!status.isNonWorking) {
           setC(`${colLetter(0)}${rowIdx}`, `${dayNum}\n${weekday}`, {
-            font: { name: "Arial", sz: 6.5, bold: true },
+            font: { name: "Arial", sz: 8.2, bold: true },
             alignment: { horizontal: "center", vertical: "center", wrapText: true },
             border: borderThin
           });
         } else {
           setC(`${colLetter(0)}${rowIdx}`, dayNum, {
-            font: { name: "Arial", sz: 7.5, bold: true },
+            font: { name: "Arial", sz: 9.5, bold: true },
             alignment: { horizontal: "center", vertical: "center" },
             border: borderThin
           });
@@ -1041,7 +1041,7 @@ function createOfficialDepEdCSCForm48(
         if (status.isNonWorking && !hasTimes) {
           const nonWorkingLabel = rec.remarks || status.label || weekday;
           setC(`${colLetter(1)}${rowIdx}`, nonWorkingLabel, {
-            font: { name: "Arial", sz: 6.8, italic: true },
+            font: { name: "Arial", sz: 8.8, italic: true },
             alignment: { horizontal: "center", vertical: "center", wrapText: true },
             border: borderThin
           });
@@ -1065,7 +1065,7 @@ function createOfficialDepEdCSCForm48(
         }
       } else {
         setC(`${colLetter(0)}${rowIdx}`, dayNum, {
-          font: { name: "Arial", sz: 7.5, bold: true },
+          font: { name: "Arial", sz: 9.5, bold: true },
           alignment: { horizontal: "center", vertical: "center" },
           border: borderThin
         });
@@ -1097,39 +1097,39 @@ function createOfficialDepEdCSCForm48(
 
     // Certification text (mirrors .ps-certify)
     setC(`${colLetter(0)}${rowCertify1}`, "I certify on my honor that the above is a true and correct report of the hours of work", {
-      font: { name: "Arial", sz: 6.5 },
+      font: { name: "Arial", sz: 8.5 },
       alignment: { horizontal: "left", vertical: "center", wrapText: true }
     });
     setC(`${colLetter(0)}${rowCertify2}`, "performed, record of which was made daily at the time of arrival and departure from office.", {
-      font: { name: "Arial", sz: 6.5 },
+      font: { name: "Arial", sz: 8.5 },
       alignment: { horizontal: "left", vertical: "center", wrapText: true }
     });
 
     // Two-column side-by-side signature block (mirrors .ps-sign-grid)
     // Left (cols 0..2): Employee signature | Right (cols 3..6): Verified / School Head signature
     setC(`${colLetter(3)}${rowVerified}`, "Verified as to the prescribed office hours:", {
-      font: { name: "Arial", sz: 6.2, italic: true },
+      font: { name: "Arial", sz: 8, italic: true },
       alignment: { horizontal: "center", vertical: "bottom", wrapText: true }
     });
 
     setC(`${colLetter(0)}${rowSignName}`, employee.employeeName.trim().toUpperCase(), {
-      font: { name: "Arial", sz: 7.2, bold: true },
+      font: { name: "Arial", sz: 9.5, bold: true },
       alignment: { horizontal: "center", vertical: "bottom", wrapText: true }
     });
     setMergedBottomBorder(baseCol, rowSignName, 0, 2);
 
     setC(`${colLetter(3)}${rowSignName}`, schoolHeadName.trim().toUpperCase(), {
-      font: { name: "Arial", sz: 7.2, bold: true },
+      font: { name: "Arial", sz: 9.5, bold: true },
       alignment: { horizontal: "center", vertical: "bottom", wrapText: true }
     });
     setMergedBottomBorder(baseCol, rowSignName, 3, 6);
 
     setC(`${colLetter(0)}${rowSignCaption}`, "Signature of Employee", {
-      font: { name: "Arial", sz: 6.5 },
+      font: { name: "Arial", sz: 8.5 },
       alignment: { horizontal: "center", vertical: "top" }
     });
     setC(`${colLetter(3)}${rowSignCaption}`, schoolHeadTitle.trim() || "In Charge / School Head", {
-      font: { name: "Arial", sz: 6.5 },
+      font: { name: "Arial", sz: 8.5 },
       alignment: { horizontal: "center", vertical: "top" }
     });
 
@@ -1165,47 +1165,50 @@ function createOfficialDepEdCSCForm48(
 
   ws["!merges"] = merges;
 
-  // Proportional column widths matching Print Preview (12% / 14.5%×4 / 15%×2 per slip)
-  // Total = 52.5 + 1.4 + 1.4 + 52.5 = 107.8 wch (~200–202mm printable A4 Portrait width)
+  // Proportional column widths scaled to match the 30 px (22.5 pt) row height and
+  // preserve the exact A4 Portrait printable aspect ratio (0.25in margins, 0.5in center gap).
+  // Center spacer H+I = 4.35 + 4.35 = 8.7 wch (~0.5in / 12.7mm total gap after fit-to-page scaling)
+  // Total = 63.1 + 4.35 + 4.35 + 63.1 = 134.9 wch (exact 1:1 with ~1037pt sheet height on A4 Portrait)
   ws["!cols"] = [
-    { wch: 6.3 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.9 }, { wch: 7.9 },
-    { wch: 1.4 },
-    { wch: 1.4 },
-    { wch: 6.3 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.6 }, { wch: 7.9 }, { wch: 7.9 }
+    { wch: 7.6 }, { wch: 9.15 }, { wch: 9.15 }, { wch: 9.15 }, { wch: 9.15 }, { wch: 9.45 }, { wch: 9.45 },
+    { wch: 4.35 },
+    { wch: 4.35 },
+    { wch: 7.6 }, { wch: 9.15 }, { wch: 9.15 }, { wch: 9.15 }, { wch: 9.15 }, { wch: 9.45 }, { wch: 9.45 }
   ];
 
-  // Explicit row heights distributing the full 289mm (~819pt) A4 Portrait printable height
-  const targetBodyHeightPt = 535;
-  const dayRowPt = Math.round((targetBodyHeightPt / dayCount) * 100) / 100;
+  // Explicit row heights: 30 px = 22.5 pt per day row for 31 days (taller for 28–30 day months
+  // so every month fills the full A4 Portrait sheet cleanly top-to-bottom).
+  const targetBodyHeightPt = 31 * 22.5; // 697.5 pt
+  const dayRowPt = Math.max(22.5, Math.round((targetBodyHeightPt / dayCount) * 100) / 100);
   const rowHeights: { hpt: number }[] = [];
-  rowHeights[0] = { hpt: 12 }; // Civil Service Form No. 48
-  rowHeights[1] = { hpt: 20 }; // DAILY TIME RECORD
-  rowHeights[2] = { hpt: 11 }; // -----o0o-----
-  rowHeights[3] = { hpt: 17 }; // Name
-  rowHeights[4] = { hpt: 11 }; // (Name)
-  rowHeights[5] = { hpt: 15 }; // For the month of...
-  rowHeights[6] = { hpt: 10.5 }; // Official hours...
-  rowHeights[7] = { hpt: 10.5 }; // Regular days...
-  rowHeights[8] = { hpt: 10.5 }; // Saturdays, Sundays...
-  rowHeights[9] = { hpt: 5 }; // Spacer
-  rowHeights[rowTableHeader1 - 1] = { hpt: 15 };
-  rowHeights[rowTableHeader2 - 1] = { hpt: 15 };
+  rowHeights[0] = { hpt: 15 }; // Civil Service Form No. 48
+  rowHeights[1] = { hpt: 24 }; // DAILY TIME RECORD
+  rowHeights[2] = { hpt: 13 }; // -----o0o-----
+  rowHeights[3] = { hpt: 21 }; // Name
+  rowHeights[4] = { hpt: 13 }; // (Name)
+  rowHeights[5] = { hpt: 18 }; // For the month of...
+  rowHeights[6] = { hpt: 13 }; // Official hours...
+  rowHeights[7] = { hpt: 13 }; // Regular days...
+  rowHeights[8] = { hpt: 13 }; // Saturdays, Sundays...
+  rowHeights[9] = { hpt: 6 }; // Spacer
+  rowHeights[rowTableHeader1 - 1] = { hpt: 19 };
+  rowHeights[rowTableHeader2 - 1] = { hpt: 19 };
   for (let i = 0; i < dayCount; i++) {
     rowHeights[rowFirstDay - 1 + i] = { hpt: dayRowPt };
   }
-  rowHeights[rowTotal - 1] = { hpt: 17 };
-  rowHeights[rowSpacerAfterTable - 1] = { hpt: 6 };
-  rowHeights[rowCertify1 - 1] = { hpt: 11 };
-  rowHeights[rowCertify2 - 1] = { hpt: 11 };
-  rowHeights[rowSignGapTop - 1] = { hpt: 16 };
-  rowHeights[rowVerified - 1] = { hpt: 16 };
-  rowHeights[rowSignInkSpace - 1] = { hpt: 16 };
-  rowHeights[rowSignName - 1] = { hpt: 15 };
-  rowHeights[rowSignCaption - 1] = { hpt: 13 };
+  rowHeights[rowTotal - 1] = { hpt: 22.5 }; // TOTAL row matches 30 px day rows
+  rowHeights[rowSpacerAfterTable - 1] = { hpt: 8 };
+  rowHeights[rowCertify1 - 1] = { hpt: 14 };
+  rowHeights[rowCertify2 - 1] = { hpt: 14 };
+  rowHeights[rowSignGapTop - 1] = { hpt: 20 };
+  rowHeights[rowVerified - 1] = { hpt: 20 };
+  rowHeights[rowSignInkSpace - 1] = { hpt: 20 };
+  rowHeights[rowSignName - 1] = { hpt: 18 };
+  rowHeights[rowSignCaption - 1] = { hpt: 16 };
   ws["!rows"] = rowHeights;
 
-  // Tight ~4mm (0.16in) margins matching the A4 Portrait Print Preview
-  ws["!margins"] = { left: 0.16, right: 0.16, top: 0.16, bottom: 0.16, header: 0, footer: 0 };
+  // 0.25in (6.35mm) margins on all four outer sides
+  ws["!margins"] = { left: 0.25, right: 0.25, top: 0.25, bottom: 0.25, header: 0, footer: 0 };
   ws["!ref"] = `A1:P${lastRow}`;
   XLSX.utils.book_append_sheet(wb, ws, "CS Form 48");
   return wb;
@@ -3220,38 +3223,38 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
     // Preserve outer .print-slip wrapper so every PRINT_SLIP_CSS selector matches identically to the modal preview.
     const copies = slips.map(slip => `<div class="print-copy">${slip.outerHTML}</div>`).join("");
     const printCss = `
-      @page { size: A4 portrait; margin: 4mm; }
+      @page { size: A4 portrait; margin: 0.25in; }
       * { box-sizing: border-box; }
       html, body { margin: 0 !important; padding: 0 !important; width: 100%; height: 100%; background: #fff; color: #000; }
       body { font-family: Arial, Helvetica, sans-serif; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
       .print-sheet {
         display: grid; grid-template-columns: 1fr 1fr; align-items: stretch;
-        width: 202mm; height: 289mm; max-width: 202mm; max-height: 289mm;
+        width: 197.3mm; height: 284.3mm; max-width: 197.3mm; max-height: 284.3mm;
         margin: 0 auto; background: #fff;
         break-inside: avoid; page-break-inside: avoid;
       }
       .print-copy {
-        box-sizing: border-box; width: 100%; height: 289mm;
+        box-sizing: border-box; width: 100%; height: 284.3mm;
         margin: 0; padding: 0; background: #fff; overflow: hidden;
         break-inside: avoid; page-break-inside: avoid;
       }
       .print-copy:first-child {
-        padding-right: 2.5mm;
+        padding-right: 0.25in;
         border-right: 0.5pt dashed #94a3b8;
       }
       .print-copy:last-child {
-        padding-left: 2.5mm;
+        padding-left: 0.25in;
       }
       ${PRINT_SLIP_CSS}
       .print-slip tr { break-inside: avoid; page-break-inside: avoid; }
       @media screen {
         body { background: #e5e7eb; padding: 8mm 0 !important; height: auto; }
-        .print-sheet { padding: 4mm; width: 210mm; height: 297mm; max-width: 210mm; max-height: 297mm; box-shadow: 0 1px 8px rgba(15,23,42,.2); }
+        .print-sheet { padding: 0.25in; width: 210mm; height: 297mm; max-width: 210mm; max-height: 297mm; box-shadow: 0 1px 8px rgba(15,23,42,.2); }
       }
       @media print {
-        html, body { width: 202mm; height: 289mm; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: hidden; }
-        .print-sheet { width: 202mm; height: 289mm; max-width: 202mm; max-height: 289mm; margin: 0 auto; padding: 0; box-shadow: none; break-after: avoid; page-break-after: avoid; }
-        .print-copy { height: 289mm; overflow: hidden; box-shadow: none; }
+        html, body { width: 197.3mm; height: 284.3mm; margin: 0 !important; padding: 0 !important; background: #fff !important; overflow: hidden; }
+        .print-sheet { width: 197.3mm; height: 284.3mm; max-width: 197.3mm; max-height: 284.3mm; margin: 0 auto; padding: 0; box-shadow: none; break-after: avoid; page-break-after: avoid; }
+        .print-copy { height: 284.3mm; overflow: hidden; box-shadow: none; }
       }
     `;
     const htmlDoc = `<!doctype html><html><head><meta charset="utf-8" />
@@ -4880,22 +4883,22 @@ export default function DTR({ scanLogs = [], currentUser, students = [], school,
         #dtr-print-preview {
           display:block; box-sizing:border-box; width:210mm; min-width:210mm; max-width:210mm;
           height:297mm; min-height:297mm; max-height:297mm;
-          margin:0; padding:4mm; background:#fff; overflow:hidden;
+          margin:0; padding:0.25in; background:#fff; overflow:hidden;
         }
         #dtr-print-preview .print-slips {
           display:grid; grid-template-columns:1fr 1fr; align-items:stretch;
-          width:202mm; height:289mm; margin:0 auto;
+          width:197.3mm; height:284.3mm; margin:0 auto;
         }
         #dtr-print-preview .print-slip-host {
-          box-sizing:border-box; width:100%; height:289mm;
+          box-sizing:border-box; width:100%; height:284.3mm;
           padding:0; margin:0; background:#fff; overflow:hidden;
         }
         #dtr-print-preview .print-slip-host:first-child {
-          padding-right:2.5mm;
+          padding-right:0.25in;
           border-right:0.5pt dashed #94a3b8;
         }
         #dtr-print-preview .print-slip-host:last-child {
-          padding-left:2.5mm;
+          padding-left:0.25in;
         }
         #dtr-print-preview .preview-copy-label { display:none; }
         ${PRINT_SLIP_CSS.replace(/\.print-slip(?!-)/g, "#dtr-print-preview .print-slip")}

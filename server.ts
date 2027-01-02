@@ -8,6 +8,7 @@ import { db } from "./src/db/index.ts";
 import { students, subjects, sections, schools, attendance, users } from "./src/db/schema.ts";
 import { eq, and } from "drizzle-orm";
 import { getSmsConfig, sendParentSms } from "./src/lib/sms.ts";
+import { GeminiRouteError, generateILAWLessonPlan } from "./src/lib/gemini.ts";
 
 async function startServer() {
   const app = express();
@@ -51,6 +52,65 @@ async function startServer() {
         status: "failed",
         provider: getSmsConfig().provider,
         error: "Unexpected error while sending SMS notification.",
+      });
+    }
+  });
+
+  // Generate ILAW Lesson Plan parts from Learning Competencies via server-side Gemini API
+  app.post("/api/ilaw/generate-lesson-plan", requireAuth, async (req: AuthRequest, res) => {
+    try {
+      const body = req.body && typeof req.body === "object" ? req.body : {};
+      const competencyStandards = String(body.competencyStandards || "").trim();
+      if (!competencyStandards) {
+        return res.status(400).json({
+          error: "Please enter a Learning Competency or Curriculum Standard first.",
+        });
+      }
+      if (competencyStandards.length > 4000) {
+        return res.status(400).json({
+          error: "Learning Competency text is too long. Please keep it under 4,000 characters.",
+        });
+      }
+
+      const rawCount = Number(body.sessionCount);
+      const sessionCount = Number.isFinite(rawCount)
+        ? Math.max(1, Math.min(5, Math.floor(rawCount)))
+        : 1;
+      const language = body.language === "fil" ? "fil" : "en";
+
+      const result = await generateILAWLessonPlan({
+        competencyStandards,
+        learningArea: String(body.learningArea || "").slice(0, 200),
+        gradeSection: String(body.gradeSection || "").slice(0, 200),
+        gradeLevel: String(body.gradeLevel || "").slice(0, 100),
+        term: String(body.term || "").slice(0, 30),
+        week: String(body.week || "").slice(0, 30),
+        language,
+        flowSequence: String(body.flowSequence || "").slice(0, 80),
+        flowSequenceLabel: String(body.flowSequenceLabel || "").slice(0, 200),
+        flowSequenceStructure: String(body.flowSequenceStructure || "").slice(0, 2500),
+        sessionCount,
+        targetSessionNumber: Number.isFinite(Number(body.targetSessionNumber))
+          ? Math.max(1, Math.min(10, Math.floor(Number(body.targetSessionNumber))))
+          : undefined,
+        sessionFocus: String(body.sessionFocus || "").slice(0, 240),
+        teacherContext: String(body.teacherContext || "").slice(0, 1500),
+        includeSharedFields: body.includeSharedFields !== false,
+        includeReflection: body.includeReflection === true,
+      });
+
+      res.json(result);
+    } catch (error) {
+      if (error instanceof GeminiRouteError) {
+        return res.status(error.status).json({
+          error: error.message,
+          ...(error.code ? { code: error.code } : {}),
+          ...(error.billingUrl ? { billingUrl: error.billingUrl } : {}),
+        });
+      }
+      console.error("Error generating ILAW lesson plan:", error);
+      return res.status(500).json({
+        error: "An unexpected error occurred while generating the lesson plan. Please try again.",
       });
     }
   });
@@ -160,9 +220,36 @@ async function startServer() {
     const vite = await createViteServer({
       server: {
         middlewareMode: true,
-        hmr: { server: httpServer },
+        hmr: false,
+        ws: false,
       },
       appType: "spa",
+    });
+    // Keep all @vite/client exports intact (createHotContext, updateStyle, etc.)
+    // while preventing WebSocket auto-connect / disconnected send errors behind the proxy.
+    app.get(/\/@vite\/client$/, async (_req, res, next) => {
+      try {
+        const result = await vite.transformRequest("/@vite/client");
+        if (!result?.code) return next();
+        const patched = result.code
+          .replace(
+            "transport.connect(createHMRHandler(handleMessage));",
+            "/* HMR WebSocket disabled */"
+          )
+          .replace(
+            "ws.send(JSON.stringify(data));",
+            "if (ws && ws.readyState === 1) ws.send(JSON.stringify(data));"
+          )
+          .replace(
+            'throw new Error("send was called before connect");',
+            "return;"
+          );
+        res.setHeader("Content-Type", "application/javascript; charset=utf-8");
+        res.setHeader("Cache-Control", "no-store");
+        res.send(patched);
+      } catch (err) {
+        next(err);
+      }
     });
     app.use(vite.middlewares);
   } else {

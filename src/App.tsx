@@ -261,7 +261,8 @@ function SectionYearEndBadge({ sectionId, schoolYear, globalSettings, isSectionF
   return null;
 }
 
-function SectionStatsDisplay({ sectionId, schoolYear, schoolCalendar }: { sectionId: string, schoolYear: string, schoolCalendar: any[] }) {
+function SectionStatsDisplay({ sectionId, schoolYear, schoolCalendar, sectionName, gradeLevel }: { sectionId: string, schoolYear: string, schoolCalendar: any[], sectionName?: string, gradeLevel?: string | number }) {
+  const [showSummaryModal, setShowSummaryModal] = useState(false);
   const [stats, setStats] = useState({ 
     promoted: 0,
     promotedM: 0,
@@ -403,102 +404,200 @@ function SectionStatsDisplay({ sectionId, schoolYear, schoolCalendar }: { sectio
     return unsubscribe;
   }, [sectionId, schoolCalendar, schoolYear]);
 
+  useEffect(() => {
+    if (!showSummaryModal) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setShowSummaryModal(false);
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [showSummaryModal]);
+
+  const hasYearEndData = isYearEnd || stats.retained > 0 || stats.promoted > 0;
+  const gradeLabel = gradeLevel !== undefined && gradeLevel !== ''
+    ? (Number(gradeLevel) === 0 ? 'Kindergarten' : `Grade ${gradeLevel}`)
+    : '';
+
   return (
     <div className="w-full">
-      {(isYearEnd || stats.retained > 0 || stats.promoted > 0) && (
-        <div className="mt-5 pt-4 border-t border-slate-100 relative z-10 animate-in fade-in slide-in-from-top-2 duration-500">
-          <div className="flex items-center gap-2 mb-3">
-            <Sparkles size={12} className="text-indigo-400" />
-            <span className="text-[10px] font-black text-slate-400 uppercase tracking-[0.2em]">Year-End Summary</span>
-          </div>
-          <div className="w-full space-y-2">
-            <div className="flex items-center justify-between p-3 bg-emerald-50/50 border border-emerald-100/50 rounded-xl hover:bg-emerald-50 transition-colors group">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-emerald-100 text-emerald-600 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <span className="text-sm font-black">P</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-sm font-black text-emerald-900 leading-none">Promoted</span>
-                  <span className="text-[9px] font-bold text-emerald-400 uppercase tracking-tight mt-1">Total learners promoted</span>
-                </div>
-              </div>
-              <div className="flex flex-col items-end">
-                <span className="text-2xl font-black text-emerald-700 leading-none">{stats.promoted}</span>
-                <div className="flex items-center gap-2 mt-1">
-                  <div className="flex items-center gap-0.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
-                    <span className="text-[9px] font-bold text-slate-500">M: {stats.promotedM}</span>
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div>
-                    <span className="text-[9px] font-bold text-slate-500">F: {stats.promotedF}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex items-center justify-between p-3 bg-indigo-50/50 border border-indigo-100/50 rounded-xl hover:bg-indigo-50 transition-colors group">
-              <div className="flex items-center gap-3">
-                <div className="w-8 h-8 bg-indigo-100 text-indigo-600 rounded-lg flex items-center justify-center group-hover:scale-110 transition-transform">
-                  <span className="text-sm font-black">R</span>
-                </div>
-                <div className="flex flex-col">
-                  <span className="text-sm font-black text-indigo-900 leading-none">Retained</span>
-                  <span className="text-[9px] font-bold text-indigo-400 uppercase tracking-tight mt-1">Total learners retained</span>
-                </div>
-              </div>
-              <div className="flex flex-col items-end">
-                <span className="text-2xl font-black text-indigo-700 leading-none">{stats.retained}</span>
-                <div className="flex items-center gap-2 mt-1">
-                  <div className="flex items-center gap-0.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-blue-500"></div>
-                    <span className="text-[9px] font-bold text-slate-500">M: {stats.retainedM}</span>
-                  </div>
-                  <div className="flex items-center gap-0.5">
-                    <div className="w-1.5 h-1.5 rounded-full bg-rose-500"></div>
-                    <span className="text-[9px] font-bold text-slate-500">F: {stats.retainedF}</span>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
-
-      <div className="mt-4 pt-4 border-t border-slate-100 grid grid-cols-2 gap-2">
-        <div className="flex flex-col items-center p-2 bg-slate-50 rounded-xl border border-slate-100 group/stat">
-          <span className="text-[9px] font-black text-slate-400 uppercase tracking-tight mb-1 group-hover/stat:text-rose-500 transition-colors">Trans. Out</span>
-          <span className="text-sm font-black text-slate-700">{stats.transferredOut}</span>
-          <div className="flex gap-2 mt-1 opacity-60 group-hover/stat:opacity-100 transition-opacity">
-            <span className="text-[8px] font-bold text-blue-600">M:{stats.transferredOutM}</span>
-            <span className="text-[8px] font-bold text-rose-600">F:{stats.transferredOutF}</span>
-          </div>
-        </div>
-        <div className="flex flex-col items-center p-2 bg-slate-50 rounded-xl border border-slate-100 group/stat">
-          <span className="text-[9px] font-black text-slate-400 uppercase tracking-tight mb-1 group-hover/stat:text-amber-500 transition-colors">Dropped</span>
-          <span className="text-sm font-black text-slate-700">{stats.droppedOut}</span>
-          <div className="flex gap-2 mt-1 opacity-60 group-hover/stat:opacity-100 transition-opacity">
-            <span className="text-[8px] font-bold text-blue-600">M:{stats.droppedOutM}</span>
-            <span className="text-[8px] font-bold text-rose-600">F:{stats.droppedOutF}</span>
-          </div>
-        </div>
-        <div className="flex flex-col items-center p-2 bg-slate-50 rounded-xl border border-slate-100 group/stat">
-          <span className="text-[9px] font-black text-slate-400 uppercase tracking-tight mb-1 group-hover/stat:text-indigo-500 transition-colors">Trans. In</span>
-          <span className="text-sm font-black text-slate-700">{stats.transferredIn}</span>
-          <div className="flex gap-2 mt-1 opacity-60 group-hover/stat:opacity-100 transition-opacity">
-            <span className="text-[8px] font-bold text-blue-600">M:{stats.transferredInM}</span>
-            <span className="text-[8px] font-bold text-rose-600">F:{stats.transferredInF}</span>
-          </div>
-        </div>
-        <div className="flex flex-col items-center p-2 bg-slate-50 rounded-xl border border-slate-100 group/stat">
-          <span className="text-[9px] font-black text-slate-400 uppercase tracking-tight mb-1 group-hover/stat:text-emerald-500 transition-colors text-center">Late Enr.</span>
-          <span className="text-sm font-black text-slate-700">{stats.lateEnrollees}</span>
-          <div className="flex gap-2 mt-1 opacity-60 group-hover/stat:opacity-100 transition-opacity">
-            <span className="text-[8px] font-bold text-blue-600">M:{stats.lateEnrolleesM}</span>
-            <span className="text-[8px] font-bold text-rose-600">F:{stats.lateEnrolleesF}</span>
-          </div>
-        </div>
+      <div className="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800">
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowSummaryModal(true);
+          }}
+          className="w-full flex items-center justify-between gap-2 px-3 py-2 rounded-lg border border-slate-200/90 dark:border-slate-700/80 bg-slate-50/80 dark:bg-slate-800/60 hover:border-indigo-300 dark:hover:border-indigo-600/60 hover:bg-indigo-50/70 dark:hover:bg-indigo-950/40 transition-colors cursor-pointer group/btn"
+        >
+          <span className="flex items-center gap-2 min-w-0">
+            <Sparkles size={13} className="text-indigo-500 dark:text-indigo-400 shrink-0" />
+            <span className="text-xs font-semibold text-slate-700 dark:text-slate-200 group-hover/btn:text-indigo-700 dark:group-hover/btn:text-indigo-300 truncate">
+              Year-End Summary
+            </span>
+          </span>
+          <span className="flex items-center gap-2 shrink-0 text-[11px] font-semibold tabular-nums">
+            {hasYearEndData && (
+              <>
+                <span className="text-emerald-700 dark:text-emerald-400">P: {stats.promoted}</span>
+                <span className="text-indigo-700 dark:text-indigo-400">R: {stats.retained}</span>
+              </>
+            )}
+            <span className="text-indigo-600 dark:text-indigo-400 group-hover/btn:translate-x-0.5 transition-transform">
+              View &rarr;
+            </span>
+          </span>
+        </button>
       </div>
+
+      {showSummaryModal && createPortal(
+        <div
+          className="fixed inset-0 z-[120] flex items-center justify-center p-4 bg-slate-900/55 backdrop-blur-xs"
+          onClick={(e) => {
+            e.stopPropagation();
+            setShowSummaryModal(false);
+          }}
+          role="dialog"
+          aria-modal="true"
+          aria-label="Year-End Summary"
+        >
+          <div
+            className="w-full max-w-lg rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 shadow-2xl overflow-hidden"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start justify-between gap-3 px-6 py-4 border-b border-slate-100 dark:border-slate-800">
+              <div className="min-w-0">
+                <div className="flex items-center gap-2">
+                  <div className="w-8 h-8 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 text-indigo-600 dark:text-indigo-400 flex items-center justify-center shrink-0">
+                    <Sparkles size={16} />
+                  </div>
+                  <div className="min-w-0">
+                    <h3 className="text-base font-bold text-slate-900 dark:text-white leading-tight truncate">
+                      Year-End Summary
+                    </h3>
+                    <p className="text-xs text-slate-500 dark:text-slate-400 truncate mt-0.5">
+                      {[gradeLabel, sectionName, schoolYear ? `SY ${schoolYear}` : ''].filter(Boolean).join(' · ')}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setShowSummaryModal(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors cursor-pointer shrink-0"
+                aria-label="Close Year-End Summary"
+              >
+                <X size={18} />
+              </button>
+            </div>
+
+            <div className="p-6 space-y-5">
+              <div>
+                <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5">
+                  Promotion Status
+                </p>
+                <div className="space-y-2.5">
+                  <div className="flex items-center justify-between p-3.5 bg-emerald-50/70 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-900/50 rounded-xl">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-emerald-100 dark:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 rounded-lg flex items-center justify-center">
+                        <span className="text-sm font-black">P</span>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-bold text-emerald-950 dark:text-emerald-200 leading-none">Promoted</span>
+                        <span className="text-[11px] text-emerald-700/80 dark:text-emerald-400/80 mt-1">Total learners promoted</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end">
+                      <span className="text-2xl font-black text-emerald-700 dark:text-emerald-300 leading-none tabular-nums">{stats.promoted}</span>
+                      <div className="flex items-center gap-2.5 mt-1.5">
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 tabular-nums">
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />M: {stats.promotedM}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 tabular-nums">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />F: {stats.promotedF}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="flex items-center justify-between p-3.5 bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-900/50 rounded-xl">
+                    <div className="flex items-center gap-3">
+                      <div className="w-9 h-9 bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 rounded-lg flex items-center justify-center">
+                        <span className="text-sm font-black">R</span>
+                      </div>
+                      <div className="flex flex-col">
+                        <span className="text-sm font-bold text-indigo-950 dark:text-indigo-200 leading-none">Retained</span>
+                        <span className="text-[11px] text-indigo-700/80 dark:text-indigo-400/80 mt-1">Total learners retained</span>
+                      </div>
+                    </div>
+                    <div className="flex flex-col items-end">
+                      <span className="text-2xl font-black text-indigo-700 dark:text-indigo-300 leading-none tabular-nums">{stats.retained}</span>
+                      <div className="flex items-center gap-2.5 mt-1.5">
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 tabular-nums">
+                          <span className="w-1.5 h-1.5 rounded-full bg-blue-500" />M: {stats.retainedM}
+                        </span>
+                        <span className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 inline-flex items-center gap-1 tabular-nums">
+                          <span className="w-1.5 h-1.5 rounded-full bg-rose-500" />F: {stats.retainedF}
+                        </span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div>
+                <p className="text-[11px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-wider mb-2.5">
+                  Enrollment Movement
+                </p>
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="flex flex-col items-center p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200/80 dark:border-slate-700/70">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Transferred Out</span>
+                    <span className="text-xl font-black text-slate-800 dark:text-white tabular-nums leading-tight">{stats.transferredOut}</span>
+                    <div className="flex gap-3 mt-1">
+                      <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 tabular-nums">M: {stats.transferredOutM}</span>
+                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 tabular-nums">F: {stats.transferredOutF}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200/80 dark:border-slate-700/70">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Dropped Out</span>
+                    <span className="text-xl font-black text-slate-800 dark:text-white tabular-nums leading-tight">{stats.droppedOut}</span>
+                    <div className="flex gap-3 mt-1">
+                      <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 tabular-nums">M: {stats.droppedOutM}</span>
+                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 tabular-nums">F: {stats.droppedOutF}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200/80 dark:border-slate-700/70">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Transferred In</span>
+                    <span className="text-xl font-black text-slate-800 dark:text-white tabular-nums leading-tight">{stats.transferredIn}</span>
+                    <div className="flex gap-3 mt-1">
+                      <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 tabular-nums">M: {stats.transferredInM}</span>
+                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 tabular-nums">F: {stats.transferredInF}</span>
+                    </div>
+                  </div>
+                  <div className="flex flex-col items-center p-3 bg-slate-50 dark:bg-slate-800/70 rounded-xl border border-slate-200/80 dark:border-slate-700/70">
+                    <span className="text-[10px] font-bold text-slate-500 dark:text-slate-400 uppercase tracking-wider mb-1">Late Enrollees</span>
+                    <span className="text-xl font-black text-slate-800 dark:text-white tabular-nums leading-tight">{stats.lateEnrollees}</span>
+                    <div className="flex gap-3 mt-1">
+                      <span className="text-[11px] font-semibold text-blue-600 dark:text-blue-400 tabular-nums">M: {stats.lateEnrolleesM}</span>
+                      <span className="text-[11px] font-semibold text-rose-600 dark:text-rose-400 tabular-nums">F: {stats.lateEnrolleesF}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <div className="px-6 py-3.5 border-t border-slate-100 dark:border-slate-800 bg-slate-50/60 dark:bg-slate-900/60 flex justify-end">
+              <button
+                type="button"
+                onClick={() => setShowSummaryModal(false)}
+                className="px-4 py-2 rounded-lg text-sm font-semibold bg-slate-900 dark:bg-white text-white dark:text-slate-900 hover:bg-slate-800 dark:hover:bg-slate-200 transition-colors cursor-pointer"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>,
+        document.body
+      )}
     </div>
   );
 }
@@ -16305,6 +16404,8 @@ function SectionsView({
                     sectionId={section.id}
                     schoolYear={section.schoolYear}
                     schoolCalendar={schoolCalendar}
+                    sectionName={section.name}
+                    gradeLevel={section.gradeLevel}
                   />
 
                   {(() => {
