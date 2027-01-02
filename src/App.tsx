@@ -6045,15 +6045,17 @@ export default function App() {
         ? new Date(activeSchool.expiresAt)
         : null;
 
+      const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
       let newExpiration: Date;
       if (currentExpiration) {
-        newExpiration = new Date(currentExpiration);
-        newExpiration.setFullYear(currentExpiration.getFullYear() + 1);
+        const baseTime = currentExpiration.getTime() > Date.now()
+          ? currentExpiration.getTime()
+          : Date.now();
+        newExpiration = new Date(baseTime + ONE_YEAR_MS);
       } else {
         const schoolCreatedAt = activeSchool.createdAt || new Date().toISOString();
         const createdDate = new Date(schoolCreatedAt);
-        newExpiration = new Date(createdDate);
-        newExpiration.setFullYear(createdDate.getFullYear() + yearIndex);
+        newExpiration = new Date(createdDate.getTime() + yearIndex * ONE_YEAR_MS);
       }
       const newExpiresAt = newExpiration.toISOString();
 
@@ -12130,27 +12132,28 @@ function LoginView({
               </div>
               <div>
                 <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Pricing &amp; Payment</h3>
-                <p className="text-sm text-slate-500 mt-1">Flexible pricing based on your school's size</p>
+                <p className="text-sm text-slate-500 mt-1">Simple flat-rate annual subscription</p>
               </div>
             </div>
 
             <div className="space-y-6">
-              <p className="text-sm text-slate-600 leading-relaxed">The Centralized Learner Assessment & School System offers flexible pricing based on your school's size. Fees are collected per year of use. <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Free for First year of access.</span></p>
+              <p className="text-sm text-slate-600 leading-relaxed">The Centralized Learner Assessment &amp; School System uses a simple flat annual subscription of <strong className="text-indigo-600">₱100 for 365 days (1 year)</strong>. <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Free for First year of access.</span></p>
               
               <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                 <table className="w-full text-sm text-left">
                   <thead className="bg-slate-50 text-xs font-semibold text-slate-500 border-b border-slate-200">
                     <tr>
-                      <th className="px-5 py-3">Annual Fee</th>
-                      <th className="px-5 py-3">Fee Per Teacher (PHP)</th>
+                      <th className="px-5 py-3">Subscription Plan</th>
+                      <th className="px-5 py-3">Duration</th>
+                      <th className="px-5 py-3 text-right">Amount (PHP)</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-slate-100">
                     <tr className="hover:bg-slate-50/50">
-                      <td className="px-5 py-3 font-medium text-slate-700">Annual fee</td>
-                      <td className="px-5 py-3 font-semibold text-indigo-600">P50 </td>
+                      <td className="px-5 py-3 font-medium text-slate-700">Annual Subscription</td>
+                      <td className="px-5 py-3 text-slate-500">365 days (1 year)</td>
+                      <td className="px-5 py-3 text-right font-semibold text-indigo-600">₱100.00</td>
                     </tr>
-              
                   </tbody>
                 </table>
               </div>
@@ -12668,14 +12671,14 @@ function StatementOfAccountView({
     let currentBalance = 0;
 
     // Resolve expiration source of truth:
+    const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
     const finalExpiresAtStr = activeSchool?.expiresAt;
     const expirationDate = finalExpiresAtStr 
       ? new Date(finalExpiresAtStr)
-      : new Date(new Date(createdDate).setFullYear(createdDate.getFullYear() + 1));
+      : new Date(createdDate.getTime() + ONE_YEAR_MS);
 
-    // Year 1 (Trial Year) ALWAYS spans from createdDate to 1 year later (or expiration date if shorter)
-    const firstYearEnd = new Date(createdDate);
-    firstYearEnd.setFullYear(createdDate.getFullYear() + 1);
+    // Year 1 (Trial Year) spans from createdDate to 365 days later (or expiration date if shorter)
+    const firstYearEnd = new Date(createdDate.getTime() + ONE_YEAR_MS);
     
     let currentYearIndex = 1;
     let currentStart = new Date(createdDate);
@@ -12694,21 +12697,17 @@ function StatementOfAccountView({
       const periodStr = `${start.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })} - ${end.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
       
       const count = teacherCount || 0;
-      let category = 'Small';
-      let fee = 10 * count;
+      let category = 'Annual (365 days)';
+      const fee = 100;
 
       if (count <= 9) {
         category = 'Small';
-        fee = 20 * count;
       } else if (count <= 25) {
         category = 'Medium';
-        fee = 20 * count;
       } else if (count <= 100) {
         category = 'Large';
-        fee = 20 * count;
       } else {
         category = 'Mega';
-        fee = 20 * count;
       }
 
       const isFirstYear = yearIndex === 1;
@@ -12763,9 +12762,7 @@ function StatementOfAccountView({
       if (currentEnd < expirationDate) {
         currentEnd = new Date(expirationDate);
       } else {
-        const nextEnd = new Date(currentEnd);
-        nextEnd.setFullYear(currentEnd.getFullYear() + 1);
-        currentEnd = nextEnd;
+        currentEnd = new Date(currentEnd.getTime() + ONE_YEAR_MS);
       }
     }
 
@@ -13058,7 +13055,7 @@ function StatementOfAccountView({
                  Subscription Year 1 (First 12 Months) introductory access is 100% sponsored under the trial program promotion.
               </p>
               <p className="text-xs text-slate-500 leading-relaxed">
-                Subsequent renewals (Year 2 onwards) are calculated in real-time according to total registered educator profiles active on the roster. No credit check or upfront collateral required.
+                Subsequent renewals (Year 2 onwards) are a flat <strong>₱100 for 365 days (1 year)</strong> of access. No credit check or upfront collateral required.
               </p>
             </div>
 
@@ -13866,34 +13863,30 @@ function SectionsView({
   const subDetails = useMemo(() => {
     const count = teacherCount || 0;
     let category = 'Small';
-    let fee = 20 * count;
+    const fee = 100;
 
     if (count <= 9) {
       category = 'Small';
-      fee = 20 * count;
     } else if (count <= 25) {
       category = 'Medium';
-     fee = 20 * count;
     } else if (count <= 100) {
       category = 'Large';
-      fee = 20 * count;
     } else {
       category = 'Mega';
-      fee = 20 * count;
     }
 
+    const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
     let isFreeAccess = false;
     let expirationDateStr = '';
     const schoolCreatedAt = activeSchool?.createdAt || new Date().toISOString();
     const createdDate = new Date(schoolCreatedAt);
 
     const finalExpiresAtStr = activeSchool?.expiresAt;
-    const expirationDate = finalExpiresAtStr ? new Date(finalExpiresAtStr) : new Date(new Date(createdDate).setFullYear(createdDate.getFullYear() + 1));
+    const expirationDate = finalExpiresAtStr ? new Date(finalExpiresAtStr) : new Date(createdDate.getTime() + ONE_YEAR_MS);
 
     expirationDateStr = expirationDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-    const firstYearEnd = new Date(createdDate);
-    firstYearEnd.setFullYear(createdDate.getFullYear() + 1);
+    const firstYearEnd = new Date(createdDate.getTime() + ONE_YEAR_MS);
     const isPaidYear2 = expirationDate > firstYearEnd;
     isFreeAccess = !isPaidYear2 && (new Date() < expirationDate);
 
@@ -13902,7 +13895,7 @@ function SectionsView({
       fee,
       isFreeAccess,
       isPaidYear2,
-      priceLabel: `P${fee.toLocaleString()}`,
+      priceLabel: `₱${fee.toLocaleString()}`,
       expirationDateStr,
       isExpired: new Date() >= expirationDate
     };
@@ -28137,34 +28130,30 @@ function DashboardView({
   const subDetails = useMemo(() => {
     const count = teacherCount || 0;
     let category = 'Small';
-    let fee = 20 * count;
+    const fee = 100;
 
     if (count <= 9) {
       category = 'Small';
-      fee = 20 * count;
     } else if (count <= 25) {
       category = 'Medium';
-      fee = 20 * count;
     } else if (count <= 100) {
       category = 'Large';
-      fee = 20 * count;
     } else {
       category = 'Mega';
-      fee = 20 * count;
     }
 
+    const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
     let isFreeAccess = false;
     let expirationDateStr = '';
     const schoolCreatedAt = activeSchool?.createdAt || new Date().toISOString();
     const createdDate = new Date(schoolCreatedAt);
 
     const finalExpiresAtStr = activeSchool?.expiresAt;
-    const expirationDate = finalExpiresAtStr ? new Date(finalExpiresAtStr) : new Date(new Date(createdDate).setFullYear(createdDate.getFullYear() + 1));
+    const expirationDate = finalExpiresAtStr ? new Date(finalExpiresAtStr) : new Date(createdDate.getTime() + ONE_YEAR_MS);
 
     expirationDateStr = expirationDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-    const firstYearEnd = new Date(createdDate);
-    firstYearEnd.setFullYear(createdDate.getFullYear() + 1);
+    const firstYearEnd = new Date(createdDate.getTime() + ONE_YEAR_MS);
     const isPaidYear2 = expirationDate > firstYearEnd;
     isFreeAccess = !isPaidYear2 && (new Date() < expirationDate);
 
@@ -37775,42 +37764,27 @@ function PendingApprovalView({ onLogout, isExpired, isRejected, noAdminFound, us
                 </div>
                 <div>
                   <h3 className="text-2xl font-bold text-slate-900 tracking-tight">Pricing &amp; Payment</h3>
-                  <p className="text-sm text-slate-500 mt-1">Flexible pricing based on your school's size</p>
+                  <p className="text-sm text-slate-500 mt-1">Simple flat-rate annual subscription</p>
                 </div>
               </div>
 
               <div className="space-y-6">
-                <p className="text-sm text-slate-600 leading-relaxed">The Centralized Learner Assessment & School System offers flexible pricing based on your school's size. Fees are collected per year of use. <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Free for First year of access.</span></p>
+                <p className="text-sm text-slate-600 leading-relaxed">The Centralized Learner Assessment &amp; School System uses a simple flat subscription of <strong className="text-indigo-600">₱100 for 365 days (1 year)</strong>. <span className="font-semibold text-emerald-600 bg-emerald-50 px-2 py-0.5 rounded-md">Free for First year of access.</span></p>
                 
                 <div className="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
                   <table className="w-full text-sm text-left">
                     <thead className="bg-slate-50 text-xs font-semibold text-slate-500 border-b border-slate-200">
                       <tr>
-                        <th className="px-5 py-3">School Category</th>
-                        <th className="px-5 py-3">No. of Teachers</th>
-                        <th className="px-5 py-3">Fee (PHP)</th>
+                        <th className="px-5 py-3">Subscription Plan</th>
+                        <th className="px-5 py-3">Duration</th>
+                        <th className="px-5 py-3 text-right">Fee (PHP)</th>
                       </tr>
                     </thead>
                     <tbody className="divide-y divide-slate-100">
                       <tr className="hover:bg-slate-50/50">
-                        <td className="px-5 py-3 font-medium text-slate-700">Small</td>
-                        <td className="px-5 py-3 text-slate-500">9 &amp; below</td>
-                        <td className="px-5 py-3 font-semibold text-indigo-600">₱599</td>
-                      </tr>
-                      <tr className="hover:bg-slate-50/50">
-                        <td className="px-5 py-3 font-medium text-slate-700">Medium</td>
-                        <td className="px-5 py-3 text-slate-500">10 – 25</td>
-                        <td className="px-5 py-3 font-semibold text-indigo-600">₱1,199</td>
-                      </tr>
-                      <tr className="hover:bg-slate-50/50">
-                        <td className="px-5 py-3 font-medium text-slate-700">Large</td>
-                        <td className="px-5 py-3 text-slate-500">26 – 100</td>
-                        <td className="px-5 py-3 font-semibold text-indigo-600">₱2,499</td>
-                      </tr>
-                      <tr className="hover:bg-slate-50/50">
-                        <td className="px-5 py-3 font-medium text-slate-700">Mega</td>
-                        <td className="px-5 py-3 text-slate-500">101 &amp; above</td>
-                        <td className="px-5 py-3 font-semibold text-indigo-600">₱4,999</td>
+                        <td className="px-5 py-3 font-medium text-slate-700">Annual Subscription</td>
+                        <td className="px-5 py-3 text-slate-500">365 days (1 year)</td>
+                        <td className="px-5 py-3 text-right font-semibold text-indigo-600">₱100</td>
                       </tr>
                     </tbody>
                   </table>
@@ -40410,41 +40384,29 @@ function UserGuideView() {
       description: 'Licensing and renewal details',
       content: (
         <div className="space-y-6">
-          <p className="text-lg text-slate-600 font-medium">The CLASS platform offers flexible pricing based on school size. Fees are collected annually. <span className="text-emerald-600 font-bold">First year is free!</span></p>
+          <p className="text-lg text-slate-600 font-medium">The CLASS platform offers a simple flat subscription of <strong className="text-indigo-600">₱100 for 365 days (1 year)</strong>. <span className="text-emerald-600 font-bold">First year is free!</span></p>
           
           <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white">
             <table className="w-full text-sm text-left">
               <thead className="bg-slate-50 text-[10px] uppercase font-black tracking-widest text-slate-500">
                 <tr>
-                  <th className="px-6 py-4">School Category</th>
-                  <th className="px-6 py-4">No. of Teachers</th>
-                  <th className="px-6 py-4 text-right">Annual Fee</th>
+                  <th className="px-6 py-4">Subscription Plan</th>
+                  <th className="px-6 py-4">Duration</th>
+                  <th className="px-6 py-4 text-right">Subscription Fee</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100">
-                {[
-                  { cat: 'Small', n: '9 & below' },
-                  { cat: 'Medium', n: '10 – 25' },
-                  { cat: 'Large', n: '26 – 100' },
-                  { cat: 'Mega', n: '101 & above' }
-                ].map((row, i) => (
-                  <tr
-                    key={i}
-                    className="hover:bg-slate-50 transition-colors"
-                  >
-                    <td className="px-6 py-4 font-bold text-slate-900">
-                      {row.cat}
-                    </td>
-
-                    <td className="px-6 py-4 text-slate-500 font-medium">
-                      {row.n} teachers
-                    </td>
-
-                    <td className="px-6 py-4 text-right font-black text-indigo-600 text-base">
-                      ₱20 / teacher
-                    </td>
-                  </tr>
-                ))}
+                <tr className="hover:bg-slate-50 transition-colors">
+                  <td className="px-6 py-4 font-bold text-slate-900">
+                    Annual Subscription
+                  </td>
+                  <td className="px-6 py-4 text-slate-500 font-medium">
+                    365 days (1 year)
+                  </td>
+                  <td className="px-6 py-4 text-right font-black text-indigo-600 text-base">
+                    ₱100 / year
+                  </td>
+                </tr>
               </tbody>
             </table>
           </div>
@@ -40726,11 +40688,8 @@ function UserGuideView() {
       {
         title: "7. LICENSE MANAGEMENT & SYSTEM PRICING",
         paragraphs: [
-          "The licensing structure supports institutions of any scale. First operational trial year is free:",
-          "• Small Scale: Up to 9 teachers is ₱599 annually.",
-          "• Medium Scale: 10 to 25 teachers is ₱1,199 annually.",
-          "• Large Scale: 26 to 100 teachers is ₱2,499 annually.",
-          "• Mega Scale: 101 or more teachers is ₱4,999 annually.",
+          "The licensing structure offers a simple flat annual subscription. First operational trial year is free:",
+          "• Annual Subscription: ₱100 for 365 days (1 year) of full school access.",
           "Activation is approved after submitting School ID and GCash payment receipts (GCash Account: 09051526827)."
         ]
       }
@@ -40779,13 +40738,13 @@ function UserGuideView() {
         doc.setFont("helvetica", "bold");
         doc.setFontSize(8.5);
         doc.setTextColor(29, 29, 31);
-        doc.text("SCHOOL CATEGORY", margin + 4, tableY + 5.5);
-        doc.text("TEACHER COUNT CAPACITY", margin + 65, tableY + 5.5);
-        doc.text("ANNUAL RATE", pageWidth - margin - 4, tableY + 5.5, { align: 'right' });
+        doc.text("SUBSCRIPTION PLAN", margin + 4, tableY + 5.5);
+        doc.text("DURATION", margin + 65, tableY + 5.5);
+        doc.text("RATE", pageWidth - margin - 4, tableY + 5.5, { align: 'right' });
         
         let rowY = tableY + 8;
         const rows = [
-          { cat: "School fee", n: "-", fee: "₱20 per teacher" }
+          { cat: "Annual Subscription", n: "365 days (1 year)", fee: "₱100" }
         ];
         
         rows.forEach((row, rIdx) => {
@@ -40805,7 +40764,7 @@ function UserGuideView() {
           
           doc.setFont("helvetica", "normal");
           doc.setTextColor(71, 85, 105);
-          doc.text(row.n + " teachers", margin + 65, rowY + 4.8);
+          doc.text(row.n, margin + 65, rowY + 4.8);
           
           doc.setFont("helvetica", "bold");
           doc.setTextColor(0, 113, 227);
@@ -41383,32 +41342,28 @@ function AdminSchoolsView({
   const getSubscriptionDetails = (createdAt: string | undefined, teacherCount: number, expiresAt?: string) => {
     const count = teacherCount || 0;
     let category = 'Small';
-    let fee = 599;
+    const fee = 100;
 
     if (count <= 9) {
       category = 'Small';
-      fee = 20 * count;
     } else if (count <= 25) {
       category = 'Medium';
-      fee = 20 * count;
     } else if (count <= 100) {
       category = 'Large';
-      fee = 20 * count;
     } else {
       category = 'Mega';
-      fee = 20 * count;
     }
 
+    const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
     let isFreeAccess = false;
     let expirationDateStr = '';
     const schoolCreatedAt = createdAt || new Date().toISOString();
     const createdDate = new Date(schoolCreatedAt);
-    const expirationDate = expiresAt ? new Date(expiresAt) : new Date(new Date(createdDate).setFullYear(createdDate.getFullYear() + 1));
+    const expirationDate = expiresAt ? new Date(expiresAt) : new Date(createdDate.getTime() + ONE_YEAR_MS);
 
     expirationDateStr = expirationDate.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' });
 
-    const firstYearEnd = new Date(createdDate);
-    firstYearEnd.setFullYear(createdDate.getFullYear() + 1);
+    const firstYearEnd = new Date(createdDate.getTime() + ONE_YEAR_MS);
     const isPaidYear2 = expirationDate > firstYearEnd;
     isFreeAccess = !isPaidYear2 && (new Date() < expirationDate);
 
@@ -41565,9 +41520,7 @@ function AdminSchoolsView({
     if (!newSchool.name || !newSchool.schoolId || !newSchool.headOfSchool) return;
     try {
       const createdAt = newSchool.createdAt || new Date().toISOString();
-      const expiresDate = new Date(createdAt);
-      expiresDate.setFullYear(expiresDate.getFullYear() + 1);
-      const expiresAt = expiresDate.toISOString();
+      const expiresAt = new Date(new Date(createdAt).getTime() + 365 * 24 * 60 * 60 * 1000).toISOString();
 
       if ((newSchool as any).id) {
          const updates: any = { ...newSchool, createdAt, expiresAt };
